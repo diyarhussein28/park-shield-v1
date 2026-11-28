@@ -1955,6 +1955,7 @@ const de = {
       'Dieser Code ist kein freier Aufkleber aus unserem NFC-Lager (Partner-Aufkleber, schon vergeben oder ausgesondert).',
     errNfcNotReady: 'Der Chip dieses Aufklebers ist noch nicht beschrieben, geprüft und gesperrt.',
     errCodeUnreadable: 'Der Code konnte nicht gelesen werden. Bitte erneut scannen.',
+    errNotPacked: 'Erst einen Aufkleber verpacken (QR-Code scannen), dann versenden.',
   },
   opsPartners: {
     title: 'Partner und Chargen',

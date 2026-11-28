@@ -1880,6 +1880,7 @@ const en: typeof de = {
       'This code is not a free sticker from our NFC stock (partner decal, already assigned or discarded).',
     errNfcNotReady: 'The chip of this sticker has not been written, checked and locked yet.',
     errCodeUnreadable: 'The code could not be read. Please scan again.',
+    errNotPacked: 'Pack a sticker first (scan its QR code), then ship.',
   },
   opsPartners: {
     title: 'Partners and batches',

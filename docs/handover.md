@@ -1293,8 +1293,9 @@ Findings:
    new EAS build before testers order (also listed in `docs/status.md`).
 3. **Web NFC in ops needs a staff passkey on the Android phone.** Without it, staff use the NFC Tools path from a PC
    (tested, works). Option: register a passkey on the phone (a separate staff invite or a synced passkey).
-4. **Open (not fixed):** the API still lets staff mark a `paid` from-stock order as shipped without packing it (no
-   sticker assigned). The page now shows packing first, but the server does not enforce it.
+4. **Fixed the same day:** while `fulfillment.mode = from_stock`, `OrdersService.markShipped` ships only `packed`
+   (or already printed `in_production`) orders; a `paid` order answers 409 `not_packed` („Erst einen Aufkleber
+   verpacken …“ in ops). On-demand shipping is unchanged.
 5. Side effect: an abandoned Stripe checkout left order `d97c2f03…` in `pending_payment`; it is never shipped.
 
 Test data left on the server: PS-000001/-002/-003 revoked (chips ① and ③ locked with test URLs), 12 unprogrammed

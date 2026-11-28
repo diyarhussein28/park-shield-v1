@@ -93,6 +93,7 @@ export function OrderDetail({
         not_in_stock: 'opsOrders.errNotInStock',
         nfc_not_ready: 'opsOrders.errNfcNotReady',
         code_unreadable: 'opsOrders.errCodeUnreadable',
+        not_packed: 'opsOrders.errNotPacked',
       };
       setMsg({ tone: 'danger', text: t(code && known[code] ? known[code] : 'ops.error') });
       return false;

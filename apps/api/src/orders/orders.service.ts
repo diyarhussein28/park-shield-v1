@@ -96,7 +96,7 @@ export class OrdersService {
    * welcome print or an ops-granted replacement), then it costs `prices.print_shipped_cents`.
    */
   /** Printed stickers come from our generic NFC stock (owner, 2026-11-27) instead of on demand. */
-  private async fromStock(): Promise<boolean> {
+  async fromStock(): Promise<boolean> {
     return (await this.settings.get('fulfillment.mode', 'on_demand')) === 'from_stock';
   }
 
@@ -607,11 +607,16 @@ export class OrdersService {
 
   /** Print partner callback: shipped with tracking number, e-mailed to the owner (US-11). */
   async markShipped(orderId: string, trackingNumber: string): Promise<boolean> {
+    // FROM_STOCK: a `paid` order has no sticker in it until the packer scanned one (2026-11-28, found
+    // in the NFC end-to-end test). Orders already sent to the printer (`in_production`) still ship.
+    const shippable = (await this.fromStock())
+      ? (['in_production', 'packed'] as const)
+      : (['paid', 'in_production', 'packed'] as const);
     const updated = await this.db
       .updateTable('decal_orders')
       .set({ status: 'shipped', tracking_number: trackingNumber, shipped_at: sql`now()` })
       .where('id', '=', orderId)
-      .where('status', 'in', ['paid', 'in_production', 'packed'])
+      .where('status', 'in', shippable)
       .returning('user_id')
       .executeTakeFirst();
     if (!updated?.user_id) return false;

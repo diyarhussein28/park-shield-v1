@@ -224,8 +224,17 @@ export class FulfilmentService {
   }
 
   async markShipped(by: StaffContext, orderId: string, trackingNumber: string) {
-    if (!(await this.orders.markShipped(orderId, trackingNumber)))
+    if (!(await this.orders.markShipped(orderId, trackingNumber))) {
+      const o = await this.db
+        .selectFrom('decal_orders')
+        .select('status')
+        .where('id', '=', orderId)
+        .executeTakeFirst();
+      // FROM_STOCK: say what is missing instead of a bare status error.
+      if (o?.status === 'paid' && (await this.orders.fromStock()))
+        throw new ConflictException({ error: 'not_packed' });
       throw new ConflictException({ error: 'wrong_status' });
+    }
     await this.staff.audit(by.userId, 'order.shipped', 'decal_orders', orderId);
   }
 

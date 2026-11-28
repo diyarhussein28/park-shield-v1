@@ -345,6 +345,8 @@ async function readySticker(s: Staff, code: string, uid?: string) {
 describe('tag lifecycle and FROM_STOCK fulfilment', () => {
   it('the packer scan links a stock sticker to the vehicle; the old code works until the change-over ends', async () => {
     await setSetting(h, 'fulfillment.mode', 'from_stock');
+    // The ops app reads the mode too (shipping waits for packing); don't wait for the pub/sub reload.
+    ops.get(SettingsService).invalidate();
     const admin = await staffAs(['admin']);
     const partner = await post(admin, '/ops/v1/partners', { name: 'Lager', kind: 'other' });
     const lager = await staffAs(['fulfillment']);
@@ -369,6 +371,13 @@ describe('tag lifecycle and FROM_STOCK fulfilment', () => {
     // The code works at once after registration: no activation step.
     expect((await h.app.inject({ method: 'GET', url: `/v1/scan/${c.code}` })).statusCode).toBe(200);
     const orderId = await includedOrder(c);
+    // Nothing is in the envelope yet: shipping waits for the packer scan (2026-11-28).
+    const early = await post(lager, `/ops/v1/orders/${orderId}/shipped`, {
+      trackingNumber: '00340434161094042550',
+    });
+    expect(early.statusCode).toBe(409);
+    expect(early.json()).toMatchObject({ error: 'not_packed' });
+    expect((await get(lager, `/ops/v1/orders/${orderId}`)).json().order.status).toBe('paid');
     expect(
       (await post(lager, `/ops/v1/orders/${orderId}/scan`, { scanned: 'nonsense!!' })).json(),
     ).toMatchObject({ error: 'code_unreadable' });
