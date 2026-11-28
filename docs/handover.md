@@ -1268,3 +1268,34 @@ purchases included. Also outdated texts: „Kundenportal“, „Premium: Vertrau
   letters and billing no longer import each other.
 
 **Deployed 2026-11-28 (`cac8777`)** to the test server.
+
+## 33. NFC sticker end-to-end test with the owner (2026-11-28)
+
+Run together on the test server with real NTAG215 chips, an Android phone (NFC Tools) and the app in Expo Go
+(Metro with `EXPO_PUBLIC_API_URL=https://test.park-shield.de`), test account PS-2026-000048, vehicle „NfcTest“,
+`fulfillment.mode = from_stock`. Every step was checked in the database as well. **All passed** after one fix.
+
+| Part | Happy path ✅ | Unhappy path ❌ (refused as expected) |
+| ---- | ------------- | ------------------------------------- |
+| A Stock | PS-000001 found by `ps1`, „Im Lager“, NTAG215 | Unprogrammed PS-000002 scans as not active |
+| B Chip (NFC Tools path, ops on the PC) | Write → „Mit NFC Tools beschrieben“ → read URL + serial → „Chip prüfen“ → lock in NFC Tools → „Bereit zum Verpacken“ | Wrong URL (PS-000002's) → `nfc_mismatch` + audit; same chip serial on PS-000002 → „bereits einem anderen Aufkleber zugeordnet“; lock button off until ticked; NFC Tools cannot rewrite a locked chip |
+| C Order → test | Neutral confirmation in Expo Go, free order `paid` (not printed), packed with PS-000001, shipped (e-mail, app date 12.12.2026), NFC tap opens the active scan page, „Aufkleber testen“ + test alarm (no escalation) → old code `retired_change_over` | Unlocked PS-000002 cannot be packed; old QR code not active after the test |
+| D Discard | PS-000002 „Ausgesondert“ with reason, audit `sticker.damaged` | Empty reason refused; scans as not active |
+| E Second change-over | Chip ③ for PS-000003, 3 € Stripe test order, packed, shipped; „Als zurückgekommen markieren“ lifts the old code's deadline; „Sperren“ stops **both** codes; free new code at once (stock stickers never start the 10-day wait) | Already assigned PS-000001 cannot be packed again; empty return note refused |
+
+Findings:
+1. **Fixed (`0ff1fab`):** the ops order page had no way to pack a stock sticker (the API `POST /ops/v1/orders/:id/scan`
+   existed without a page) and hid „Als versendet markieren“ for `packed` orders. New box „Aufkleber verpacken“ (scan
+   the QR code or paste its address; the serial number alone is not accepted, so the packer proves which physical
+   sticker goes in) with clear errors.
+2. **The installed app build is older than the NFC screens:** ordering there showed the on-demand confirmation (own
+   design, „Aufschrift“, the old „kein Widerrufsrecht“ text), although the server handled the order as stock. Needs the
+   new EAS build before testers order (also listed in `docs/status.md`).
+3. **Web NFC in ops needs a staff passkey on the Android phone.** Without it, staff use the NFC Tools path from a PC
+   (tested, works). Option: register a passkey on the phone (a separate staff invite or a synced passkey).
+4. **Open (not fixed):** the API still lets staff mark a `paid` from-stock order as shipped without packing it (no
+   sticker assigned). The page now shows packing first, but the server does not enforce it.
+5. Side effect: an abandoned Stripe checkout left order `d97c2f03…` in `pending_payment`; it is never shipped.
+
+Test data left on the server: PS-000001/-002/-003 revoked (chips ① and ③ locked with test URLs), 12 unprogrammed
+stickers in stock, two orders for PS-2026-000048. `fulfillment.mode` goes back to `on_demand` (no programmed stock left).
