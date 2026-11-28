@@ -59,6 +59,7 @@ export function OrderDetail({
   const [data, setData] = useState(initial);
   const [msg, setMsg] = useState<Msg>(null);
   const [tracking, setTracking] = useState('');
+  const [scanned, setScanned] = useState('');
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
   const [correct, setCorrect] = useState(false);
@@ -86,15 +87,14 @@ export function OrderDetail({
       return true;
     } catch (err) {
       const code = errorCode(err);
-      setMsg({
-        tone: 'danger',
-        text:
-          code === 'break_glass_required'
-            ? t('opsOrders.needsBreakGlass')
-            : code === 'wrong_status'
-              ? t('opsOrders.wrongStatus')
-              : t('ops.error'),
-      });
+      const known: Record<string, MessageKey> = {
+        break_glass_required: 'opsOrders.needsBreakGlass',
+        wrong_status: 'opsOrders.wrongStatus',
+        not_in_stock: 'opsOrders.errNotInStock',
+        nfc_not_ready: 'opsOrders.errNfcNotReady',
+        code_unreadable: 'opsOrders.errCodeUnreadable',
+      };
+      setMsg({ tone: 'danger', text: t(code && known[code] ? known[code] : 'ops.error') });
       return false;
     } finally {
       setBusy(false);
@@ -102,6 +102,8 @@ export function OrderDetail({
   }
 
   const open = ['paid', 'in_production'].includes(o.status);
+  // A packed order (sticker from stock) still has to be shipped.
+  const shippable = open || o.status === 'packed';
   const field = (k: keyof typeof EMPTY, label: MessageKey, extra: Record<string, unknown> = {}) => (
     <Field label={t(label)} optionalLabel={k === 'line2' ? t('common.optional') : undefined}>
       {({ id: fid }) => (
@@ -192,6 +194,39 @@ export function OrderDetail({
         </Box>
 
         {open && (
+          <Box title={t('opsOrders.packTitle')}>
+            <Text muted>{t('opsOrders.packIntro')}</Text>
+            <form
+              className="flex flex-col gap-3 sm:flex-row sm:items-end"
+              onSubmit={async (e: FormEvent) => {
+                e.preventDefault();
+                if (await act('/scan', { scanned }, 'opsOrders.packed')) setScanned('');
+              }}
+            >
+              <div className="min-w-0 sm:min-w-96">
+                <Field label={t('opsOrders.packLabel')}>
+                  {({ id: fid }) => (
+                    <Input
+                      id={fid}
+                      required
+                      minLength={10}
+                      maxLength={200}
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={scanned}
+                      onChange={(e) => setScanned(e.target.value)}
+                    />
+                  )}
+                </Field>
+              </div>
+              <Button type="submit" busy={busy}>
+                {t('opsOrders.pack')}
+              </Button>
+            </form>
+          </Box>
+        )}
+
+        {shippable && (
           <Box title={t('opsOrders.shipTitle')}>
             <form
               className="flex flex-col gap-3 sm:flex-row sm:items-end"

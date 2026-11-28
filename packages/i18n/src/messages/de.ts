@@ -1944,6 +1944,17 @@ const de = {
     needsBreakGlass:
       'Für eine neue Adresse brauchen Sie eine von einer zweiten Person freigegebene Break-Glass-Anfrage für diese Adresse.',
     wrongStatus: 'Das passt nicht zum aktuellen Status der Bestellung.',
+    // Packing a sticker from our NFC stock into the order (2026-11-28, `fulfillment.mode` = from_stock).
+    packTitle: 'Aufkleber verpacken',
+    packIntro:
+      'Den QR-Code des Aufklebers scannen, der in den Umschlag kommt (oder seine Adresse einfügen). Nur Aufkleber aus unserem Lager mit gesperrtem Chip; der Aufkleber wird damit diesem Fahrzeug zugeordnet.',
+    packLabel: 'QR-Code des Aufklebers',
+    pack: 'Verpacken',
+    packed: 'Verpackt. Der Aufkleber gehört jetzt zu diesem Fahrzeug.',
+    errNotInStock:
+      'Dieser Code ist kein freier Aufkleber aus unserem NFC-Lager (Partner-Aufkleber, schon vergeben oder ausgesondert).',
+    errNfcNotReady: 'Der Chip dieses Aufklebers ist noch nicht beschrieben, geprüft und gesperrt.',
+    errCodeUnreadable: 'Der Code konnte nicht gelesen werden. Bitte erneut scannen.',
   },
   opsPartners: {
     title: 'Partner und Chargen',

@@ -1870,6 +1870,16 @@ const en: typeof de = {
     needsBreakGlass:
       'A new address needs a break-glass request for this address that a second person approved.',
     wrongStatus: 'That does not fit the current order status.',
+    packTitle: 'Pack a sticker',
+    packIntro:
+      'Scan the QR code of the sticker that goes into the envelope (or paste its address). Only stickers from our stock with a locked chip; the sticker is then assigned to this vehicle.',
+    packLabel: 'Sticker QR code',
+    pack: 'Pack',
+    packed: 'Packed. The sticker now belongs to this vehicle.',
+    errNotInStock:
+      'This code is not a free sticker from our NFC stock (partner decal, already assigned or discarded).',
+    errNfcNotReady: 'The chip of this sticker has not been written, checked and locked yet.',
+    errCodeUnreadable: 'The code could not be read. Please scan again.',
   },
   opsPartners: {
     title: 'Partners and batches',
