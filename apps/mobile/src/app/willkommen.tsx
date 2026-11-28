@@ -21,12 +21,14 @@ import { t } from '@/lib/i18n';
 import { setFlag } from '@/lib/prefs';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 
-const SCENES = [1, 2, 3, 4] as const;
+/** The slides: three pictures, the four steps to protection (2026-11-29), then the price. */
+const SCENES = [1, 2, 3, 'steps', 4] as const;
+const STEPS = ['obStep1', 'obStep2', 'obStep3', 'obStep4'] as const;
 
 /**
- * First launch and after „Abmelden“ (§5.2, 2026-11-22): four short slides in German by default —
- * what ParkShield is, how alerts work, privacy, the price (19,99 € / year in the stores) — skippable, page dots, then
- * „Registrieren“ or „Anmelden“.
+ * First launch and after „Abmelden“ (§5.2, 2026-11-22): five short slides in German by default —
+ * what ParkShield is, how alerts work, privacy, the four steps to protection (2026-11-29), the price
+ * (19,99 € / year in the stores) — skippable, page dots, then „Registrieren“ or „Anmelden“.
  */
 export default function Welcome() {
   const c = useTheme();
@@ -75,18 +77,49 @@ export default function Welcome() {
         onMomentumScrollEnd={onScroll}
         style={s.flex}
       >
-        {SCENES.map((n) => (
+        {SCENES.map((n, i) => (
           <View
             key={n}
             style={[s.page, { width }]}
-            accessibilityElementsHidden={page !== n - 1}
-            importantForAccessibility={page === n - 1 ? 'auto' : 'no-hide-descendants'}
+            accessibilityElementsHidden={page !== i}
+            importantForAccessibility={page === i ? 'auto' : 'no-hide-descendants'}
           >
-            <OnboardingArt scene={n} width={Math.min(300, width - 48)} />
-            <Text accessibilityRole="header" style={[typeScale.display, s.center, { color: c.fg }]}>
-              {t(`ob${n}Title`, { price: appPlanPrice() })}
-            </Text>
-            <Text style={[typeScale.body, s.center, { color: c.muted }]}>{t(`ob${n}Text`)}</Text>
+            {n === 'steps' ? (
+              <>
+                <Text
+                  accessibilityRole="header"
+                  style={[typeScale.display, s.center, { color: c.fg }]}
+                >
+                  {t('obStepsTitle')}
+                </Text>
+                <View style={s.steps} testID="ob-steps">
+                  {STEPS.map((k, j) => (
+                    <View key={k} style={s.step}>
+                      <View style={[s.num, { backgroundColor: c.primary }]}>
+                        <Text style={[typeScale.label, { color: c.primaryFg }]}>{j + 1}</Text>
+                      </View>
+                      <Text style={[typeScale.body, s.stepText, { color: c.fg }]}>{t(k)}</Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={[typeScale.body, s.center, { color: c.muted }]}>
+                  {t('obStepsText')}
+                </Text>
+              </>
+            ) : (
+              <>
+                <OnboardingArt scene={n} width={Math.min(300, width - 48)} />
+                <Text
+                  accessibilityRole="header"
+                  style={[typeScale.display, s.center, { color: c.fg }]}
+                >
+                  {t(`ob${n}Title`, { price: appPlanPrice() })}
+                </Text>
+                <Text style={[typeScale.body, s.center, { color: c.muted }]}>
+                  {t(`ob${n}Text`)}
+                </Text>
+              </>
+            )}
           </View>
         ))}
       </ScrollView>
@@ -95,7 +128,7 @@ export default function Welcome() {
           style={s.dots}
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel={t('obPage', { n: page + 1 })}
+          accessibilityLabel={t('obPage', { n: page + 1, total: SCENES.length })}
           onAccessibilityAction={(e) => {
             if (e.nativeEvent.actionName === 'increment') go(Math.min(page + 1, SCENES.length - 1));
             if (e.nativeEvent.actionName === 'decrement') go(Math.max(page - 1, 0));
@@ -152,6 +185,16 @@ const s = StyleSheet.create({
     gap: space.lg,
   },
   center: { textAlign: 'center' },
+  steps: { alignSelf: 'stretch', gap: space.md },
+  step: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  num: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: { flex: 1 },
   bottom: { paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.sm },
   dots: {
     flexDirection: 'row',

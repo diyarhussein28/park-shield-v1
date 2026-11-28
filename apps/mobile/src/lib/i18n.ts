@@ -201,7 +201,7 @@ const de = {
   homeTitle: 'Start',
   obSkip: 'Überspringen',
   obNext: 'Weiter',
-  obPage: 'Seite {n} von 4',
+  obPage: 'Seite {n} von {total}',
   ob1Title: 'Ihr Auto ist erreichbar – ohne Ihre Nummer',
   ob1Text:
     'ParkShield ist ein QR-Aufkleber für Ihr Auto. Sieht jemand ein Problem, scannt er ihn und sagt Ihnen Bescheid – ohne App und ohne Konto.',
@@ -219,6 +219,36 @@ const de = {
   newAccount: 'Neu hier? Konto erstellen',
   signUpTitle: 'Konto erstellen',
   signUpStep: 'Schritt {step} von {total}',
+  // The way to protection, explained once on the intro slides and then step by step (2026-11-29).
+  obStepsTitle: 'In 4 Schritten geschützt',
+  obStep1: 'Konto anlegen und Tarif wählen',
+  obStep2: 'Auto anlegen – Ihr QR-Code ist sofort fertig',
+  obStep3: 'Aufkleber mit NFC-Chip bestellen – der erste ist kostenlos und kommt per Post',
+  obStep4: 'Innen an die Windschutzscheibe kleben und in der App „Aufkleber testen“ tippen',
+  obStepsText:
+    'Die App führt Sie durch jeden Schritt und sagt Ihnen immer, was als Nächstes kommt.',
+  nextHint: 'Als Nächstes: {text}',
+  signUpNext1: 'Ihr Name',
+  signUpNext2: 'Ihre Adresse',
+  signUpNext3: 'Handynummer bestätigen – für die SMS, wenn Sie nicht reagieren',
+  signUpNext4: 'Tarif wählen',
+  signUpNext5: 'Auto anlegen – Ihr QR-Code ist sofort fertig',
+  qrSuccessNext:
+    'Aufkleber mit NFC-Chip bestellen – der erste ist kostenlos. Bis er da ist, können Sie den QR-Code selbst ausdrucken.',
+  setupChannelInfo:
+    'Warnungen kommen als Mitteilung aufs Handy. Dafür braucht die App Ihre Erlaubnis.',
+  setupPhoneInfo: 'Reagieren Sie 30 Minuten nicht, schicken wir eine SMS an diese Nummer.',
+  stickerOrderTitle: 'Aufkleber bestellen oder selbst drucken',
+  stickerOrderInfo:
+    'Der erste Aufkleber mit NFC-Chip ist kostenlos und kommt per Post. Bis dahin können Sie den QR-Code selbst ausdrucken und mit „Aufkleber testen“ prüfen.',
+  stickerOrderGo: 'Aufkleber bestellen',
+  stickerPackTitle: 'Ihr Aufkleber wird vorbereitet',
+  stickerPackInfo:
+    'Wir verpacken ihn und schicken ihn los; Sie bekommen eine E-Mail mit der Sendungsnummer. Dann: innen an die Scheibe kleben und testen.',
+  stickerPackGo: 'Bestellung ansehen',
+  stickerAttachTitle: 'Aufkleber anbringen und testen',
+  stickerAttachInfo:
+    'Kleben Sie ihn innen an die Windschutzscheibe und tippen Sie auf „Aufkleber testen“. Erst dann ist alles eingerichtet.',
   signUpEmailTitle: 'Ihre E-Mail-Adresse',
   signUpEmailIntro:
     'Wir schicken Ihnen einen 6-stelligen Code. So wissen wir, dass die Adresse Ihnen gehört.',
@@ -452,7 +482,8 @@ const de = {
     'Wetterfester Aufkleber mit QR-Code und NFC-Chip, neutral gestaltet, per Post an eine Adresse in Deutschland.',
   printShipSubmitFree: 'Kostenlos bestellen',
   printShipSubmitPaid: 'Zahlungspflichtig bestellen – {price}',
-  printShipDone: 'Bestellt. Wir drucken Ihren Aufkleber und schicken ihn los.',
+  printShipDone:
+    'Bestellt. Als Nächstes: Wir verpacken Ihren Aufkleber und schicken ihn los; Sie bekommen eine E-Mail mit der Sendungsnummer. Dann kleben Sie ihn innen an die Windschutzscheibe und tippen auf „Aufkleber testen“.',
   printNoCode: 'Erstellen Sie zuerst einen neuen Code, dann können Sie ihn drucken.',
   printOrders: 'Ihre Bestellungen',
   escTitle: 'Erinnerung und SMS',
@@ -809,7 +840,7 @@ const en: Record<Key, string> = {
   homeTitle: 'Home',
   obSkip: 'Skip',
   obNext: 'Next',
-  obPage: 'Page {n} of 4',
+  obPage: 'Page {n} of {total}',
   ob1Title: 'Your car is reachable – without your number',
   ob1Text:
     'ParkShield is a QR decal for your car. Anyone who sees a problem scans it and lets you know – no app, no account.',
@@ -827,6 +858,34 @@ const en: Record<Key, string> = {
   newAccount: 'New here? Create an account',
   signUpTitle: 'Create account',
   signUpStep: 'Step {step} of {total}',
+  obStepsTitle: 'Protected in 4 steps',
+  obStep1: 'Create your account and choose the plan',
+  obStep2: 'Add your car – its QR code is ready at once',
+  obStep3: 'Order the sticker with NFC chip – the first one is free and comes by post',
+  obStep4: 'Stick it inside the windscreen and tap “Test the decal” in the app',
+  obStepsText: 'The app guides you through every step and always tells you what comes next.',
+  nextHint: 'Next: {text}',
+  signUpNext1: 'Your name',
+  signUpNext2: 'Your address',
+  signUpNext3: 'Confirm your mobile number – for the SMS if you do not respond',
+  signUpNext4: 'Choose the plan',
+  signUpNext5: 'Add your car – its QR code is ready at once',
+  qrSuccessNext:
+    'Order the sticker with NFC chip – the first one is free. Until it arrives, you can print the QR code yourself.',
+  setupChannelInfo:
+    'Alerts arrive as notifications on your phone. The app needs your permission for that.',
+  setupPhoneInfo: 'If you do not respond for 30 minutes, we send an SMS to this number.',
+  stickerOrderTitle: 'Order the sticker or print it yourself',
+  stickerOrderInfo:
+    'The first sticker with NFC chip is free and comes by post. Until then you can print the QR code yourself and check it with “Test the decal”.',
+  stickerOrderGo: 'Order the sticker',
+  stickerPackTitle: 'Your sticker is being prepared',
+  stickerPackInfo:
+    'We pack it and send it off; you get an e-mail with the tracking number. Then: stick it inside the windscreen and test it.',
+  stickerPackGo: 'View the order',
+  stickerAttachTitle: 'Stick on and test the sticker',
+  stickerAttachInfo:
+    'Stick it inside the windscreen and tap “Test the decal”. Only then is everything set up.',
   signUpEmailTitle: 'Your e-mail address',
   signUpEmailIntro: 'We send you a 6-digit code, so we know the address is yours.',
   signUpNameTitle: 'What is your name?',
@@ -1050,7 +1109,8 @@ const en: Record<Key, string> = {
     'Weatherproof decal with a QR code and an NFC chip, neutral design, by post to an address in Germany.',
   printShipSubmitFree: 'Order free of charge',
   printShipSubmitPaid: 'Order with obligation to pay – {price}',
-  printShipDone: 'Ordered. We print your decal and send it off.',
+  printShipDone:
+    'Ordered. Next: we pack your sticker and send it off; you get an e-mail with the tracking number. Then stick it inside the windscreen and tap “Test the decal”.',
   printNoCode: 'Create a new code first, then you can print it.',
   printOrders: 'Your orders',
   escTitle: 'Reminder and SMS',

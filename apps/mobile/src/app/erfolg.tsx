@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { CarArt } from '@/components/art';
 import { Celebration } from '@/components/celebration';
-import { Button, Screen } from '@/components/ui';
+import { Banner, Button, Screen } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { getFlag } from '@/lib/prefs';
 import { permission } from '@/lib/push';
@@ -41,6 +41,10 @@ export default function Success() {
           text={paid ? t('paySuccessText') : t('qrSuccessText', { nickname: nickname ?? '' })}
         />
         {!paid && <CarArt width={240} protectedBadge />}
+        {/* What comes next (2026-11-29): the car after the payment, the sticker after the QR code. */}
+        <Banner testID="success-next-hint">
+          {t('nextHint', { text: paid ? t('signUpNext5') : t('qrSuccessNext') })}
+        </Banner>
       </View>
       <Button
         label={paid ? t('addCarCta') : t('qrSuccessCta')}

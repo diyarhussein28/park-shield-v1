@@ -1,5 +1,6 @@
 import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { t } from '@/lib/i18n';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 
@@ -197,29 +198,39 @@ export function StepProgress({
   step,
   total,
   label,
+  next,
 }: {
   step: number;
   total: number;
   label: string;
+  /** What comes after this step („Als Nächstes: …“, 2026-11-29). */
+  next?: string;
 }) {
   const c = useTheme();
   return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={label}
-      accessibilityValue={{ min: 1, max: total, now: step }}
-      style={s.progress}
-    >
-      <Text style={[typeScale.caption, { color: c.muted }]}>{label}</Text>
-      <View style={s.progressTrack}>
-        {Array.from({ length: total }, (_, i) => (
-          <View
-            key={i}
-            style={[s.progressDash, { backgroundColor: i < step ? c.primary : c.secondary }]}
-          />
-        ))}
+    <View style={s.progress}>
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={label}
+        accessibilityValue={{ min: 1, max: total, now: step }}
+        style={s.progress}
+      >
+        <Text style={[typeScale.caption, { color: c.muted }]}>{label}</Text>
+        <View style={s.progressTrack}>
+          {Array.from({ length: total }, (_, i) => (
+            <View
+              key={i}
+              style={[s.progressDash, { backgroundColor: i < step ? c.primary : c.secondary }]}
+            />
+          ))}
+        </View>
       </View>
+      {next && (
+        <Text testID="next-hint" style={[typeScale.caption, { color: c.muted }]}>
+          {t('nextHint', { text: next })}
+        </Text>
+      )}
     </View>
   );
 }

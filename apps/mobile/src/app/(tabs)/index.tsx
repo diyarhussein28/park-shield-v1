@@ -28,7 +28,7 @@ import {
 import { pt, type MessageKey } from '@/lib/portal-i18n';
 import { getFlag, setFlag } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
-import { setupSteps, setupSummary } from '@/lib/setup';
+import { setupSteps, setupSummary, type SetupOrder } from '@/lib/setup';
 import { vehiclePhoto } from '@/lib/vehicle-photo';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 
@@ -52,6 +52,7 @@ export default function Home() {
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   const [hidden, setHidden] = useState(true);
   const [welcomeFree, setWelcomeFree] = useState(false);
+  const [orders, setOrders] = useState<SetupOrder[]>([]);
 
   const load = useCallback(async () => {
     void reload();
@@ -63,11 +64,13 @@ export default function Home() {
       const [p, v, o] = await Promise.all([
         api<Protection>('/v1/me/protection').catch(() => null),
         api<{ vehicles: PortalVehicle[] }>('/v1/vehicles').catch(() => ({ vehicles: [] })),
-        api<{ includedAvailable?: boolean }>('/v1/orders').catch(() => ({
+        api<{ includedAvailable?: boolean; orders?: SetupOrder[] }>('/v1/orders').catch(() => ({
           includedAvailable: false,
+          orders: [],
         })),
       ]);
       setWelcomeFree(Boolean(o.includedAvailable));
+      setOrders(o.orders ?? []);
       setProtection(p);
       setVehicles(v.vehicles);
       const car = v.vehicles[0];
@@ -87,12 +90,20 @@ export default function Home() {
   );
   useEffect(() => onDecalChange(() => void load()), [load]);
 
-  const steps = protection && vehicles ? setupSteps(protection, vehicles) : null;
+  const steps = protection && vehicles ? setupSteps(protection, vehicles, orders) : null;
   const summary = steps ? setupSummary(steps) : null;
   const first = vehicles?.[0] ?? null;
   const decal = first?.decal ?? null;
   const preview = first ? decalPreviewUrl(first) : null;
   const ending = sub?.cancelAtPeriodEnd && sub.currentPeriodEnd ? sub.currentPeriodEnd : null;
+  const welcomeCta = showWelcomePrintCta({
+    includedAvailable: welcomeFree,
+    hasDecal: Boolean(decal),
+  });
+  // The sticker step guides through order → packing → stick on and test (2026-11-29): it stays
+  // visible even after „Ausblenden“, except while the free-sticker card above already says the same.
+  const stickerStep = summary?.next?.key === 'decal';
+  const showStrip = stickerStep ? !welcomeCta : !hidden;
 
   // The status pill: no active code beats everything, then a plan that ends, then the set-up steps.
   const status: { tone: 'ok' | 'warn' | 'urgent'; text: string } | null =
@@ -273,13 +284,9 @@ export default function Home() {
           </View>
         )}
 
-        {sub &&
-          first &&
-          showWelcomePrintCta({ includedAvailable: welcomeFree, hasDecal: Boolean(decal) }) && (
-            <WelcomePrintCta vehicleId={first.id} />
-          )}
+        {sub && first && welcomeCta && <WelcomePrintCta vehicleId={first.id} />}
 
-        {sub && decal && summary?.next && !hidden && (
+        {sub && decal && summary?.next && showStrip && (
           <View testID="setup-strip" style={[s.strip, { backgroundColor: c.infoBg }]}>
             <View style={s.stripHead}>
               <Text style={[typeScale.caption, { color: c.infoFg, flex: 1 }]}>
@@ -304,6 +311,11 @@ export default function Home() {
             <Text style={[typeScale.body, { color: c.infoFg, fontWeight: '700' }]}>
               {summary.next.title}
             </Text>
+            {summary.next.info && (
+              <Text testID="setup-info" style={[typeScale.caption, { color: c.infoFg }]}>
+                {summary.next.info}
+              </Text>
+            )}
             <Button
               label={summary.next.go}
               onPress={() => router.push(summary.next!.href)}

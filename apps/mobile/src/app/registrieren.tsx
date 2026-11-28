@@ -22,6 +22,7 @@ export default function SignUp() {
         step={1}
         total={SIGNUP_STEPS}
         label={t('signUpStep', { step: 1, total: SIGNUP_STEPS })}
+        next={t('signUpNext1')}
       />
       <EmailCode
         emailTitle={t('signUpEmailTitle')}

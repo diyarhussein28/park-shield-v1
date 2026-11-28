@@ -7,7 +7,7 @@ import { allowedWhileLocked, LockProvider, shouldLock, useLock } from '@/lib/loc
 import { pt } from '@/lib/portal-i18n';
 import { getFlag, setFlag } from '@/lib/prefs';
 import type { PortalVehicle, Protection } from '@/lib/portal';
-import { setupSteps, setupSummary } from '@/lib/setup';
+import { setupSteps, setupSummary, stickerState, type SetupOrder } from '@/lib/setup';
 import { asciiDigits } from '@/lib/text';
 import { gateTarget } from '@/app/_layout';
 import ProfileScreen from '@/app/profil';
@@ -211,20 +211,27 @@ describe('routing gate', () => {
 });
 
 describe('onboarding', () => {
-  it('four German slides (what, alerts, privacy, 19,99 € price), skippable, then „Registrieren“ or „Anmelden“', async () => {
+  it('five German slides (what, alerts, privacy, the four steps, 19,99 € price), skippable, then „Registrieren“ or „Anmelden“', async () => {
     await render(<Welcome />);
     // A fresh install is German without asking (2026-11-22).
     expect(screen.getByText('Ihr Auto ist erreichbar – ohne Ihre Nummer')).toBeTruthy();
     expect(screen.queryByText(t('ob2Title'))).toBeNull(); // other pages hidden from VoiceOver
-    expect(screen.getByLabelText('Seite 1 von 4')).toBeTruthy();
+    expect(screen.getByLabelText('Seite 1 von 5')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('ob-next'));
-    expect(screen.getByLabelText(t('obPage', { n: 2 }))).toBeTruthy();
+    expect(screen.getByLabelText(t('obPage', { n: 2, total: 5 }))).toBeTruthy();
+    // Slide 4 (2026-11-29): the way to protection in four numbered steps.
+    await fireEvent.press(screen.getByTestId('ob-next'));
+    await fireEvent.press(screen.getByTestId('ob-next'));
+    expect(screen.getByLabelText(t('obPage', { n: 4, total: 5 }))).toBeTruthy();
+    expect(screen.getByText(t('obStepsTitle'))).toBeTruthy();
+    expect(screen.getByText(t('obStep3'))).toBeTruthy();
+    expect(t('obStep4')).toContain('Aufkleber testen');
     expect(t('ob2Text')).toMatch(/10 Minuten.*30 Minuten eine SMS/);
     expect(t('ob3Title')).toBe('Ihre Daten bleiben privat');
     // The store price (19,99 €) where the app buys through the App Store / Google Play (2026-11-23).
     expect(t('ob4Title', { price: '19,99 €' })).toBe('Alles drin für 19,99 € im Jahr');
     await fireEvent.press(screen.getByLabelText(t('obSkip')));
-    expect(screen.getByLabelText(t('obPage', { n: 4 }))).toBeTruthy();
+    expect(screen.getByLabelText(t('obPage', { n: 5, total: 5 }))).toBeTruthy();
     expect(screen.getByLabelText('Registrieren')).toBeTruthy();
     expect(screen.getByLabelText('Anmelden')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('ob-start'));
@@ -239,6 +246,10 @@ describe('sign-up profile steps', () => {
     mockSave.mockResolvedValue({ complete: true, phoneVerified: false });
     await render(<ProfileScreen />);
     expect(screen.getByLabelText(t('signUpStep', { step: 2, total: 5 }))).toBeTruthy();
+    // Every sign-up step says what comes next (2026-11-29).
+    expect(screen.getByTestId('next-hint')).toHaveTextContent(
+      t('nextHint', { text: t('signUpNext2') }),
+    );
     await fireEvent.press(screen.getByTestId('name-next'));
     expect(screen.getAllByText(pt('profile.required'))).toHaveLength(2);
 
@@ -246,6 +257,9 @@ describe('sign-up profile steps', () => {
     await fireEvent.changeText(screen.getByLabelText(pt('profile.lastName')), 'Mustermann');
     await fireEvent.press(screen.getByTestId('name-next'));
     expect(screen.getByLabelText(t('signUpStep', { step: 3, total: 5 }))).toBeTruthy();
+    expect(screen.getByTestId('next-hint')).toHaveTextContent(
+      t('nextHint', { text: t('signUpNext3') }),
+    );
 
     await fireEvent.changeText(screen.getByLabelText(pt('profile.street')), 'Musterstraße 12');
     await fireEvent.changeText(screen.getByLabelText(pt('profile.postalCode')), '٥٠٦٦'); // Arabic digits
@@ -395,6 +409,20 @@ describe('helpers', () => {
     expect(sum.next?.href).toBe('/benachrichtigungen');
     const phone = { ...protection, steps: { ...protection.steps, phone: true } };
     expect(setupSummary(setupSteps(phone, [v])).next?.key).toBe('decal');
+    // The sticker step follows the order (2026-11-29).
+    const next = (orders: SetupOrder[]) => setupSummary(setupSteps(phone, [v], orders)).next;
+    expect(next([])).toMatchObject({ title: t('stickerOrderTitle'), go: t('stickerOrderGo') });
+    expect(next([{ status: 'pending_payment', vehicleId: 'v1' }])?.title).toBe(
+      t('stickerOrderTitle'),
+    );
+    expect(next([{ status: 'in_production', vehicleId: 'v1' }])?.title).toBe(t('stickerPackTitle'));
+    expect(next([{ status: 'delivered', vehicleId: 'v1' }])).toMatchObject({
+      title: t('stickerAttachTitle'),
+      href: { pathname: '/fahrzeug/[id]', params: { id: 'v1' } },
+    });
+    // A returned parcel or another car's order: order (again).
+    expect(next([{ status: 'returned', vehicleId: 'v1' }])?.title).toBe(t('stickerOrderTitle'));
+    expect(stickerState([{ status: 'shipped', vehicleId: 'v2' }], 'v1')).toBe('order');
     const done = setupSummary(
       setupSteps({ ...protection, steps: { ...protection.steps, phone: true, decal: true } }, [v]),
     );

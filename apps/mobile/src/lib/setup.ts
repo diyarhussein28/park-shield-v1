@@ -7,22 +7,77 @@ export interface SetupStep {
   key: 'vehicle' | 'channel' | 'phone' | 'decal';
   done: boolean;
   title: string;
+  /** One or two sentences: why this step and what happens after it (2026-11-29). */
+  info?: string;
   go: string;
   href: Href;
+}
+
+/** What `GET /v1/orders` says about a printed sticker; only the fields the guide needs. */
+export interface SetupOrder {
+  status: string;
+  vehicleId: string | null;
+}
+
+/** Where the printed sticker of a vehicle stands: none ordered, being packed, on its way or there. */
+export type StickerState = 'order' | 'pack' | 'attach';
+
+const PREPARING = ['paid', 'in_production', 'packed'];
+const SENT = ['shipped', 'delivered'];
+
+export function stickerState(orders: SetupOrder[], vehicleId: string | undefined): StickerState {
+  const mine = orders.filter((o) => o.vehicleId === vehicleId);
+  if (mine.some((o) => PREPARING.includes(o.status))) return 'pack';
+  if (mine.some((o) => SENT.includes(o.status))) return 'attach';
+  return 'order';
 }
 
 /**
  * The real set-up steps (OW-14), counted the same everywhere (P11): vehicle with QR code, the app
  * connected for notifications, the verified mobile number (the SMS after 30 minutes) and the decal
- * tested on the car. One plan, so every step counts.
+ * tested on the car. One plan, so every step counts. The last step follows the printed sticker
+ * (2026-11-29): order it (or print it yourself) → it is being packed → stick it on and test it.
  */
-export function setupSteps(protection: Protection, vehicles: PortalVehicle[]): SetupStep[] {
+export function setupSteps(
+  protection: Protection,
+  vehicles: PortalVehicle[],
+  orders: SetupOrder[] = [],
+): SetupStep[] {
   const first = vehicles[0] ?? null;
+  const vehicleHref: Href = first
+    ? { pathname: '/fahrzeug/[id]', params: { id: first.id } }
+    : '/fahrzeuge';
+  const printHref: Href = first
+    ? { pathname: '/fahrzeug/drucken/[id]', params: { id: first.id } }
+    : '/fahrzeuge';
+  const sticker = stickerState(orders, first?.id);
+  const decal: Pick<SetupStep, 'title' | 'info' | 'go' | 'href'> =
+    sticker === 'order'
+      ? {
+          title: t('stickerOrderTitle'),
+          info: t('stickerOrderInfo'),
+          go: t('stickerOrderGo'),
+          href: printHref,
+        }
+      : sticker === 'pack'
+        ? {
+            title: t('stickerPackTitle'),
+            info: t('stickerPackInfo'),
+            go: t('stickerPackGo'),
+            href: printHref,
+          }
+        : {
+            title: t('stickerAttachTitle'),
+            info: t('stickerAttachInfo'),
+            go: pt('protection.goDecal'),
+            href: vehicleHref,
+          };
   return [
     {
       key: 'vehicle',
       done: vehicles.length > 0,
       title: pt('setup.vehicleTitle'),
+      info: t('signUpNext5'),
       go: pt('portal.createQr'),
       href: '/fahrzeuge',
     },
@@ -30,6 +85,7 @@ export function setupSteps(protection: Protection, vehicles: PortalVehicle[]): S
       key: 'channel',
       done: protection.steps.channel,
       title: pt('protection.stepChannel'),
+      info: t('setupChannelInfo'),
       go: pt('protection.goChannel'),
       href: '/benachrichtigungen',
     },
@@ -37,16 +93,11 @@ export function setupSteps(protection: Protection, vehicles: PortalVehicle[]): S
       key: 'phone',
       done: protection.steps.phone,
       title: t('setupPhone'),
+      info: t('setupPhoneInfo'),
       go: t('helpPhoneFix'),
       href: '/benachrichtigungen',
     },
-    {
-      key: 'decal',
-      done: protection.steps.decal,
-      title: pt('protection.stepDecal'),
-      go: pt('protection.goDecal'),
-      href: first ? { pathname: '/fahrzeug/[id]', params: { id: first.id } } : '/fahrzeuge',
-    },
+    { key: 'decal', done: protection.steps.decal, ...decal },
   ];
 }
 

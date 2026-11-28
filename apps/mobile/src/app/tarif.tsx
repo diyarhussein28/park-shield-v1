@@ -22,6 +22,7 @@ export default function Plans() {
           step={SIGNUP_STEPS}
           total={SIGNUP_STEPS}
           label={t('signUpStep', { step: SIGNUP_STEPS, total: SIGNUP_STEPS })}
+          next={t('signUpNext5')}
         />
       )}
       <Title>{t('paywallTitle')}</Title>

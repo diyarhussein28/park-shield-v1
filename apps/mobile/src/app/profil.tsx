@@ -127,7 +127,12 @@ export default function ProfileScreen() {
         }}
       />
       {flow !== 'edit' && !phoneOnly && (
-        <StepProgress step={index} total={total} label={t('signUpStep', { step: index, total })} />
+        <StepProgress
+          step={index}
+          total={total}
+          label={t('signUpStep', { step: index, total })}
+          next={flow === 'signup' ? t(`signUpNext${index}` as 'signUpNext2') : undefined}
+        />
       )}
       {flow === 'complete' && step === 'name' && <P muted>{pt('profile.completeIntro')}</P>}
 

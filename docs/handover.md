@@ -1300,3 +1300,24 @@ Findings:
 
 Test data left on the server: PS-000001/-002/-003 revoked (chips ① and ③ locked with test URLs), 12 unprogrammed
 stickers in stock, two orders for PS-2026-000048. `fulfillment.mode` goes back to `on_demand` (no programmed stock left).
+
+## 34. The app explains the way to protection, step by step (2026-11-29)
+
+Owner request after the NFC test: the steps are not obvious for customers. The app now says it up front and
+after every step what comes next (`apps/mobile`, texts in `src/lib/i18n.ts`):
+
+- **Intro:** a fifth slide „In 4 Schritten geschützt“ before the price: account and plan → add the car (QR code
+  at once) → order the NFC sticker (the first one free, by post) → stick it inside the windscreen and „Aufkleber
+  testen“ (`willkommen.tsx`).
+- **„Als Nächstes: …“** under the sign-up progress (`StepProgress` prop `next`: e-mail → name → address → mobile
+  number → plan → car) and on both success screens (after the payment: add the car; after the QR code: order the
+  sticker or print it yourself).
+- **Start, „Nächster Schritt“:** every step has a short explanation (`SetupStep.info`), and the sticker step follows
+  the order from `GET /v1/orders` (`stickerState`): no order → „Aufkleber bestellen oder selbst drucken“ (print
+  screen); `paid` / `in_production` / `packed` → „Ihr Aufkleber wird vorbereitet“; `shipped` / `delivered` →
+  „Aufkleber anbringen und testen“ (vehicle screen). It stays visible after „Ausblenden“ (except while the free
+  sticker card says the same). Still four steps, counted as before.
+- After ordering: „Bestellt. Als Nächstes: … E-Mail mit der Sendungsnummer … innen an die Windschutzscheibe …
+  „Aufkleber testen““.
+
+Tests: app 195/195 (onboarding five slides, next hints, the sticker states). Needs a new EAS build for testers.

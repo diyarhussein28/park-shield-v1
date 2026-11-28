@@ -109,12 +109,14 @@ function api({
   done = true,
   vehicles = [vehicle] as object[],
   pushReady = true,
+  orders = [] as object[],
 }: {
   alerts?: AlertListItem[] | 'down';
   sub?: object | null;
   done?: boolean;
   vehicles?: object[];
   pushReady?: boolean;
+  orders?: object[];
 }) {
   calls.length = 0;
   global.fetch = jest.fn(async (url: string, init?: { body?: string }) => {
@@ -138,7 +140,9 @@ function api({
                 ? { ...vehicle, decal }
                 : path === '/v1/vehicles/v1/new-code'
                   ? NEW_CODE_FREE
-                  : {};
+                  : path === '/v1/orders'
+                    ? { includedAvailable: false, orders }
+                    : {};
     if (body === null) throw new Error('offline');
     return { ok: true, status: 200, json: async () => body } as Response;
   }) as unknown as typeof fetch;
@@ -245,7 +249,27 @@ describe('Start (Home)', () => {
     await show();
     expect(await screen.findByText(t('homeStepsLeft', { count: 1 }))).toBeTruthy();
     expect(screen.getByTestId('setup-strip')).toBeTruthy();
-    expect(screen.getByText(pt('protection.stepDecal'))).toBeTruthy();
+    // No sticker ordered yet (2026-11-29): order it (or print it), with what happens next.
+    expect(screen.getByText(t('stickerOrderTitle'))).toBeTruthy();
+    expect(screen.getByTestId('setup-info')).toHaveTextContent(t('stickerOrderInfo'));
+    await fireEvent.press(screen.getByTestId('setup-go'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/drucken/[id]',
+      params: { id: 'v1' },
+    });
+  });
+
+  it('the sticker step follows the order: being packed, then stick on and test (2026-11-29)', async () => {
+    api({ done: false, orders: [{ status: 'packed', vehicleId: 'v1' }] });
+    await show();
+    expect(await screen.findByText(t('stickerPackTitle'))).toBeTruthy();
+    expect(screen.getByTestId('setup-info')).toHaveTextContent(t('stickerPackInfo'));
+    await act(async () => {
+      api({ done: false, orders: [{ status: 'shipped', vehicleId: 'v1' }] });
+      decalChanged();
+    });
+    expect(await screen.findByText(t('stickerAttachTitle'))).toBeTruthy();
+    expect(screen.getByTestId('setup-info')).toHaveTextContent(t('stickerAttachInfo'));
     await fireEvent.press(screen.getByTestId('setup-go'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/fahrzeug/[id]', params: { id: 'v1' } });
   });
