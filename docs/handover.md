@@ -1675,3 +1675,14 @@ The print screen opens it as `/fahrzeug/bestellt` after a free order or a succes
 code shows it above the new QR code. Tests: `src/__tests__/order-confirmation.test.tsx`. Published as EAS Update on `preview` (Android `8f83979a-…`, iOS
 `9fd706f7-…`) and `production` (Android `34cccfc5-…`, iOS `ab004f64-…`) on 2026-11-30.
 
+## 45. App Review login (2026-11-30)
+
+Apple's (and Google's) reviewers cannot receive our sign-in e-mail or an SMS to a German mobile number, so the app
+could not pass review. `apps/api/src/auth/review-login.ts`: with `REVIEW_LOGIN_EMAIL`, `REVIEW_LOGIN_CODE` (6 digits)
+and `REVIEW_LOGIN_PHONE` (E.164) set in `server.env`, that one address signs in with the fixed code (a normal
+`magic_link_tokens` row with the fixed code's HMAC, so the 5-wrong-codes limit, the 15-minute expiry and every rate
+limit stay; no e-mail is sent) and confirms only that one number with the same code (no Lookup, no Verify, no SMS,
+no „linked“ SMS). All three empty: off (the default). The escalation SMS after 30 minutes still goes to that number,
+so it must be one the owner controls. The reviewer gets e-mail, code and number in App Store Connect → App Review
+Information (and Play's app access instructions). Tests: `src/auth/review-login.test.ts`.
+

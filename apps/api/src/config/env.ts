@@ -38,6 +38,20 @@ export const envSchema = z.object({
   REVENUECAT_SECRET_KEY: z.string().default(''),
   REVENUECAT_WEBHOOK_AUTH: z.string().default(''),
   REVENUECAT_ENTITLEMENT_ID: z.string().default('parkshield_pro'),
+  // App Review login (auth/review-login.ts): one address that signs in with a fixed 6-digit code (no
+  // e-mail is sent) and confirms one fixed mobile number with the same code (no SMS). All three empty:
+  // off. Only for Apple's / Google's reviewers, who cannot receive our e-mail or a German SMS.
+  REVIEW_LOGIN_EMAIL: z.string().trim().default(''),
+  REVIEW_LOGIN_CODE: z
+    .string()
+    .trim()
+    .regex(/^(\d{6})?$/, 'REVIEW_LOGIN_CODE must be 6 digits')
+    .default(''),
+  REVIEW_LOGIN_PHONE: z
+    .string()
+    .trim()
+    .regex(/^(\+\d{8,15})?$/, 'REVIEW_LOGIN_PHONE must be E.164')
+    .default(''),
   // E-mail provider: Mailjet (EU, default; tracking switched off per message), Brevo or SendGrid.
   // Empty key: dev inbox. Brevo always rewrites links and adds an open pixel (only Enterprise can opt out).
   MAIL_PROVIDER: z.preprocess(

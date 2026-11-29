@@ -4,6 +4,7 @@ import type { Redis } from 'ioredis';
 import { sql } from 'kysely';
 // "max" metadata: the default set cannot tell mobile from landline numbers.
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { isReviewAccount, reviewLogin } from '../auth/review-login';
 import type { AuthContext } from '../auth/session.service';
 import { isTestEnvironment, type Env } from '../config/env';
 import type { Db } from '../core/core.module';
@@ -215,6 +216,25 @@ export class ChannelsService {
     const via: PhoneChannel = 'sms';
     await this.limits.enforce(`${via}.otp_user`, user.userId);
     await this.limits.enforce(`${via}.otp_phone`, this.crypto.blindIndex(phone).toString('hex'));
+    // App Review login (auth/review-login.ts): only the configured number, confirmed with the fixed
+    // code; no Lookup, no Verify, no SMS.
+    const review = isReviewAccount(this.env, user.email) ? reviewLogin(this.env) : null;
+    if (review) {
+      if (phone !== review.phone) throw new BadRequestException({ error: 'phone_invalid' });
+      await this.valkey.set(
+        `${OTP_KEY}:${user.userId}`,
+        JSON.stringify({
+          phone,
+          channels: wanted,
+          codeHash: sha256(review.code).toString('hex'),
+          attempts: 0,
+          review: true,
+        }),
+        'EX',
+        OTP_TTL,
+      );
+      return { phone: maskPhone(phone), via };
+    }
     if (this.verifier.available) {
       // Twilio Lookup: landlines and VoIP numbers cannot receive the escalation SMS reliably.
       const { lineType } = await this.verifier.lookup(phone);
@@ -259,6 +279,8 @@ export class ChannelsService {
       codeHash?: string;
       verify?: boolean;
       attempts: number;
+      /** App Review login: no confirmation SMS either. */
+      review?: boolean;
     };
     const ok = pending.verify
       ? /^\d{4,10}$/.test(code.trim()) && (await this.verifier.check(pending.phone, code.trim()))
@@ -274,7 +296,7 @@ export class ChannelsService {
     }
     await this.valkey.del(key);
     for (const channel of pending.channels) await this.link(user.userId, channel, pending.phone);
-    if (pending.channels.includes('sms')) {
+    if (pending.channels.includes('sms') && !pending.review) {
       await this.sms.send({
         to: pending.phone,
         body: smsLinkedText(user.preferredLang),

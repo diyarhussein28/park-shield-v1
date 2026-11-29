@@ -10,6 +10,7 @@ import { DB, ENV, LOGGER } from '../core/tokens';
 import { MailService } from '../mail/mail.service';
 import { ComplimentaryService } from '../complimentary/complimentary.service';
 import { CAPTCHA, type Captcha } from '../providers/ports';
+import { reviewLogin } from './review-login';
 import { SessionService, type NewSession } from './session.service';
 import { signInReturn } from './sign-in-return';
 
@@ -112,7 +113,10 @@ export class AuthService {
 
     const token = randomToken();
     const tokenHash = sha256(token);
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    // App Review login: the fixed code, and no e-mail (the reviewer has no access to the mailbox).
+    const review = reviewLogin(this.env);
+    const isReview = review !== null && email === review.email;
+    const code = isReview ? review.code : String(randomInt(0, 1_000_000)).padStart(6, '0');
     const rid = randomToken(16);
     await this.db
       .insertInto('magic_link_tokens')
@@ -125,6 +129,10 @@ export class AuthService {
         expires_at: new Date(Date.now() + LINK_TTL_MS),
       })
       .execute();
+    if (isReview) {
+      this.logger.info({ userId: user.id }, 'review login: sign-in code issued, no e-mail sent');
+      return;
+    }
     // Everything after # stays in the browser: no token or code in server logs or Referer headers.
     await this.mail.send({
       to: email,
