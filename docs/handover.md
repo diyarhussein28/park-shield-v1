@@ -1654,6 +1654,15 @@ server.
 - TestFlight / internal app sharing purchases are store sandbox purchases: no money, and the production
   RevenueCat webhook (Production only) ignores them; the app's `/v1/billing/store/sync` still activates the plan.
   The real-money check is a 3 € sticker order through Stripe live, refunded afterwards.
+- **Real-money check passed (2026-11-29/30):** the partner paid a 3 € print with build 10 (Stripe live, his bank
+  statement shows it); `payment_completed` arrived, the order went to `in_production`, the internal payment mail
+  was sent with its PDF. The owner refunded it in ops (Erstattung, „Kulanz“, 3,00 €): the restricted live key
+  can refund, `charge_refunded` arrived, credit note **GS-2026-000001** and the customer mail went out.
+  Findings: „Kulanz“ refunds money but leaves the order `in_production` (only „Mangelhafter Aufkleber“ sets
+  `refunded`), so that order was set to `refunded` and the partner's earlier unpaid attempt (`pending_payment`,
+  Stripe page closed) to `canceled` by SQL, each with an audit entry `order.status_fixed` (via cli). Unpaid
+  print orders never expire (no `checkout.session.expired` handling) and show as „Zahlung offen“ in ops.
+  Stripe prints the account's support phone (the owner's mobile) on card statements: Settings → Public details.
 
 ## 44. Order confirmation screen (2026-11-29)
 
