@@ -1533,4 +1533,5 @@ subscription are refused; Influencer built now; claim only by sign-up/sign-in wi
 Phase 1 (backend: migration, service, ops API, claim at sign-in, billing exclusions, 12 API tests) done
 2026-11-29, details in §13 of the plan; the setting `complimentary.enabled` is off by default. Phase 2 (ops
 page „Gratiszugang“, dashboard split, Customer 360, E2E) done the same day (§14). Phase 3 (e-mails, resend, welcome
-letter line, §15) done too. Next: the app (phase 4) and the final QA. Not deployed.
+letter line, §15) done too. Phase 4 (app: paywall skipped, „Mein Plan“, §16) done too. Next: phase 5 (final E2E/QA, Android run). Not
+deployed; the app part needs an EAS Update or build.

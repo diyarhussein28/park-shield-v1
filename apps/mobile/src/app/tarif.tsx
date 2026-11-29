@@ -1,8 +1,12 @@
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StepProgress } from '@/components/list';
 import { CheckoutForm } from '@/components/subscription';
-import { P, Screen, Title } from '@/components/ui';
+import { Banner, Button, P, Screen, Title } from '@/components/ui';
+import { api } from '@/lib/api';
+import { isComplimentary } from '@/lib/billing';
 import { t } from '@/lib/i18n';
+import type { SubscriptionSummary } from '@/lib/portal';
 import { useOptionalProfile } from '@/lib/profile';
 import { SIGNUP_STEPS } from './registrieren';
 
@@ -15,6 +19,27 @@ import { SIGNUP_STEPS } from './registrieren';
 export default function Plans() {
   const router = useRouter();
   const newAccount = useOptionalProfile()?.newAccount ?? false;
+  // Complimentary access (docs/complimentary-access.md): nothing to buy, straight on to the car.
+  const [free, setFree] = useState(false);
+  useEffect(() => {
+    void api<{ subscription: SubscriptionSummary | null }>('/v1/billing/subscription')
+      .then((r) => setFree(isComplimentary(r.subscription)))
+      .catch(() => undefined);
+  }, []);
+  if (free)
+    return (
+      <Screen>
+        <Title>{t('complimentaryBadge')}</Title>
+        <Banner tone="ok" testID="complimentary-no-payment">
+          {t('complimentaryNoPayment')}
+        </Banner>
+        <Button
+          label={t('complimentaryContinue')}
+          onPress={() => router.replace({ pathname: '/erfolg', params: { kind: 'free' } })}
+          testID="complimentary-continue"
+        />
+      </Screen>
+    );
   return (
     <Screen>
       {newAccount && (

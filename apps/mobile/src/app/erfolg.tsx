@@ -56,7 +56,13 @@ export default function Success() {
       <View style={s.body}>
         <Celebration
           title={paid ? t('paySuccessTitle') : t('qrSuccessTitle')}
-          text={paid ? t('paySuccessText') : t('qrSuccessText', { nickname: nickname ?? '' })}
+          text={
+            kind === 'free'
+              ? t('complimentarySuccessText')
+              : paid
+                ? t('paySuccessText')
+                : t('qrSuccessText', { nickname: nickname ?? '' })
+          }
         />
         {/* Smaller than before (2026-11-29): with the next-step note the button must fit without scrolling. */}
         {!paid && <CarArt width={180} protectedBadge />}

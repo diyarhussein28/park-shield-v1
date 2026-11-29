@@ -100,11 +100,13 @@ export const storeName = (p: BillingProvider | null | undefined) =>
 
 /** „Gekauft im App Store / bei Google Play / auf park-shield.de“. */
 export const providerText = (p: BillingProvider | null | undefined) =>
-  p === 'app_store'
-    ? t('providerAppStore')
-    : p === 'play_store'
-      ? t('providerPlayStore')
-      : t('providerWeb');
+  p === 'complimentary'
+    ? t('providerComplimentary')
+    : p === 'app_store'
+      ? t('providerAppStore')
+      : p === 'play_store'
+        ? t('providerPlayStore')
+        : t('providerWeb');
 
 /** Opens the store's subscription management (A6: our backend cannot cancel store subscriptions). */
 export const openStoreManagement = (sub: SubscriptionSummary) => {
@@ -153,8 +155,16 @@ export function SubscriptionInfo({ sub }: { sub: SubscriptionSummary }) {
       </View>
       {sub.contractNo && <P>{pt('account.contractNo', { contractNo: sub.contractNo })}</P>}
       <P muted>{providerText(sub.provider)}</P>
-      {sub.lifetime && <P>{t('lifetimeActive')}</P>}
-      {!sub.lifetime && end && (
+      {sub.provider === 'complimentary' ? (
+        <View testID="complimentary-term">
+          <P>
+            {end ? t('complimentaryUntil', { date: longDate(end) }) : t('complimentaryUnlimited')}
+          </P>
+        </View>
+      ) : (
+        sub.lifetime && <P>{t('lifetimeActive')}</P>
+      )}
+      {!sub.lifetime && sub.provider !== 'complimentary' && end && (
         <P muted>
           {sub.cancelAtPeriodEnd
             ? pt('account.endsOn', { date: end })
@@ -669,7 +679,11 @@ export function ContractCard({
         </View>
       )}
       {/* TODO [LEGAL REVIEW] § 312k BGB cancellation text (annual renewal, end of the paid year). */}
-      {sub.lifetime ? (
+      {sub.provider === 'complimentary' ? (
+        <View style={s.part} testID="contract-complimentary">
+          <P>{t('complimentaryNothingToCancel')}</P>
+        </View>
+      ) : sub.lifetime ? (
         <View style={s.part} testID="contract-lifetime">
           <P>{t('lifetimeNothingToCancel')}</P>
         </View>

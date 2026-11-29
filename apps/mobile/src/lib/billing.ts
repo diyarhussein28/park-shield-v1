@@ -4,7 +4,11 @@
  * RevenueCat) or from the website (Stripe); the API's summary says which (`provider`).
  */
 
-export type BillingProvider = 'stripe' | 'app_store' | 'play_store';
+export type BillingProvider = 'stripe' | 'app_store' | 'play_store' | 'complimentary';
+
+/** Complimentary access (Gratiszugang, 2026-11-29): staff granted it; nothing to pay, cancel or withdraw. */
+export const isComplimentary = (sub: { provider?: BillingProvider | null } | null | undefined) =>
+  sub?.provider === 'complimentary';
 export type RefundRoute = 'apple' | 'google';
 
 /** The sticker value included in the yearly price (display default; the server setting is the truth). */

@@ -4,8 +4,8 @@ Owner request 2026-11-29: staff grant selected people (influencers, friends and 
 promotions) full ParkShield access without a paid plan, by e-mail address only. **Status: plan, not
 built.** Implementation starts only after the owner's explicit approval.
 
-**Progress:** phases 1–3 (backend, ops page, e-mails and letter) done 2026-11-29 — §13–15. Phases 4–5
-open.
+**Progress:** phases 1–4 (backend, ops page, e-mails and letter, app) done 2026-11-29 — §13–16.
+Phase 5 (final QA) open.
 
 ## 1. Owner decisions (2026-11-29)
 
@@ -203,4 +203,20 @@ claims; staff can revoke all grants; the migration's down drops the table (the e
   row, and „Gratiszugang ohne Zahlung: Es wird nichts berechnet und nichts verlängert.“
 - Tests: API (`complimentary.test.ts` mail case, `letters.test.ts` letter case, 10 new mail snapshots) and E2E
   (invitation mail, resend, activation mail).
+
+## 16. Phase 4 — done (2026-11-29)
+
+- App (`apps/mobile`, JavaScript only, so EAS Update can deliver it): `BillingProvider` has `complimentary`,
+  `isComplimentary()`; the subscription summary type has `complimentary: { until }`.
+- Sign-up: after the profile, the Face ID offer (`app-sperre`, `next=tarif`) checks the subscription; with
+  complimentary access it goes to `/erfolg?kind=free` („Ihr Gratiszugang ist aktiv, ganz ohne Zahlung“) and then
+  to the vehicles, never to the paywall. `/tarif` itself shows „Sie haben einen Gratiszugang: Eine Zahlung ist
+  nicht nötig.“ and „Weiter: Auto hinzufügen“ instead of the price and the pay buttons.
+- „Mein Plan“: „Gratiszugang · unbefristet, ohne Zahlung“ or „Gratiszugang bis … · endet automatisch“, the
+  source „Gratiszugang von ParkShield – Sie zahlen nichts“, no sticker value line, no payment method or store
+  button, the contract card says there is nothing to cancel (no cancel or withdraw button). Konto tab:
+  „ParkShield · Gratiszugang“.
+- Older builds keep working: the API refuses checkout and store purchases (`already_subscribed`) and their
+  plan screen shows the plan as active.
+- Tests: 2 new cases in `portal-screens.test.tsx` (plan and contract card, paywall skipped); app suite 199/199.
 

@@ -217,6 +217,8 @@ export interface SubscriptionSummary {
   managementUrl?: string | null;
   stickerValueCents?: number;
   refundRoute?: RefundRoute | null;
+  /** Complimentary access: `until` null = unlimited; null for every paid plan. */
+  complimentary?: { until: string | null } | null;
 }
 
 /** The last contract that ended (GET /v1/billing/subscription → `ended`), only without a live one. */

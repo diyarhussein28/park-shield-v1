@@ -811,6 +811,60 @@ describe('subscription and checkout in the app', () => {
     expect(screen.queryByTestId('cancel')).toBeNull();
   });
 
+  it('complimentary access: free, nothing to cancel, no withdrawal, no payment method', async () => {
+    const sub = {
+      plan: 'standard' as const,
+      status: 'active' as const,
+      contractNo: null,
+      currentPeriodEnd: '2027-03-01T22:59:59.000Z',
+      cancelAtPeriodEnd: false,
+      canceledAt: null,
+      interval: 'year' as const,
+      renewalMode: 'annual' as const,
+      withdrawalOpenUntil: null,
+      provider: 'complimentary' as const,
+      complimentary: { until: '2027-03-01T22:59:59.000Z' },
+    };
+    await render(
+      <>
+        <SubscriptionInfo sub={sub} />
+        <ContractCard sub={sub} onWithdraw={() => undefined} onCancel={() => undefined} />
+      </>,
+    );
+    expect(
+      screen.getByText(t('complimentaryUntil', { date: longDate('2027-03-01T22:59:59.000Z') })),
+    ).toBeTruthy();
+    expect(screen.getByText(t('providerComplimentary'))).toBeTruthy();
+    expect(screen.getByText(t('complimentaryNothingToCancel'))).toBeTruthy();
+    expect(screen.queryByTestId('cancel')).toBeNull();
+    expect(screen.queryByTestId('withdraw')).toBeNull();
+    expect(
+      screen.queryByText(pt('account.renewsOn', { date: new Date('2027-03-01T22:59:59.000Z') })),
+    ).toBeNull();
+  });
+
+  it('the paywall is skipped for complimentary access: no price, no pay button, on to the car', async () => {
+    api({
+      'GET /v1/billing/subscription': () =>
+        json({
+          subscription: {
+            plan: 'standard',
+            status: 'active',
+            provider: 'complimentary',
+            complimentary: { until: null },
+            interval: 'lifetime',
+          },
+        }),
+      'GET /v1/legal/checkout-texts': () => json(texts),
+    });
+    await render(<Plans />);
+    expect(await screen.findByTestId('complimentary-no-payment')).toBeTruthy();
+    expect(screen.queryByTestId('pay')).toBeNull();
+    expect(screen.queryByTestId('pay-lifetime')).toBeNull();
+    await fireEvent.press(screen.getByTestId('complimentary-continue'));
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/erfolg', params: { kind: 'free' } });
+  });
+
   it('a cancelled or closed payment page never says „Danke“ (P3)', async () => {
     let confirms = 0;
     api({

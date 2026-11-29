@@ -56,7 +56,9 @@ export default function Account() {
   const initials = p ? `${p.firstName[0] ?? ''}${p.lastName[0] ?? ''}`.toUpperCase() : '·';
   const method = biometricName(kind);
   const planDetail = sub
-    ? `${t('planName')} · ${sub.status === 'active' ? pt('account.statusActive') : pt('account.statusPastDue')}`
+    ? sub.provider === 'complimentary'
+      ? `${t('planName')} · ${t('complimentaryBadge')}`
+      : `${t('planName')} · ${sub.status === 'active' ? pt('account.statusActive') : pt('account.statusPastDue')}`
     : sub === null
       ? t('planNone')
       : undefined;

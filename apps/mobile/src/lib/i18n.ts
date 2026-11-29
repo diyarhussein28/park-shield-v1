@@ -365,6 +365,16 @@ const de = {
   lifetimeNothingToCancel:
     'Ihr Lifetime-Tarif ist einmal bezahlt und verlängert sich nie. Es gibt nichts zu kündigen.',
   lifetimePaidOnce: 'Einmal bezahlt, keine Verlängerung',
+  // Complimentary access (Gratiszugang, docs/complimentary-access.md): free, nothing to pay or cancel.
+  complimentaryBadge: 'Gratiszugang',
+  complimentaryUnlimited: 'Gratiszugang · unbefristet, ohne Zahlung',
+  complimentaryUntil: 'Gratiszugang bis {date} · endet automatisch',
+  complimentaryNothingToCancel:
+    'Ihr Gratiszugang kostet nichts und verlängert sich nicht. Es gibt nichts zu kündigen.',
+  complimentaryNoPayment: 'Sie haben einen Gratiszugang: Eine Zahlung ist nicht nötig.',
+  complimentaryContinue: 'Weiter: Auto hinzufügen',
+  complimentarySuccessText:
+    'Ihr Gratiszugang ist aktiv, ganz ohne Zahlung. Schön, dass Sie dabei sind.',
   paySecure: 'Sicher und verschlüsselt bezahlt über Stripe',
   phoneRequiredError: 'Bitte bestätigen Sie zuerst Ihre Handynummer.',
   contractTitle: 'Vertrag',
@@ -581,6 +591,7 @@ const de = {
   providerAppStore: 'Gekauft im App Store',
   providerPlayStore: 'Gekauft bei Google Play',
   providerWeb: 'Direkt bei ParkShield bezahlt (Stripe)',
+  providerComplimentary: 'Gratiszugang von ParkShield – Sie zahlen nichts',
   manageWeb:
     'Verwalten können Sie es unter „Konto“ → „Abo und Rechnungen“ oder auf park-shield.de.',
   storeNameApple: 'Apple',
@@ -1001,6 +1012,15 @@ const en: Record<Key, string> = {
   lifetimeNothingToCancel:
     'Your lifetime plan is paid once and never renews. There is nothing to cancel.',
   lifetimePaidOnce: 'Paid once, no renewal',
+  complimentaryBadge: 'Complimentary access',
+  complimentaryUnlimited: 'Complimentary access · unlimited, without payment',
+  complimentaryUntil: 'Complimentary access until {date} · ends by itself',
+  complimentaryNothingToCancel:
+    'Your complimentary access costs nothing and does not renew. There is nothing to cancel.',
+  complimentaryNoPayment: 'You have complimentary access: no payment is needed.',
+  complimentaryContinue: 'Next: add your car',
+  complimentarySuccessText:
+    'Your complimentary access is active, without any payment. Glad to have you with us.',
   paySecure: 'Paid securely and encrypted via Stripe',
   phoneRequiredError: 'Please confirm your mobile number first.',
   contractTitle: 'Contract',
@@ -1202,6 +1222,7 @@ const en: Record<Key, string> = {
   providerAppStore: 'Bought in the App Store',
   providerPlayStore: 'Bought on Google Play',
   providerWeb: 'Paid directly to ParkShield (Stripe)',
+  providerComplimentary: 'Complimentary access from ParkShield – you pay nothing',
   manageWeb: 'You manage it under “Account” → “Plan and invoices” or on park-shield.de.',
   storeNameApple: 'Apple',
   storeNameGoogle: 'Google Play',

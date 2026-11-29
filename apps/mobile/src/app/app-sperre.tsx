@@ -3,9 +3,12 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icons';
 import { Banner, Button, P, Screen, Title } from '@/components/ui';
+import { api } from '@/lib/api';
+import { isComplimentary } from '@/lib/billing';
 import { biometricInfo, biometricName, type BiometricInfo } from '@/lib/biometrics';
 import { t } from '@/lib/i18n';
 import { useLock } from '@/lib/lock';
+import type { SubscriptionSummary } from '@/lib/portal';
 import { useTheme } from '@/theme/tokens';
 
 /**
@@ -21,12 +24,25 @@ export default function LockOffer() {
   const [info, setInfo] = useState<BiometricInfo | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Complimentary access (docs/complimentary-access.md): claimed at sign-in, so no paywall follows.
+  const [free, setFree] = useState(false);
 
   useEffect(() => {
     void biometricInfo().then(setInfo);
-  }, []);
+    if (next === 'tarif')
+      void api<{ subscription: SubscriptionSummary | null }>('/v1/billing/subscription')
+        .then((r) => setFree(isComplimentary(r.subscription)))
+        .catch(() => undefined);
+  }, [next]);
 
-  const go = () => router.replace((next === 'tarif' ? '/tarif' : '/') as Href);
+  const go = () =>
+    router.replace(
+      (next !== 'tarif'
+        ? '/'
+        : free
+          ? { pathname: '/erfolg', params: { kind: 'free' } }
+          : '/tarif') as Href,
+    );
   const method = biometricName(info?.kind ?? 'deviceCode');
   const minutes = Math.max(1, Math.round(lockAfterSeconds / 60));
 
@@ -58,7 +74,7 @@ export default function LockOffer() {
       <Title>{t('lockOfferTitle', { method })}</Title>
       <P muted>{t('lockOfferText', { method, minutes })}</P>
       {/* In the sign-up the plan comes next (2026-11-29). */}
-      {next === 'tarif' && (
+      {next === 'tarif' && !free && (
         <Banner testID="lock-next-hint">{t('nextHint', { text: t('signUpNext4') })}</Banner>
       )}
       {info && !info.available ? (
