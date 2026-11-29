@@ -1621,7 +1621,8 @@ and a test scan brought no push. Also: twice the subscribe button reported succe
   `GOOGLE_SERVICE_PLIST="$PWD/firebase/GoogleService-Info.plist" npx eas-cli build --platform ios --profile
   testflight --local --output <file>.ipa` (in `apps/mobile`). Build **9** contains `GoogleService-Info.plist`
   (`de.parkshield.app`) and `aps-environment = production`; `eas submit --profile testflight` uploaded it to App
-  Store Connect. To check after installing: a new iOS row in `user_devices` on the test server.
+  Store Connect. **Verified on the owner's iPhone the same evening:** the device registered again on the test
+  server (`user_devices.last_seen_at` 22:05 UTC) and a test scan arrived as a push.
 - **„Paid without a sheet“ is not a payment:** RevenueCat `TRANSFER` events at 2026-11-28 02:56 and 2026-11-29
   17:10. The sandbox Apple ID already owns the Lifetime non-consumable (bought 2026-11-29 00:51 by an earlier
   test account); StoreKit answers a repeat purchase of an owned non-consumable at once and RevenueCat moves it to
