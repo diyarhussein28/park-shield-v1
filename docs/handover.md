@@ -1569,6 +1569,14 @@ First staff account the same day: „Diyar Hussein“ (superadmin, admin, abuse_
 `staff.passkey_registered`, `staff.login`). Windows: run `ssh` with double quotes outside and single quotes
 inside (`cmd` ignores `'…'`), and stop a local `npm run dev` first, its ops app holds port 3001.
 
-Next: DNS switch at Strato (A records of `park-shield.de` and `www` only; never MX,
+DNS switch done the same day: the owner changed the root A record of `park-shield.de` at Strato to the
+production server (`www` is a CNAME to it; `test`, MX, DMARC, SPF and Mailjet untouched); public resolvers had it
+within minutes (TTL 150 s). `docker compose up -d caddy` got Let's Encrypt certificates for `park-shield.de` and
+`www` at once. Checked: home, `/hilfe`, `/impressum`, `/datenschutz`, `/app`, `/.well-known/*` (Team ID in the
+apple file), `/v1/ready`, `/v1/plans` 200; `www` 301 to the apex; `/ops/*`, `/dev/*` 404; no `X-Robots-Tag`
+(production is indexable; `/robots.txt` does not exist yet). `PUBLIC_DOMAIN` removed from the test server's `.env`
+(backup `.env.bak-public`) and its Caddy recreated; `test.park-shield.de` unchanged behind basic auth.
+
+Was next: DNS switch at Strato (A records of `park-shield.de` and `www` only; never MX,
 DMARC, SPF or Mailjet), `docker compose up -d caddy`, remove `PUBLIC_DOMAIN` from the test server's `.env`,
 live webhooks (Stripe 7 events → `STRIPE_WEBHOOK_SECRET`, RevenueCat), a real payment + refund, scan, push, SMS.
