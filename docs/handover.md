@@ -1418,6 +1418,13 @@ EAS iOS builds for November are used up (reset 2026-12-01). A local build (`eas 
 and a working CocoaPods) fails on this Mac: Xcode 26.3 rejects `expo-modules-jsi` („sending 'slot' risks causing
 data races“), while EAS builds with **Xcode 27.1 on macOS Tahoe 26.6** (image `macos-tahoe-26.6-xcode-27.1`). A
 local iOS build needs macOS Tahoe + Xcode 27.1. Each local attempt still raises the remote build number (now 6).
+**Done the same day:** the Mac was updated to macOS 27.2 and Xcode 27.2 (27B52, from the App Store, at
+`/Applications/Xcode.app`, made the default with `sudo xcode-select -s`, license, `-runFirstLaunch`,
+`-downloadPlatform iOS`). The local `testflight` build then passed (1.0.0 build **7**, 32.5 MB, embedded update
+channel `preview`) and `eas submit --profile testflight` uploaded it to App Store Connect; after Apple's processing
+it is in TestFlight for the internal testers. Local iOS builds: run them from `apps/mobile` with
+`npx eas-cli build --platform ios --profile testflight --local --output <file>.ipa`, then
+`npx eas-cli submit --platform ios --profile testflight --path <file>.ipa`.
 The Play store listing exists as a draft with only the app icon (name, texts, graphics still empty).
 
 ## 37. EAS Update: app fixes without a store build (2026-11-29)
