@@ -117,11 +117,16 @@ records. Old SendGrid and Brevo records stay but are unused.
   §17 (Expo updates, added the same day) still needs a check that it was part of it. **No Friendly Captcha**:
   production runs with `CAPTCHA_PROVIDER=none` (done the same day, `docs/handover.md` §38): no captcha on the
   scanner alerts, the website sign-in and the contact form; production starts without captcha keys. Google Play organisation
-  verification: waiting for Google. **Stripe live** (checked 2026-11-29): payments and payouts active, head
-  office Germany; still open: live product „ParkShield“ 19,99 €/year tax-inclusive and the Lifetime 29,99 €
-  one-time price (only the old Plus 10 € / Premium 15 € exist), a Germany tax registration (Tax → Locations),
-  payment methods as in AGENTS.md (Klarna and the Asian wallets on, Google Pay, PayPal and SEPA off), customer
-  portal with cancellation and plan changes off and the legal links set, and the live webhook (after the server).
+  verification: waiting for Google. **Stripe live** (2026-11-29, set up in the
+  dashboard): payments and payouts active, head office Germany; live product „ParkShield“ with the yearly price
+  19,99 € tax-inclusive = `STRIPE_PRICE_YEARLY` for production `price_1UgxnSC3nTyUBPvPEioUgp8D` (the Lifetime
+  29,99 € and the 3 € print need no price ID); Germany VAT registration added (Small Seller) but Stripe Tax
+  still has to be switched on („Start collecting“, owner, fees apply); payment methods: only Cards, Apple Pay
+  and Link on (Klarna, Amazon Pay, the Asian wallets, Pix, BLIK, Bancontact, EPS, MB WAY, Satispay off); still
+  to switch on by the owner (terms to accept): Google Pay, PayPal, SEPA Direct Debit; customer portal:
+  cancellation off, plan changes off. Open for the owner: archive the old live products Plus / Premium,
+  public details (business website still diyar-hussein.de, terms and privacy links, support phone shown on
+  receipts), the live webhook (after the server).
 
 - **Lifetime plan 29,99 € once (2026-11-26).** Owner decision: besides the yearly 19,99 € the same plan
   can be paid once for 29,99 € (no renewal, nothing to cancel); kept at 29,99 € although only 10 € above
