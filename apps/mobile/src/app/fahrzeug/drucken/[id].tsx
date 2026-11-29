@@ -321,14 +321,31 @@ function Shipped({
               const order = await api<OrderResult>(`/v1/vehicles/${vehicle.id}/order-print`, {
                 body: { address, personalizationConfirmed: true, appReturn: appReturnUrl() },
               });
-              if (order.free) setResult('done');
-              else {
+              let done = order.free;
+              if (!order.free) {
                 // The order exists unpaid; Stripe's page with the price opens inside the app.
                 const pay = await payInApp(async () => order);
-                setResult(pay.result === 'success' ? 'done' : 'canceled');
+                done = pay.result === 'success';
+                if (!done) setResult('canceled');
               }
               setStep('choose');
               await onOrdered();
+              // Owner request 2026-11-29: a real confirmation screen, not only a banner.
+              if (done) {
+                setResult('done');
+                router.push({
+                  pathname: '/fahrzeug/bestellt',
+                  params: {
+                    orderId: order.id ?? '',
+                    name: address.name,
+                    line1: address.line1,
+                    line2: address.line2 ?? '',
+                    postalCode: address.postalCode,
+                    city: address.city,
+                    paidCents: String(order.free ? 0 : options.shipped.priceCents),
+                  },
+                });
+              }
             }}
           />
           <Button variant="ghost" label={t('back')} onPress={() => setStep('choose')} />

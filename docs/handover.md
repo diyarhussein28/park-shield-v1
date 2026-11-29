@@ -1655,3 +1655,14 @@ server.
   RevenueCat webhook (Production only) ignores them; the app's `/v1/billing/store/sync` still activates the plan.
   The real-money check is a 3 € sticker order through Stripe live, refunded afterwards.
 
+## 44. Order confirmation screen (2026-11-29)
+
+Owner request: after „Jetzt bestellen“ (the free sticker) and after a paid order (3 € print, 3 € new code with its
+sticker) the app shows a real confirmation instead of a one-line banner. `components/order-confirmation.tsx`:
+success moment („Bestellung eingegangen“), the order number (first 8 characters of the order id, upper case), the
+amount („Kostenlos“ or the price), the delivery address, and „So geht es weiter“ with four steps (confirmed ✓ → we
+print and pack, „In Bearbeitung“ → sent by post with an e-mail and tracking number → stick it on and test it).
+The print screen opens it as `/fahrzeug/bestellt` after a free order or a successful Stripe payment; the paid new
+code shows it above the new QR code. Tests: `src/__tests__/order-confirmation.test.tsx`. JavaScript only (EAS
+Update).
+

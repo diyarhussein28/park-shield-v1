@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { OrderConfirmation, type PlacedOrder } from '@/components/order-confirmation';
 import { AddressForm } from '@/components/vehicle-forms';
 import { Banner, Button, Card, Chip, Loading, P, Screen, Title, useTheme } from '@/components/ui';
 import { api, authHeaders } from '@/lib/api';
@@ -54,6 +55,8 @@ export default function PaidNewCode() {
   const [phase, setPhase] = useState<Phase>('confirm');
   const [busy, setBusy] = useState<'print' | 'share' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The paid order of this run, for the confirmation once the payment is in (2026-11-29).
+  const [placed, setPlaced] = useState<PlacedOrder | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -113,6 +116,7 @@ export default function PaidNewCode() {
         <Title>{t('newCodePaidTitle')}</Title>
         {phase === 'paying' && <Banner tone="info">{t('newCodePaying')}</Banner>}
         {phase === 'later' && <Banner tone="info">{t('newCodePaidLater')}</Banner>}
+        {phase === 'done' && placed && <OrderConfirmation order={placed} />}
         {phase === 'done' && (
           <Card>
             <View testID="new-code-done">
@@ -208,11 +212,19 @@ export default function PaidNewCode() {
               setError(null);
               const before = v.decal?.tokenId ?? null;
               try {
-                const pay = await payInApp((appReturn) =>
-                  api<{ id: string; url: string }>(`/v1/vehicles/${v.id}/new-code/order`, {
-                    body: { address, personalizationConfirmed: true, appReturn },
-                  }),
-                );
+                const pay = await payInApp(async (appReturn) => {
+                  const order = await api<{ id: string; url: string }>(
+                    `/v1/vehicles/${v.id}/new-code/order`,
+                    { body: { address, personalizationConfirmed: true, appReturn } },
+                  );
+                  setPlaced({
+                    id: order.id,
+                    address,
+                    paidCents: options.priceCents,
+                    newCode: true,
+                  });
+                  return order;
+                });
                 if (pay.result !== 'success') {
                   // Closed by hand: the payment may still have gone through (the webhook decides).
                   const fresh =
