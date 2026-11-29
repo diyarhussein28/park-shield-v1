@@ -1606,7 +1606,8 @@ and a test scan brought no push. Also: twice the subscribe button reported succe
   says so (`pushNotRegistered`) with „Erneut anmelden“ instead of „Mitteilungen sind eingeschaltet“.
 - **Prompt after payment** (owner decision): the success screen after the payment opens the notification
   explanation (`/push-erlauben`) at once; after the first QR code only if still open. Tests:
-  `src/__tests__/push-setup.test.tsx`. JavaScript only: an EAS Update on `preview` brings it to build 7.
+  `src/__tests__/push-setup.test.tsx`. Published as **EAS Update on `preview`** the same day (Android group
+  `b7dbd3fc-…`, iOS group `ba8baa74-…`, runtime 1.0.0); builds load it on their second cold start.
 - **„Paid without a sheet“ is not a payment:** RevenueCat `TRANSFER` events at 2026-11-28 02:56 and 2026-11-29
   17:10. The sandbox Apple ID already owns the Lifetime non-consumable (bought 2026-11-29 00:51 by an earlier
   test account); StoreKit answers a repeat purchase of an owned non-consumable at once and RevenueCat moves it to
