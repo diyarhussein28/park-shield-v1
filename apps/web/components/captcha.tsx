@@ -1,6 +1,6 @@
 'use client';
 
-import { Text, useI18n } from '@parkshield/ui';
+import { useI18n } from '@parkshield/ui';
 import { useEffect, useRef, useState } from 'react';
 
 const SITEKEY = process.env.NEXT_PUBLIC_FRIENDLY_CAPTCHA_SITEKEY ?? '';
@@ -9,11 +9,12 @@ const ENDPOINT = process.env.FRIENDLY_CAPTCHA_ENDPOINT === 'global' ? 'global' :
 export const DEV_CAPTCHA_SOLUTION = 'dev-captcha-ok';
 
 /**
- * Friendly Captcha (proof of work, no cookies, EU endpoint). Without a sitekey the API runs its local fake,
- * which accepts a fixed solution; the UI says so instead of pretending.
+ * Friendly Captcha (proof of work, no cookies, EU endpoint). Without a sitekey nothing is shown and a fixed
+ * solution is sent: the API either runs without a captcha (CAPTCHA_PROVIDER=none, production since
+ * 2026-11-29) or, in test environments, its local fake accepts that solution.
  */
 export function Captcha({ onSolved }: { onSolved: (solution: string | undefined) => void }) {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const [handle, setHandle] = useState<{ destroy(): void } | null>(null);
 
@@ -44,12 +45,6 @@ export function Captcha({ onSolved }: { onSolved: (solution: string | undefined)
     };
   }, [locale, onSolved]);
 
-  if (!SITEKEY) {
-    return (
-      <Text muted className="text-sm" data-testid="captcha-local">
-        {t('auth.captchaLocal')}
-      </Text>
-    );
-  }
+  if (!SITEKEY) return null;
   return <div ref={ref} data-ready={Boolean(handle)} />;
 }

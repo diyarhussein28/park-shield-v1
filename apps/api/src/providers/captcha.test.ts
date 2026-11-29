@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CAPTCHA_SOLUTION_MAX, captchaSolution, FriendlyCaptcha, siteverifyUrl } from './captcha';
+import {
+  CAPTCHA_SOLUTION_MAX,
+  captchaSolution,
+  FriendlyCaptcha,
+  NoCaptcha,
+  siteverifyUrl,
+} from './captcha';
 
 describe('Friendly Captcha verification (SC-05)', () => {
   it('accepts real v2 solutions of several KB in request bodies', () => {
@@ -30,5 +36,11 @@ describe('Friendly Captcha verification (SC-05)', () => {
     expect(fetch).not.toHaveBeenCalled();
     await new FriendlyCaptcha('key', 'site').verify('x');
     expect(fetch).toHaveBeenCalledWith(siteverifyUrl('eu'), expect.anything());
+  });
+});
+
+describe('CAPTCHA_PROVIDER=none', () => {
+  it('lets every request pass without a solution', async () => {
+    await expect(new NoCaptcha().verify()).resolves.toBe(true);
   });
 });

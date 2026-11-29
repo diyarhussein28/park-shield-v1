@@ -58,6 +58,18 @@ describe('test helpers are limited to dev, unit tests and CI', () => {
     );
   });
 
+  it('starts in real production without captcha keys when CAPTCHA_PROVIDER=none', () => {
+    const noKeys = { ...PROD, FRIENDLY_CAPTCHA_API_KEY: '', FRIENDLY_CAPTCHA_SITEKEY: '' };
+    expect(() => loadEnv(noKeys)).toThrow(/Missing provider keys in production: captcha/);
+    const env = loadEnv({
+      ...noKeys,
+      CAPTCHA_PROVIDER: 'none',
+      FRIENDLY_CAPTCHA_ENDPOINT: 'global',
+    });
+    expect(env.CAPTCHA_PROVIDER).toBe('none');
+    expect(fakeProviders(env).captcha).toBe(false);
+  });
+
   it('needs an SMS sender and the key of the chosen e-mail provider in real production', () => {
     expect(() => loadEnv({ ...PROD, TWILIO_SMS_FROM: '' })).toThrow(
       /Missing provider keys in production: sms/,

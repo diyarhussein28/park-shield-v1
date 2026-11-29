@@ -294,7 +294,6 @@ const en: typeof de = {
       'Too many attempts. Please wait {minutes, plural, one {# minute} other {# minutes}}.',
     captchaFailed: 'The security check failed. Please try again.',
     genericError: 'Something went wrong. Please try again.',
-    captchaLocal: 'Security check: simulated locally',
   },
   portal: {
     nav: 'Account area',

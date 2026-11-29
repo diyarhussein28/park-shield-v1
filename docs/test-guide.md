@@ -26,7 +26,7 @@ What behaves differently on the test server (expected, not bugs):
 
 | Topic                    | On the test server                                                                 |
 | ------------------------ | ---------------------------------------------------------------------------------- |
-| Captcha                  | simulated („Sicherheitsprüfung: lokal simuliert“)                                  |
+| Captcha                  | simulated (fake on the test server, nothing shown; production: none)               |
 | Owner's mobile number    | real: Twilio Lookup (mobile only) + Verify, the code arrives as a real SMS         |
 | Scanner phone check code | real Twilio Verify too (Protected Mode)                                            |
 | Alerts to the owner      | **app push only** (no alert e-mail); needs the app signed in on your phone         |

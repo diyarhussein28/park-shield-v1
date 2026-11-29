@@ -54,6 +54,16 @@ export const envSchema = z.object({
     z.enum(['global', 'eu']).default('global'),
   ),
   MAIL_FROM: z.string().default('ParkShield <contact@park-shield.de>'),
+  /**
+   * `friendly` = Friendly Captcha (keys below, a fake while they are empty in test environments);
+   * `none` = no captcha at all (owner decision 2026-11-29): the scanner alerts, the website sign-in
+   * and the contact form rely on the rate limits, the phone check and Protected Mode alone. Allowed
+   * in production; the web app needs no sitekey then.
+   */
+  CAPTCHA_PROVIDER: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['friendly', 'none']).default('friendly'),
+  ),
   FRIENDLY_CAPTCHA_SITEKEY: z.string().default(''),
   FRIENDLY_CAPTCHA_API_KEY: z.string().default(''),
   // EU keeps scanner data in the EU (privacy policy) but needs the Advanced plan; `global` is for
@@ -139,7 +149,9 @@ export function fakeProviders(env: Env) {
         : env.MAIL_PROVIDER === 'sendgrid'
           ? !env.SENDGRID_API_KEY
           : !env.BREVO_API_KEY,
-    captcha: !env.FRIENDLY_CAPTCHA_API_KEY || !env.FRIENDLY_CAPTCHA_SITEKEY,
+    captcha:
+      env.CAPTCHA_PROVIDER === 'friendly' &&
+      (!env.FRIENDLY_CAPTCHA_API_KEY || !env.FRIENDLY_CAPTCHA_SITEKEY),
     payments: !env.STRIPE_SECRET_KEY,
     store: !env.REVENUECAT_SECRET_KEY || !env.REVENUECAT_WEBHOOK_AUTH,
     fcm: !env.FCM_PROJECT_ID || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY,
@@ -195,7 +207,11 @@ export function loadEnv(overrides: Partial<Record<keyof Env, string>> = {}): Env
   if (realProduction && !parsed.data.PHONE_PEPPER) {
     throw new Error('PHONE_PEPPER is required in production (32 random bytes, base64)');
   }
-  if (realProduction && parsed.data.FRIENDLY_CAPTCHA_ENDPOINT !== 'eu') {
+  if (
+    realProduction &&
+    parsed.data.CAPTCHA_PROVIDER === 'friendly' &&
+    parsed.data.FRIENDLY_CAPTCHA_ENDPOINT !== 'eu'
+  ) {
     throw new Error('FRIENDLY_CAPTCHA_ENDPOINT must be "eu" in production (data stays in the EU)');
   }
   return parsed.data;

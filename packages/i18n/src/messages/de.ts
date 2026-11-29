@@ -307,7 +307,6 @@ const de = {
       'Zu viele Versuche. Bitte warten Sie {minutes, plural, one {# Minute} other {# Minuten}}.',
     captchaFailed: 'Die Sicherheitsprüfung hat nicht geklappt. Bitte versuchen Sie es erneut.',
     genericError: 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.',
-    captchaLocal: 'Sicherheitsprüfung: lokal simuliert',
   },
   portal: {
     nav: 'Kontobereich',

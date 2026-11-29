@@ -191,7 +191,7 @@ product works offline. Production refuses to start with fakes (unless `APP_ENV=c
 | Scanner phone check (Twilio)   | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` (`VA…`, Fraud Guard on)                                                                                  | code in `/dev/postfach`; prod: off                     |
 | App push (Firebase FCM)        | `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` (service account of the Firebase project)                                                                               | pushes in `/dev/postfach` (App-Push)                   |
 | App links (website)            | `APP_IOS_TEAM_ID`, `APP_IOS_BUNDLE_ID`, `APP_ANDROID_PACKAGE`, `APP_ANDROID_SHA256` (web app env)                                                                               | empty `/.well-known/*` files                           |
-| Friendly Captcha               | `FRIENDLY_CAPTCHA_SITEKEY`, `FRIENDLY_CAPTCHA_API_KEY`, `NEXT_PUBLIC_FRIENDLY_CAPTCHA_SITEKEY`                                                                                  | "Sicherheitsprüfung: lokal simuliert"                  |
+| Friendly Captcha               | `FRIENDLY_CAPTCHA_SITEKEY`, `FRIENDLY_CAPTCHA_API_KEY`, `NEXT_PUBLIC_FRIENDLY_CAPTCHA_SITEKEY`; `CAPTCHA_PROVIDER=none` = off                                                   | fixed solution, nothing shown                          |
 | Print partner                  | `PRINT_PARTNER` (`manual` until a partner adapter exists)                                                                                                                       | orders written to `.local/print-outbox`                |
 | Audit bucket (S3, Object Lock) | `AUDIT_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`                                                                                                    | files in `.local/audit-bucket`                         |
 | Zammad (support desk)          | `ZAMMAD_URL`, `ZAMMAD_TOKEN`, `ZAMMAD_GROUP`                                                                                                                                    | tickets stored locally                                 |
@@ -203,6 +203,11 @@ Production without every provider account: `PRINT_PARTNER=manual` writes print
 files and job tickets to `PRINT_OUTBOX_DIR`, and staff mark orders shipped in the ops app;
 `SUPPORT_PROVIDER=email` with `SUPPORT_EMAIL` sends each contact-form request as one e-mail
 (reply-to = customer) instead of a Zammad ticket. All three count as real providers in production.
+
+**No captcha in production** (owner decision 2026-11-29): `CAPTCHA_PROVIDER=none` switches the check off
+(scanner alerts, website sign-in, contact form; `NoCaptcha` in `providers/captcha.ts`) and production starts
+without Friendly Captcha keys; the web app shows nothing without a sitekey. Abuse control is then the rate
+limits, the phone check and Protected Mode. The default `friendly` keeps the behaviour below.
 
 Friendly Captcha endpoint: `FRIENDLY_CAPTCHA_ENDPOINT` is `eu` (default) or `global`, read by the API
 (siteverify URL) and the web app (widget, scanner page, CSP hosts). The EU endpoint keeps scanner

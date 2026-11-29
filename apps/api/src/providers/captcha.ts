@@ -41,3 +41,10 @@ export class DevCaptcha implements Captcha {
     return solution === DEV_CAPTCHA_SOLUTION;
   }
 }
+
+/** CAPTCHA_PROVIDER=none: no captcha check; every request passes (rate limits still apply). */
+export class NoCaptcha implements Captcha {
+  async verify(): Promise<boolean> {
+    return true;
+  }
+}

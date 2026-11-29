@@ -4,7 +4,7 @@ import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 import { fakeProviders, isTestEnvironment, repoRoot, type Env } from '../config/env';
 import { LOGGER, VALKEY } from '../core/tokens';
-import { DevCaptcha, FriendlyCaptcha } from './captcha';
+import { DevCaptcha, FriendlyCaptcha, NoCaptcha } from './captcha';
 import { FakePayments } from './fake-payments';
 import { FakePrintPartner } from './fake-print';
 import { BrevoMailer, DevMailer, MailjetMailer, SendGridMailer } from './mailer';
@@ -58,13 +58,15 @@ export class ProvidersModule {
         {
           provide: CAPTCHA,
           useFactory: () =>
-            fakes.captcha
-              ? new DevCaptcha()
-              : new FriendlyCaptcha(
-                  env.FRIENDLY_CAPTCHA_API_KEY,
-                  env.FRIENDLY_CAPTCHA_SITEKEY,
-                  env.FRIENDLY_CAPTCHA_ENDPOINT,
-                ),
+            env.CAPTCHA_PROVIDER === 'none'
+              ? new NoCaptcha()
+              : fakes.captcha
+                ? new DevCaptcha()
+                : new FriendlyCaptcha(
+                    env.FRIENDLY_CAPTCHA_API_KEY,
+                    env.FRIENDLY_CAPTCHA_SITEKEY,
+                    env.FRIENDLY_CAPTCHA_ENDPOINT,
+                  ),
         },
         {
           provide: PAYMENTS,
