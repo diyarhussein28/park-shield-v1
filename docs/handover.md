@@ -1535,5 +1535,8 @@ Phase 1 (backend: migration, service, ops API, claim at sign-in, billing exclusi
 page „Gratiszugang“, dashboard split, Customer 360, E2E) done the same day (§14). Phase 3 (e-mails, resend, welcome
 letter line, §15) done too. Phase 4 (app: paywall skipped, „Mein Plan“, §16) done too. Phase 5 (E2E, Android run, two fixes, §17)
 done too. **Test server runs `401ab71`** (2026-11-29): both migrations applied, permissions there,
-`complimentary.enabled` still off (switch it on in ops → Einstellungen to try it); the app part needs an EAS
-Update (`npm --prefix apps/mobile run update -- preview`) or a new build. Production: not yet.
+`complimentary.enabled` switched on (audited, owner request). The app part went out as **EAS Update on
+`preview`** the same day (Android group `73a1d75f-…`, iOS group `ba98e290-…`, runtime 1.0.0): preview builds
+that already contain expo-updates load it on their second cold start. First update from Windows: `--platform
+all` failed on the web export, and the message lost its quotes; `scripts/eas-update.mjs` now publishes Android and
+iOS one after the other and quotes the arguments on Windows. Production: not yet.

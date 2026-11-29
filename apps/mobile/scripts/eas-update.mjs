@@ -20,13 +20,31 @@ if (!(channel in API_URL)) {
   process.exit(1);
 }
 
-const result = spawnSync(
-  'npx',
-  ['eas-cli', 'update', '--channel', channel, '--environment', channel, ...rest],
-  {
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-    env: { ...process.env, EXPO_PUBLIC_API_URL: API_URL[channel] },
-  },
-);
-process.exit(result.status ?? 1);
+// Windows runs npx through the shell, which splits a message with spaces into several arguments.
+const quote = (a) =>
+  process.platform === 'win32' && /[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a;
+
+// One update per platform: `--platform all` would also export a web bundle, which this app does not
+// have (the export fails on react-native-web). An explicit `--platform` is passed through as it is.
+const platforms = rest.includes('--platform') ? [null] : ['android', 'ios'];
+for (const platform of platforms) {
+  const result = spawnSync(
+    'npx',
+    [
+      'eas-cli',
+      'update',
+      '--channel',
+      channel,
+      '--environment',
+      channel,
+      ...(platform ? ['--platform', platform] : []),
+      ...rest.map(quote),
+    ],
+    {
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+      env: { ...process.env, EXPO_PUBLIC_API_URL: API_URL[channel] },
+    },
+  );
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
