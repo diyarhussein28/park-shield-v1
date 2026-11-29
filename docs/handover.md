@@ -1366,6 +1366,12 @@ external review would need a review login first (open idea, not built). The exte
 exists without a build. Sandbox purchases use an existing sandbox account (Users and Access → Sandbox); an address
 that is already a real Apple ID cannot be a sandbox account (Apple refuses it; a Gmail `+` alias works).
 
+**Third tester (2026-11-29):** invited to App Store Connect (role Marketing, ParkShield only); after accepting the
+invitation he still has to be added to the internal TestFlight group „Team (Expo)“ (a user appears there only once the
+invitation is accepted). Apple sandbox account created with a Gmail `+sandbox` alias of his address (password set by
+the owner, not stored anywhere in the repo). Google Play: added to the e-mail list „ParkShield intern“ (now 3 accounts),
+which is both the internal-test list and the license-tester list; opt-in link as in §8.
+
 **Google Play (2026-11-29):** EAS build `d082f58a` (profile `play-internal`, 1.0.0, versionCode 6, test server) uploaded
 by hand in the Play Console (ParkShield → Testing → Internal testing → Create new release; EAS has no Play upload key)
 and published to internal testers as release „6 (1.0.0)“ with German release notes. The previous internal release was
