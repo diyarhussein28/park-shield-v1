@@ -1365,3 +1365,10 @@ External testing was not submitted: Apple's reviewer cannot get past the e-mail 
 external review would need a review login first (open idea, not built). The external group „ParkShield Tester“
 exists without a build. Sandbox purchases use an existing sandbox account (Users and Access → Sandbox); an address
 that is already a real Apple ID cannot be a sandbox account (Apple refuses it; a Gmail `+` alias works).
+
+**Google Play (2026-11-29):** EAS build `d082f58a` (profile `play-internal`, 1.0.0, versionCode 6, test server) uploaded
+by hand in the Play Console (ParkShield → Testing → Internal testing → Create new release; EAS has no Play upload key)
+and published to internal testers as release „6 (1.0.0)“ with German release notes. The previous internal release was
+4; build 5 (2026-11-27) was never uploaded. For automatic uploads later: a Google Cloud service account with Play
+Console rights „Release to testing tracks“, its JSON key on EAS, then
+`npx eas-cli build --platform android --profile play-internal --auto-submit`.
