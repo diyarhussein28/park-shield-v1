@@ -422,6 +422,30 @@ describe('letter layout and PDF', () => {
     expect(pages(lifetime)).toBe(1);
   });
 
+  it('complimentary access: 0,00 €, no payment row, ends by itself or never', () => {
+    const until = letterContent({
+      ...SNAPSHOT,
+      contract: {
+        ...SNAPSHOT.contract,
+        priceCents: 0,
+        complimentary: { until: '2027-03-01T22:59:59.000Z' },
+      },
+    });
+    const info = Object.fromEntries(until.info);
+    expect(info['Tarif']).toContain('Gratiszugang');
+    expect(info['Preis']).toMatch(/^0,00\s€ \(Gratiszugang, kein Abo\)$/);
+    expect(info['Laufzeit']).toBe('Bis 1. März 2027, endet automatisch');
+    expect(info['Zahlung über']).toBeUndefined();
+    expect(until.terms).toContain('Es wird nichts berechnet und nichts verlängert.');
+    const forever = letterContent({
+      ...SNAPSHOT,
+      contract: { ...SNAPSHOT.contract, priceCents: 0, complimentary: { until: null } },
+    });
+    expect(Object.fromEntries(forever.info)['Laufzeit']).toBe(
+      'Unbefristet (kein Abo, keine Verlängerung)',
+    );
+  });
+
   it('footer shows only configured fields, the USt-IdNr. always when set', () => {
     const plain = letterContent(SNAPSHOT).footer.flat();
     expect(plain).toContain('USt-IdNr.: DE454570643');

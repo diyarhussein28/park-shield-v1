@@ -2136,6 +2136,10 @@ const en: typeof de = {
     waitsForPaid:
       'Waiting: this person has a paid plan ({provider}). Grant complimentary access after it ends.',
     revoke: 'End',
+    resend: 'Send invitation again',
+    resent: 'Invitation sent to {email} again.',
+    invited: 'Invitation sent on {date} ({count, plural, one {# time} other {# times}})',
+    notInvited: 'Invitation not sent yet',
     reactivate: 'Reactivate',
     reactivateUntil: 'New end date',
     new: 'Grant complimentary access',
@@ -2160,6 +2164,7 @@ const en: typeof de = {
     errConsent: 'Please confirm the consent of the person.',
     errPast: 'The date is in the past.',
     errOpen: 'This complimentary access is still open.',
+    errNotPending: 'This person has already activated the complimentary access.',
   },
   opsSettings: {
     title: 'Settings',

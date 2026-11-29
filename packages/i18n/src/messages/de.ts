@@ -2213,6 +2213,10 @@ const de = {
     waitsForPaid:
       'Wartet: Diese Person hat ein bezahltes Abo ({provider}). Gratiszugang erst nach dessen Ende vergeben.',
     revoke: 'Beenden',
+    resend: 'Einladung erneut senden',
+    resent: 'Einladung an {email} erneut gesendet.',
+    invited: 'Einladung gesendet am {date} ({count, plural, one {# Mal} other {# Mal}})',
+    notInvited: 'Einladung noch nicht gesendet',
     reactivate: 'Wieder aktivieren',
     reactivateUntil: 'Neu befristet bis',
     new: 'Gratiszugang vergeben',
@@ -2237,6 +2241,7 @@ const de = {
     errConsent: 'Bitte das Einverständnis der Person bestätigen.',
     errPast: 'Das Datum liegt in der Vergangenheit.',
     errOpen: 'Dieser Gratiszugang ist noch offen.',
+    errNotPending: 'Diese Person hat den Gratiszugang schon aktiviert.',
   },
   opsSettings: {
     title: 'Einstellungen',

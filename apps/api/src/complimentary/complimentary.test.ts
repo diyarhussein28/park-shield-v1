@@ -14,6 +14,8 @@ import {
   AUDIT_DIR,
   completeProfile,
   createHarness,
+  lastMail,
+  mailbox,
   requestLink,
   resetState,
   setSetting,
@@ -411,10 +413,64 @@ describe('complimentary access (docs/complimentary-access.md)', () => {
     } as StaffContext);
     expect(overview.customers).toMatchObject({ activeSubscriptions: 1, complimentary: 1 });
 
-    // No welcome letter with a price on it (its own plan line comes in phase 3).
+    // The welcome letter comes with the first vehicle, with the line „Gratiszugang · 0,00 €“.
     await completeProfile(h, s);
     await verifyPhone(h, s);
     await pub(s, 'POST', '/v1/vehicles', { nickname: 'Grün', plate: 'K-GR 1' });
-    expect(await h.app.get(WelcomeLettersService).check(uid)).toBe('waiting');
+    expect(await h.app.get(WelcomeLettersService).check(uid)).toBe('created');
+  });
+
+  it('e-mails: invitation, activation, resend, end, reminder and expiry; never a contract mail', async () => {
+    const admin = await staffAs(['admin']);
+    const svc = h.app.get(ComplimentaryService);
+    const mails = async (to: string) =>
+      (await mailbox(h)).filter((m) => m.to === to).map((m) => m.tag);
+
+    const created = await grant(admin, 'post@example.de', {
+      endsAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+    });
+    const id = created.json().id as string;
+    expect(await mails('post@example.de')).toEqual(['complimentary_invite']);
+    const invite = await lastMail(h, 'complimentary_invite');
+    expect(invite?.text).toContain('post@example.de');
+    expect(invite?.text).toContain('0,00 €');
+    expect((await opsPost(admin, `/ops/v1/complimentary/${id}/resend`)).statusCode).toBe(200);
+    expect((await grantRow('post@example.de')).invite_count).toBe(2);
+
+    await signIn(h, 'post@example.de');
+    expect(await mails('post@example.de')).toContain('complimentary_active');
+    // Resending makes no sense once claimed.
+    expect((await opsPost(admin, `/ops/v1/complimentary/${id}/resend`)).statusCode).toBe(409);
+
+    // 5 days left: the reminder goes out once.
+    expect((await svc.sweep()).reminded).toBe(1);
+    expect((await svc.sweep()).reminded).toBe(0);
+    expect(
+      (await mails('post@example.de')).filter((t) => t === 'complimentary_expiring'),
+    ).toHaveLength(1);
+
+    const uid = await userId('post@example.de');
+    await sql`UPDATE subscriptions SET current_period_end = now() - interval '1 minute'
+               WHERE user_id = ${uid}`.execute(h.db);
+    await sql`UPDATE complimentary_grants SET ends_at = now() - interval '1 minute'
+               WHERE id = ${id}`.execute(h.db);
+    await svc.sweep();
+    expect(await mails('post@example.de')).toContain('complimentary_expired');
+
+    // Ending an active access tells the person; ending an unclaimed invitation sends nothing.
+    await grant(admin, 'ende@example.de');
+    const ende = (await grantRow('ende@example.de')).id;
+    await signIn(h, 'ende@example.de');
+    await opsPost(admin, `/ops/v1/complimentary/${ende}/revoke`);
+    expect(await mails('ende@example.de')).toContain('complimentary_revoked');
+    await grant(admin, 'offen@example.de');
+    const offen = (await grantRow('offen@example.de')).id;
+    await opsPost(admin, `/ops/v1/complimentary/${offen}/revoke`);
+    expect(await mails('offen@example.de')).toEqual(['complimentary_invite']);
+
+    // Nothing that belongs to a paid contract.
+    const all = (await mailbox(h)).map((m) => m.tag);
+    for (const tag of ['contract_confirmation', 'renewal_reminder', 'payment_notification'])
+      expect(all).not.toContain(tag);
   });
 });

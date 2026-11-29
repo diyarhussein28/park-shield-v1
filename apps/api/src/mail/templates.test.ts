@@ -7,6 +7,7 @@ const values = {
   when: new Date('2027-08-03T09:15:00Z'),
   receivedAt: new Date('2027-08-03T09:15:00Z'),
   endsAt: new Date('2028-08-03T00:00:00Z'),
+  limited: 'yes',
   periodEnd: new Date('2028-08-03T00:00:00Z'),
   device: 'Chrome · Windows',
   masked: 'ne•••@example.de',

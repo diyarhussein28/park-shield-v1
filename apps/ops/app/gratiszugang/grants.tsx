@@ -38,6 +38,8 @@ export interface Grant {
   createdAt: string;
   claimedAt: string | null;
   revokedAt: string | null;
+  inviteSentAt: string | null;
+  inviteCount: number;
   userId: string | null;
   grantedBy: string | null;
   freeDecalUsed: boolean | null;
@@ -94,6 +96,7 @@ export function GrantsView({ me, initial }: { me: StaffMe; initial: GrantList | 
       consent_required: 'opsGrants.errConsent',
       ends_at_past: 'opsGrants.errPast',
       grant_open: 'opsGrants.errOpen',
+      grant_not_pending: 'opsGrants.errNotPending',
     };
     return code && known[code] ? t(known[code]) : t('ops.error');
   }
@@ -128,18 +131,22 @@ export function GrantsView({ me, initial }: { me: StaffMe; initial: GrantList | 
     }
   }
 
-  async function act(g: Grant, action: 'revoke' | 'reactivate', endsAt: string | null = null) {
+  async function act(
+    g: Grant,
+    action: 'revoke' | 'reactivate' | 'resend',
+    endsAt: string | null = null,
+  ) {
     setMsg(null);
     try {
       await opsApi(`/ops/v1/complimentary/${g.id}/${action}`, {
-        body: action === 'revoke' ? {} : { endsAt },
+        body: action === 'reactivate' ? { endsAt } : {},
       });
-      setMsg({
-        tone: 'success',
-        text: t(action === 'revoke' ? 'opsGrants.revoked' : 'opsGrants.reactivated', {
-          email: g.email,
-        }),
-      });
+      const done: Record<typeof action, MessageKey> = {
+        revoke: 'opsGrants.revoked',
+        reactivate: 'opsGrants.reactivated',
+        resend: 'opsGrants.resent',
+      };
+      setMsg({ tone: 'success', text: t(done[action], { email: g.email }) });
       await reload();
     } catch (err) {
       setMsg({ tone: 'danger', text: errorText(err) });
@@ -341,6 +348,7 @@ export function GrantsView({ me, initial }: { me: StaffMe; initial: GrantList | 
               canManage={canManage}
               today={today}
               onRevoke={() => act(g, 'revoke')}
+              onResend={() => act(g, 'resend')}
               onReactivate={(until) => act(g, 'reactivate', until ? endOfDay(until) : null)}
               cat={cat}
               st={st}
@@ -358,6 +366,7 @@ function GrantRow({
   canManage,
   today,
   onRevoke,
+  onResend,
   onReactivate,
   cat,
   st,
@@ -367,6 +376,7 @@ function GrantRow({
   canManage: boolean;
   today: string;
   onRevoke: () => void;
+  onResend: () => void;
   onReactivate: (until: string | null) => void;
   cat: (c: string) => string;
   st: (s: string) => string;
@@ -395,6 +405,15 @@ function GrantRow({
           ` · ${g.freeDecalUsed ? t('opsGrants.decalUsed') : t('opsGrants.decalOpen')}`}
         {' · '}
         {t('opsGrants.grantedOn', { date: fmt(g.createdAt, locale), by: g.grantedBy ?? '–' })}
+        {g.status === 'pending' &&
+          ` · ${
+            g.inviteSentAt
+              ? t('opsGrants.invited', {
+                  date: fmt(g.inviteSentAt, locale),
+                  count: g.inviteCount,
+                })
+              : t('opsGrants.notInvited')
+          }`}
       </p>
       {g.status === 'pending' && g.paidProvider && (
         <Notice tone="warning">
@@ -405,10 +424,18 @@ function GrantRow({
       {canManage && (
         <div className="flex flex-wrap items-end gap-2">
           {open ? (
-            <Button variant="ghost" onClick={onRevoke}>
-              {t('opsGrants.revoke')}
-              <span className="sr-only">: {g.email}</span>
-            </Button>
+            <>
+              {g.status === 'pending' && (
+                <Button variant="secondary" onClick={onResend}>
+                  {t('opsGrants.resend')}
+                  <span className="sr-only">: {g.email}</span>
+                </Button>
+              )}
+              <Button variant="ghost" onClick={onRevoke}>
+                {t('opsGrants.revoke')}
+                <span className="sr-only">: {g.email}</span>
+              </Button>
+            </>
           ) : (
             <>
               <Field label={t('opsGrants.reactivateUntil')} optionalLabel={t('common.optional')}>

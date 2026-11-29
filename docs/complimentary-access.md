@@ -4,8 +4,8 @@ Owner request 2026-11-29: staff grant selected people (influencers, friends and 
 promotions) full ParkShield access without a paid plan, by e-mail address only. **Status: plan, not
 built.** Implementation starts only after the owner's explicit approval.
 
-**Progress:** phase 1 (backend) and phase 2 (ops page) done 2026-11-29 — see §13 and §14. Phases
-3–5 open.
+**Progress:** phases 1–3 (backend, ops page, e-mails and letter) done 2026-11-29 — §13–15. Phases 4–5
+open.
 
 ## 1. Owner decisions (2026-11-29)
 
@@ -186,3 +186,21 @@ claims; staff can revoke all grants; the migration's down drops the table (the e
 - E2E `complimentary.spec.ts` (desktop and mobile: grant, duplicate refused, claim through the app sign-in,
   filter and search, end, reactivate, dashboard; no menu entry and no list without the permission);
   `/gratiszugang` is in the axe sweep (`a11y.spec.ts`).
+
+## 15. Phase 3 — done (2026-11-29)
+
+- E-mails in the shared layout (DE/EN, `mail/templates.ts`): `complimentary_invite` (on a grant to an address
+  without a verified account, and on „Einladung erneut senden“), `complimentary_active` (on the claim, a direct
+  grant to a verified account and a reactivation), `complimentary_expiring` (once, 7 days before a limited
+  access ends; `complimentary_grants.expiry_reminded_at`, migration `20261216000100_complimentary_mails`),
+  `complimentary_expired` (when the hourly sweep ends it) and `complimentary_revoked` (only to someone who had
+  the access). Mails go out after the commit; a failed mail is logged and never undoes a grant. No contract
+  confirmation, renewal reminder, payment@ mail or invoice for complimentary access.
+- `POST /ops/v1/complimentary/:id/resend` (pending grants only, audited `complimentary.invite_resent`); the ops
+  page shows „Einladung gesendet am … (n Mal)“ and the button „Einladung erneut senden“.
+- Welcome letter: the claim queues `welcome_letter.check`; the letter says „ParkShield – Gratiszugang“, „0,00 €
+  (Gratiszugang, kein Abo)“, „Zugang seit …“, „Bis …, endet automatisch“ or „Unbefristet“, no „Zahlung über“
+  row, and „Gratiszugang ohne Zahlung: Es wird nichts berechnet und nichts verlängert.“
+- Tests: API (`complimentary.test.ts` mail case, `letters.test.ts` letter case, 10 new mail snapshots) and E2E
+  (invitation mail, resend, activation mail).
+

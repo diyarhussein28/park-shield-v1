@@ -266,10 +266,7 @@ export class WelcomeLettersService {
               .selectFrom('subscriptions')
               .select('id')
               .where('user_id', '=', userId)
-              .where('status', 'in', ['active', 'past_due'])
-              // Complimentary access gets its letter with its own plan line (phase 3 of
-              // docs/complimentary-access.md); until then no letter with a price on it.
-              .where('provider', '<>', 'complimentary'),
+              .where('status', 'in', ['active', 'past_due']),
           )
           .as('paid'),
         eb
@@ -351,6 +348,7 @@ export class WelcomeLettersService {
         'store_price_cents',
         'original_purchase_at',
         'current_period_start',
+        'current_period_end',
       ])
       .where('user_id', '=', userId)
       .orderBy(sql`status IN ('active', 'past_due')`, 'desc')
@@ -370,7 +368,9 @@ export class WelcomeLettersService {
     const address = await this.address(userId, user.stripe_customer_id);
     const company = await this.company.current();
     // Lifetime or yearly, Stripe or store: the same price the contract confirmation printed.
-    const price = await this.billing.contractPriceCents(sub);
+    // Complimentary access (docs/complimentary-access.md): nothing is charged.
+    const complimentary = sub.provider === 'complimentary';
+    const price = complimentary ? 0 : await this.billing.contractPriceCents(sub);
     const portal = new URL('/app', this.env.WEB_BASE_URL);
     const snapshot: LetterSnapshot = {
       v: 1,
@@ -395,8 +395,10 @@ export class WelcomeLettersService {
         renewalMode:
           sub.renewal_mode === 'annual' ? 'annual' : ('monthly_after_first_term' as const),
         interval: sub.interval === 'lifetime' ? 'lifetime' : 'year',
-        // Complimentary access gets its own plan line in phase 3 (docs/complimentary-access.md).
         provider: sub.provider === 'complimentary' ? undefined : sub.provider,
+        ...(complimentary
+          ? { complimentary: { until: sub.current_period_end?.toISOString() ?? null } }
+          : {}),
       },
       vehicle: {
         plate: vehicle.plate_enc?.length ? this.crypto.decrypt(vehicle.plate_enc) : '–',

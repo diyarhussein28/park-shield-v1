@@ -75,6 +75,13 @@ export class OpsComplimentaryController {
     return this.grants.revoke(me.userId, id, body.reason);
   }
 
+  @Post(':id/resend')
+  @HttpCode(200)
+  @RequirePermission('complimentary.manage')
+  resend(@CurrentStaff() me: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.grants.resendInvite(me.userId, id);
+  }
+
   @Post(':id/reactivate')
   @HttpCode(200)
   @RequirePermission('complimentary.manage')

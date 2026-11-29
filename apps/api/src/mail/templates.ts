@@ -476,6 +476,87 @@ const templates = {
       ],
       replyable: true,
     },
+    // Complimentary access (Gratiszugang, docs/complimentary-access.md): free, nothing renews, nothing to
+    // cancel. `limited` = 'yes' with `endsAt`, else unlimited.
+    complimentary_invite: {
+      subject: 'Ihr kostenloser Zugang zu ParkShield',
+      badge: 'Gratiszugang',
+      headline: 'Sie sind zu ParkShield eingeladen',
+      lines: [
+        'Wir schenken Ihnen ParkShield mit allen Funktionen, ohne Abo und ohne Zahlung.',
+        'So geht es: Laden Sie die ParkShield-App, registrieren Sie sich mit genau dieser E-Mail-Adresse und geben Sie den Code aus unserer E-Mail ein. Die Bezahlseite entfällt; Sie fügen direkt Ihr Fahrzeug hinzu.',
+        'Ihr erster gedruckter Aufkleber mit QR-Code und NFC-Chip kommt kostenlos zu Ihnen nach Hause.',
+      ],
+      blocks: [
+        {
+          kind: 'details',
+          title: 'Ihr Gratiszugang',
+          rows: [
+            {
+              icon: 'calendar',
+              label: 'Gültig',
+              value: '{limited, select, yes {bis {endsAt, date, long}} other {unbefristet}}',
+            },
+            { icon: 'tag', label: 'Kosten', value: '0,00 € – kein Abo, keine Zahlungsdaten' },
+            { icon: 'mail', label: 'Registrieren mit', value: '{email}' },
+          ],
+        },
+      ],
+      action: 'ParkShield-App laden',
+      footnote:
+        'Sie erhalten diese E-Mail, weil Sie der Einladung zugestimmt haben. Wenn Sie ParkShield nicht nutzen möchten, ignorieren Sie diese E-Mail einfach; es entstehen keine Kosten.',
+    },
+    complimentary_active: {
+      subject: 'Ihr ParkShield-Gratiszugang ist aktiv',
+      badge: 'Gratiszugang aktiv',
+      headline: 'Willkommen bei ParkShield',
+      lines: [
+        'Ihr kostenloser Zugang ist ab sofort aktiv, mit allen Funktionen.',
+        'Nächster Schritt: Fügen Sie in der App Ihr Fahrzeug hinzu und bestellen Sie Ihren kostenlosen Aufkleber.',
+      ],
+      blocks: [
+        {
+          kind: 'details',
+          title: 'Ihr Gratiszugang',
+          rows: [
+            {
+              icon: 'calendar',
+              label: 'Gültig',
+              value: '{limited, select, yes {bis {endsAt, date, long}} other {unbefristet}}',
+            },
+            { icon: 'tag', label: 'Kosten', value: '0,00 €' },
+            { icon: 'refresh', label: 'Verlängerung', value: 'keine – es gibt nichts zu kündigen' },
+          ],
+        },
+      ],
+      action: 'App öffnen',
+    },
+    complimentary_expiring: {
+      subject: 'Ihr ParkShield-Gratiszugang endet am {endsAt, date, long}',
+      headline: 'Hallo,',
+      lines: [
+        'Ihr kostenloser ParkShield-Zugang endet am {endsAt, date, long}. Danach sind Ihre Aufkleber nicht mehr geschützt.',
+        'Möchten Sie ParkShield weiter nutzen, können Sie in der App jederzeit ein Abo abschließen. Es wird nichts automatisch gebucht.',
+      ],
+      action: 'App öffnen',
+    },
+    complimentary_expired: {
+      subject: 'Ihr ParkShield-Gratiszugang ist abgelaufen',
+      headline: 'Hallo,',
+      lines: [
+        'Ihr kostenloser ParkShield-Zugang ist am {endsAt, date, long} abgelaufen. Ihre Aufkleber sind ab jetzt nicht mehr geschützt.',
+        'Es wurde nichts gebucht und es entstehen keine Kosten. In der App können Sie jederzeit ein Abo abschließen.',
+      ],
+      action: 'App öffnen',
+    },
+    complimentary_revoked: {
+      subject: 'Ihr ParkShield-Gratiszugang wurde beendet',
+      headline: 'Hallo,',
+      lines: [
+        'Ihr kostenloser ParkShield-Zugang wurde am {when, date, long} beendet. Ihre Aufkleber sind ab jetzt nicht mehr geschützt.',
+        'Es entstehen keine Kosten. Bei Fragen erreichen Sie uns über „Hilfe & Kontakt“.',
+      ],
+    },
     support_received: {
       subject: 'Wir haben Ihre Nachricht erhalten ({ticket})',
       headline: 'Vielen Dank für Ihre Nachricht',
@@ -946,6 +1027,85 @@ const templates = {
         'Simply reply to this e-mail: the answer goes straight to the customer.',
       ],
       replyable: true,
+    },
+    complimentary_invite: {
+      subject: 'Your complimentary access to ParkShield',
+      badge: 'Complimentary access',
+      headline: 'You are invited to ParkShield',
+      lines: [
+        'We are giving you ParkShield with every feature, without a plan and without payment.',
+        'How it works: get the ParkShield app, sign up with exactly this e-mail address and enter the code from our e-mail. There is no payment page; you add your vehicle straight away.',
+        'Your first printed decal with QR code and NFC chip is sent to your home for free.',
+      ],
+      blocks: [
+        {
+          kind: 'details',
+          title: 'Your complimentary access',
+          rows: [
+            {
+              icon: 'calendar',
+              label: 'Valid',
+              value: '{limited, select, yes {until {endsAt, date, long}} other {unlimited}}',
+            },
+            { icon: 'tag', label: 'Cost', value: '€0.00 – no plan, no payment details' },
+            { icon: 'mail', label: 'Sign up with', value: '{email}' },
+          ],
+        },
+      ],
+      action: 'Get the ParkShield app',
+      footnote:
+        'You receive this e-mail because you agreed to the invitation. If you do not want to use ParkShield, simply ignore this e-mail; there are no costs.',
+    },
+    complimentary_active: {
+      subject: 'Your ParkShield complimentary access is active',
+      badge: 'Complimentary access active',
+      headline: 'Welcome to ParkShield',
+      lines: [
+        'Your free access is active now, with every feature.',
+        'Next step: add your vehicle in the app and order your free decal.',
+      ],
+      blocks: [
+        {
+          kind: 'details',
+          title: 'Your complimentary access',
+          rows: [
+            {
+              icon: 'calendar',
+              label: 'Valid',
+              value: '{limited, select, yes {until {endsAt, date, long}} other {unlimited}}',
+            },
+            { icon: 'tag', label: 'Cost', value: '€0.00' },
+            { icon: 'refresh', label: 'Renewal', value: 'none – there is nothing to cancel' },
+          ],
+        },
+      ],
+      action: 'Open the app',
+    },
+    complimentary_expiring: {
+      subject: 'Your ParkShield complimentary access ends on {endsAt, date, long}',
+      headline: 'Hello,',
+      lines: [
+        'Your free ParkShield access ends on {endsAt, date, long}. After that your decals are no longer protected.',
+        'If you want to keep using ParkShield, you can take out a plan in the app at any time. Nothing is booked automatically.',
+      ],
+      action: 'Open the app',
+    },
+    complimentary_expired: {
+      subject: 'Your ParkShield complimentary access has expired',
+      headline: 'Hello,',
+      lines: [
+        'Your free ParkShield access expired on {endsAt, date, long}. Your decals are no longer protected.',
+        'Nothing was booked and there are no costs. You can take out a plan in the app at any time.',
+      ],
+      action: 'Open the app',
+    },
+    complimentary_revoked: {
+      subject: 'Your ParkShield complimentary access has ended',
+      headline: 'Hello,',
+      lines: [
+        'Your free ParkShield access was ended on {when, date, long}. Your decals are no longer protected.',
+        'There are no costs. If you have questions, reach us through “Help & contact”.',
+      ],
     },
     support_received: {
       subject: 'We have received your message ({ticket})',

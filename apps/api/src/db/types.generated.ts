@@ -357,6 +357,7 @@ export interface ComplimentaryGrants {
   created_at: Generated<Timestamp>;
   email: string;
   ends_at: Timestamp | null;
+  expiry_reminded_at: Timestamp | null;
   granted_by: string | null;
   id: Generated<string>;
   invite_count: Generated<number>;

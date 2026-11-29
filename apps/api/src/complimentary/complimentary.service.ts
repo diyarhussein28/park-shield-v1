@@ -7,10 +7,14 @@ import {
 } from '@nestjs/common';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { Logger } from 'pino';
+import type { Env } from '../config/env';
 import type { Db } from '../core/core.module';
 import { normalizeEmail } from '../core/crypto';
 import { SettingsService } from '../core/settings.service';
-import { DB, LOGGER } from '../core/tokens';
+import { DB, ENV, LOGGER } from '../core/tokens';
+import { queueWelcomeLetterCheck } from '../letters/trigger';
+import { MailService } from '../mail/mail.service';
+import type { MailLocale, MailTemplate } from '../mail/templates';
 import type {
   ComplimentaryCategory,
   ComplimentaryStatus,
@@ -55,6 +59,19 @@ export interface ListFilter {
   offset?: number;
 }
 
+/** Days before a limited access ends that the reminder goes out. */
+const REMINDER_DAYS = 7;
+
+/** One e-mail to send once the transaction committed (a mail never rolls back a grant). */
+interface Outgoing {
+  to: string;
+  locale: MailLocale;
+  template: MailTemplate;
+  endsAt: Date | null;
+  grantId: string;
+  invite?: boolean;
+}
+
 /** A live paid contract: complimentary access is refused while it runs (owner decision 1, 2026-11-29). */
 interface PaidLive {
   provider: string;
@@ -73,7 +90,46 @@ export class ComplimentaryService {
     @Inject(DB) private readonly db: Db,
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(LOGGER) private readonly logger: Logger,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(MailService) private readonly mail: MailService,
   ) {}
+
+  private locale(lang: string | null | undefined): MailLocale {
+    return lang === 'en' ? 'en' : 'de';
+  }
+
+  /**
+   * Sends after the commit. An invitation that went out is counted on the grant; a failed mail is
+   * logged (staff can resend the invitation) and never undoes the grant.
+   */
+  private async deliver(out: Outgoing | null): Promise<void> {
+    if (!out) return;
+    try {
+      await this.mail.send({
+        to: out.to,
+        template: out.template,
+        locale: out.locale,
+        values: {
+          email: out.to,
+          limited: out.endsAt ? 'yes' : 'no',
+          endsAt: out.endsAt ?? new Date(),
+          when: new Date(),
+        },
+        actionUrl: `${this.env.WEB_BASE_URL}/app`,
+      });
+      if (out.invite)
+        await this.db
+          .updateTable('complimentary_grants')
+          .set({ invite_sent_at: sql`now()`, invite_count: sql`invite_count + 1` })
+          .where('id', '=', out.grantId)
+          .execute();
+    } catch (err) {
+      this.logger.error(
+        { err: String(err), grantId: out.grantId, template: out.template },
+        'complimentary mail failed',
+      );
+    }
+  }
 
   enabled(): Promise<boolean> {
     return this.settings.get('complimentary.enabled', false);
@@ -156,10 +212,13 @@ export class ComplimentaryService {
         user_id: userId,
         subscription_id: subscriptionId,
         claimed_at: sql`coalesce(claimed_at, now())`,
+        expiry_reminded_at: null,
         updated_at: sql`now()`,
       })
       .where('id', '=', grant.id)
       .execute();
+    // The welcome letter (with the line „Gratiszugang · 0,00 €“) once a vehicle exists too.
+    if (!live) await queueWelcomeLetterCheck(trx, userId);
     return { subscriptionId };
   }
 
@@ -180,10 +239,10 @@ export class ComplimentaryService {
     const email = normalizeEmail(input.email);
     const note = input.note?.trim() || null;
 
-    return this.db.transaction().execute(async (trx) => {
+    const result = await this.db.transaction().execute(async (trx) => {
       const user = await trx
         .selectFrom('users')
-        .select(['id', 'kind', 'email_verified_at'])
+        .select(['id', 'kind', 'email_verified_at', 'preferred_lang'])
         .where('email', '=', email)
         .executeTakeFirst();
       if (user?.kind === 'staff') throw new BadRequestException({ error: 'staff_account' });
@@ -239,8 +298,40 @@ export class ComplimentaryService {
         status,
         existingAccount: Boolean(user),
       });
-      return { id: row.id, status };
+      const out: Outgoing = {
+        to: email,
+        locale: this.locale(user?.preferred_lang),
+        template: status === 'active' ? 'complimentary_active' : 'complimentary_invite',
+        endsAt: input.endsAt,
+        grantId: row.id,
+        invite: status === 'pending',
+      };
+      return { id: row.id, status, out };
     });
+    await this.deliver(result.out);
+    return { id: result.id, status: result.status };
+  }
+
+  /** Sends the invitation again (only while nobody claimed the grant). */
+  async resendInvite(staffId: string, grantId: string) {
+    const g = await this.db
+      .selectFrom('complimentary_grants as g')
+      .leftJoin('users as u', 'u.email', 'g.email')
+      .select(['g.id', 'g.email', 'g.status', 'g.ends_at', 'u.preferred_lang'])
+      .where('g.id', '=', grantId)
+      .executeTakeFirst();
+    if (!g) throw new NotFoundException({ error: 'not_found' });
+    if (g.status !== 'pending') throw new ConflictException({ error: 'grant_not_pending' });
+    await this.audit(this.db, { id: staffId, kind: 'staff' }, 'complimentary.invite_resent', g.id);
+    await this.deliver({
+      to: g.email,
+      locale: this.locale(g.preferred_lang),
+      template: 'complimentary_invite',
+      endsAt: g.ends_at,
+      grantId: g.id,
+      invite: true,
+    });
+    return { id: g.id, status: g.status };
   }
 
   /**
@@ -250,45 +341,53 @@ export class ComplimentaryService {
    */
   async claim(userId: string): Promise<boolean> {
     if (!(await this.enabled())) return false;
-    return this.db.transaction().execute(async (trx) => {
+    const out = await this.db.transaction().execute(async (trx): Promise<Outgoing | null> => {
       await this.lockUser(trx, userId);
       const user = await trx
         .selectFrom('users')
-        .select(['email', 'kind', 'email_verified_at'])
+        .select(['email', 'kind', 'email_verified_at', 'preferred_lang'])
         .where('id', '=', userId)
         .executeTakeFirst();
-      if (!user || user.kind !== 'customer' || !user.email_verified_at) return false;
+      if (!user || user.kind !== 'customer' || !user.email_verified_at) return null;
       const grant = await trx
         .selectFrom('complimentary_grants')
         .select(['id', 'ends_at'])
         .where('email', '=', user.email)
         .where('status', '=', 'pending')
         .executeTakeFirst();
-      if (!grant) return false;
+      if (!grant) return null;
       if (grant.ends_at && grant.ends_at.getTime() <= Date.now()) {
         await trx
           .updateTable('complimentary_grants')
           .set({ status: 'expired', updated_at: sql`now()` })
           .where('id', '=', grant.id)
           .execute();
-        return false;
+        return null;
       }
       const r = await this.activate(trx, grant, userId);
       if ('paid' in r) {
         // Stays pending; staff see why in the list (a paid contract is never changed).
         this.logger.info({ grantId: grant.id }, 'complimentary claim waits for a paid contract');
-        return false;
+        return null;
       }
       await this.audit(trx, { id: userId, kind: 'customer' }, 'complimentary.claimed', grant.id, {
         subscriptionId: r.subscriptionId,
       });
-      return true;
+      return {
+        to: user.email,
+        locale: this.locale(user.preferred_lang),
+        template: 'complimentary_active',
+        endsAt: grant.ends_at,
+        grantId: grant.id,
+      };
     });
+    await this.deliver(out);
+    return out !== null;
   }
 
   /** Ends the access at once (scanner: unprotected, like any ended contract). Idempotent. */
   async revoke(staffId: string, grantId: string, reason?: string | null) {
-    return this.db.transaction().execute(async (trx) => {
+    const result = await this.db.transaction().execute(async (trx) => {
       const g = await trx
         .selectFrom('complimentary_grants')
         .select(['id', 'status', 'subscription_id', 'user_id'])
@@ -296,7 +395,7 @@ export class ComplimentaryService {
         .forUpdate()
         .executeTakeFirst();
       if (!g) throw new NotFoundException({ error: 'not_found' });
-      if (g.status === 'revoked') return { id: g.id, status: g.status };
+      if (g.status === 'revoked') return { id: g.id, status: g.status, out: null };
       if (g.user_id) await this.lockUser(trx, g.user_id);
       if (g.subscription_id) await this.endContract(trx, g.subscription_id, 'canceled');
       await trx
@@ -313,8 +412,28 @@ export class ComplimentaryService {
         previous: g.status,
         ...(reason?.trim() ? { reason: reason.trim().slice(0, 200) } : {}),
       });
-      return { id: g.id, status: 'revoked' as const };
+      // Only someone who had the access is told it ended (a pending invitation just lapses).
+      const user =
+        g.status === 'active' && g.user_id
+          ? await trx
+              .selectFrom('users')
+              .select(['email', 'preferred_lang'])
+              .where('id', '=', g.user_id)
+              .executeTakeFirst()
+          : undefined;
+      const out: Outgoing | null = user
+        ? {
+            to: user.email,
+            locale: this.locale(user.preferred_lang),
+            template: 'complimentary_revoked',
+            endsAt: null,
+            grantId: g.id,
+          }
+        : null;
+      return { id: g.id, status: 'revoked' as const, out };
     });
+    await this.deliver(result.out);
+    return { id: result.id, status: result.status };
   }
 
   /** Gives an expired or revoked grant a new term (null = unlimited). */
@@ -322,7 +441,7 @@ export class ComplimentaryService {
     await this.requireEnabled();
     if (endsAt && endsAt.getTime() <= Date.now())
       throw new BadRequestException({ error: 'ends_at_past' });
-    return this.db.transaction().execute(async (trx) => {
+    const result = await this.db.transaction().execute(async (trx) => {
       const g = await trx
         .selectFrom('complimentary_grants')
         .select(['id', 'status', 'email', 'user_id'])
@@ -353,6 +472,7 @@ export class ComplimentaryService {
           subscription_id: null,
           revoked_at: null,
           revoked_by: null,
+          expiry_reminded_at: null,
           updated_at: sql`now()`,
         })
         .where('id', '=', g.id)
@@ -368,8 +488,25 @@ export class ComplimentaryService {
         endsAt,
         status,
       });
-      return { id: g.id, status };
+      const user = g.user_id
+        ? await trx
+            .selectFrom('users')
+            .select('preferred_lang')
+            .where('id', '=', g.user_id)
+            .executeTakeFirst()
+        : undefined;
+      const out: Outgoing = {
+        to: g.email,
+        locale: this.locale(user?.preferred_lang),
+        template: status === 'active' ? 'complimentary_active' : 'complimentary_invite',
+        endsAt,
+        grantId: g.id,
+        invite: status === 'pending',
+      };
+      return { id: g.id, status, out };
     });
+    await this.deliver(result.out);
+    return { id: result.id, status: result.status };
   }
 
   private async endContract(
@@ -396,7 +533,29 @@ export class ComplimentaryService {
    * Worker (hourly, with the subscription expiry): limited access ends at its date, grants follow their
    * contract, and grants whose account is gone or that stayed unclaimed for 12 months are deleted.
    */
-  async sweep(): Promise<{ expired: number; deleted: number }> {
+  async sweep(): Promise<{ expired: number; deleted: number; reminded: number }> {
+    // The reminder once per term, 7 days before the end (claimed: `UPDATE … RETURNING` marks it first).
+    const remind = await this.db
+      .updateTable('complimentary_grants as g')
+      .from('users as u')
+      .set({ expiry_reminded_at: sql`now()` })
+      .whereRef('u.id', '=', 'g.user_id')
+      .where('g.status', '=', 'active')
+      .where('g.expiry_reminded_at', 'is', null)
+      .where('g.ends_at', 'is not', null)
+      .where('g.ends_at', '>', sql<Date>`now()`)
+      .where('g.ends_at', '<=', sql<Date>`now() + make_interval(days => ${REMINDER_DAYS})`)
+      .returning(['g.id', 'g.ends_at', 'u.email', 'u.preferred_lang'])
+      .execute();
+    for (const r of remind)
+      await this.deliver({
+        to: r.email,
+        locale: this.locale(r.preferred_lang),
+        template: 'complimentary_expiring',
+        endsAt: r.ends_at,
+        grantId: r.id,
+      });
+
     const ended = await this.db
       .updateTable('subscriptions')
       .set({ status: 'expired', will_renew: false, updated_at: sql`now()` })
@@ -429,7 +588,24 @@ export class ComplimentaryService {
           ]),
         ]),
       )
-      .executeTakeFirst();
+      .returning(['g.id', 'g.user_id', 'g.ends_at', 'g.claimed_at'])
+      .execute();
+    // Told once: the status moves from active to expired a single time.
+    for (const g of followed.filter((x) => x.user_id && x.claimed_at)) {
+      const u = await this.db
+        .selectFrom('users')
+        .select(['email', 'preferred_lang'])
+        .where('id', '=', g.user_id!)
+        .executeTakeFirst();
+      if (u)
+        await this.deliver({
+          to: u.email,
+          locale: this.locale(u.preferred_lang),
+          template: 'complimentary_expired',
+          endsAt: g.ends_at ?? new Date(),
+          grantId: g.id,
+        });
+    }
     const deleted = await this.db
       .deleteFrom('complimentary_grants')
       .where((eb) =>
@@ -444,8 +620,8 @@ export class ComplimentaryService {
         ]),
       )
       .executeTakeFirst();
-    const expired = Number(ended.numUpdatedRows) + Number(followed.numUpdatedRows);
-    return { expired, deleted: Number(deleted.numDeletedRows) };
+    const expired = Number(ended.numUpdatedRows) + followed.length;
+    return { expired, deleted: Number(deleted.numDeletedRows), reminded: remind.length };
   }
 
   /** Staff list with filters and search (audited read). */

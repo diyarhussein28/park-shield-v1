@@ -1532,5 +1532,5 @@ provider `complimentary` plus a `complimentary_grants` table; grants to accounts
 subscription are refused; Influencer built now; claim only by sign-up/sign-in with the invited address.
 Phase 1 (backend: migration, service, ops API, claim at sign-in, billing exclusions, 12 API tests) done
 2026-11-29, details in §13 of the plan; the setting `complimentary.enabled` is off by default. Phase 2 (ops
-page „Gratiszugang“, dashboard split, Customer 360, E2E) done the same day (§14). Next: phase 3 (e-mails and
-the welcome letter line), then the app (phase 4) and the final QA. Not deployed.
+page „Gratiszugang“, dashboard split, Customer 360, E2E) done the same day (§14). Phase 3 (e-mails, resend, welcome
+letter line, §15) done too. Next: the app (phase 4) and the final QA. Not deployed.

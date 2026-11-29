@@ -33,6 +33,8 @@ export interface LetterSnapshot {
     interval?: 'year' | 'lifetime';
     /** Who took the payment; letters made before 2026-11-28 have none (the row is left out). */
     provider?: 'stripe' | 'app_store' | 'play_store';
+    /** Complimentary access (Gratiszugang): free, `until` null = unlimited; no payment row. */
+    complimentary?: { until: string | null };
   };
   vehicle: {
     plate: string;
@@ -127,21 +129,40 @@ export function letterContent(s: LetterSnapshot): LetterContent {
   const life = s.contract.interval === 'lifetime';
   const price = euro(s.contract.priceCents);
   const p = s.contract.provider;
+  const free = s.contract.complimentary;
 
   // TODO [LEGAL REVIEW]: contract summary (price, term, renewal) against the AGB version in force.
   const info: [string, string][] = [
     ['Kundennummer', s.customer.customerNo],
     ['Vertragsnummer', s.contract.contractNo],
-    ['Tarif', life ? `${s.contract.planName} – Lifetime` : s.contract.planName],
-    ['Preis', life ? `${price} einmalig (inkl. 19 % USt.)` : `${price} / Jahr (inkl. 19 % USt.)`],
-    ['Vertragsbeginn', longDate(s.contract.startedAt)],
+    [
+      'Tarif',
+      free
+        ? `${s.contract.planName} – Gratiszugang`
+        : life
+          ? `${s.contract.planName} – Lifetime`
+          : s.contract.planName,
+    ],
+    [
+      'Preis',
+      free
+        ? `${euro(0)} (Gratiszugang, kein Abo)`
+        : life
+          ? `${price} einmalig (inkl. 19 % USt.)`
+          : `${price} / Jahr (inkl. 19 % USt.)`,
+    ],
+    [free ? 'Zugang seit' : 'Vertragsbeginn', longDate(s.contract.startedAt)],
     [
       'Laufzeit',
-      life
-        ? 'Unbefristet (kein Abo, keine Verlängerung)'
-        : s.contract.renewalMode === 'annual'
-          ? '12 Monate, verlängert sich jährlich'
-          : '12 Monate, danach monatlich',
+      free
+        ? free.until
+          ? `Bis ${longDate(free.until)}, endet automatisch`
+          : 'Unbefristet (kein Abo, keine Verlängerung)'
+        : life
+          ? 'Unbefristet (kein Abo, keine Verlängerung)'
+          : s.contract.renewalMode === 'annual'
+            ? '12 Monate, verlängert sich jährlich'
+            : '12 Monate, danach monatlich',
     ],
   ];
   if (p) info.push(['Zahlung über', p === 'stripe' ? 'Stripe (park-shield.de)' : STORE_NAME[p]]);
@@ -188,7 +209,7 @@ export function letterContent(s: LetterSnapshot): LetterContent {
     vehicle,
     benefits: s.benefits,
     steps: steps(s.portalUrl),
-    terms: `${life ? lifetimeRule('de') : renewalRule('de', { renewalMode: s.contract.renewalMode })} Es gelten unsere AGB auf ${c.website}.`,
+    terms: `${free ? 'Gratiszugang ohne Zahlung: Es wird nichts berechnet und nichts verlängert.' : life ? lifetimeRule('de') : renewalRule('de', { renewalMode: s.contract.renewalMode })} Es gelten unsere AGB auf ${c.website}.`,
     closing: c.texts.closing,
     signatureName: c.signatureName,
     // The full name with the legal form is in the footer.

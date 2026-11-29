@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { API_URL, appSession, expectAccessible, staffBrowser, uniqueEmail } from './helpers';
+import {
+  API_URL,
+  appSession,
+  expectAccessible,
+  staffBrowser,
+  uniqueEmail,
+  waitForMail,
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -51,6 +58,17 @@ test('staff grant complimentary access; the person gets it by signing in, staff 
   await expect(row).toContainText('Influencer');
   await expect(row).toContainText('Unbefristet');
   await expect(row).toContainText('noch kein Konto');
+
+  // The invitation went out in the ParkShield layout; staff can send it again.
+  const invite = await waitForMail(request, email, 'complimentary_invite');
+  expect(invite.subject).toBe('Ihr kostenloser Zugang zu ParkShield');
+  expect(invite.text).toContain('0,00 €');
+  await expect(row).toContainText('Einladung gesendet am');
+  await row
+    .getByRole('button', { name: new RegExp(`^Einladung erneut senden\\s?: ${esc}$`) })
+    .click();
+  await expect(admin.getByText(`Einladung an ${email} erneut gesendet.`)).toBeVisible();
+  await expect(row).toContainText('2 Mal');
   await expect(row).toContainText('Kooperation E2E');
 
   // The same address twice: refused.
@@ -63,6 +81,7 @@ test('staff grant complimentary access; the person gets it by signing in, staff 
 
   // The person signs in with the invited address in the app: the plan is there without payment.
   const app = await appSession(request, email);
+  await waitForMail(request, email, 'complimentary_active');
   const sub = await request.get(`${API_URL}/v1/billing/subscription`, { headers: app.headers });
   expect((await sub.json()).subscription).toMatchObject({
     provider: 'complimentary',
