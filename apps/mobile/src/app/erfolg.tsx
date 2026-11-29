@@ -40,7 +40,8 @@ export default function Success() {
           title={paid ? t('paySuccessTitle') : t('qrSuccessTitle')}
           text={paid ? t('paySuccessText') : t('qrSuccessText', { nickname: nickname ?? '' })}
         />
-        {!paid && <CarArt width={240} protectedBadge />}
+        {/* Smaller than before (2026-11-29): with the next-step note the button must fit without scrolling. */}
+        {!paid && <CarArt width={180} protectedBadge />}
         {/* What comes next (2026-11-29): the car after the payment, the sticker after the QR code. */}
         <Banner testID="success-next-hint">
           {t('nextHint', { text: paid ? t('signUpNext5') : t('qrSuccessNext') })}

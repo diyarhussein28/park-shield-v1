@@ -57,6 +57,10 @@ export default function LockOffer() {
       </View>
       <Title>{t('lockOfferTitle', { method })}</Title>
       <P muted>{t('lockOfferText', { method, minutes })}</P>
+      {/* In the sign-up the plan comes next (2026-11-29). */}
+      {next === 'tarif' && (
+        <Banner testID="lock-next-hint">{t('nextHint', { text: t('signUpNext4') })}</Banner>
+      )}
       {info && !info.available ? (
         <>
           <Banner tone="info">{t('lockUnavailable')}</Banner>

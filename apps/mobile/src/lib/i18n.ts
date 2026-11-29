@@ -319,7 +319,8 @@ const de = {
   storeConfirmFailed:
     'Ihr Kauf ist bestätigt, die Freischaltung dauert noch einen Moment. Tippen Sie gleich auf „Käufe wiederherstellen“.',
   paySuccessTitle: 'Willkommen bei ParkShield!',
-  paySuccessText: 'Ihr Abo läuft. Legen Sie jetzt Ihr Auto an, dann ist Ihr QR-Code sofort fertig.',
+  // The next step (add the car) is the note under it (2026-11-29).
+  paySuccessText: 'Ihr Abo läuft. Schön, dass Sie dabei sind.',
   addCarCta: 'Auto anlegen',
   qrSuccessTitle: 'Ihr Auto ist geschützt',
   qrSuccessText:
@@ -480,6 +481,9 @@ const de = {
   printShipPrice: '{price} einmalig inkl. MwSt.',
   printShipText:
     'Wetterfester Aufkleber mit QR-Code und NFC-Chip, neutral gestaltet, per Post an eine Adresse in Deutschland.',
+  // On-demand print (no stock): the customer's own design and vehicle name (2026-11-29).
+  printShipTextOwn:
+    'Wetterfester Aufkleber mit Ihrem QR-Code in Ihrem Design, per Post an eine Adresse in Deutschland.',
   printShipSubmitFree: 'Kostenlos bestellen',
   printShipSubmitPaid: 'Zahlungspflichtig bestellen – {price}',
   printShipDone:
@@ -954,7 +958,7 @@ const en: Record<Key, string> = {
   storeConfirmFailed:
     'Your purchase is confirmed; activating it takes a moment longer. Tap “Restore purchases” in a moment.',
   paySuccessTitle: 'Welcome to ParkShield!',
-  paySuccessText: 'Your plan is active. Add your car now and its QR code is ready at once.',
+  paySuccessText: 'Your plan is active. Glad to have you with us.',
   addCarCta: 'Add your car',
   qrSuccessTitle: 'Your car is protected',
   qrSuccessText:
@@ -1107,6 +1111,8 @@ const en: Record<Key, string> = {
   printShipPrice: '{price} one-time incl. VAT',
   printShipText:
     'Weatherproof decal with a QR code and an NFC chip, neutral design, by post to an address in Germany.',
+  printShipTextOwn:
+    'Weatherproof decal with your QR code in your design, by post to an address in Germany.',
   printShipSubmitFree: 'Order free of charge',
   printShipSubmitPaid: 'Order with obligation to pay – {price}',
   printShipDone:

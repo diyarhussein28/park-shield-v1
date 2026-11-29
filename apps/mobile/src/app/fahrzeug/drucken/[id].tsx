@@ -236,7 +236,7 @@ function Shipped({
       {result === 'canceled' && <Banner tone="info">{t('payCanceled')}</Banner>}
       {step === 'choose' ? (
         <>
-          <P>{t('printShipText')}</P>
+          <P>{t(stock ? 'printShipText' : 'printShipTextOwn')}</P>
           <Button
             label={t('printShipStart')}
             onPress={() => {
@@ -307,7 +307,7 @@ function Shipped({
             <Banner tone="info">{t('printPersonalNotice')}</Banner>
           </View>
           <AddressForm
-            intro={t('printShipText')}
+            intro={t(stock ? 'printShipText' : 'printShipTextOwn')}
             initial={options.addressPrefill ?? null}
             disabled={!labelValid}
             submitLabel={free ? t('printConfirmFree') : t('printConfirmPaid', { price })}
