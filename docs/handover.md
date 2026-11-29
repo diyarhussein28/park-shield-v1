@@ -1367,9 +1367,9 @@ exists without a build. Sandbox purchases use an existing sandbox account (Users
 that is already a real Apple ID cannot be a sandbox account (Apple refuses it; a Gmail `+` alias works).
 
 **Third tester (2026-11-29):** invited to App Store Connect (role Marketing, ParkShield only) with his iCloud Apple ID
-(the first invitation to his Gmail address was deleted on the owner's request); after accepting the invitation he still
-has to be added to the internal TestFlight group „Team (Expo)“ (a user appears there only once the invitation is
-accepted). External testing would be no quicker: it needs a Beta App Review of the build, which needs a review login. Apple sandbox account created with a Gmail `+sandbox` alias of his address (password set by
+(the first invitation to his Gmail address was deleted on the owner's request); he accepted and was added to the
+internal TestFlight group „Team (Expo)“ on 2026-11-30 (a user appears in that list only once the App Store Connect
+invitation is accepted). External testing would be no quicker: it needs a Beta App Review of the build, which needs a review login. Apple sandbox account created with a Gmail `+sandbox` alias of his address (password set by
 the owner, not stored anywhere in the repo). Google Play: added to the e-mail list „ParkShield intern“ (now 3 accounts),
 which is both the internal-test list and the license-tester list; opt-in link as in §8.
 
