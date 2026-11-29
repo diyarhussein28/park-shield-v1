@@ -22,17 +22,12 @@ test('vehicle, decal design, print options: self-print free, first shipped print
   const vehicleId = await addVehicle(request, owner);
   const vehicle = `${API_URL}/v1/vehicles/${vehicleId}`;
 
-  // Designer: template + suggestion, filtered custom text.
-  const design = (cta: string) =>
-    request.put(`${vehicle}/decal`, {
-      headers: owner.headers,
-      data: { template: 'signal', cta },
-    });
-  expect((await design('Blockiere ich Sie? Bitte scannen')).status()).toBe(200);
-  const refused = await design('Ruf an 0171 2345678');
-  expect(refused.status()).toBe(400);
-  expect(await refused.json()).toMatchObject({ error: 'cta_not_allowed' });
-  expect((await design('Bitte kurz scannen')).status()).toBe(200);
+  // One decal design for everyone (2026-11-29): owners can no longer choose a template or headline.
+  const design = await request.put(`${vehicle}/decal`, {
+    headers: owner.headers,
+    data: { template: 'signal', cta: 'Bitte kurz scannen' },
+  });
+  expect(design.status()).toBe(404);
 
   // „Selbst drucken – kostenlos“: PDF (80 × 80 mm with cut marks), PNG and SVG, always free.
   for (const [path, type] of [
