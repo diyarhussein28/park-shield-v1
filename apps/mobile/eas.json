@@ -30,6 +30,11 @@
         "buildType": "app-bundle"
       }
     },
+    "testflight": {
+      "extends": "preview",
+      "distribution": "store",
+      "autoIncrement": true
+    },
     "simulator": {
       "extends": "preview",
       "environment": "development",
@@ -40,6 +45,7 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {},
+    "testflight": {}
   }
 }
