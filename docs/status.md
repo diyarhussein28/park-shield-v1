@@ -307,8 +307,9 @@ until all three are done.
 
 1. ~~Contabo identity check~~, bootstrap and buckets done 2026-11-29 (`docs/handover.md` §39a).
 2. Production set-up with `infra/single/README.md` „Production“: tag `v1.0.0`, `setup-env.sh --production`,
-   live keys and the first start done 2026-11-29 (`docs/handover.md` §41); still open: backups (cron + first
-   run), first staff invite, `complimentary.enabled` decision (off by default).
+   live keys, the first start and backups (every 6 hours, restore check ok) done 2026-11-29
+   (`docs/handover.md` §41); still open: backup key into the owner's password manager, first staff invite,
+   `complimentary.enabled` decision (off by default).
 3. Owner: SEPA identity check in Stripe (`VEHICLE_STATUS_ENABLED=true` in production, decided 2026-11-29).
 4. DNS switch of `park-shield.de` to the production server, live webhooks (Stripe, RevenueCat).
 5. Production app builds (EAS `production`, EAS environment `production` with the same variables as

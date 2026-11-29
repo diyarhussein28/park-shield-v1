@@ -1559,7 +1559,12 @@ exactly what was tested). `infra/single/deploy.sh root@<production> v1.0.0` buil
   `PLAY_STORE_URL` (after the store release), `HEARTBEAT_URL_WORKER` (optional).
 - `complimentary.enabled` is off in production (default); the owner decides.
 
-Next: backups (`install-backup.sh '15 */6 * * *'` + one manual run, key off the server), first staff invite
+Backups done the same day: `install-backup.sh '15 */6 * * *'` (cron every 6 hours, key
+`/root/parkshield-backup.key`), first run by hand uploaded `parkshield-20261129T191657Z.dump.enc` to
+`parkshield-prod-backups` and the restore check passed (72 tables). The owner copies the key into his password
+manager (`ssh root@<production> cat /root/parkshield-backup.key`, never into a chat).
+
+Next: first staff invite
 (`ops-invite.sh`, SSH tunnel), DNS switch at Strato (A records of `park-shield.de` and `www` only; never MX,
 DMARC, SPF or Mailjet), `docker compose up -d caddy`, remove `PUBLIC_DOMAIN` from the test server's `.env`,
 live webhooks (Stripe 7 events → `STRIPE_WEBHOOK_SECRET`, RevenueCat), a real payment + refund, scan, push, SMS.
