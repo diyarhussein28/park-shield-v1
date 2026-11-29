@@ -1413,7 +1413,7 @@ background, `backgroundColor` `#FFFFFF`) with a monochrome silhouette for themed
 `favicon.png`. Visible after the next EAS build.
 
 **Builds (2026-11-29, `e4ac0db`):** Android `play-internal` EAS build `d1e494df` finished (versionCode 7, AAB on
-EAS); it still has to be uploaded by hand in the Play Console (internal testing). iOS: the team account's free
+EAS); uploaded by hand and published to internal testers as release „7 (1.0.0)“ with German release notes the same day (the file is 71 MB, too big for browser automation). iOS: the team account's free
 EAS iOS builds for November are used up (reset 2026-12-01). A local build (`eas build --local`, needs `fastlane`
 and a working CocoaPods) fails on this Mac: Xcode 26.3 rejects `expo-modules-jsi` („sending 'slot' risks causing
 data races“), while EAS builds with **Xcode 27.1 on macOS Tahoe 26.6** (image `macos-tahoe-26.6-xcode-27.1`). A
