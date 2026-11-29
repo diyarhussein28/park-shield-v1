@@ -1358,3 +1358,10 @@ npx eas-cli build --platform ios --profile testflight --auto-submit
 Testers: internal testers (App Store Connect team members) in „Team (Expo)“ can test as soon as Apple has
 processed the build; external testers need a group under „External Testing“ and one Beta App Review (test account:
 an e-mail address, the sign-in code arrives by e-mail). Purchases on TestFlight use the Apple sandbox.
+
+**Testers (2026-11-29):** the owner's business partner is an App Store Connect user with role **Marketing** and
+access to **ParkShield only**, and an **internal** TestFlight tester in „Team (Expo)“ (no Beta App Review needed).
+External testing was not submitted: Apple's reviewer cannot get past the e-mail code and the German SMS check, so an
+external review would need a review login first (open idea, not built). The external group „ParkShield Tester“
+exists without a build. Sandbox purchases use an existing sandbox account (Users and Access → Sandbox); an address
+that is already a real Apple ID cannot be a sandbox account (Apple refuses it; a Gmail `+` alias works).
