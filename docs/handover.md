@@ -1672,6 +1672,6 @@ success moment („Bestellung eingegangen“), the order number (first 8 charact
 amount („Kostenlos“ or the price), the delivery address, and „So geht es weiter“ with four steps (confirmed ✓ → we
 print and pack, „In Bearbeitung“ → sent by post with an e-mail and tracking number → stick it on and test it).
 The print screen opens it as `/fahrzeug/bestellt` after a free order or a successful Stripe payment; the paid new
-code shows it above the new QR code. Tests: `src/__tests__/order-confirmation.test.tsx`. JavaScript only (EAS
-Update).
+code shows it above the new QR code. Tests: `src/__tests__/order-confirmation.test.tsx`. Published as EAS Update on `preview` (Android `8f83979a-…`, iOS
+`9fd706f7-…`) and `production` (Android `34cccfc5-…`, iOS `ab004f64-…`) on 2026-11-30.
 
