@@ -311,8 +311,8 @@ until all three are done.
    (`docs/handover.md` §41); backup key in the owner's password manager and the first staff account (passkey) done too;
    still open: `complimentary.enabled` decision (off by default).
 3. Owner: SEPA identity check in Stripe (`VEHICLE_STATUS_ENABLED=true` in production, decided 2026-11-29).
-4. ~~DNS switch of `park-shield.de` to the production server~~ (2026-11-29, HTTPS live); live webhooks
-   (Stripe, RevenueCat), then a real payment + refund.
+4. ~~DNS switch of `park-shield.de` to the production server~~ and ~~live webhooks (Stripe, RevenueCat)~~
+   (2026-11-29); next: a real payment + refund.
 5. Production app builds (EAS `production`, EAS environment `production` with the same variables as
    `preview`), store review, release.
 6. 100 decal designs.

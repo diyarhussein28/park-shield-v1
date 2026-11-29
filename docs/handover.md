@@ -1583,6 +1583,13 @@ apple file), `/v1/ready`, `/v1/plans` 200; `www` 301 to the apex; `/ops/*`, `/de
 (production is indexable; `/robots.txt` does not exist yet). `PUBLIC_DOMAIN` removed from the test server's `.env`
 (backup `.env.bak-public`) and its Caddy recreated; `test.park-shield.de` unchanged behind basic auth.
 
+Live webhooks the same day: **Stripe** endpoint `we_1UhESEC3nTyUBPvPwRYX36oK` (live, the 7 events) created through
+the API on the server, its signing secret written straight into `server.env` (never shown), API restarted, a
+wrongly signed request answers 400. **RevenueCat**: webhook „ParkShield production“ → `/v1/webhooks/revenuecat`,
+**Production only**, Authorization = `REVENUECAT_WEBHOOK_AUTH` (entered by the owner); the test event answered 200
+and is stored in `billing_webhook_events`. The test server's webhook is now **Sandbox only**. Not verified yet: a
+real Stripe payment + refund and a real store purchase reaching production.
+
 Was next: DNS switch at Strato (A records of `park-shield.de` and `www` only; never MX,
 DMARC, SPF or Mailjet), `docker compose up -d caddy`, remove `PUBLIC_DOMAIN` from the test server's `.env`,
 live webhooks (Stripe 7 events → `STRIPE_WEBHOOK_SECRET`, RevenueCat), a real payment + refund, scan, push, SMS.
