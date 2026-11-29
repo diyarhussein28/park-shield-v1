@@ -1534,4 +1534,6 @@ Phase 1 (backend: migration, service, ops API, claim at sign-in, billing exclusi
 2026-11-29, details in §13 of the plan; the setting `complimentary.enabled` is off by default. Phase 2 (ops
 page „Gratiszugang“, dashboard split, Customer 360, E2E) done the same day (§14). Phase 3 (e-mails, resend, welcome
 letter line, §15) done too. Phase 4 (app: paywall skipped, „Mein Plan“, §16) done too. Phase 5 (E2E, Android run, two fixes, §17)
-done too: the feature is complete but not deployed; the app part needs an EAS Update or build.
+done too. **Test server runs `401ab71`** (2026-11-29): both migrations applied, permissions there,
+`complimentary.enabled` still off (switch it on in ops → Einstellungen to try it); the app part needs an EAS
+Update (`npm --prefix apps/mobile run update -- preview`) or a new build. Production: not yet.
