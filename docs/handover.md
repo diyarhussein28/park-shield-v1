@@ -1491,3 +1491,27 @@ stays as staging. Lawyer approved the legal texts, so production is indexed (no 
 
 Open: the server itself (Contabo), live keys, DNS switch, webhooks, production app builds.
 
+
+### 39a. Production server prepared (2026-11-29)
+
+Done (runbook steps 1–2 of `infra/single/README.md` „Production“):
+
+- The Contabo VPS `vmd214374` is live (its address is in the Contabo panel; not written into this public repo).
+  Reinstalled from the panel with Ubuntu 24.04 (tab „Advanced/Custom Image Installation“, **Enable Root User**
+  on, SSH key from Contabo „Secrets“; the standard tab offers no key), then `bootstrap.sh`: Docker, ufw
+  (22/80/443), fail2ban, key-only SSH, 4 GB swap. Only the owner's laptop key is on it: every further person
+  adds their own key (`authorized_keys`). Anything done on the server before the reinstall is gone.
+  On a fresh server `bootstrap.sh` can fail with „Could not get lock /var/lib/dpkg/lock-frontend“ while the
+  first-boot updates run: wait (`cloud-init status --wait`) and run it again.
+- Buckets in the same Contabo Object Storage (`eu2`, no extra cost): `parkshield-prod-backups` (panel) and
+  `parkshield-prod-audit` with **Object Lock** and versioning on. The panel cannot enable Object Lock, so the
+  audit bucket was created through the S3 API (`aws s3api create-bucket --object-lock-enabled-for-bucket`, the
+  `amazon/aws-cli` image on the test server with its S3 keys); same lock state as `parkshield-audit`. Both use
+  the account's one S3 key pair (the panel has no second pair per bucket).
+- CI on `main` was red since `cde52a0` (`sprint3.spec.ts` still changed the removed decal design route);
+  fixed in `229cd00`, green.
+
+Next (paused on the owner's request until Diyar is back, so two people do not set up production at once):
+deploy `229cd00` (or later `main`) to the test server, tag it `v1.0.0`, then runbook steps 4–12 (build,
+`setup-env.sh --production park-shield.de`, live keys by the owner, start, backups, staff invite, DNS,
+webhooks, checks).
