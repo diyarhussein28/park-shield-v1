@@ -103,7 +103,8 @@ services:
     restart: unless-stopped
     env_file: .env
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Test stack: Caddyfile (basic auth). Production: CADDYFILE=Caddyfile.production in .env.
+      - ./${CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on: [web, api]

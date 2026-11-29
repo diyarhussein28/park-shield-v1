@@ -3,7 +3,8 @@
 #   1. pg_dump (custom format) from the running postgres container,
 #   2. encrypted with AES-256 (key: /root/parkshield-backup.key, never leaves the server; keep an
 #      offline copy, without it the backups cannot be read),
-#   3. uploaded to s3://$BACKUP_BUCKET/db/ (Contabo Object Storage, credentials from server.env),
+#   3. uploaded to s3://$BACKUP_BUCKET/db/ (Contabo Object Storage, credentials and BACKUP_BUCKET
+#      from server.env; the test server has none and uses parkshield-backups),
 #   4. restore check: the new dump is decrypted and restored into a scratch database, which must
 #      contain the users table, then dropped,
 #   5. backups older than $KEEP_DAYS days are deleted from the bucket; the last 3 stay on disk.
@@ -11,6 +12,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+BACKUP_BUCKET="${BACKUP_BUCKET:-$(sed -n 's/^BACKUP_BUCKET=//p' server.env)}"
 BACKUP_BUCKET="${BACKUP_BUCKET:-parkshield-backups}"
 KEEP_DAYS="${KEEP_DAYS:-30}"
 KEY=/root/parkshield-backup.key

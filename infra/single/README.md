@@ -6,23 +6,25 @@ Twilio WhatsApp/SMS webhooks — on a public HTTPS domain before the full stagin
 (`infra/terraform` + `infra/ansible`: load balancer, five servers, WireGuard, Object Storage) is
 built.
 
-**This is not production.** It runs with `APP_ENV=ci`: providers without keys use the fake
+**This file's set-up is the test stack.** Production uses the same files on its own server in
+production mode (section „Production“ below). The test stack runs with `APP_ENV=ci`: providers without keys use the fake
 adapters and the dev inbox `/dev/postfach` is on. Therefore Caddy puts the whole site behind basic
 auth; only `/v1/webhooks/*` stays open (Twilio and Stripe verify by signature). There are no
 ops app and no ops API yet. Do not put real customer data on it before production mode.
 
 ## Files
 
-| File                | Where it runs | What it does                                                                      |
-| ------------------- | ------------- | --------------------------------------------------------------------------------- |
-| `bootstrap.sh`      | server, once  | Docker, Compose, swap, unattended upgrades, SSH keys only                         |
-| `deploy.sh`         | your computer | ship `origin/main`, build images on the server, migrate, restart                  |
-| `setup-env.sh`      | server, once  | writes `.env` (Compose/Caddy) and `server.env` (apps) with new secrets            |
-| `install-backup.sh` | server, once  | backup encryption key + nightly cron (03:15)                                      |
-| `backup.sh`         | server, cron  | encrypted pg_dump to Object Storage, restore check, 30-day retention              |
-| `set-fcm-key.sh`    | your computer | Firebase service account JSON → `FCM_*` in `server.env`, restart api              |
-| `compose.yml`       | server        | the stack; all containers on the host network, bound to 127.0.0.1                 |
-| `Caddyfile`         | server        | TLS 1.2 (AEAD only) + 1.3, basic auth, privacy-filtered access log, webhooks open |
+| File                   | Where it runs | What it does                                                                      |
+| ---------------------- | ------------- | --------------------------------------------------------------------------------- |
+| `bootstrap.sh`         | server, once  | Docker, Compose, swap, unattended upgrades, SSH keys only                         |
+| `deploy.sh`            | your computer | ship `origin/main`, build images on the server, migrate, restart                  |
+| `setup-env.sh`         | server, once  | writes `.env` (Compose/Caddy) and `server.env` (apps) with new secrets            |
+| `install-backup.sh`    | server, once  | backup encryption key + nightly cron (03:15)                                      |
+| `backup.sh`            | server, cron  | encrypted pg_dump to Object Storage, restore check, 30-day retention              |
+| `set-fcm-key.sh`       | your computer | Firebase service account JSON → `FCM_*` in `server.env`, restart api              |
+| `compose.yml`          | server        | the stack; all containers on the host network, bound to 127.0.0.1                 |
+| `Caddyfile`            | server        | TLS 1.2 (AEAD only) + 1.3, basic auth, privacy-filtered access log, webhooks open |
+| `Caddyfile.production` | server        | production: same TLS and log filter, no basic auth, no ops routes (`CADDYFILE`)   |
 
 `.env`, `server.env` and `data/` exist only on the server (git-ignored, never synced).
 
@@ -71,6 +73,93 @@ Later deploys: step 7 only. After editing `server.env` on the server:
   deploy can leave it behind; the error message says how to remove it.
 - **History:** `ssh root@<ip> tail /opt/parkshield/deploys.log` (time, person, commit, subject);
   the running commit is in `/opt/parkshield/src/DEPLOYED_COMMIT`.
+
+## Production (park-shield.de, own server)
+
+Owner decision 2026-11-29: production runs this same single-server stack on **its own** Contabo VPS
+(6 vCPU, 12 GB RAM, 100 GB NVMe, Ubuntu 24.04); the test server stays as staging on
+`test.park-shield.de`. Differences to the test stack:
+
+|              | Test server                        | Production                                                    |
+| ------------ | ---------------------------------- | ------------------------------------------------------------- |
+| `APP_ENV`    | `ci` (fakes allowed, dev inbox)    | `production` (refuses to start with a missing key)            |
+| Caddy        | `Caddyfile`: basic auth, `noindex` | `Caddyfile.production`: open, indexed (`CADDYFILE` in `.env`) |
+| Captcha      | Friendly Captcha fake              | none (`CAPTCHA_PROVIDER=none`)                                |
+| Stripe       | test mode                          | live (`STRIPE_PRICE_YEARLY` preset to the live 19,99 € price) |
+| Ops app      | `ops.test.park-shield.de`          | SSH tunnel only (AD-01), `OPS_BASE_URL=http://localhost:3001` |
+| Deploys      | `origin/main`                      | a pushed **tag** on main only (`REQUIRE_TAG=1` in `.env`)     |
+| Backups      | `parkshield-backups`, daily        | `parkshield-prod-backups`, every 6 hours                      |
+| Audit bucket | `parkshield-audit`                 | `parkshield-prod-audit`                                       |
+
+Secrets of production are new ones (`setup-env.sh --production`), never copied from the test server:
+production and test must not share `DATA_KEY_V1`, `SESSION_SECRET`, `PHONE_PEPPER` or database
+passwords.
+
+### First set-up
+
+1. **Server:** add your SSH public key in the Contabo control panel (or `ssh-copy-id root@<ip>` with the
+   order password), check `ssh root@<ip>` works with the key, then:
+   ```bash
+   ssh root@<ip> 'bash -s' < infra/single/bootstrap.sh
+   ```
+   (password logins are off afterwards). Every person uses their own key.
+2. **Object Storage** (Contabo panel, region `eu2`, same account as the test buckets):
+   - `parkshield-prod-audit` with **Object Lock** (versioning on),
+   - `parkshield-prod-backups` (no lock),
+   - an S3 key pair for production (not the test server's, if the panel allows one per bucket set).
+3. **Release tag** of a version that runs on the test server:
+   ```bash
+   git tag -a v1.0.0 -m "First production release" <commit on main>
+   git push origin v1.0.0
+   ```
+4. **Code and images** (the first run stops after the build):
+   ```bash
+   infra/single/deploy.sh root@<ip> v1.0.0
+   ```
+5. **Secrets** on the server:
+   ```bash
+   ssh -t root@<ip> 'cd /opt/parkshield/src/infra/single && bash setup-env.sh --production park-shield.de'
+   ```
+   Copy `server.env` once into the password manager (it holds `DATA_KEY_V1` and `PHONE_PEPPER`; losing
+   them means losing data).
+6. **Live keys** into `server.env` (`ssh -t root@<ip> 'nano /opt/parkshield/src/infra/single/server.env'`),
+   every empty key under „Providers“: Stripe live secret key, Mailjet, Twilio (`TWILIO_VERIFY_SERVICE_SID`
+   too), RevenueCat, S3 keys, `APP_IOS_TEAM_ID`, `APP_ANDROID_SHA256`, store URLs once the apps are live.
+   FCM from your computer: `bash infra/single/set-fcm-key.sh <service-account.json> root@<ip>`. Decide
+   `VEHICLE_STATUS_ENABLED`.
+7. **Start** (migrates the empty database and starts everything; the API names every key still missing):
+   ```bash
+   infra/single/deploy.sh root@<ip> v1.0.0
+   ssh root@<ip> 'cd /opt/parkshield/src/infra/single && docker compose ps && docker compose logs --tail 30 api'
+   ```
+8. **Backups:** `ssh -t root@<ip> "bash /opt/parkshield/src/infra/single/install-backup.sh '15 */6 * * *'"`,
+   then one run by hand (`/opt/parkshield/src/infra/single/backup.sh`) and the key off the server
+   (`ssh root@<ip> cat /root/parkshield-backup.key` → password manager).
+9. **First staff account** (on the server): `bash ops-invite.sh <e-mail> "<name>" superadmin`, then the
+   tunnel `ssh -N -L 3001:127.0.0.1:3001 root@<ip>` and the printed link in Chrome.
+10. **DNS switch** (Strato): `park-shield.de` (A, no AAAA) and `www` to the new IP. Do **not** touch MX,
+    DMARC, SPF or the Mailjet records. Caddy gets the certificates by itself once DNS points here
+    (`dig +short park-shield.de`). The test server keeps `test.park-shield.de`; remove `PUBLIC_DOMAIN`
+    from its `.env` and recreate its Caddy, or it keeps asking for a certificate it can no longer get.
+11. **Webhooks** to the live domain: Stripe live (`/v1/webhooks/stripe`, the 7 events in AGENTS.md §4,
+    signing secret → `STRIPE_WEBHOOK_SECRET`), RevenueCat production (`/v1/webhooks/revenuecat`,
+    Authorization → `REVENUECAT_WEBHOOK_AUTH`). After editing `server.env`:
+    `docker compose up -d --force-recreate api worker web ops-api`.
+12. **Check:** `https://park-shield.de/v1/ready`, the home page, `/.well-known/assetlinks.json`, a
+    production app build (EAS profile `production`) through sign-up, a real Stripe payment and its
+    refund, a scan, the push and one escalation SMS.
+
+### Later releases
+
+Test on the test server first (`deploy.sh root@<test-ip>`), then tag that commit and ship it:
+
+```bash
+git tag -a v1.0.1 -m "…" <tested commit> && git push origin v1.0.1
+infra/single/deploy.sh root@<prod-ip> v1.0.1
+```
+
+A Snapshot in the Contabo panel before a release with migrations makes a rollback quick (2 are
+included). `deploy.sh` refuses a tag that is not on `main` or that would remove what is live.
 
 ## Twilio
 

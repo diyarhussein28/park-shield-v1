@@ -1,0 +1,66 @@
+# Production stack (park-shield.de, APP_ENV=production). Chosen in .env with CADDYFILE=Caddyfile.production
+# (compose.yml mounts it as /etc/caddy/Caddyfile). DOMAIN comes from .env.
+# Unlike the test Caddyfile: no basic auth and no noindex (the lawyer approved the legal pages,
+# 2026-11-29). Test-only routes (dev inbox, /design, test helpers) answer 404 by themselves in
+# production. The ops app and the ops API are not served here at all: staff use an SSH tunnel
+# (README "Ops app"; AD-01).
+{
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+www.{$DOMAIN} {
+	tls {
+		protocols tls1.2 tls1.3
+		ciphers TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+	}
+	redir https://{$DOMAIN}{uri} permanent
+}
+
+{$DOMAIN} {
+	tls {
+		# Same as the test stack (2026-11-23): TLS 1.2 limited to forward-secret AEAD suites for
+		# mail image proxies and old phones scanning a decal; TLS 1.3 suites are fixed by Go.
+		protocols tls1.2 tls1.3
+		ciphers TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+	}
+	header {
+		Strict-Transport-Security "max-age=63072000"
+		-Server
+	}
+
+	# Access log keeps method, status and timing only: no client IP, headers or URL (tokens live in
+	# URLs; hard rules 2 and 4).
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>uri delete
+				request>tls delete
+				resp_headers delete
+			}
+		}
+	}
+
+	# Ops routes never exist on the public API (AD-01); reject them here as a second layer.
+	@ops path /ops/*
+	handle @ops {
+		respond 404
+	}
+
+	# Public API: webhooks, scanner, app, chat socket (/v1/socket.io, WebSocket or polling).
+	handle /v1/* {
+		reverse_proxy 127.0.0.1:4000
+	}
+
+	# Website, scanner page /s/<code>, legal pages, /.well-known/*, /email/*.
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}
