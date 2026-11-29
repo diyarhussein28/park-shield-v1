@@ -110,10 +110,12 @@ export class ProfileService {
       key_version: this.crypto.keyVersion,
     };
     await this.db.transaction().execute(async (trx) => {
+      // Complimentary access is claimed at sign-in, before the profile: it is no earlier contract.
       const had = await trx
         .selectFrom('subscriptions')
         .select('id')
         .where('user_id', '=', userId)
+        .where('provider', '<>', 'complimentary')
         .limit(1)
         .executeTakeFirst();
       await trx

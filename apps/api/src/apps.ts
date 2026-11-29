@@ -3,6 +3,8 @@ import { APP_GUARD } from '@nestjs/core';
 import type { Logger } from 'pino';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { OpsComplimentaryController } from './complimentary/complimentary.controller';
+import { ComplimentaryService } from './complimentary/complimentary.service';
 import { CsrfGuard, SessionGuard } from './auth/guards';
 import { PasskeyService, StaffPasskeyService } from './auth/passkey.service';
 import { HistoryController } from './history/history.controller';
@@ -177,6 +179,7 @@ const domainProviders = [
   CompanyService,
   WelcomeLettersService,
   QrExportService,
+  ComplimentaryService,
 ];
 
 /** Ops back-office services (api-ops; the worker uses some of them for its jobs). */
@@ -275,6 +278,7 @@ export class OpsAppModule {
         OpsStickersController,
         OpsRefundsController,
         OpsPromoController,
+        OpsComplimentaryController,
         OpsSettingsController,
         OpsAuditController,
         OpsOverviewController,

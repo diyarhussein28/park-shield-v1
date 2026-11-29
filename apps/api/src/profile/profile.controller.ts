@@ -51,6 +51,8 @@ export class ProfileController {
       .selectFrom('subscriptions')
       .select('id')
       .where('user_id', '=', user.userId)
+      // Complimentary access is claimed at sign-in, before the profile (docs/complimentary-access.md).
+      .where('provider', '<>', 'complimentary')
       .limit(1)
       .executeTakeFirst();
     return {

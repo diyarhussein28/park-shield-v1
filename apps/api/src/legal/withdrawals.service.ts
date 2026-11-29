@@ -63,6 +63,8 @@ export class WithdrawalsService {
         .select('id')
         .where('user_id', '=', input.userId)
         .where('status', 'in', ['active', 'past_due'])
+        // Complimentary access is no paid contract: nothing to withdraw from.
+        .where('provider', '<>', 'complimentary')
         .orderBy('created_at', 'desc')
         .executeTakeFirst();
       subscriptionId = s?.id ?? null;
@@ -110,7 +112,8 @@ export class WithdrawalsService {
       .selectFrom('subscriptions as s')
       .innerJoin('users as u', 'u.id', 's.user_id')
       .select('s.id')
-      .where('s.status', 'in', ['active', 'past_due']);
+      .where('s.status', 'in', ['active', 'past_due'])
+      .where('s.provider', '<>', 'complimentary');
     q = CONTRACT_NO.test(value.toUpperCase())
       ? q.where('s.contract_no', '=', value.toUpperCase())
       : q.where('u.email', '=', normalizeEmail(value));
@@ -173,6 +176,11 @@ export class WithdrawalsService {
     }
     if (sub.customer_type !== 'b2c') {
       await this.flag(id, 'needs_review', 'business_customer');
+      return;
+    }
+    // Complimentary access (matched by hand in ops): nothing was paid, staff revoke it instead.
+    if (sub.provider === 'complimentary') {
+      await this.flag(id, 'needs_review', 'complimentary');
       return;
     }
     // A6: App Store / Google Play subscriptions are refunded by Apple/Google (the seller); ops
@@ -247,6 +255,7 @@ export class WithdrawalsService {
       .select(['created_at', 'customer_type'])
       .where('user_id', '=', userId)
       .where('status', 'in', ['active', 'past_due'])
+      .where('provider', '<>', 'complimentary')
       .orderBy('created_at', 'desc')
       .executeTakeFirst();
     if (!s || s.customer_type !== 'b2c') return null;

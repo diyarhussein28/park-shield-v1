@@ -1,6 +1,7 @@
 import { Inject, Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { sql } from 'kysely';
 import { BillingService } from '../billing/billing.service';
+import { ComplimentaryService } from '../complimentary/complimentary.service';
 import { RenewalsService } from '../billing/renewals.service';
 import { EXTRAORDINARY_TOPIC } from '../legal/cancellations.service';
 import { WITHDRAWAL_TOPIC, WithdrawalsService } from '../legal/withdrawals.service';
@@ -51,6 +52,7 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     @Inject(SchedulerService) private readonly scheduler: SchedulerService,
     @Inject(OrdersService) private readonly orders: OrdersService,
     @Inject(BillingService) private readonly billing: BillingService,
+    @Inject(ComplimentaryService) private readonly complimentary: ComplimentaryService,
     @Inject(DispatchService) private readonly dispatch: DispatchService,
     @Inject(RemindersService) private readonly reminders: RemindersService,
     @Inject(PrivacyService) private readonly privacy: PrivacyService,
@@ -126,7 +128,9 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     this.scheduler.every({
       name: 'subscriptions.expire',
       everyMs: HOUR,
-      run: () => this.billing.expireEnded(),
+      // Complimentary access ends exactly at its date; its grants follow (docs/complimentary-access.md).
+      run: async () =>
+        (await this.billing.expireEnded()) + (await this.complimentary.sweep()).expired,
     });
     // Renewal reminders and the monthly switch after the first term (§ 309 Nr. 9 BGB).
     this.scheduler.every({

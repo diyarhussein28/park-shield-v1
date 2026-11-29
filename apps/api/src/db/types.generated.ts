@@ -21,7 +21,7 @@ export type ArrayTypeImpl<T> = T extends ColumnType<infer S, infer I, infer U>
 
 export type BillingInterval = "lifetime" | "month" | "year";
 
-export type BillingProvider = "app_store" | "play_store" | "stripe";
+export type BillingProvider = "app_store" | "complimentary" | "play_store" | "stripe";
 
 export type BreakGlassStatus = "approved" | "expired" | "rejected" | "requested" | "used";
 
@@ -34,6 +34,10 @@ export type ChatSender = "owner" | "scanner" | "system";
 export type ChatStatus = "active" | "closed" | "locked";
 
 export type CodeIssueKind = "free" | "initial" | "legacy" | "ops_override" | "ops_reissue" | "paid" | "partner_claim" | "resubscribe" | "stock_sticker";
+
+export type ComplimentaryCategory = "friends_family" | "influencer" | "partner" | "promotion" | "team";
+
+export type ComplimentaryStatus = "active" | "expired" | "pending" | "revoked";
 
 export type ConsentState = "confirmed" | "declined" | "pending" | "revoked";
 
@@ -344,6 +348,26 @@ export interface CompanyProfiles {
   logo_png: Buffer | null;
   signature_png: Buffer | null;
   version: number;
+}
+
+export interface ComplimentaryGrants {
+  category: ComplimentaryCategory;
+  claimed_at: Timestamp | null;
+  consent_confirmed: boolean;
+  created_at: Generated<Timestamp>;
+  email: string;
+  ends_at: Timestamp | null;
+  granted_by: string | null;
+  id: Generated<string>;
+  invite_count: Generated<number>;
+  invite_sent_at: Timestamp | null;
+  note: string | null;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  status: Generated<ComplimentaryStatus>;
+  subscription_id: string | null;
+  updated_at: Generated<Timestamp>;
+  user_id: string | null;
 }
 
 export interface ConsentRecords {
@@ -1076,6 +1100,7 @@ export interface DB {
   chat_sessions: ChatSessions;
   code_issuances: CodeIssuances;
   company_profiles: CompanyProfiles;
+  complimentary_grants: ComplimentaryGrants;
   consent_records: ConsentRecords;
   consents: Consents;
   contact_channels: ContactChannels;

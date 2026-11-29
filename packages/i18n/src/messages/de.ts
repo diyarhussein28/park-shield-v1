@@ -1416,6 +1416,8 @@ const de = {
     perm_letters_manage: 'Briefe neu erstellen, Firmendaten für Briefe pflegen',
     perm_codes_override_cooldown:
       'Neuen Code trotz Wartezeit ausstellen (z. B. gestohlener Aufkleber)',
+    perm_complimentary_read: 'Gratiszugänge ansehen',
+    perm_complimentary_manage: 'Gratiszugänge vergeben, beenden und wieder aktivieren',
     letter_new: 'Neu',
     letter_downloaded: 'Heruntergeladen',
     letter_sent: 'Versendet',
@@ -1434,6 +1436,7 @@ const de = {
     provider_stripe: 'Stripe (direkt)',
     provider_app_store: 'App Store',
     provider_play_store: 'Google Play',
+    provider_complimentary: 'Gratiszugang',
     unified_ACTIVE: 'Aktiv',
     unified_CANCEL_SCHEDULED: 'Läuft aus (keine Verlängerung)',
     unified_BILLING_ISSUE: 'Zahlungsproblem',

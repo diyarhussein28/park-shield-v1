@@ -9,7 +9,14 @@ import { StickersService } from './stickers.service';
 
 /** One count per area; null where the staff member lacks the permission for that area. */
 export interface Overview {
-  customers: { total: number; activeSubscriptions: number; newLast7Days: number } | null;
+  customers: {
+    total: number;
+    /** Paying customers (Stripe, App Store, Google Play). */
+    activeSubscriptions: number;
+    /** Complimentary access (Gratiszugang), never counted as paying. */
+    complimentary: number;
+    newLast7Days: number;
+  } | null;
   alerts: {
     today: number;
     last7Days: number;
@@ -48,7 +55,11 @@ export class OverviewService {
         can('customer.read_masked')
           ? one(sql<Record<string, unknown>>`
               SELECT (SELECT count(*) FROM users WHERE kind = 'customer') AS total,
-                     (SELECT count(DISTINCT user_id) FROM subscriptions WHERE status = 'active') AS active,
+                     -- Paying customers only: complimentary access is counted on its own.
+                     (SELECT count(DISTINCT user_id) FROM subscriptions
+                       WHERE status = 'active' AND provider <> 'complimentary') AS active,
+                     (SELECT count(DISTINCT user_id) FROM subscriptions
+                       WHERE status = 'active' AND provider = 'complimentary') AS complimentary,
                      (SELECT count(*) FROM users WHERE kind = 'customer'
                         AND created_at > now() - interval '7 days') AS recent`)
           : null,
@@ -104,6 +115,7 @@ export class OverviewService {
         ? {
             total: n(customers.total),
             activeSubscriptions: n(customers.active),
+            complimentary: n(customers.complimentary),
             newLast7Days: n(customers.recent),
           }
         : null,

@@ -216,6 +216,8 @@ export class RefundsService {
     }
 
     const s = await this.subscription(input.subscriptionId);
+    // Complimentary access was never paid: nothing to refund (staff revoke it instead).
+    if (s.provider === 'complimentary') throw new ConflictException({ error: 'complimentary' });
     // A6: Apple/Google are the seller of store subscriptions and decide on refunds; nothing here.
     if (s.provider !== 'stripe') throw new ConflictException({ error: 'store_subscription' });
     const charge = await this.chargeOf(s);

@@ -8,6 +8,7 @@ import { normalizeEmail, randomToken, sha256 } from '../core/crypto';
 import { RateLimitService } from '../core/rate-limit.service';
 import { DB, ENV, LOGGER } from '../core/tokens';
 import { MailService } from '../mail/mail.service';
+import { ComplimentaryService } from '../complimentary/complimentary.service';
 import { CAPTCHA, type Captcha } from '../providers/ports';
 import { SessionService, type NewSession } from './session.service';
 import { signInReturn } from './sign-in-return';
@@ -26,6 +27,7 @@ export class AuthService {
     @Inject(RateLimitService) private readonly limits: RateLimitService,
     @Inject(MailService) private readonly mail: MailService,
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(ComplimentaryService) private readonly complimentary: ComplimentaryService,
   ) {}
 
   /**
@@ -229,6 +231,11 @@ export class AuthService {
       .where('id', '=', userId)
       .returning(['email', 'preferred_lang'])
       .executeTakeFirstOrThrow();
+    // Complimentary access: the sign-in just proved the mailbox, so an open grant for this address
+    // becomes the account's contract (docs/complimentary-access.md). A failure never blocks sign-in.
+    await this.complimentary
+      .claim(userId)
+      .catch((e: unknown) => this.logger.error({ err: String(e) }, 'complimentary claim failed'));
     const session = await this.sessions.create(userId, device);
     if (isNew) {
       await this.mail

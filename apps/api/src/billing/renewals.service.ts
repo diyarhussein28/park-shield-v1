@@ -58,6 +58,8 @@ export class RenewalsService {
       .where('s.status', 'in', ['active', 'past_due'])
       .where('s.cancel_at_period_end', '=', false)
       .where('s.interval', '=', 'year')
+      // Complimentary access never renews and gets no renewal reminder.
+      .where('s.provider', '<>', 'complimentary')
       .where('s.current_period_end', '>', sql<Date>`now()`)
       .where('s.current_period_end', '<=', sql<Date>`now() + make_interval(days => ${days})`)
       // Only real yearly periods: a period shorter than the reminder window is a store sandbox

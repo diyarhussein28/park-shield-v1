@@ -186,6 +186,9 @@ export const SETTINGS: Record<string, Def> = {
   'staff.review_interval_days': { group: 'general', schema: int(30, 180), default: 90 },
   // Customers download their welcome letter under „Dokumente“ in the portal (off: ops only).
   'welcome_letter.in_portal': { group: 'general', schema: bool, default: false },
+  // Complimentary access (docs/complimentary-access.md): off = no new grants and no claims; access
+  // already granted stays valid.
+  'complimentary.enabled': { group: 'general', schema: bool, default: false },
   // Short URL as text under downloaded QR codes (SVG and PDF).
   'qr.caption': { group: 'general', schema: bool, default: true },
   // App lock (Face ID / fingerprint): asked again after this many seconds in the background.

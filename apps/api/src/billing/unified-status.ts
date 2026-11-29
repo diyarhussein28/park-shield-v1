@@ -12,6 +12,8 @@ export function unifiedStatus(
     paused_until?: Date | null;
     /** `lifetime`: paid once, never renews; it is ACTIVE, not CANCEL_SCHEDULED (2026-11-26). */
     interval?: string;
+    /** `complimentary`: free access, never renews and nothing to cancel; ACTIVE until it ends. */
+    provider?: string;
   },
   now = new Date(),
 ): UnifiedStatus {
@@ -19,7 +21,7 @@ export function unifiedStatus(
   if (s.refunded_at) return 'REFUNDED';
   if (s.status === 'past_due') return 'BILLING_ISSUE';
   if (s.status === 'active') {
-    if (s.interval === 'lifetime') return 'ACTIVE';
+    if (s.interval === 'lifetime' || s.provider === 'complimentary') return 'ACTIVE';
     return s.cancel_at_period_end || !s.will_renew ? 'CANCEL_SCHEDULED' : 'ACTIVE';
   }
   if (s.paused_until && s.paused_until.getTime() > now.getTime()) return 'PAUSED';

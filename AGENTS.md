@@ -79,7 +79,8 @@ credit notes), `channels` (push, SMS, e-mail set-up), `app` (native app API: sig
 `preferences` (quiet hours, channel order, vehicle modes), `history`, `orders` (decal print orders),
 `privacy` (GDPR export/deletion/requests), `support` (Zammad), `waitlist` (Business), `vehicles`,
 `letters` (welcome letter PDF, decal QR export, company data on letters),
-`ops` (back-office APIs, staff, permissions, audit), `providers` (real + fake adapters for every
+`complimentary` (Gratiszugang: grants by e-mail, claimed at sign-in, a `complimentary` subscription row;
+`docs/complimentary-access.md`), `ops` (back-office APIs, staff, permissions, audit), `providers` (real + fake adapters for every
 external service), `worker` (outbox and scheduled jobs), `core` (crypto, HTTP hardening, DB pool,
 logger), `security` (route registry and authorisation tests), `dev` (test-only helpers), `test`
 (test harness).

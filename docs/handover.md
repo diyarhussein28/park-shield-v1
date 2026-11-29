@@ -1530,4 +1530,6 @@ promotion), no payment, same rules as paid customers (first printed decal free, 
 owner's three decisions in [`docs/complimentary-access.md`](complimentary-access.md): a fourth subscription
 provider `complimentary` plus a `complimentary_grants` table; grants to accounts with a live paid
 subscription are refused; Influencer built now; claim only by sign-up/sign-in with the invited address.
-**Nothing built yet**: waiting for the owner's approval to implement.
+Phase 1 (backend: migration, service, ops API, claim at sign-in, billing exclusions, 12 API tests) done
+2026-11-29, details in §13 of the plan; the setting `complimentary.enabled` is off by default. Next: phase 2
+(ops page „Gratiszugang“), then e-mails, app, E2E. Not deployed.

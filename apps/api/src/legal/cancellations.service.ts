@@ -75,6 +75,8 @@ export class CancellationsService {
         .where('status', 'in', LIVE)
         // A lifetime plan never renews: there is nothing to cancel (2026-11-26).
         .where('interval', '<>', 'lifetime')
+        // Complimentary access is no paid contract: nothing to cancel.
+        .where('provider', '<>', 'complimentary')
         .orderBy('created_at', 'desc')
         .executeTakeFirst();
       return s?.id ?? null;
@@ -87,7 +89,8 @@ export class CancellationsService {
       .select('s.id')
       .where('u.email', '=', email)
       .where('s.status', 'in', LIVE)
-      .where('s.interval', '<>', 'lifetime');
+      .where('s.interval', '<>', 'lifetime')
+      .where('s.provider', '<>', 'complimentary');
     if (input.contractNo) {
       q = q.where('s.contract_no', '=', input.contractNo.trim().toUpperCase());
     } else if (input.plate) {

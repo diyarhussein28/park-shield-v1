@@ -266,7 +266,10 @@ export class WelcomeLettersService {
               .selectFrom('subscriptions')
               .select('id')
               .where('user_id', '=', userId)
-              .where('status', 'in', ['active', 'past_due']),
+              .where('status', 'in', ['active', 'past_due'])
+              // Complimentary access gets its letter with its own plan line (phase 3 of
+              // docs/complimentary-access.md); until then no letter with a price on it.
+              .where('provider', '<>', 'complimentary'),
           )
           .as('paid'),
         eb
@@ -392,7 +395,8 @@ export class WelcomeLettersService {
         renewalMode:
           sub.renewal_mode === 'annual' ? 'annual' : ('monthly_after_first_term' as const),
         interval: sub.interval === 'lifetime' ? 'lifetime' : 'year',
-        provider: sub.provider,
+        // Complimentary access gets its own plan line in phase 3 (docs/complimentary-access.md).
+        provider: sub.provider === 'complimentary' ? undefined : sub.provider,
       },
       vehicle: {
         plate: vehicle.plate_enc?.length ? this.crypto.decrypt(vehicle.plate_enc) : '–',

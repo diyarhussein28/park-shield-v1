@@ -4,6 +4,8 @@ Owner request 2026-11-29: staff grant selected people (influencers, friends and 
 promotions) full ParkShield access without a paid plan, by e-mail address only. **Status: plan, not
 built.** Implementation starts only after the owner's explicit approval.
 
+**Progress:** phase 1 (backend) done 2026-11-29 — see §13. Phases 2–5 open.
+
 ## 1. Owner decisions (2026-11-29)
 
 1. A person who already has a live paid subscription cannot get complimentary access at the same time:
@@ -137,3 +139,32 @@ regression.
 
 Additive only (one enum value, one table, permissions). `complimentary.enabled = false` stops new grants and
 claims; staff can revoke all grants; the migration's down drops the table (the enum value stays, unused).
+
+## 13. Phase 1 — done (2026-11-29)
+
+- Migration `20261216000000_complimentary_access`: `billing_provider` value `complimentary`, table
+  `complimentary_grants`, permissions `complimentary.read` / `complimentary.manage` (role `admin`).
+- `apps/api/src/complimentary/`: `ComplimentaryService` (`grant`, `claim`, `revoke`, `reactivate`, `sweep`,
+  `list`) and `OpsComplimentaryController` (`GET/POST /ops/v1/complimentary`, `POST …/:id/revoke`,
+  `POST …/:id/reactivate`). Every call audited (`complimentary.granted`, `.claimed`, `.revoked`,
+  `.reactivated`; the list as a read without the search text).
+- Claim: `AuthService.signIn` (e-mail code, sign-in link, passkey) after `email_verified_at` is set; a
+  failure is logged and never blocks the sign-in. Unlimited = `interval lifetime`; limited = `interval year`,
+  `current_period_end = ends_at`.
+- Worker `subscriptions.expire` (hourly) also runs `sweep()`: ends limited access at its date, moves grants
+  to `expired`, deletes grants of deleted accounts and unclaimed or ended grants after 12 months.
+- Setting `complimentary.enabled` (default **off**): turn it on in ops → Einstellungen before the first grant.
+- Left out for complimentary rows: cancellation (`/kuendigen`, portal), withdrawal (`openFor`, matching,
+  processing → `needs_review` „complimentary“), refunds (409 `complimentary`), renewal reminders, the store
+  pause summary, the welcome letter (until phase 3), and the profile's „earlier contract“ check (an invited
+  newcomer still signs up as new: `newAccount`, profile source `signup`).
+- `GET /v1/billing/subscription`: `complimentary: { until }` (null = unlimited), `unifiedStatus: ACTIVE`,
+  `cancelAtPeriodEnd: false`, no withdrawal, refund or store links.
+- Ops dashboard API: `customers.activeSubscriptions` counts paying customers only, `customers.complimentary`
+  the free ones (the ops page shows the new number in phase 2).
+- Tests: `complimentary.test.ts` (12 cases: sign-up claim, code request only, existing account, live paid
+  plan refused, duplicates/consent/past date/staff address, permissions and audited list, revoke and
+  reactivate, expiry and late claim, switched off, parallel claims, free first decal then 3 €, billing
+  exclusions and dashboard counts).
+- Not yet: invitation and the other e-mails (phase 3, so `invite_sent_at` stays empty), the ops page (phase
+  2), the app screens (phase 4).

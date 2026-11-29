@@ -190,7 +190,7 @@ export class BillingService {
   async pausedSummary(userId: string) {
     if (await this.liveSubscription(userId)) return null;
     const s = await this.pausedSubscription(userId);
-    if (!s || s.provider === 'stripe') return null;
+    if (!s || (s.provider !== 'app_store' && s.provider !== 'play_store')) return null;
     return {
       provider: s.provider,
       pausedUntil: s.paused_until!,
@@ -204,8 +204,11 @@ export class BillingService {
     if (!s) return null;
     const days = await this.legalTexts.withdrawalDays();
     const openUntil = withdrawalOpenUntil(s.created_at, days);
-    const store = s.provider === 'stripe' ? null : s.provider;
+    const store = s.provider === 'app_store' || s.provider === 'play_store' ? s.provider : null;
     const lifetime = s.interval === 'lifetime';
+    // Complimentary access (docs/complimentary-access.md): free, never renews, nothing to cancel or
+    // withdraw; `until` null = unlimited.
+    const complimentary = s.provider === 'complimentary';
     return {
       plan: s.plan,
       // Paid once (2026-11-26): no renewal, no period end, nothing to cancel.
@@ -220,13 +223,16 @@ export class BillingService {
       // A6: Apple/Google decide on withdrawal and refunds of store purchases.
       refundRoute: store === 'app_store' ? 'apple' : store === 'play_store' ? 'google' : null,
       contractNo: s.contract_no,
+      complimentary: complimentary ? { until: s.current_period_end } : null,
       currentPeriodEnd: s.current_period_end,
-      cancelAtPeriodEnd: s.cancel_at_period_end,
+      // A limited complimentary access ends by itself; older apps must not show it as cancelled.
+      cancelAtPeriodEnd: complimentary ? false : s.cancel_at_period_end,
       canceledAt: s.canceled_at,
       interval: s.interval,
       renewalMode: s.renewal_mode,
       // § 356a BGB: the portal shows "Vertrag widerrufen" while the period runs.
-      withdrawalOpenUntil: s.customer_type === 'b2c' && openUntil > new Date() ? openUntil : null,
+      withdrawalOpenUntil:
+        !complimentary && s.customer_type === 'b2c' && openUntil > new Date() ? openUntil : null,
     };
   }
 
@@ -839,7 +845,8 @@ export class BillingService {
       .executeTakeFirst();
     if (!sub || !sub.contract_no) return;
     const locale = sub.preferred_lang;
-    const store = sub.provider === 'stripe' ? null : sub.provider;
+    const store =
+      sub.provider === 'app_store' || sub.provider === 'play_store' ? sub.provider : null;
     const consent = sub.immediate_start_consent_id
       ? await this.consents.get(sub.immediate_start_consent_id)
       : null;

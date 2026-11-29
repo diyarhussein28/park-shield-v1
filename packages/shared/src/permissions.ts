@@ -22,6 +22,9 @@ export const PERMISSIONS = [
   'letters.manage',
   // A new decal code despite the cooldown (support case, e.g. a stolen sticker), 2026-11-24.
   'codes.override_cooldown',
+  // Complimentary access (Gratiszugang), 2026-11-29, docs/complimentary-access.md. Admin only.
+  'complimentary.read',
+  'complimentary.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
