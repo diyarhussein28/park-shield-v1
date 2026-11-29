@@ -1540,3 +1540,26 @@ done too. **Test server runs `401ab71`** (2026-11-29): both migrations applied, 
 that already contain expo-updates load it on their second cold start. First update from Windows: `--platform
 all` failed on the web export, and the message lost its quotes; `scripts/eas-update.mjs` now publishes Android and
 iOS one after the other and quotes the arguments on Windows. Production: not yet.
+
+## 41. Production runs v1.0.0 (2026-11-29)
+
+The owner tested scan, alert, chat, „Ich komme“ and a test payment on the test server (`401ab71`) on his
+phone. Tag **`v1.0.0`** = `ca743d4` (after `401ab71` only docs and `apps/mobile/scripts`, so the server code is
+exactly what was tested). `infra/single/deploy.sh root@<production> v1.0.0` built, migrated (40 migrations, last
+`20261216000100`) and started the stack.
+
+- Checked on the server: `APP_ENV=production`, `NODE_ENV=production`, `CAPTCHA_PROVIDER=none`, `/v1/ready` 200,
+  `/v1/plans` 1999 / 2999, web 200, ops API 200, no errors in any log. Production refuses fakes, so every
+  provider key is real: Stripe **live** (restricted key, live yearly price), RevenueCat, Mailjet, Twilio + Verify,
+  FCM, the production S3 buckets, `APP_IOS_TEAM_ID`, `APP_ANDROID_SHA256`; `VEHICLE_STATUS_ENABLED=true`
+  (owner decision). `REVENUECAT_WEBHOOK_AUTH` was generated on the server (enter it in RevenueCat with the webhook).
+- **Caddy is stopped** (`docker compose stop caddy`): `park-shield.de` still points to the test server, so its
+  ACME challenges failed. Start it right after the DNS switch: `docker compose up -d caddy`.
+- Empty on purpose: `STRIPE_WEBHOOK_SECRET` (create the live webhook after the DNS switch), `APP_STORE_URL`,
+  `PLAY_STORE_URL` (after the store release), `HEARTBEAT_URL_WORKER` (optional).
+- `complimentary.enabled` is off in production (default); the owner decides.
+
+Next: backups (`install-backup.sh '15 */6 * * *'` + one manual run, key off the server), first staff invite
+(`ops-invite.sh`, SSH tunnel), DNS switch at Strato (A records of `park-shield.de` and `www` only; never MX,
+DMARC, SPF or Mailjet), `docker compose up -d caddy`, remove `PUBLIC_DOMAIN` from the test server's `.env`,
+live webhooks (Stripe 7 events → `STRIPE_WEBHOOK_SECRET`, RevenueCat), a real payment + refund, scan, push, SMS.
