@@ -14,17 +14,18 @@ ops app and no ops API yet. Do not put real customer data on it before productio
 
 ## Files
 
-| File                   | Where it runs | What it does                                                                      |
-| ---------------------- | ------------- | --------------------------------------------------------------------------------- |
-| `bootstrap.sh`         | server, once  | Docker, Compose, swap, unattended upgrades, SSH keys only                         |
-| `deploy.sh`            | your computer | ship `origin/main`, build images on the server, migrate, restart                  |
-| `setup-env.sh`         | server, once  | writes `.env` (Compose/Caddy) and `server.env` (apps) with new secrets            |
-| `install-backup.sh`    | server, once  | backup encryption key + nightly cron (03:15)                                      |
-| `backup.sh`            | server, cron  | encrypted pg_dump to Object Storage, restore check, 30-day retention              |
-| `set-fcm-key.sh`       | your computer | Firebase service account JSON → `FCM_*` in `server.env`, restart api              |
-| `compose.yml`          | server        | the stack; all containers on the host network, bound to 127.0.0.1                 |
-| `Caddyfile`            | server        | TLS 1.2 (AEAD only) + 1.3, basic auth, privacy-filtered access log, webhooks open |
-| `Caddyfile.production` | server        | production: same TLS and log filter, no basic auth, no ops routes (`CADDYFILE`)   |
+| File                   | Where it runs | What it does                                                                              |
+| ---------------------- | ------------- | ----------------------------------------------------------------------------------------- |
+| `bootstrap.sh`         | server, once  | Docker, Compose, swap, unattended upgrades, SSH keys only                                 |
+| `deploy.sh`            | your computer | ship `origin/main`, build images on the server, migrate, restart                          |
+| `setup-env.sh`         | server, once  | writes `.env` (Compose/Caddy) and `server.env` (apps) with new secrets                    |
+| `install-backup.sh`    | server, once  | backup encryption key + nightly cron (03:15)                                              |
+| `backup.sh`            | server, cron  | encrypted pg_dump to Object Storage, restore check, 30-day retention                      |
+| `set-fcm-key.sh`       | your computer | Firebase service account JSON → `FCM_*` in `server.env`, restart api                      |
+| `copy-env-keys.sh`     | your computer | copy shared provider keys from one server's `server.env` to another's, values never shown |
+| `compose.yml`          | server        | the stack; all containers on the host network, bound to 127.0.0.1                         |
+| `Caddyfile`            | server        | TLS 1.2 (AEAD only) + 1.3, basic auth, privacy-filtered access log, webhooks open         |
+| `Caddyfile.production` | server        | production: same TLS and log filter, no basic auth, no ops routes (`CADDYFILE`)           |
 
 `.env`, `server.env` and `data/` exist only on the server (git-ignored, never synced).
 
@@ -125,7 +126,9 @@ passwords.
 6. **Live keys** into `server.env` (`ssh -t root@<ip> 'nano /opt/parkshield/src/infra/single/server.env'`),
    every empty key under „Providers“: Stripe live secret key, Mailjet, Twilio (`TWILIO_VERIFY_SERVICE_SID`
    too), RevenueCat, S3 keys, `APP_IOS_TEAM_ID`, `APP_ANDROID_SHA256`, store URLs once the apps are live.
-   FCM from your computer: `bash infra/single/set-fcm-key.sh <service-account.json> root@<ip>`. Decide
+   The keys both servers share (Mailjet, Twilio, S3, Firebase, app IDs) can be copied server to
+   server without showing a value: `bash infra/single/copy-env-keys.sh root@<test-ip> root@<prod-ip>`
+   (refuses the generated secrets and Stripe/RevenueCat keys). Otherwise FCM from your computer: `bash infra/single/set-fcm-key.sh <service-account.json> root@<ip>`. Decide
    `VEHICLE_STATUS_ENABLED`.
 7. **Start** (migrates the empty database and starts everything; the API names every key still missing):
    ```bash
