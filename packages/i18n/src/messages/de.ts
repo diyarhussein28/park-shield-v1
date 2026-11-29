@@ -1215,7 +1215,6 @@ const de = {
       'Eingegangen am {date, date, long} um {date, time, short}. Wir haben Ihnen eine Eingangsbestätigung per E-Mail geschickt.',
   },
   legal: {
-    draft: 'Entwurf: Die endgültige Fassung erstellt ein Rechtsanwalt für IT-Recht in Phase 0.',
     courtesy: 'Die deutsche Fassung ist maßgeblich.',
   },
   dev: {

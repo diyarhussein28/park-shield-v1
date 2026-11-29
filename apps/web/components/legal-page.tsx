@@ -11,10 +11,8 @@ export function LegalPage({ slug, context }: { slug: LegalSlug; context?: LegalC
     <PageShell title={doc.title}>
       <Container className="py-10">
         <Stack gap={6}>
-          <Notice tone="warning">
-            {t('legal.draft')}
-            {locale !== 'de' && ` ${t('legal.courtesy')}`}
-          </Notice>
+          {/* The lawyer approved the legal texts (2026-11-29): no draft notice any more. */}
+          {locale !== 'de' && <Notice tone="info">{t('legal.courtesy')}</Notice>}
           {doc.sections.map((s) => (
             <section key={s.heading}>
               <Heading level={2} className="mb-3 text-xl">

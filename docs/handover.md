@@ -1691,3 +1691,12 @@ both through the local API: sign-in with the code, the number confirmed with the
 production code with `ssh root@<production> "grep ^REVIEW_LOGIN_CODE= /opt/parkshield/src/infra/single/server.env"`.
 Store texts, review notes, privacy answers and the screenshot list: [`docs/store-listing.md`](store-listing.md).
 
+## 46. Legal pages without the draft notice (2026-11-30)
+
+The owner reported that the lawyer approved all legal texts (2026-11-29), but every legal page (`/datenschutz`,
+`/impressum`, `/agb`, `/widerruf`, `/barrierefreiheit`, `/sicherheit`) still showed „Entwurf: Die endgültige Fassung
+erstellt ein Rechtsanwalt für IT-Recht in Phase 0.“ – a risk for App Review (the privacy policy must be final).
+`apps/web/components/legal-page.tsx` no longer shows it; the key `legal.draft` is gone from `de.ts` and `en.ts`. In
+English the info note „The German version is legally binding.“ stays. The `TODO [LEGAL REVIEW]` code comments in
+`packages/shared/src/legal-content.ts` are not visible and stay as the list of points the lawyer checked.
+

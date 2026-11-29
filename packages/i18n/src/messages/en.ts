@@ -1155,8 +1155,6 @@ const en: typeof de = {
       'Received on {date, date, long} at {date, time, short}. We have sent you a receipt by e-mail.',
   },
   legal: {
-    draft:
-      'Draft: the final version will be written by a lawyer specialising in IT law in Phase 0.',
     courtesy: 'The German version is legally binding.',
   },
   dev: {
