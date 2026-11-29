@@ -1685,4 +1685,9 @@ limit stay; no e-mail is sent) and confirms only that one number with the same c
 no „linked“ SMS). All three empty: off (the default). The escalation SMS after 30 minutes still goes to that number,
 so it must be one the owner controls. The reviewer gets e-mail, code and number in App Store Connect → App Review
 Information (and Play's app access instructions). Tests: `src/auth/review-login.test.ts`.
+**On** since 2026-11-30 on the test server and in production (tag **`v1.0.1`**): `review@park-shield.de`, the owner's
+mobile number, a separate random code per server (in each `server.env`, backup `server.env.bak-review`). Checked on
+both through the local API: sign-in with the code, the number confirmed with the code, no SMS. The owner reads the
+production code with `ssh root@<production> "grep ^REVIEW_LOGIN_CODE= /opt/parkshield/src/infra/single/server.env"`.
+Store texts, review notes, privacy answers and the screenshot list: [`docs/store-listing.md`](store-listing.md).
 

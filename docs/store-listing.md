@@ -1,0 +1,167 @@
+# Store listing — App Store and Google Play (draft, 2026-11-30)
+
+Texts and answers for the store pages. German is the primary language (Germany only, owner decision 2026-11-29);
+English is the second localization. Character limits in brackets. Nothing here promises more than the app does;
+change a text here first, then in the store.
+
+## Basics
+
+| Field | Value |
+| --- | --- |
+| Name [30] | ParkShield |
+| Subtitle DE [30] | Erreichbar ohne Handynummer |
+| Subtitle EN [30] | Reachable without your number |
+| Category | Primary: Utilities · Secondary: Lifestyle (Play: Auto & Vehicles) |
+| Price | Free download, in-app purchases (yearly 19,99 €, lifetime 29,99 €) |
+| Availability | Germany only |
+| Support URL | https://park-shield.de/hilfe |
+| Marketing URL | https://park-shield.de |
+| Privacy policy URL | https://park-shield.de/datenschutz |
+| Terms (EULA) | https://park-shield.de/agb (App Store: „License Agreement“ → custom, or the link in the description) |
+| Copyright | © 2026 Diyar Hussein Dienstleistungen |
+
+## Promotional text [170]
+
+**DE:** Jemand muss Sie wegen Ihres Autos erreichen? Mit ParkShield scannt er den Aufkleber, und Sie bekommen die
+Nachricht in der App – ohne dass jemand Ihre Nummer sieht.
+
+**EN:** Someone needs to reach you about your car? With ParkShield they scan the sticker and you get the message in
+the app – without anyone seeing your number.
+
+## Keywords [100, comma-separated, no spaces]
+
+**DE:** `Auto,Parken,QR-Code,Parkplatz,Falschparker,Abschleppen,Fahrzeug,Nachricht,Datenschutz,NFC`
+
+**EN:** `car,parking,QR code,blocked,towing,vehicle,message,privacy,sticker,NFC`
+
+## Description [4000]
+
+**DE:**
+
+> Ihre Handynummer gehört nicht hinter die Windschutzscheibe.
+>
+> ParkShield ist ein Aufkleber mit QR-Code und NFC-Chip für Ihr Auto. Wer ein Problem mit Ihrem geparkten Auto
+> sieht – Sie blockieren eine Ausfahrt, das Licht brennt, ein Fenster ist offen, der Abschleppwagen kommt –, scannt
+> den Aufkleber mit der Handykamera, wählt das Problem aus und tippt auf Senden. Ohne App, ohne Konto.
+>
+> Sie bekommen die Nachricht sofort als Mitteilung in der ParkShield-App und antworten mit einem Tipp: „Ich komme“,
+> „In ca. 30 Min.“ oder „Bin nicht in der Nähe“. Die Person am Auto sieht Ihre Antwort live. Auf Wunsch schreiben
+> Sie anonym im Chat.
+>
+> Reagieren Sie nicht, erinnert Sie die App nach 10 Minuten. Nach 30 Minuten ohne Reaktion bekommen Sie einmal
+> eine SMS.
+>
+> Niemand sieht Ihre Telefonnummer, Ihren Namen oder Ihr Kennzeichen.
+>
+> SO FUNKTIONIERT ES
+> • Konto anlegen und Ihr Auto hinzufügen – der QR-Code ist sofort fertig
+> • Den ersten Aufkleber schicken wir Ihnen kostenlos per Post, oder Sie drucken ihn selbst aus
+> • Aufkleber innen an die Windschutzscheibe kleben und mit „Aufkleber testen“ prüfen
+>
+> PRIVATSPHÄRE ZUERST
+> • Server in Deutschland, keine Werbung, kein Tracking
+> • Missbrauch melden, Absender blockieren, Ruhezeiten einstellen
+> • Code jederzeit sperren, wenn der Aufkleber verloren geht
+>
+> PREIS
+> ParkShield kostet 19,99 € pro Jahr inkl. 19 % MwSt. für ein Fahrzeug, alles inklusive. Oder einmalig 29,99 €,
+> ohne Abo. Das Jahresabo verlängert sich automatisch um ein Jahr, wenn Sie es nicht vorher kündigen; Sie verwalten
+> es in den Abo-Einstellungen Ihres Apple-Accounts.
+>
+> AGB: https://park-shield.de/agb · Datenschutz: https://park-shield.de/datenschutz
+
+**EN:**
+
+> Your phone number does not belong behind the windscreen.
+>
+> ParkShield is a sticker with a QR code and an NFC chip for your car. Anyone who sees a problem with your parked
+> car – you are blocking an exit, the lights are on, a window is open, the tow truck is coming – scans the sticker
+> with their phone camera, picks the problem and taps send. No app, no account.
+>
+> You get the message at once as a notification in the ParkShield app and answer with one tap: „I'm coming“,
+> „In about 30 min“ or „I'm not nearby“. The person at the car sees your answer live. If you like, you chat
+> anonymously.
+>
+> If you do not react, the app reminds you after 10 minutes. After 30 minutes without a reaction you get one SMS.
+>
+> Nobody sees your phone number, your name or your licence plate.
+>
+> HOW IT WORKS
+> • Create an account and add your car – the QR code is ready at once
+> • We post your first sticker for free, or you print it yourself
+> • Stick it inside the windscreen and check it with „Test sticker“
+>
+> PRIVACY FIRST
+> • Servers in Germany, no ads, no tracking
+> • Report abuse, block a sender, set quiet hours
+> • Lock the code at any time if the sticker gets lost
+>
+> PRICE
+> ParkShield costs €19.99 per year incl. 19% VAT for one vehicle, everything included. Or €29.99 once, no
+> subscription. The yearly plan renews automatically for another year unless you cancel before; you manage it in
+> your Apple account's subscription settings.
+>
+> Terms: https://park-shield.de/agb · Privacy: https://park-shield.de/datenschutz
+
+(Google Play: the same text, „Apple-Accounts“ → „Google-Kontos“ / „Apple account“ → „Google account“.)
+
+## App Review information (App Store Connect → App Review; Play → App access)
+
+- Sign-in required: yes. User name: `review@park-shield.de`. Password field: the 6-digit review code
+  (`REVIEW_LOGIN_CODE` in the production `server.env`; the owner reads it there, it is never written into git).
+- Notes (English):
+
+> ParkShield signs in with an e-mail address and a 6-digit code. For the review, the address review@park-shield.de
+> accepts a fixed code (given in the password field); no e-mail is sent. After sign-in the app asks for name,
+> postal address and a German mobile number: please enter the number given below and the same 6-digit code as the
+> SMS code (no SMS is sent). Purchases use the sandbox. To test an alert: add a vehicle, open „Test sticker“ – it
+> opens the scan page of your own sticker, where you can send a test alert to yourself. The app is for Germany
+> only; the UI is German and English (Konto → Sprache).
+> Mobile number for the review: (the review number, see `REVIEW_LOGIN_PHONE`).
+
+- Contact: owner's name, phone and `contact@park-shield.de`.
+
+## App Privacy (App Store) — to be confirmed by the lawyer (`LEGAL_REVIEW.md` §7, §8)
+
+Tracking: **No**. Data used to track you: none. Every type below is **linked to the user**, purpose **App
+Functionality** only (contract, alerts, shipping the sticker), never advertising or analytics.
+
+| Data type | Collected | Notes |
+| --- | --- | --- |
+| Contact Info → Name | yes | sign-up profile, welcome letter, sticker shipping |
+| Contact Info → Email Address | yes | sign-in, contract mails |
+| Contact Info → Phone Number | yes | required; only for the one escalation SMS |
+| Contact Info → Physical Address | yes | profile, welcome letter, sticker shipping |
+| Purchases → Purchase History | yes | subscription and sticker orders |
+| User Content → Other User Content | yes | chat messages and replies with the person at the car |
+| Identifiers → Device ID | yes | the push token (FCM) to deliver alerts |
+| Location, Health, Financial Info, Contacts, Browsing/Search History, Usage Data, Diagnostics, Sensitive Info | no | no analytics or crash SDK; Face ID and the car photo stay on the device |
+| User Content → Photos | no (at launch) | alert photos are off (`ALERT_PHOTOS_ENABLED=false`); add it when they go on |
+
+Google Play „Data safety“: the same types; data is encrypted in transit; users can request deletion (in the app:
+Konto → Ihre Daten → Konto löschen; web: https://park-shield.de/datenschutz-anfrage).
+
+## Age rating (App Store questionnaire)
+
+No violence, sexual content, profanity, drugs, gambling, horror or medical content: all „None“. Unrestricted web
+access: No. **Messaging and chat: Yes** (anonymous chat between the person at the car and the owner; moderated by a
+word filter, „Absender blockieren“ and „Missbrauch melden“). User-generated content: Yes (the same chat). Expected
+result: 12+ (Play: IARC questionnaire with the same answers).
+
+## Screenshots
+
+Apple needs the 6.9" iPhone size (1290 × 2796 from an iPhone 14/15 Pro Max is accepted for that slot); smaller
+sizes are scaled from it. Take them on the partner's iPhone 14 Pro Max, light mode, German, the production app with
+a demo vehicle („Mein Auto“), no real names, numbers or plates:
+
+1. Start (protected car with the sticker preview)
+2. An alert („Licht ist an“) with „Ich komme“ – a real alert from a second phone, not „Aufkleber testen“ (that
+   page says „Testmodus“)
+3. The scan page in Safari (scan the QR code shown on a second phone with the Pro Max camera, then pick the problem)
+4. The live chat (the second phone writes on the scan page)
+5. Fahrzeuge with the QR code
+6. Optional: the paywall – only with a sandbox account set to Germany, or the prices show in the tester's own
+   currency (the partner's Apple ID shows US dollars)
+
+Google Play: at least 2 phone screenshots (the same images work), the 512 × 512 icon
+(`apps/mobile/assets/store/play-icon-512.png`) and a 1024 × 500 feature graphic (to be made).
