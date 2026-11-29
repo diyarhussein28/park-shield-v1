@@ -32,6 +32,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // EAS (builds, secrets, registered devices) belongs to the team account, not a personal one.
   owner: 'and2rows-team',
   version: '1.0.0',
+  // EAS Update (2026-11-29, docs/handover.md §37): JavaScript-only changes reach installed apps
+  // without a store build. A build only takes updates of its own channel (eas.json: `preview` for
+  // test builds, `production` for the stores) and its own runtime version. The runtime version is
+  // the app version: raise `version` above whenever a native module, a config plugin or anything in
+  // this file changes, or an update would run JavaScript against native code it does not match.
+  // (Not the `fingerprint` policy: the Firebase files exist only on EAS, so a fingerprint computed
+  // locally by `eas update` would never match the build's.)
+  runtimeVersion: { policy: 'appVersion' },
+  updates: {
+    url: 'https://u.expo.dev/08d05adb-c016-49c3-b5d0-2cac2ca431f9',
+    // Never block the start on the network: a downloaded update is used on the next cold start.
+    fallbackToCacheTimeout: 0,
+    checkAutomatically: 'ON_LOAD',
+  },
   orientation: 'portrait',
   icon: './assets/icon.png',
   scheme: 'parkshield',

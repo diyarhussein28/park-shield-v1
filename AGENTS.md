@@ -484,6 +484,12 @@ Storage or IndexedDB (E2E `abuse-protection.spec.ts`).
   account (`preferredLang`). **Abmelden** removes the push token and revokes the session on the server,
   deletes the session, flags and car photos from the phone (only the language stays), clears the
   in-memory stores and resets navigation to the first onboarding slide.
+  **EAS Update** (2026-11-29, `docs/handover.md` §37): JavaScript-only changes reach installed builds
+  without a store review: `npm --prefix apps/mobile run update -- <preview|production> --message "…"`
+  (never a bare `eas update`: the script sets the API origin per channel). Builds take only their own
+  channel (`preview` test builds, `production` stores) and runtime version (= `version` in
+  `app.config.ts`): raise `version` for every native change (module, config plugin, `app.config.ts`).
+  Push is decided by the binary (`HAS_FIREBASE`), not by `extra.firebase`.
   Start Metro from `apps/mobile`, never from the repo root.
   Push needs a development or store build with Firebase (Expo Go shows the UI only).
 

@@ -11,11 +11,11 @@ export const API_URL: string = String(
  * Whether this build includes Firebase (push). Without it the app works, but gets no push. Expo Go
  * (`storeClient`) never has the native Firebase modules, even when the config files are present
  * locally: loading them there throws „Native module NativeRNFBTurboApp is not registered“.
+ * Decided by the binary alone, not by `extra.firebase`: under EAS Update `Constants.expoConfig` is
+ * the config of the machine that published the update, which has no Firebase files (they live in
+ * EAS), so the flag would switch push off in every updated store build.
  */
-export const HAS_FIREBASE =
-  Boolean((Constants.expoConfig?.extra as { firebase?: boolean } | undefined)?.firebase) &&
-  Constants.executionEnvironment !== 'storeClient' &&
-  nativeFirebase();
+export const HAS_FIREBASE = Constants.executionEnvironment !== 'storeClient' && nativeFirebase();
 
 /** The native React Native Firebase module is in this binary (it is not in Expo Go). */
 function nativeFirebase(): boolean {
