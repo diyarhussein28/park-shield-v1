@@ -1564,7 +1564,11 @@ Backups done the same day: `install-backup.sh '15 */6 * * *'` (cron every 6 hour
 `parkshield-prod-backups` and the restore check passed (72 tables). The owner copies the key into his password
 manager (`ssh root@<production> cat /root/parkshield-backup.key`, never into a chat).
 
-Next: first staff invite
-(`ops-invite.sh`, SSH tunnel), DNS switch at Strato (A records of `park-shield.de` and `www` only; never MX,
+First staff account the same day: „Diyar Hussein“ (superadmin, admin, abuse_moderator), invited with
+`ops-invite.sh`, passkey registered through the SSH tunnel on `http://localhost:3001` (audit `staff.invite`,
+`staff.passkey_registered`, `staff.login`). Windows: run `ssh` with double quotes outside and single quotes
+inside (`cmd` ignores `'…'`), and stop a local `npm run dev` first, its ops app holds port 3001.
+
+Next: DNS switch at Strato (A records of `park-shield.de` and `www` only; never MX,
 DMARC, SPF or Mailjet), `docker compose up -d caddy`, remove `PUBLIC_DOMAIN` from the test server's `.env`,
 live webhooks (Stripe 7 events → `STRIPE_WEBHOOK_SECRET`, RevenueCat), a real payment + refund, scan, push, SMS.
