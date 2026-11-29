@@ -1699,4 +1699,11 @@ erstellt ein Rechtsanwalt für IT-Recht in Phase 0.“ – a risk for App Review
 `apps/web/components/legal-page.tsx` no longer shows it; the key `legal.draft` is gone from `de.ts` and `en.ts`. In
 English the info note „The German version is legally binding.“ stays. The `TODO [LEGAL REVIEW]` code comments in
 `packages/shared/src/legal-content.ts` are not visible and stay as the list of points the lawyer checked.
+Live in production with tag **`v1.0.2`** (2026-11-30); `/datenschutz`, `/impressum`, `/agb`, `/widerruf` checked.
+
+App Store Connect the same night (signed in with the partner's App Store Connect user): version 1.0 texts
+(`docs/store-listing.md`), build 10, App Review information (`review@park-shield.de`, the owner entered the code),
+manual release; App Information (subtitle, Utilities / Lifestyle, no third-party content), age rating 4+, price Free
+with Germany as base country, App Privacy (8 data types, App Functionality, linked, no tracking) **published**.
+Open: screenshots (German, a real alert from a second phone, original 1290 × 2796 files), then „Add for Review“.
 
