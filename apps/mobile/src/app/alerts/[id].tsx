@@ -33,7 +33,7 @@ export default function AlertScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [a, setA] = useState<AlertDetail | null>(null);
   const [error, setError] = useState(false);
-  const [busy, setBusy] = useState<Reply | 'chat' | 'report' | 'resolve' | null>(null);
+  const [busy, setBusy] = useState<Reply | 'chat' | 'report' | null>(null);
   const [headers, setHeaders] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const { senderChanged, markSeen } = useAlertSync();
@@ -107,19 +107,6 @@ export default function AlertScreen() {
     } finally {
       setBusy(null);
       await load();
-    }
-  };
-
-  /** „Erledigt“: a stop condition like „Ich komme“, without telling the person at the vehicle anything. */
-  const resolve = async () => {
-    setBusy('resolve');
-    try {
-      await api(`/v1/app/alerts/${a.id}/resolve`, { body: {} });
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(null);
-      await load(a.revealed && a.contentHidden);
     }
   };
 
@@ -264,14 +251,7 @@ export default function AlertScreen() {
               />
             </View>
           </View>
-          <Button
-            label={t('resolve')}
-            variant="secondary"
-            onPress={() => void resolve()}
-            busy={busy === 'resolve'}
-            accessibilityHint={t('resolveHint')}
-            testID="resolve"
-          />
+          {/* No „Erledigt“ button (owner decision 2026-11-29): „Ich komme“ already says it. */}
         </View>
       )}
       {a.senderBlocked && (

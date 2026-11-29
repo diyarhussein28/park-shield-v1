@@ -1,16 +1,21 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CarArt } from '@/components/art';
 import { Celebration } from '@/components/celebration';
 import { Banner, Button, Screen } from '@/components/ui';
+import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import type { PrintOptions } from '@/lib/portal';
 import { getFlag } from '@/lib/prefs';
 import { permission } from '@/lib/push';
 
 /**
  * The two success moments (§5.5, P8): after the payment („Willkommen bei ParkShield“ → add the car)
- * and after the first QR code („Ihr Auto ist geschützt“ → the QR page; the notification permission is
- * asked here for the first time, with our explanation first, P6).
+ * and after the first QR code („Ihr Auto ist geschützt“; the notification permission is asked here
+ * for the first time, with our explanation first, P6). While the free first sticker is open, the
+ * button is „Ersten Aufkleber kostenlos bestellen“ and opens its order confirmation on top of the
+ * vehicle screen (owner decision 2026-11-29); otherwise „Zum QR-Code“.
  */
 export default function Success() {
   const router = useRouter();
@@ -20,6 +25,14 @@ export default function Success() {
     nickname?: string;
   }>();
   const paid = kind !== 'qr';
+  const [freeSticker, setFreeSticker] = useState(false);
+
+  useEffect(() => {
+    if (paid || !vehicleId) return;
+    void api<PrintOptions>(`/v1/vehicles/${vehicleId}/print-options`)
+      .then((o) => setFreeSticker(o.shipped.free))
+      .catch(() => undefined);
+  }, [paid, vehicleId]);
 
   const next = async () => {
     if (paid) {
@@ -27,6 +40,11 @@ export default function Success() {
       return;
     }
     router.replace({ pathname: '/fahrzeug/[id]', params: { id: vehicleId ?? '' } });
+    if (freeSticker)
+      router.push({
+        pathname: '/fahrzeug/drucken/[id]',
+        params: { id: vehicleId ?? '', bestellen: '1' },
+      });
     const asked = await getFlag('pushAsked');
     const p = await permission().catch(() => 'granted' as const);
     if (!asked && p === 'undetermined') router.push('/push-erlauben');
@@ -48,7 +66,7 @@ export default function Success() {
         </Banner>
       </View>
       <Button
-        label={paid ? t('addCarCta') : t('qrSuccessCta')}
+        label={paid ? t('addCarCta') : freeSticker ? t('qrSuccessCtaFree') : t('qrSuccessCta')}
         onPress={() => void next()}
         testID="success-next"
       />

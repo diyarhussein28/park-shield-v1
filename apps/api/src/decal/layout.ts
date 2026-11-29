@@ -1,4 +1,4 @@
-import type { DecalProduct, DecalTemplate } from '@parkshield/shared';
+import { DECAL_DESIGN, type DecalProduct, type DecalTemplate } from '@parkshield/shared';
 import QRCode from 'qrcode';
 
 /** RGB for screen previews, CMYK (0–100) for the print shop. */
@@ -184,8 +184,12 @@ export interface DecalSpec {
 export interface DecalInput {
   code: string;
   scannerBaseUrl: string;
-  template: DecalTemplate;
-  cta: string;
+  /**
+   * Every decal has one design since 2026-11-29 (`DECAL_DESIGN`); the API never passes these. They
+   * stay only for the layout tests and the design system page.
+   */
+  template?: DecalTemplate;
+  cta?: string;
   product: DecalProduct;
   /**
    * The vehicle label the customer entered (e.g. „Dodo“), printed on every design under the QR
@@ -288,7 +292,8 @@ export function headline(text: string, width: number, max: number, min: number):
 
 /** Geometry in millimetres, origin top-left of the trim box. */
 export function layoutDecal(input: DecalInput): DecalSpec {
-  const p = TEMPLATES[input.template];
+  const p = TEMPLATES[input.template ?? DECAL_DESIGN.template];
+  const cta = input.cta ?? DECAL_DESIGN.cta;
   const url = `${input.scannerBaseUrl.replace(/\/$/, '')}/s/${input.code}`;
   const shown = url.replace(/^https?:\/\//, '');
   const modules = qrModules(url);
@@ -312,7 +317,7 @@ export function layoutDecal(input: DecalInput): DecalSpec {
   // goes on two lines instead of shrinking until it is hard to read from outside the car.
   prims.push({ kind: 'rect', x: 0, y: 0, w: W, h: headerH, fill: p.header });
   const max = card ? 8.5 : 5.8;
-  const lines = headline(input.cta, inner, max, card ? 6.5 : 4.4);
+  const lines = headline(cta, inner, max, card ? 6.5 : 4.4);
   const ctaSize = Math.min(...lines.map((l) => fit(l, inner, lines.length > 1 ? max * 0.86 : max)));
   const lead = ctaSize * 1.18;
   const firstBase = headerH / 2 - ((lines.length - 1) * lead) / 2 + ctaSize * 0.36;

@@ -352,12 +352,6 @@ describe('decal test and code replacement (US-12, US-13)', () => {
 
   it('„Sperren“ revokes the code after explicit confirmation and creates no new one', async () => {
     const { s, v, code } = await vehicleWithCode();
-    await h.app.inject({
-      method: 'PUT',
-      url: `/v1/vehicles/${v.id}/decal`,
-      headers: s.headers,
-      payload: { template: 'night', cta: 'Licht an? Bitte scannen' },
-    });
     const revoke = (payload: Record<string, unknown>) =>
       h.app.inject({
         method: 'POST',
@@ -385,18 +379,12 @@ describe('decal test and code replacement (US-12, US-13)', () => {
     expect((await revoke({ confirm: true })).statusCode).toBe(409);
   });
 
-  it('„Neuen Code erstellen“ is free, keeps the design and refuses while a code is active', async () => {
+  it('„Neuen Code erstellen“ is free, has the one design and refuses while a code is active', async () => {
     const { s, v, code } = await vehicleWithCode();
     // Outside the 10-day cooldown of the first code (rules in vehicles/code-rules.test.ts).
     await sql`UPDATE qr_tokens SET created_at = created_at - interval '11 days',
                 assigned_at = assigned_at - interval '11 days'`.execute(h.db);
     await sql`UPDATE code_issuances SET issued_at = issued_at - interval '11 days'`.execute(h.db);
-    await h.app.inject({
-      method: 'PUT',
-      url: `/v1/vehicles/${v.id}/decal`,
-      headers: s.headers,
-      payload: { template: 'night', cta: 'Licht an? Bitte scannen' },
-    });
     const create = () =>
       h.app.inject({ method: 'POST', url: `/v1/vehicles/${v.id}/tokens`, headers: s.headers });
     const busy = await create();
@@ -412,8 +400,8 @@ describe('decal test and code replacement (US-12, US-13)', () => {
     const res = await create();
     expect(res.statusCode, res.body).toBeLessThan(300);
     expect(res.json().decal).toMatchObject({
-      template: 'night',
-      cta: 'Licht an? Bitte scannen',
+      template: 'classic',
+      cta: 'Kontaktieren Sie mich',
       status: 'assigned',
     });
     expect(res.json().decal.codeHint).not.toBe(code.slice(-4));

@@ -177,32 +177,34 @@ describe('owner escalation (reminder after 10 min, one SMS after 30 min)', () =>
     expect(screen.getByText(t('escSmsSent', { time: at('2026-11-19T12:30:00Z') }))).toBeTruthy();
   });
 
-  it('„Erledigt“ calls /resolve, which stops the reminder and the SMS', async () => {
-    let current = detail();
-    const calls: string[] = [];
-    global.fetch = jest.fn((url: string, init?: RequestInit) => {
-      calls.push(`${init?.method ?? 'GET'} ${url.replace('https://api.test', '')}`);
-      if (url.endsWith('/resolve')) {
-        current = detail({
-          escalation: {
-            ...detail().escalation,
-            reminderAt: null,
-            smsDueAt: null,
-            stoppedAt: '2026-11-19T12:03:00Z',
-            stopReason: 'resolved',
-          },
-        });
-        return respond({ resolvedAt: '2026-11-19T12:03:00Z' });
-      }
-      return respond(current);
-    }) as unknown as typeof fetch;
+  it('no „Erledigt“ button (2026-11-29): „Ich komme“ is the one way to say it', async () => {
+    global.fetch = jest.fn((url: string) =>
+      url.endsWith('/seen') ? respond({ seenAt: '2026-11-19T12:02:00Z' }) : respond(detail()),
+    ) as jest.Mock;
     await render(<AlertScreen />);
-    fireEvent.press(await screen.findByTestId('resolve'));
-    expect(await screen.findByText(`${t('escStopped')} ${t('escStop_resolved')}`)).toBeTruthy();
-    expect(calls).toContain(`POST /v1/app/alerts/${ALERT}/resolve`);
-    // Done: no „Ich komme“ and no „Erledigt“ any more, the status chip says so.
-    expect(screen.queryByTestId('ack')).toBeNull();
+    expect(await screen.findByTestId('ack')).toBeTruthy();
     expect(screen.queryByTestId('resolve')).toBeNull();
+  });
+
+  it('an alert closed earlier with „Erledigt“ still shows as done', async () => {
+    global.fetch = jest.fn((url: string) =>
+      url.endsWith('/seen')
+        ? respond({ seenAt: '2026-11-19T12:02:00Z' })
+        : respond(
+            detail({
+              escalation: {
+                ...detail().escalation,
+                reminderAt: null,
+                smsDueAt: null,
+                stoppedAt: '2026-11-19T12:03:00Z',
+                stopReason: 'resolved',
+              },
+            }),
+          ),
+    ) as jest.Mock;
+    await render(<AlertScreen />);
+    expect(await screen.findByText(`${t('escStopped')} ${t('escStop_resolved')}`)).toBeTruthy();
+    expect(screen.queryByTestId('ack')).toBeNull();
     expect(screen.getByText(t('acknowledged'))).toBeTruthy();
   });
 });

@@ -74,5 +74,18 @@ export const DECAL_TEMPLATES = [
 ] as const;
 export type DecalTemplate = (typeof DECAL_TEMPLATES)[number];
 
+/**
+ * The one design every decal is printed and shown with (owner decision 2026-11-29): no owner picks a
+ * template or headline any more. Stored values are reset to it (migration
+ * `20261215000000_one_decal_design`) and every renderer uses it.
+ */
+export const DECAL_DESIGN = {
+  template: 'classic',
+  cta: 'Kontaktieren Sie mich',
+} as const satisfies {
+  template: DecalTemplate;
+  cta: string;
+};
+
 export const DECAL_PRODUCTS = ['uv_vinyl_sticker', 'a6_dashboard_card'] as const;
 export type DecalProduct = (typeof DECAL_PRODUCTS)[number];

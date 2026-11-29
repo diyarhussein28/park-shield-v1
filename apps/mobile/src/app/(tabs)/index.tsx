@@ -35,8 +35,8 @@ import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 /**
  * Start (Home, Stage 4.1): „Hallo {Vorname}“, then the car (the owner's own photo or the
  * illustration; a tap picks a photo) with its protection status (protected, steps left, no active
- * code, plan ending), the current QR decal in small (style, headline, status) with „Ansehen /
- * Testen“ and „Design bearbeiten“, and one set-up step. Alerts are not listed here any more: they
+ * code, plan ending), the current QR decal in small (status) with „Ansehen / Testen“ (one design
+ * for every decal since 2026-11-29), and one set-up step. Alerts are not listed here any more: they
  * live in the Warnungen tab with its badge; Home only links there.
  */
 export default function Home() {
@@ -82,7 +82,7 @@ export default function Home() {
   useEffect(() => {
     void authHeaders().then(setHeaders);
   }, []);
-  // On focus (back from the photo or design screen) and at once when a decal changes (Stage 4.3).
+  // On focus (back from the photo or print screen) and at once when a decal changes (Stage 4.3).
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -240,12 +240,6 @@ export default function Home() {
                 </View>
                 <View style={s.decalText}>
                   <Text style={[typeScale.label, { color: c.fg }]}>{t('homeDecalTitle')}</Text>
-                  <Text style={[typeScale.caption, { color: c.muted }]}>
-                    {pt(`decal.template_${decal.template}` as MessageKey)}
-                  </Text>
-                  <Text style={[typeScale.caption, { color: c.fg }]} numberOfLines={2}>
-                    {quoted(decal.cta)}
-                  </Text>
                   <Chip tone={decal.status === 'assigned' ? 'ok' : 'info'}>
                     {pt(`vehicles.status_${decal.status}` as MessageKey)}
                   </Chip>
@@ -262,16 +256,6 @@ export default function Home() {
                       router.push({ pathname: '/fahrzeug/[id]', params: { id: first.id } })
                     }
                     testID="home-view"
-                  />
-                </View>
-                <View style={s.action}>
-                  <Button
-                    label={t('homeEditDesign')}
-                    variant="secondary"
-                    onPress={() =>
-                      router.push({ pathname: '/fahrzeug/design/[id]', params: { id: first.id } })
-                    }
-                    testID="home-design"
                   />
                 </View>
               </View>

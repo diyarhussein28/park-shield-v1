@@ -8,19 +8,18 @@ import { layoutStockSticker } from '../apps/api/src/decal/stock-sticker.ts';
 import { renderSvg } from '../apps/api/src/decal/svg.ts';
 import { ROOT } from './lib/paths.ts';
 
-for (const template of ['bold', 'classic', 'night'] as const) {
+// One design for every decal since 2026-11-29 (`DECAL_DESIGN`), so one sample.
+{
   const spec = layoutDecal({
     code: 'BEISPIEL',
     scannerBaseUrl: 'https://park-shield.de',
-    template,
-    cta: 'Blockiere ich Sie? Bitte scannen',
     product: 'uv_vinyl_sticker',
   });
   // Decorative on the page (aria-hidden), so no role/label and no fixed millimetre size.
   const svg = renderSvg(spec, 'ParkShield')
     .replace(/ width="[\d.]+mm" height="[\d.]+mm" role="img" aria-label="[^"]*"/, '')
     .replace('<svg ', '<svg aria-hidden="true" ');
-  writeFileSync(join(ROOT, 'apps', 'web', 'public', 'images', `decal-${template}.svg`), svg);
+  writeFileSync(join(ROOT, 'apps', 'web', 'public', 'images', 'decal-classic.svg'), svg);
 }
 
 // The printed sticker with QR code and NFC chip (owner design 2026-11-27): the example on the website.
@@ -35,4 +34,4 @@ const sticker = renderSvg(
   .replace(/ width="[\d.]+mm" height="[\d.]+mm" role="img" aria-label="[^"]*"/, '')
   .replace('<svg ', '<svg aria-hidden="true" ');
 writeFileSync(join(ROOT, 'apps', 'web', 'public', 'images', 'sticker-nfc.svg'), sticker);
-console.log('wrote apps/web/public/images/decal-*.svg and sticker-nfc.svg');
+console.log('wrote apps/web/public/images/decal-classic.svg and sticker-nfc.svg');

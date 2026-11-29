@@ -445,17 +445,12 @@ test('VEH-02/03/04, DECAL-02, CODE-06: vehicle, header and new-code rules hold a
   });
   expect.soft(second.status(), 'second vehicle').toBeGreaterThanOrEqual(400);
 
-  for (const [label, cta] of [
-    ['41 chars', 'A'.repeat(41)],
-    ['phone number', 'Ruf mich an 0151 2345678'],
-    ['insult', 'Du Arschloch'],
-  ] as const) {
-    const r = await request.put(`${API_URL}/v1/vehicles/${vehicleId}/decal`, {
-      headers: owner.headers,
-      data: { template: 'classic', cta },
-    });
-    expect.soft(r.status(), `header ${label}: ${await r.text()}`).toBe(400);
-  }
+  // One design for every decal (2026-11-29): owners cannot change it any more.
+  const design = await request.put(`${API_URL}/v1/vehicles/${vehicleId}/decal`, {
+    headers: owner.headers,
+    data: { template: 'classic', cta: 'Ruf mich an 0151 2345678' },
+  });
+  expect.soft(design.status(), 'design route gone').toBe(404);
 
   const active = await request.post(`${API_URL}/v1/vehicles/${vehicleId}/tokens`, {
     headers: owner.headers,

@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { TEST_WINDOW_MINUTES, type DecalTemplate } from '@parkshield/shared';
+import { DECAL_DESIGN, TEST_WINDOW_MINUTES } from '@parkshield/shared';
 import { sql, type Transaction } from 'kysely';
 import { EntitlementService } from '../billing/entitlements.service';
 import type { Db } from '../core/core.module';
@@ -128,8 +128,9 @@ export class VehiclesService {
             tokenId: row.tokenId,
             codeHint: row.code_hint,
             status: row.tokenStatus,
-            cta: row.cta_header,
-            template: row.design_template_id as DecalTemplate,
+            // One design for every decal (2026-11-29); kept in the answer for older app builds.
+            cta: DECAL_DESIGN.cta,
+            template: DECAL_DESIGN.template,
             activatedAt: row.activated_at,
             lastTestAt: row.last_test_at,
             testWindowUntil:
@@ -481,19 +482,5 @@ export class VehiclesService {
       .where('id', '=', token.id)
       .execute();
     return { until, code };
-  }
-
-  async saveDesign(
-    userId: string,
-    vehicleId: string,
-    design: { template: DecalTemplate; cta: string },
-  ) {
-    const { token } = await this.currentToken(userId, vehicleId);
-    await this.db
-      .updateTable('qr_tokens')
-      .set({ design_template_id: design.template, cta_header: design.cta.trim() })
-      .where('id', '=', token.id)
-      .execute();
-    return this.get(userId, vehicleId);
   }
 }

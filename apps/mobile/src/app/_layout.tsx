@@ -175,7 +175,6 @@ function Gate() {
         <Stack.Screen name="alerts/[id]" options={{ title: t('alertTitle') }} />
         <Stack.Screen name="chat/[id]" options={{ title: t('chatTitle') }} />
         <Stack.Screen name="fahrzeug/[id]" options={{ title: pt('portal.vehicles') }} />
-        <Stack.Screen name="fahrzeug/design/[id]" options={{ title: t('designTitle') }} />
         <Stack.Screen name="fahrzeug/drucken/[id]" options={{ title: t('printTitle') }} />
         <Stack.Screen name="fahrzeug/neuer-code/[id]" options={{ title: t('newCodeTitle') }} />
         <Stack.Screen name="aktivieren" options={{ title: pt('claim.title') }} />

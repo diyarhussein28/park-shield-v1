@@ -21,7 +21,10 @@ export function WelcomePrintCta({ vehicleId }: { vehicleId: string }) {
       <Button
         label={t('welcomeCtaButton')}
         onPress={() =>
-          router.push({ pathname: '/fahrzeug/drucken/[id]', params: { id: vehicleId } })
+          router.push({
+            pathname: '/fahrzeug/drucken/[id]',
+            params: { id: vehicleId, bestellen: '1' },
+          })
         }
         testID="welcome-print-go"
       />

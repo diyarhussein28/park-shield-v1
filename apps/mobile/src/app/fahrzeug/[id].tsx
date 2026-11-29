@@ -5,10 +5,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { Badge, Choice, H3 } from '@/components/form';
 import { WindscreenArt } from '@/components/art';
-import { Collapsible, Group, Row } from '@/components/list';
+import { Collapsible } from '@/components/list';
 import { BeRightBack } from '@/components/be-right-back';
 import { NewCodeActions, useNewCodeOptions } from '@/components/new-code';
 import { NoCodeCard } from '@/components/no-code';
+import { StickerOrderCard } from '@/components/sticker-order';
 import { VehicleForm } from '@/components/vehicle-forms';
 import { Banner, Button, Card, Loading, P, Screen, Title, useTheme } from '@/components/ui';
 import { api, authHeaders } from '@/lib/api';
@@ -23,6 +24,7 @@ import { lang, t } from '@/lib/i18n';
 import {
   errorText,
   euro,
+  type OrderSummary,
   type PortalVehicle,
   type PrintOptions,
   type VehicleMode,
@@ -32,15 +34,17 @@ import {
 import { pt, type MessageKey } from '@/lib/portal-i18n';
 
 /**
- * One vehicle, like the website's vehicle page: its QR code (print PDF, test) or „Kein aktiver Code“,
- * the decal design, the print options (own screen, prices first), vehicle modes, Protected Mode,
- * details, „Sperren“ (no new code is created; that is an explicit, free action), and deleting it.
+ * One vehicle: first the sticker step (the free first sticker, later a new one; 2026-11-29), its QR
+ * code (print PDF, test) or „Kein aktiver Code“, vehicle modes, Protected Mode, details, „Sperren“ (no
+ * new code is created; that is an explicit, free action), and deleting it. The design is the same for
+ * every decal (owner decision 2026-11-29), so there is nothing to choose.
  */
 export default function VehicleDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [v, setV] = useState<PortalVehicle | null>(null);
   const [options, setOptions] = useState<PrintOptions | null>(null);
+  const [lastOrder, setLastOrder] = useState<OrderSummary | null>(null);
   const [created, setCreated] = useState(false);
   const [revoked, setRevoked] = useState(false);
   const [mode, setMode] = useState<VehicleMode | null>(null);
@@ -52,14 +56,21 @@ export default function VehicleDetail() {
 
   const load = useCallback(async () => {
     try {
-      const [vehicle, o, m, p] = await Promise.all([
+      const [vehicle, o, m, p, list] = await Promise.all([
         api<PortalVehicle>(`/v1/vehicles/${id}`),
         api<PrintOptions>(`/v1/vehicles/${id}/print-options`).catch(() => null),
         api<{ mode: VehicleMode | null }>(`/v1/vehicles/${id}/mode`).catch(() => ({ mode: null })),
         api<VehicleProtection>(`/v1/vehicles/${id}/protection`).catch(() => null),
+        api<{ orders: OrderSummary[] }>('/v1/orders').catch(() => ({ orders: [] })),
       ]);
       setV(vehicle);
       setOptions(o);
+      // The newest print order of this vehicle, for its status on the sticker card.
+      setLastOrder(
+        list.orders
+          .filter((x) => x.vehicleId === id && x.status !== 'canceled')
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null,
+      );
       setMode(m.mode);
       setProtection(p ?? { active: false, source: null, activeUntil: null });
     } catch (err) {
@@ -70,7 +81,7 @@ export default function VehicleDetail() {
   useEffect(() => {
     void authHeaders().then(setHeaders);
   }, []);
-  // Again when coming back from the design screen, and at once on any decal change (Stage 4.3).
+  // Again when coming back from the print screen, and at once on any decal change (Stage 4.3).
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -104,6 +115,10 @@ export default function VehicleDetail() {
     <Screen>
       <Stack.Screen options={{ title: v.nickname }} />
       <P muted>{[v.plate, v.color, v.makeModel].filter(Boolean).join(' · ')}</P>
+      {/* The sticker step first (2026-11-29): the free first sticker, after it a new one. */}
+      {v.decal && options && (
+        <StickerOrderCard vehicleId={v.id} options={options} lastOrder={lastOrder} />
+      )}
       {revoked && !v.decal && <Banner tone="ok">{t('revokeDone')}</Banner>}
       {!v.decal && (
         <NoCodeCard
@@ -119,43 +134,7 @@ export default function VehicleDetail() {
       {created && v.decal && <Banner tone="ok">{t('newCodeDone')}</Banner>}
       {/* „Bin gleich zurück“ (owner spec 2026-11-26): only while the decal works. */}
       {v.decal && <BeRightBack vehicleId={v.id} />}
-      {v.decal && (
-        <QrHero
-          key={`${v.decal.tokenId}-${v.decal.template}-${v.decal.cta}`}
-          vehicle={v}
-          headers={headers}
-        />
-      )}
-      {v.decal && (
-        <Group>
-          <Row
-            icon="printer"
-            iconTone="accent"
-            title={t('printOpen')}
-            detail={
-              !options
-                ? undefined
-                : options.shipped.free
-                  ? options.shipped.welcomePrint
-                    ? t('printShipWelcome')
-                    : t('printShipFree')
-                  : t('printShipPrice', { price: euro(options.shipped.priceCents, lang()) })
-            }
-            onPress={() =>
-              router.push({ pathname: '/fahrzeug/drucken/[id]', params: { id: v.id } })
-            }
-            testID="print-open"
-          />
-          <Row
-            icon="palette"
-            iconTone="accent"
-            title={t('designOpen')}
-            detail={pt(`decal.template_${v.decal.template}` as MessageKey)}
-            onPress={() => router.push({ pathname: '/fahrzeug/design/[id]', params: { id: v.id } })}
-            testID="design-open"
-          />
-        </Group>
-      )}
+      {v.decal && <QrHero key={v.decal.tokenId} vehicle={v} headers={headers} />}
 
       <ModeCard vehicleId={v.id} initial={mode} />
       {protection && <ProtectionCard vehicleId={v.id} initial={protection} />}

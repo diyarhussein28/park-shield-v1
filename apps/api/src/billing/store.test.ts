@@ -599,7 +599,7 @@ describe('personalised sticker (Part B)', () => {
       label: 'Dodo',
       labelValid: true,
       template: 'classic',
-      cta: expect.any(String),
+      cta: 'Kontaktieren Sie mich',
     });
     expect(options.addressPrefill).toMatchObject({ country: 'DE' });
 
@@ -628,19 +628,6 @@ describe('personalised sticker (Part B)', () => {
       .executeTakeFirstOrThrow();
     expect(order.personalized_at).not.toBeNull();
     expect(order.design_snapshot).toMatchObject({ template: 'classic', label: 'Dodo' });
-
-    // A later design change does not touch the confirmed order.
-    await h.app.inject({
-      method: 'PUT',
-      url: `/v1/vehicles/${v.id}/design`,
-      headers: s.headers,
-      payload: { template: 'night', cta: 'Bitte anrufen' },
-    });
-    const again = await h.db
-      .selectFrom('decal_orders')
-      .select('design_snapshot')
-      .executeTakeFirstOrThrow();
-    expect(again.design_snapshot).toMatchObject({ template: 'classic' });
   });
 
   it('an invalid label blocks the order (422)', async () => {

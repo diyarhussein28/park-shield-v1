@@ -173,23 +173,19 @@ describe('Start (Home)', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/alerts');
   });
 
-  it('greets by first name; the car card shows the decal with „Ansehen / Testen“ and „Design bearbeiten“', async () => {
+  it('greets by first name; the car card shows the decal with „Ansehen / Testen“, no design button', async () => {
     api({});
     await show();
     expect(await screen.findByText('Hallo Kim')).toBeTruthy();
     expect(screen.getByTestId('home-decal-image').props.children).toBe(
-      'https://api.test/v1/vehicles/v1/decal.svg?template=classic&cta=Bitte+scannen&k=t1',
+      'https://api.test/v1/vehicles/v1/decal.svg?k=t1',
     );
-    expect(screen.getByText(pt('decal.template_classic'))).toBeTruthy();
-    expect(screen.getByText('„Bitte scannen“')).toBeTruthy();
     expect(screen.getByText(pt('vehicles.status_assigned'))).toBeTruthy();
+    // One design for every decal (2026-11-29): nothing to choose.
+    expect(screen.queryByTestId('home-design')).toBeNull();
+    expect(screen.queryByText('Klassisch')).toBeNull();
     await fireEvent.press(screen.getByTestId('home-view'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/fahrzeug/[id]', params: { id: 'v1' } });
-    await fireEvent.press(screen.getByTestId('home-design'));
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/fahrzeug/design/[id]',
-      params: { id: 'v1' },
-    });
   });
 
   it('a tap on the car opens the photo picker screen', async () => {
@@ -208,7 +204,7 @@ describe('Start (Home)', () => {
     expect(await screen.findByText(t('homeEnding', { date: '19. November 2027' }))).toBeTruthy();
   });
 
-  it('a saved design shows at once, without leaving Home (Stage 4.3)', async () => {
+  it('a new code shows at once, without leaving Home (Stage 4.3)', async () => {
     let current = vehicle;
     api({});
     const base = global.fetch as jest.Mock;
@@ -218,12 +214,12 @@ describe('Start (Home)', () => {
         : base(url, init),
     ) as unknown as typeof fetch;
     await show();
-    await screen.findByText('„Bitte scannen“');
-    current = { ...vehicle, decal: { ...decal, template: 'bold', cta: 'Neu' } };
-    // What „Design speichern“ calls after the API accepted the new design.
+    expect((await screen.findByTestId('home-decal-image')).props.children).toContain('k=t1');
+    current = { ...vehicle, decal: { ...decal, tokenId: 't2' } };
     await act(async () => decalChanged());
-    expect(await screen.findByText('„Neu“')).toBeTruthy();
-    expect(screen.getByTestId('home-decal-image').props.children).toContain('template=bold');
+    await waitFor(() =>
+      expect(screen.getByTestId('home-decal-image').props.children).toContain('k=t2'),
+    );
   });
 
   it('without a plan: the car and one button to the plans, no three-step explainer (P9)', async () => {
@@ -253,9 +249,10 @@ describe('Start (Home)', () => {
     expect(screen.getByText(t('stickerOrderTitle'))).toBeTruthy();
     expect(screen.getByTestId('setup-info')).toHaveTextContent(t('stickerOrderInfo'));
     await fireEvent.press(screen.getByTestId('setup-go'));
+    // The order confirmation is open at once (2026-11-29).
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/fahrzeug/drucken/[id]',
-      params: { id: 'v1' },
+      params: { id: 'v1', bestellen: '1' },
     });
   });
 

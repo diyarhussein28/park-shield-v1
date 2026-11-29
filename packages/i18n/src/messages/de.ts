@@ -109,7 +109,7 @@ const de = {
     nfcSafeText:
       'Der Chip enthält nur die Adresse der Scan-Seite. Er ist versiegelt, kann nicht überschrieben werden und sendet nichts von selbst, auch keinen Standort.',
     nfcNote:
-      'Manche Wärmeschutzscheiben schirmen NFC ab. Der QR-Code funktioniert immer. Der kostenlose Aufkleber zum Selbstdrucken hat nur den QR-Code, dafür mit Ihrem Design und Fahrzeugnamen.',
+      'Manche Wärmeschutzscheiben schirmen NFC ab. Der QR-Code funktioniert immer. Der kostenlose Aufkleber zum Selbstdrucken hat nur den QR-Code, dafür mit Ihrem Fahrzeugnamen.',
     nfcAlt:
       'Beispiel des gedruckten ParkShield-Aufklebers: QR-Code links, NFC-Feld rechts, Seriennummer unter dem QR-Code',
     step3Title: 'Benachrichtigung erhalten',
@@ -269,8 +269,7 @@ const de = {
     stickerF1: '8 × 8 cm, wetterfeste und UV-beständige Folie mit NFC-Chip',
     stickerF2: 'Für die Innenseite der Windschutzscheibe',
     stickerF3: 'Neutral gestaltet, ohne Name und ohne Kennzeichen',
-    stickerF4:
-      'Sofort als PDF zum Selbstdrucken, mit Ihrem Design und Fahrzeugnamen, immer kostenlos',
+    stickerF4: 'Sofort als PDF zum Selbstdrucken, mit Ihrem Fahrzeugnamen, immer kostenlos',
     stickerF5: 'Ein gedruckter Aufkleber inklusive Versand',
     stickerF6: 'Jeder weitere gedruckte Aufkleber 3 €',
     stickerAlt: 'Beispiel des ParkShield-Aufklebers mit QR-Code und NFC-Feld',
@@ -362,7 +361,6 @@ const de = {
     qrHeroTitle: 'Ihr QR-Code',
     qrHeroText:
       'Dieser Code gehört nur zu „{nickname}“. Wer ihn scannt, landet auf der ParkShield-Scan-Seite dieses Fahrzeugs und kann Sie benachrichtigen, ohne Ihre Nummer, Ihren Namen oder Ihr Kennzeichen zu sehen.',
-    designIntro: 'Vorlage und Überschrift ändern. Der QR-Code selbst bleibt gleich.',
     deleteIntro:
       'Der QR-Code wird sofort ungültig, und die Warnungen dieses Fahrzeugs werden gelöscht.',
     planTitle: 'Abo & Konto',
@@ -1006,25 +1004,6 @@ const de = {
     status_revoked: 'gesperrt',
   },
   decal: {
-    title: 'Aufkleber gestalten',
-    template: 'Vorlage',
-    template_classic: 'Klassisch',
-    template_signal: 'Signal',
-    template_bold: 'Kräftig',
-    template_minimal: 'Schlicht',
-    template_night: 'Nacht',
-    template_friendly: 'Freundlich',
-    cta: 'Überschrift',
-    ctaCustom: 'Eigener Text',
-    ctaCustomLabel: 'Eigene Überschrift (höchstens 40 Zeichen)',
-    ctaNotAllowed:
-      'Diese Überschrift ist nicht erlaubt: keine Telefonnummern, E-Mail-Adressen, Links oder Beleidigungen.',
-    preview: 'Vorschau',
-    previewAlt: 'Vorschau des Aufklebers mit der Überschrift „{cta}“',
-    product: 'Format der Vorschau',
-    product_uv_vinyl_sticker: 'Aufkleber 8 × 8 cm',
-    product_a6_dashboard_card: 'Karte A6',
-    save: 'Gestaltung speichern',
     homePdf: 'PDF zum Selbstausdrucken',
     homePdfHint:
       'Kostenlos und jederzeit. In Originalgröße drucken und hinter die Windschutzscheibe legen.',
@@ -1076,8 +1055,7 @@ const de = {
   },
   order: {
     title: 'Aufkleber bestellen',
-    includedIntro:
-      'Ein UV-beständiger Aufkleber ist bei Ihrem ersten Abo inklusive, mit Versand. Gedruckt wird die gespeicherte Gestaltung.',
+    includedIntro: 'Ein UV-beständiger Aufkleber ist bei Ihrem ersten Abo inklusive, mit Versand.',
     name: 'Name',
     line1: 'Straße und Hausnummer',
     line2: 'Adresszusatz',
@@ -1129,7 +1107,6 @@ const de = {
     confirmIntro:
       'Sie bekommen unseren neutralen Aufkleber mit QR-Code und NFC-Chip (8 × 8 cm, ohne Name und ohne Kennzeichen). Bitte prüfen Sie die Adresse.',
     confirmLabel: 'Fahrzeugname auf dem Aufkleber: „{label}“',
-    confirmDesign: 'Design ändern',
     confirmBack: 'Zurück',
     // TODO [LEGAL REVIEW] LEGAL_REVIEW.md §16: the sticker is generic since 2026-11-27, wording to confirm.
     personalizedNotice:

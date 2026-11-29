@@ -349,12 +349,12 @@ describe('vehicle detail', () => {
       ...over,
     });
 
-  it('shows the QR code with the saved design, loaded with the session', async () => {
+  it('shows the QR code, loaded with the session', async () => {
     routes();
     await render(<VehicleDetail />);
     const [hero] = await screen.findAllByTestId('decal-image');
     expect(hero!.props.children).toBe(
-      `https://api.test/v1/vehicles/${VEHICLE}/decal.svg?template=classic&cta=Bitte+scannen+bei+Problemen&k=t1|Bearer ${SESSION}|${pt('portal.qrAlt', { nickname: 'Der Blaue' })}`,
+      `https://api.test/v1/vehicles/${VEHICLE}/decal.svg?k=t1|Bearer ${SESSION}|${pt('portal.qrAlt', { nickname: 'Der Blaue' })}`,
     );
     expect(screen.getByText(pt('decalTest.never'))).toBeTruthy();
   });
@@ -386,7 +386,7 @@ describe('vehicle detail', () => {
     expect(screen.queryByTestId('change-over')).toBeNull();
   });
 
-  it('QR first with print and share; the guide is folded; the design is its own screen (P10)', async () => {
+  it('QR with print and share; the guide is folded; no design to choose (2026-11-29)', async () => {
     routes();
     await render(<VehicleDetail />);
     expect(await screen.findAllByTestId('decal-image')).toHaveLength(1); // one preview only
@@ -395,11 +395,7 @@ describe('vehicle detail', () => {
     expect(screen.queryByText(t('decalGuideStep1'), { exact: false })).toBeNull();
     await fireEvent.press(screen.getByTestId('decal-guide'));
     expect(screen.getByText(`1. ${t('decalGuideStep1')}`)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('design-open'));
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/fahrzeug/design/[id]',
-      params: { id: VEHICLE },
-    });
+    expect(screen.queryByTestId('design-open')).toBeNull();
   });
 
   it('„Aufkleber testen" opens the test window and the scan page', async () => {
@@ -467,13 +463,52 @@ describe('vehicle detail', () => {
     expect(screen.queryByTestId('no-code')).toBeNull();
   });
 
-  it('leads to the print options', async () => {
-    routes();
+  it('the free first sticker is the first thing on the screen and opens its order (2026-11-29)', async () => {
+    routes({
+      [`GET /v1/vehicles/${VEHICLE}/print-options`]: () =>
+        json({
+          selfPrint: { priceCents: 0 },
+          shipped: { priceCents: 0, free: true, welcomePrint: true },
+        }),
+    });
     await render(<VehicleDetail />);
-    await fireEvent.press(await screen.findByTestId('print-open'));
+    expect(await screen.findByText(t('stickerFirstTitle'))).toBeTruthy();
+    expect(screen.queryByTestId('sticker-new')).toBeNull();
+    await fireEvent.press(screen.getByTestId('sticker-first-go'));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/fahrzeug/drucken/[id]',
-      params: { id: VEHICLE },
+      params: { id: VEHICLE, bestellen: '1' },
+    });
+  });
+
+  it('after the free sticker: its order status and a clear button for a new one', async () => {
+    routes({
+      'GET /v1/orders': () =>
+        json({
+          orders: [
+            {
+              id: 'o1',
+              status: 'shipped',
+              included: true,
+              trackingNumber: null,
+              createdAt: '2026-11-19T12:00:00Z',
+              product: 'uv_vinyl_sticker',
+              vehicleId: VEHICLE,
+              nickname: 'Der Blaue',
+            },
+          ],
+        }),
+    });
+    await render(<VehicleDetail />);
+    expect(await screen.findByText(t('stickerNewTitle'))).toBeTruthy();
+    expect(screen.queryByTestId('sticker-first')).toBeNull();
+    expect(screen.getByTestId('sticker-last-order')).toHaveTextContent(pt('order.status_shipped'), {
+      exact: false,
+    });
+    await fireEvent.press(screen.getByTestId('sticker-new-go'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/drucken/[id]',
+      params: { id: VEHICLE, bestellen: '1' },
     });
   });
 
@@ -1137,6 +1172,16 @@ describe('print options', () => {
     await fireEvent.changeText(screen.getByLabelText(pt('order.city')), 'Köln');
   };
 
+  it('the order comes first, self-printing below it (2026-11-29)', async () => {
+    routes({ priceCents: 0, free: true, welcomePrint: true });
+    await render(<PrintScreen />);
+    await screen.findByText(t('printShipTitle'));
+    expect(screen.getAllByTestId(/^print-(ship|self)$/).map((n) => n.props.testID)).toEqual([
+      'print-ship',
+      'print-self',
+    ]);
+  });
+
   it('shows the price on each option: self-print free, the welcome print free', async () => {
     routes({ priceCents: 0, free: true, welcomePrint: true });
     await render(<PrintScreen />);
@@ -1154,7 +1199,8 @@ describe('print options', () => {
     expect(t('printPersonalNotice')).toBe(
       'Bei einem Widerruf des Abos behalten wir den Wert des versandten Aufklebers ein.',
     );
-    expect(screen.getByTestId('ship-design')).toBeTruthy();
+    // One design for every decal (2026-11-29).
+    expect(screen.queryByTestId('ship-design')).toBeNull();
   });
 
   it('stock sticker: the confirmation shows the generic sticker and the new code, no name or design', async () => {

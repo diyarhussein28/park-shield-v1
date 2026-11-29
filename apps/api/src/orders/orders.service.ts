@@ -5,7 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { ADDON_PRICES_CENTS, type DecalTemplate } from '@parkshield/shared';
+import { ADDON_PRICES_CENTS, DECAL_DESIGN } from '@parkshield/shared';
 import { sql, type Transaction } from 'kysely';
 import { EntitlementService } from '../billing/entitlements.service';
 import type { Env } from '../config/env';
@@ -103,17 +103,10 @@ export class OrdersService {
   async printOptions(userId: string, vehicleId: string) {
     // Only for the owner's own vehicle (404 otherwise, like every other vehicle route).
     const vehicle = await this.vehicles.get(userId, vehicleId);
-    const [welcome, granted, price, design, address] = await Promise.all([
+    const [welcome, granted, price, address] = await Promise.all([
       this.includedAvailable(userId),
       this.freeReplacements(userId),
       this.printPrice(),
-      vehicle.decal
-        ? this.db
-            .selectFrom('qr_tokens')
-            .select(['design_template_id', 'cta_header'])
-            .where('id', '=', vehicle.decal.tokenId)
-            .executeTakeFirst()
-        : undefined,
       this.profiles.postalAddress(userId),
     ]);
     const free = welcome || granted > 0;
@@ -126,8 +119,9 @@ export class OrdersService {
       personalization: {
         label: vehicle.nickname,
         labelValid: stock || vehicleLabelOk(vehicle.nickname),
-        template: design?.design_template_id ?? null,
-        cta: design?.cta_header ?? null,
+        // One design for every decal (2026-11-29); kept in the answer for older app builds.
+        template: vehicle.decal ? DECAL_DESIGN.template : null,
+        cta: vehicle.decal ? DECAL_DESIGN.cta : null,
       },
       // A7: the postal address from the sign-up profile (Apple/Google give us none).
       addressPrefill: address
@@ -143,12 +137,12 @@ export class OrdersService {
     };
   }
 
-  /** The customer's choices frozen at confirmation (B1); printed from this, never from later edits. */
-  private snapshot(
-    token: { design_template_id: string; cta_header: string },
-    label: string,
-  ): { template: string; cta: string; label: string } {
-    return { template: token.design_template_id, cta: token.cta_header, label: label.trim() };
+  /**
+   * What is printed, frozen at confirmation (B1): the vehicle label, and the one design every decal
+   * has since 2026-11-29 (the token's stored design is no longer a choice).
+   */
+  private snapshot(label: string): { template: string; cta: string; label: string } {
+    return { template: DECAL_DESIGN.template, cta: DECAL_DESIGN.cta, label: label.trim() };
   }
 
   /**
@@ -199,7 +193,7 @@ export class OrdersService {
     // The generic stock sticker prints no vehicle name: only an on-demand print checks it.
     if (!(await this.fromStock()) && !vehicleLabelOk(vehicle.nickname))
       throw new UnprocessableEntityException({ error: 'label_invalid' });
-    const design = this.snapshot(token, vehicle.nickname);
+    const design = this.snapshot(vehicle.nickname);
     const page = `${this.env.WEB_BASE_URL}/konto/fahrzeuge/${vehicleId}`;
     // Website: back to the vehicle page; native app: through the bounce page into the app.
     const back = returnUrls(this.env, 'order', appReturn, {
@@ -376,16 +370,16 @@ export class OrdersService {
             }
           : { error: e.reason ?? 'not_available' },
       );
-    // The newest code (active, or the one „Sperren“ stopped) carries the design to keep. Stock codes
-    // are created long before they are packed, so „newest“ means newest assigned.
+    // The newest code (active, or the one „Sperren“ stopped) the order refers to. Stock codes are
+    // created long before they are packed, so „newest“ means newest assigned.
     const last = await this.db
       .selectFrom('qr_tokens')
-      .select(['id', 'design_template_id', 'cta_header'])
+      .select(['id'])
       .where('vehicle_id', '=', vehicleId)
       .orderBy(sql`coalesce(assigned_at, created_at)`, 'desc')
       .executeTakeFirst();
     if (!last) throw new NotFoundException({ error: 'no_code' });
-    const design = this.snapshot(last, vehicle.nickname);
+    const design = this.snapshot(vehicle.nickname);
     const back = returnUrls(this.env, 'order', appReturn, {
       success: `${this.env.WEB_BASE_URL}/app?order=paid`,
       cancel: `${this.env.WEB_BASE_URL}/app?order=canceled`,
@@ -450,11 +444,10 @@ export class OrdersService {
         .set({ status: 'paid', stripe_payment_intent: paymentIntentId })
         .where('id', '=', orderId)
         .where('status', '=', 'pending_payment')
-        .returning(['user_id', 'new_code', 'design_snapshot'])
+        .returning(['user_id', 'new_code'])
         .executeTakeFirst();
       if (!r) return false;
-      if (r.new_code && r.user_id)
-        await this.issuePaidCode(trx, orderId, r.user_id, r.design_snapshot);
+      if (r.new_code && r.user_id) await this.issuePaidCode(trx, orderId, r.user_id);
       await trx
         .insertInto('outbox_events')
         .values({ topic: PRINT_TOPIC, payload: JSON.stringify({ orderId }) })
@@ -463,12 +456,7 @@ export class OrdersService {
     });
   }
 
-  private async issuePaidCode(
-    trx: Transaction<Database>,
-    orderId: string,
-    userId: string,
-    snapshot: unknown,
-  ) {
+  private async issuePaidCode(trx: Transaction<Database>, orderId: string, userId: string) {
     const item = await trx
       .selectFrom('decal_order_items as i')
       .innerJoin('qr_tokens as t', 't.id', 'i.qr_token_id')
@@ -488,13 +476,7 @@ export class OrdersService {
     for (const t of active)
       await this.tags.transition(trx, t.id, 'revoked', 'stripe_webhook', 'paid_new_code');
     const fresh = await this.tokens.issue(trx, vehicleId, null, 'stripe_webhook');
-    const snap = (snapshot ?? {}) as { template?: string; cta?: string };
-    if (snap.template && snap.cta)
-      await trx
-        .updateTable('qr_tokens')
-        .set({ design_template_id: snap.template, cta_header: snap.cta })
-        .where('id', '=', fresh.id)
-        .execute();
+    // The new code has the one design every decal has (column defaults, 2026-11-29).
     await trx
       .updateTable('decal_order_items')
       .set({ qr_token_id: fresh.id })
@@ -568,24 +550,17 @@ export class OrdersService {
         'i.quantity',
         't.id as tokenId',
         't.code_enc',
-        't.cta_header',
-        't.design_template_id',
         'o.design_snapshot',
       ])
       .where('o.id', '=', orderId)
       .executeTakeFirst();
     if (!order || order.status !== 'paid') return; // already submitted, cancelled, or gone
-    // B1: the frozen snapshot of the confirmation; later design changes never reach this order.
-    const snap = order.design_snapshot as {
-      template?: string;
-      cta?: string;
-      label?: string;
-    } | null;
+    // B1: the label frozen at confirmation; the design is the one every decal has (2026-11-29), even
+    // for an order confirmed before, when owners could still pick a template.
+    const snap = order.design_snapshot as { label?: string } | null;
     const spec = layoutDecal({
       code: this.tokens.decrypt(order.code_enc),
       scannerBaseUrl: this.env.SCANNER_BASE_URL,
-      template: (snap?.template ?? order.design_template_id) as DecalTemplate,
-      cta: snap?.cta ?? order.cta_header,
       label: snap?.label ?? null,
       product: order.product === 'a6_dashboard_card' ? 'a6_dashboard_card' : 'uv_vinyl_sticker',
     });

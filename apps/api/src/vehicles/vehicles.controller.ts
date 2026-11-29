@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -11,13 +10,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  Put,
   Query,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { CTA_MAX, DECAL_PRODUCTS, DECAL_TEMPLATES } from '@parkshield/shared';
+import { DECAL_PRODUCTS } from '@parkshield/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { CurrentUser, SessionGuard } from '../auth/guards';
@@ -31,7 +29,6 @@ import { layoutDecal } from '../decal/layout';
 import { renderHomePdf } from '../decal/pdf';
 import { renderSvg } from '../decal/svg';
 import sharp from 'sharp';
-import { filterText } from '../moderation/text-filter';
 import { VehiclesService } from './vehicles.service';
 
 const plate = z
@@ -47,27 +44,18 @@ const Vehicle = z.object({
   makeModel: z.string().trim().max(80).nullish(),
   color: z.string().trim().max(30).nullish(),
 });
-const Design = z.object({
-  template: z.enum(DECAL_TEMPLATES),
-  cta: z.string().trim().min(1).max(CTA_MAX),
-});
 const Reissue = z.object({
   // "Explicit confirmation" (02-architecture §10): the client must state that the old decal stops working.
   confirm: z.literal(true),
   reason: z.enum(['leaked', 'car_sold', 'damaged', 'other']).default('other'),
 });
 const Claim = z.object({ code: z.string().trim().min(10).max(16) });
-const Preview = Design.partial().extend({
+// Old app builds still send `template` and `cta`; zod drops them, every decal has one design (2026-11-29).
+const Preview = z.object({
   product: z.enum(DECAL_PRODUCTS).default('uv_vinyl_sticker'),
 });
 
 import { vehicleLabelOk } from './vehicle-label';
-
-function checkCta(cta: string | undefined) {
-  if (cta === undefined) return;
-  const r = filterText(cta);
-  if (!r.ok) throw new BadRequestException({ error: 'cta_not_allowed', reason: r.reason });
-}
 
 @Controller('v1/vehicles')
 @UseGuards(SessionGuard)
@@ -157,17 +145,7 @@ export class VehiclesController {
     return { until, scanUrl: `${this.env.SCANNER_BASE_URL}/s/${code}` };
   }
 
-  @Put(':id/decal')
-  saveDesign(
-    @CurrentUser() user: AuthContext,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodPipe(Design)) body: z.infer<typeof Design>,
-  ) {
-    checkCta(body.cta);
-    return this.vehicles.saveDesign(user.userId, id, body);
-  }
-
-  /** Live preview (OW-03): unsaved template/header from the query, real code of the owner's decal. */
+  /** The decal preview with the owner's real code, in the one design every decal has (2026-11-29). */
   @Get(':id/decal.svg')
   async preview(
     @CurrentUser() user: AuthContext,
@@ -175,13 +153,10 @@ export class VehiclesController {
     @Query(new ZodPipe(Preview)) q: z.infer<typeof Preview>,
     @Res() reply: FastifyReply,
   ) {
-    checkCta(q.cta);
-    const { token, code, vehicle } = await this.vehicles.currentToken(user.userId, id);
+    const { code, vehicle } = await this.vehicles.currentToken(user.userId, id);
     const spec = layoutDecal({
       code,
       scannerBaseUrl: this.env.SCANNER_BASE_URL,
-      template: q.template ?? (token.design_template_id as never),
-      cta: q.cta ?? token.cta_header,
       product: q.product,
       label: vehicle.nickname,
     });
@@ -227,12 +202,10 @@ export class VehiclesController {
   }
 
   private async homeSpec(userId: string, id: string) {
-    const { token, code, vehicle } = await this.vehicles.currentToken(userId, id);
+    const { code, vehicle } = await this.vehicles.currentToken(userId, id);
     return layoutDecal({
       code,
       scannerBaseUrl: this.env.SCANNER_BASE_URL,
-      template: token.design_template_id as never,
-      cta: token.cta_header,
       product: 'uv_vinyl_sticker',
       label: vehicle.nickname,
     });
@@ -245,12 +218,10 @@ export class VehiclesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Res() reply: FastifyReply,
   ) {
-    const { token, code, vehicle } = await this.vehicles.currentToken(user.userId, id);
+    const { code, vehicle } = await this.vehicles.currentToken(user.userId, id);
     const spec = layoutDecal({
       code,
       scannerBaseUrl: this.env.SCANNER_BASE_URL,
-      template: token.design_template_id as never,
-      cta: token.cta_header,
       product: 'uv_vinyl_sticker',
       label: vehicle.nickname,
     });

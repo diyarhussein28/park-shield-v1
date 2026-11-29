@@ -127,14 +127,14 @@ describe('vehicles (US-09)', () => {
   });
 });
 
-describe('decal designer (US-10)', () => {
+describe('decal (US-10, one design since 2026-11-29)', () => {
   async function vehicle() {
     const s = await subscribe(h, 'design@example.de');
     const v = (await addVehicle(s, { nickname: 'Der Blaue', plate: 'K-AB 1234' })).json();
     return { s, v };
   }
 
-  it('previews unsaved designs as SVG containing the real decal URL', async () => {
+  it('previews the one decal design with the real decal URL; old design parameters are ignored', async () => {
     const { s, v } = await vehicle();
     const res = await h.app.inject({
       method: 'GET',
@@ -143,40 +143,26 @@ describe('decal designer (US-10)', () => {
     });
     expect(res.headers['content-type']).toContain('image/svg+xml');
     expect(res.headers['cache-control']).toBe('no-store');
-    expect(res.body).toContain('Licht an? Bitte scannen');
+    expect(res.body).toContain('Kontaktieren Sie mich');
+    expect(res.body).not.toContain('Licht an? Bitte scannen');
     expect(res.body).toMatch(/localhost:3000\/s\/[0-9A-HJKMNP-TV-Z]{6}/);
     expect(res.body).toContain('ParkShield verlangt nie eine Zahlung');
   });
 
-  it('filters the free-text header and saves allowed designs', async () => {
+  it('owners cannot change the design any more (2026-11-29)', async () => {
     const { s, v } = await vehicle();
-    const bad = await h.app.inject({
-      method: 'PUT',
-      url: `/v1/vehicles/${v.id}/decal`,
-      headers: s.headers,
-      payload: { template: 'signal', cta: 'Ruf an 0171 2345678' },
-    });
-    expect(bad.json()).toEqual({ error: 'cta_not_allowed', reason: 'phone' });
-    const good = await h.app.inject({
+    const res = await h.app.inject({
       method: 'PUT',
       url: `/v1/vehicles/${v.id}/decal`,
       headers: s.headers,
       payload: { template: 'signal', cta: 'Blockiere ich Sie? Bitte scannen' },
     });
-    expect(good.json().decal).toMatchObject({
-      template: 'signal',
-      cta: 'Blockiere ich Sie? Bitte scannen',
-    });
+    expect(res.statusCode).toBe(404);
     expect(
       (
-        await h.app.inject({
-          method: 'PUT',
-          url: `/v1/vehicles/${v.id}/decal`,
-          headers: s.headers,
-          payload: { template: 'rainbow', cta: 'x' },
-        })
-      ).statusCode,
-    ).toBe(400);
+        await h.app.inject({ method: 'GET', url: `/v1/vehicles/${v.id}`, headers: s.headers })
+      ).json().decal,
+    ).toMatchObject({ template: 'classic', cta: 'Kontaktieren Sie mich' });
   });
 
   it('serves the free home-print PDF', async () => {

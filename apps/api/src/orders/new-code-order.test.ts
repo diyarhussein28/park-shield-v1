@@ -37,12 +37,6 @@ async function setup() {
       payload: { nickname: 'Der Blaue', plate: 'K-AB 1234' },
     })
   ).json();
-  await h.app.inject({
-    method: 'PUT',
-    url: `/v1/vehicles/${v.id}/decal`,
-    headers: s.headers,
-    payload: { template: 'night', cta: 'Licht an? Bitte scannen' },
-  });
   return { s, vehicleId: v.id as string };
 }
 
@@ -127,9 +121,10 @@ describe('paid new code (3 €, Stripe only)', () => {
     const after = await tokens(vehicleId);
     expect(after.map((t) => t.status)).toEqual(['revoked', 'assigned']);
     expect(after[0]!.id).toBe(old!.id);
+    // One design for every decal (2026-11-29).
     expect(after[1]).toMatchObject({
-      design_template_id: 'night',
-      cta_header: 'Licht an? Bitte scannen',
+      design_template_id: 'classic',
+      cta_header: 'Kontaktieren Sie mich',
     });
     const order = await h.db
       .selectFrom('decal_orders as o')

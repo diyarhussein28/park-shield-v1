@@ -31,12 +31,14 @@ function shipPriceText(o: PrintOptions): string {
 
 /**
  * The print options (2026-11-21), one screen with the price on each option before anything is
- * confirmed: „Selbst drucken – kostenlos“ (PDF 80 × 80 mm with cut marks, PNG, SVG; always free) and
- * „Drucken und zusenden lassen“ (free once as the welcome print, then 3 € incl. VAT, paid on Stripe's
- * page inside the app). Below: this vehicle's print orders and their status.
+ * confirmed. First „Drucken und zusenden lassen“ (free once as the welcome print, then 3 € incl. VAT,
+ * paid on Stripe's page inside the app; owner decision 2026-11-29: the order comes first), then
+ * „Selbst drucken – kostenlos“ (PDF 80 × 80 mm with cut marks, PNG, SVG; always free). Opened with
+ * `bestellen=1` (sticker card, success screen) the order confirmation is open at once. Below: this
+ * vehicle's print orders and their status.
  */
 export default function PrintScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, bestellen } = useLocalSearchParams<{ id: string; bestellen?: string }>();
   const [v, setV] = useState<PortalVehicle | null>(null);
   const [options, setOptions] = useState<PrintOptions | null>(null);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
@@ -84,8 +86,8 @@ export default function PrintScreen() {
         </>
       ) : (
         <>
+          <Shipped vehicle={v} options={options} onOrdered={load} startOpen={bestellen === '1'} />
           <SelfPrint vehicleId={v.id} />
-          <Shipped vehicle={v} options={options} onOrdered={load} />
         </>
       )}
       {orders.length > 0 && (
@@ -188,25 +190,26 @@ export { shortEuro } from '@/lib/portal';
 
 /**
  * „Drucken und zusenden lassen“ (B1): the price is on the card before anything is confirmed. One
- * confirmation step follows on the same screen: the preview with the chosen design and the vehicle
- * label (both printed on the decal, the plate never), „Design ändern“ back to the design screen, the
- * postal address (required, prefilled), the notice that personalised goods have no right of
- * withdrawal, and „Jetzt drucken und zusenden“ (welcome print) or „3 € bezahlen und zusenden“
- * (Stripe's page inside the app, never an in-app purchase). Only that confirmation places the order;
- * the API stores the design snapshot with it.
+ * confirmation step follows on the same screen: the preview with the vehicle label (printed on the
+ * decal, the plate never; the design is the same for everyone since 2026-11-29), the postal address
+ * (required, prefilled), the withdrawal notice, and „Jetzt drucken und zusenden“ (welcome print) or
+ * „3 € bezahlen und zusenden“ (Stripe's page inside the app, never an in-app purchase). Only that
+ * confirmation places the order.
  */
 function Shipped({
   vehicle,
   options,
   onOrdered,
+  startOpen,
 }: {
   vehicle: PortalVehicle;
   options: PrintOptions;
   onOrdered: () => Promise<void>;
+  startOpen: boolean;
 }) {
   const c = useTheme();
   const router = useRouter();
-  const [step, setStep] = useState<'choose' | 'confirm'>('choose');
+  const [step, setStep] = useState<'choose' | 'confirm'>(startOpen ? 'confirm' : 'choose');
   const [result, setResult] = useState<'done' | 'canceled' | null>(null);
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   const free = options.shipped.free;
@@ -214,10 +217,9 @@ function Shipped({
   const p = options.personalization;
   const label = p?.label ?? vehicle.nickname;
   const labelValid = p?.labelValid ?? true;
-  const template = p?.template ?? vehicle.decal?.template;
   // The generic QR + NFC sticker from our stock: no name, no design, a new code (2026-11-27).
   const stock = options.shipped.stock === true;
-  const preview = decalPreviewUrl(vehicle, p ? { template: p.template, cta: p.cta } : {});
+  const preview = decalPreviewUrl(vehicle);
 
   useEffect(() => {
     void authHeaders().then(setHeaders);
@@ -269,23 +271,6 @@ function Shipped({
             </View>
           )}
           {!stock && <P>{t('printConfirmLabel', { label })}</P>}
-          {!stock && template && (
-            <P>
-              {t('printConfirmDesign', {
-                design: pt(`decal.template_${template}` as MessageKey),
-              })}
-            </P>
-          )}
-          {!stock && (
-            <Button
-              variant="secondary"
-              label={t('printChangeDesign')}
-              onPress={() =>
-                router.push({ pathname: '/fahrzeug/design/[id]', params: { id: vehicle.id } })
-              }
-              testID="ship-design"
-            />
-          )}
           {!labelValid && (
             <>
               <Banner tone="err">{t('printLabelInvalid', { label })}</Banner>

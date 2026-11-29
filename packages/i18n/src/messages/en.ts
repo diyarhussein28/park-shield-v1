@@ -108,7 +108,7 @@ const en: typeof de = {
     nfcSafeText:
       'The chip holds only the address of the scan page. It is sealed, cannot be overwritten and sends nothing by itself, no location either.',
     nfcNote:
-      'Some heat-reflective windscreens block NFC. The QR code always works. The free decal you print yourself has only the QR code, with your design and vehicle name instead.',
+      'Some heat-reflective windscreens block NFC. The QR code always works. The free decal you print yourself has only the QR code, with your vehicle name instead.',
     nfcAlt:
       'Example of the printed ParkShield decal: QR code on the left, NFC area on the right, serial number below the QR code',
     step3Title: 'Get notified',
@@ -260,8 +260,7 @@ const en: typeof de = {
     stickerF1: '8 × 8 cm, weatherproof and UV-resistant film with an NFC chip',
     stickerF2: 'For the inside of the windscreen',
     stickerF3: 'Neutral design, no name and no licence plate',
-    stickerF4:
-      'Instantly as a PDF to print yourself, with your design and vehicle name, always free',
+    stickerF4: 'Instantly as a PDF to print yourself, with your vehicle name, always free',
     stickerF5: 'One printed decal including shipping',
     stickerF6: 'Every further printed decal €3',
     stickerAlt: 'Example of the ParkShield decal with QR code and NFC area',
@@ -348,7 +347,6 @@ const en: typeof de = {
     qrHeroTitle: 'Your QR code',
     qrHeroText:
       'This code belongs only to “{nickname}”. Whoever scans it lands on this vehicle’s ParkShield scan page and can notify you without seeing your number, your name or your plate.',
-    designIntro: 'Change the template and headline. The QR code itself stays the same.',
     deleteIntro: 'The QR code stops working at once, and this vehicle’s alerts are deleted.',
     planTitle: 'Plan & account',
     planIntro: 'Your contract, payments, invoices and how you sign in.',
@@ -959,25 +957,6 @@ const en: typeof de = {
     status_revoked: 'revoked',
   },
   decal: {
-    title: 'Design your decal',
-    template: 'Template',
-    template_classic: 'Classic',
-    template_signal: 'Signal',
-    template_bold: 'Bold',
-    template_minimal: 'Minimal',
-    template_night: 'Night',
-    template_friendly: 'Friendly',
-    cta: 'Header',
-    ctaCustom: 'Custom text',
-    ctaCustomLabel: 'Custom header (at most 40 characters)',
-    ctaNotAllowed:
-      'This header is not allowed: no phone numbers, e-mail addresses, links or insults.',
-    preview: 'Preview',
-    previewAlt: 'Preview of the decal with the header “{cta}”',
-    product: 'Preview format',
-    product_uv_vinyl_sticker: 'Sticker 8 × 8 cm',
-    product_a6_dashboard_card: 'A6 card',
-    save: 'Save design',
     homePdf: 'Print-at-home PDF',
     homePdfHint: 'Free at any time. Print at original size and place it behind the windscreen.',
   },
@@ -1027,7 +1006,7 @@ const en: typeof de = {
   order: {
     title: 'Order your decal',
     includedIntro:
-      'One UV-resistant decal is included with your first subscription, shipping included. We print the saved design.',
+      'One UV-resistant decal is included with your first subscription, shipping included.',
     name: 'Name',
     line1: 'Street and number',
     line2: 'Address line 2',
@@ -1075,7 +1054,6 @@ const en: typeof de = {
     confirmIntro:
       'You get our neutral decal with a QR code and an NFC chip (8 × 8 cm, no name and no licence plate). Please check the address.',
     confirmLabel: 'Vehicle name on the decal: “{label}”',
-    confirmDesign: 'Change design',
     confirmBack: 'Back',
     // TODO [LEGAL REVIEW] LEGAL_REVIEW.md §16: the sticker is generic since 2026-11-27, wording to confirm.
     personalizedNotice:

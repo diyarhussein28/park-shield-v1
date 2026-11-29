@@ -1372,3 +1372,34 @@ and published to internal testers as release „6 (1.0.0)“ with German release
 4; build 5 (2026-11-27) was never uploaded. For automatic uploads later: a Google Cloud service account with Play
 Console rights „Release to testing tracks“, its JSON key on EAS, then
 `npx eas-cli build --platform android --profile play-internal --auto-submit`.
+
+## 36. Sticker first, one decal design, no „Erledigt“ button (2026-11-29)
+
+Owner decisions after the TestFlight run:
+
+1. **The sticker is the next step after the car.** The QR success screen („Ihr Auto ist geschützt“) says
+   **„Ersten Aufkleber kostenlos bestellen“** while the free first sticker is open; it opens the vehicle screen with
+   the print screen on top and the order confirmation already open (`/fahrzeug/drucken/<id>?bestellen=1`).
+   Otherwise the button stays „Zum QR-Code“.
+2. **Top of the vehicle screen** (`components/sticker-order.tsx`): while the free sticker is open, one large card
+   „Ihr erster Aufkleber ist kostenlos“ with „Jetzt kostenlos bestellen“, so an owner who left the app half-way
+   finds the step at once. Afterwards the same place shows the newest order's status („Ihre Bestellung vom …:
+   Versendet“) and **„Neuen Aufkleber bestellen – 3,00 €“**. The old row „Drucken oder zusenden lassen“ is gone (the
+   card leads to the same screen). The Start card's „Aufkleber bestellen“ and the welcome CTA open the confirmation
+   directly too.
+3. **Print screen:** „Drucken und zusenden lassen“ (free first, later 3 €) comes first, „Selbst drucken –
+   kostenlos“ below it.
+4. **One decal design for everyone.** No template, no own headline: `DECAL_DESIGN` in `packages/shared`
+   („Klassisch“, „Kontaktieren Sie mich“). Removed: the app's design screen, „Design ändern“ (vehicle screen, order
+   and new-code confirmation), „Design bearbeiten“ on Start, the API route `PUT /v1/vehicles/:id/decal` (404 now),
+   the design query of the preview (old builds still send `template`/`cta`; zod drops them). Every renderer uses the
+   one design: preview, PDF/PNG/SVG, the print file of an order (also orders confirmed before), the ops batch print
+   file of partner batches, a new paid code. Migration **`20261215000000_one_decal_design`** resets all stored codes;
+   order snapshots stay as confirmed (history). Website texts no longer say „mit Ihrem Design“; the unused landing
+   samples `decal-bold.svg` / `decal-night.svg` were deleted.
+5. **No „Erledigt“ button** on the alert screen: „Ich komme“ says the same. The API route
+   `POST /v1/app/alerts/:id/resolve` stays (old builds, E2E), and alerts closed with it still show as done.
+
+Tests: app 197/197, API (vehicles, scan, orders, store, ops, security, decal) 159/159, typecheck, lint and format
+green; E2E `qa-blackbox` updated (design route 404), E2E not run. **To ship:** deploy the API (migration) and a new
+EAS build (TestFlight / Play internal test).

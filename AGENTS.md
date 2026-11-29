@@ -348,6 +348,8 @@ Single API test file: `cd apps/api && npx vitest run src/scan`. Single E2E file:
   fulfillment) shows names, addresses, plates and codes — a deliberate, audited exception to the
   masked back office; `letters.manage` (admin) re-creates letters and edits company data. Setting
   `welcome_letter.in_portal` (default off) offers the letter under „Dokumente“ (was `/konto/daten`; the portal is in the app since 2026-11-24).
+- **One decal design** (2026-11-29, `DECAL_DESIGN` in `packages/shared`): owners choose no template or
+  headline; every renderer uses it, `PUT /v1/vehicles/:id/decal` is gone (`docs/handover.md` §36).
 - **New decal code** (2026-11-24, `vehicles/code-rules.ts`, `docs/handover.md` §14): „Sperren“ is free
   and immediate; a new code at most every `codes.reissue_cooldown_days` (10) per vehicle, counted from
   the newest code (except after the first „Sperren“ of the vehicle's only code, 2026-11-25); free once
@@ -408,7 +410,7 @@ Storage or IndexedDB (E2E `abuse-protection.spec.ts`).
   SMS). Never for tests (SMS), never in quiet hours (SMS, even urgent), cap `sms.monthly_cap` (20).
 - **Stop conditions** (`stopEscalation()` in `notifications/escalation.ts`): „Ich komme“, any other
   reply, opening the chat, an owner chat message, „Absender blockieren“, „Erledigt“
-  (`POST /v1/app/alerts/:id/resolve`) and, since 2026-11-22, **opening the alert** (`POST
+  (`POST /v1/app/alerts/:id/resolve`; the app has no such button since 2026-11-29, the route stays) and, since 2026-11-22, **opening the alert** (`POST
 /v1/app/alerts/:id/seen` sets `seen_at` and stops the escalation in the same UPDATE; the workers
   drop a reminder or SMS already queued, `escalation_stopped_at`).
 - **Badge** (2026-11-22): alerts not opened yet (`seen_at IS NULL`, not acknowledged/resolved, last

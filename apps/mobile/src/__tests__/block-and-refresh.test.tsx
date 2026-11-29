@@ -12,7 +12,6 @@ import Alerts from '@/app/(tabs)/alerts';
 import Vehicles from '@/app/(tabs)/fahrzeuge';
 import AlertScreen from '@/app/alerts/[id]';
 import Chat from '@/app/chat/[id]';
-import DecalDesign from '@/app/fahrzeug/design/[id]';
 import { decalChanged } from '@/lib/decal';
 
 const ALERT = '3f1e6a3c-1b2d-4c5e-8f90-1a2b3c4d5e6f';
@@ -296,8 +295,9 @@ describe('„Absender blockieren“ (Stage 3)', () => {
   });
 });
 
-describe('design refresh (Stage 4.3)', () => {
-  const vehicle = (template: string, cta: string) => ({
+describe('decal refresh (Stage 4.3)', () => {
+  // One design for every decal since 2026-11-29: only the code (token) changes what is shown.
+  const vehicle = (tokenId: string) => ({
     id: VEHICLE,
     nickname: 'Blue',
     plate: 'K-AB 1',
@@ -305,46 +305,28 @@ describe('design refresh (Stage 4.3)', () => {
     color: null,
     createdAt: '',
     decal: {
-      tokenId: 't1',
+      tokenId,
       codeHint: 'K3Q9',
       status: 'assigned',
-      cta,
-      template,
+      cta: 'Kontaktieren Sie mich',
+      template: 'classic',
       activatedAt: null,
       lastTestAt: null,
       testWindowUntil: null,
     },
   });
 
-  it('„Design speichern“ tells every screen that shows the decal', async () => {
-    mockParams = { id: VEHICLE };
-    global.fetch = jest.fn((url: string, init?: RequestInit) =>
-      init?.method === 'PUT'
-        ? respond(vehicle('bold', 'Bitte scannen'))
-        : respond(vehicle('classic', 'Bitte scannen')),
-    ) as unknown as typeof fetch;
-    const listener = jest.fn();
-    const off = onDecalChange(listener);
-    await render(<DecalDesign />);
-    await fireEvent.press(await screen.findByTestId('template-bold'));
-    await fireEvent.press(screen.getByTestId('design-save'));
-    await waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
-    off();
-  });
-
-  it('the Fahrzeuge tab shows the new design at once, without a tab switch', async () => {
-    let current = vehicle('classic', 'Bitte scannen');
+  it('the Fahrzeuge tab shows a new code at once, without a tab switch', async () => {
+    let current = vehicle('t1');
     global.fetch = jest.fn((url: string) =>
       url.endsWith('/v1/vehicles')
         ? respond({ vehicles: [current] })
         : respond({ subscription: { plan: 'standard', status: 'active' } }),
     ) as unknown as typeof fetch;
     await render(<Vehicles />);
-    expect((await screen.findByTestId('image')).props.children).toContain('template=classic');
-    current = vehicle('bold', 'Neu');
+    expect((await screen.findByTestId('image')).props.children).toContain('k=t1');
+    current = vehicle('t2');
     await act(async () => decalChanged());
-    await waitFor(() =>
-      expect(screen.getByTestId('image').props.children).toContain('template=bold&cta=Neu'),
-    );
+    await waitFor(() => expect(screen.getByTestId('image').props.children).toContain('k=t2'));
   });
 });

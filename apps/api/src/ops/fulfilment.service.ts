@@ -5,7 +5,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { DecalTemplate } from '@parkshield/shared';
 import { sql } from 'kysely';
 import type { Env } from '../config/env';
 import type { Db } from '../core/core.module';
@@ -95,18 +94,8 @@ export class FulfilmentService {
         .executeTakeFirst();
       if (!stock) throw new ConflictException({ error: 'not_in_stock' });
       if (!stock.lockedAt) throw new ConflictException({ error: 'nfc_not_ready' });
-      // The printed sticker is generic; the app and the free PDF keep the vehicle's own design.
-      const own = await trx
-        .selectFrom('qr_tokens')
-        .select(['design_template_id', 'cta_header'])
-        .where('id', '=', o.tokenId)
-        .executeTakeFirstOrThrow();
+      // The stock code keeps the one design every decal has (column defaults, 2026-11-29).
       await this.tags.transition(trx, stock.id, 'assigned', 'admin', 'stock_scan', o.vehicleId);
-      await trx
-        .updateTable('qr_tokens')
-        .set({ design_template_id: own.design_template_id, cta_header: own.cta_header })
-        .where('id', '=', stock.id)
-        .execute();
       // Phase 3 (2026-11-27): the old code is not revoked here. It keeps working until the owner
       // tests the new sticker, or until the deadline set when the sticker ships (ChangeOverService).
       await trx
@@ -638,7 +627,7 @@ export class FulfilmentService {
   async batchPrintFile(by: StaffContext, batchId: string): Promise<Buffer> {
     const tokens = await this.db
       .selectFrom('qr_tokens')
-      .select(['code_enc', 'cta_header', 'design_template_id', 'serial_no'])
+      .select(['code_enc', 'serial_no'])
       .where('batch_id', '=', batchId)
       .where('vehicle_id', 'is', null)
       .where('status', '<>', 'revoked')
@@ -646,8 +635,8 @@ export class FulfilmentService {
       .orderBy('created_at')
       .execute();
     if (!tokens.length) throw new NotFoundException({ error: 'batch_empty' });
-    // In-house NFC stickers get the owner's generic design with their serial (2026-11-27);
-    // partner batches keep the decal templates.
+    // In-house NFC stickers get the owner's generic design with their serial (2026-11-27); partner
+    // batches the one decal design (2026-11-29).
     const specs = tokens.map((t) =>
       t.serial_no !== null
         ? layoutStockSticker({
@@ -658,8 +647,6 @@ export class FulfilmentService {
         : layoutDecal({
             code: this.tokens.decrypt(t.code_enc),
             scannerBaseUrl: this.env.SCANNER_BASE_URL,
-            template: t.design_template_id as DecalTemplate,
-            cta: t.cta_header,
             product: 'uv_vinyl_sticker',
           }),
     );

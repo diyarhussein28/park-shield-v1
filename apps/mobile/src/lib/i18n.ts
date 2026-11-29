@@ -324,15 +324,23 @@ const de = {
   addCarCta: 'Auto anlegen',
   qrSuccessTitle: 'Ihr Auto ist geschützt',
   qrSuccessText:
-    'Der QR-Code für „{nickname}“ ist fertig. Drucken Sie ihn aus und kleben Sie ihn innen an die Scheibe.',
+    'Der QR-Code für „{nickname}“ ist fertig. Jetzt fehlt nur noch der Aufkleber an der Scheibe.',
   qrSuccessCta: 'Zum QR-Code',
+  // 2026-11-29: the first sticker is the next step, so the button opens its order at once.
+  qrSuccessCtaFree: 'Ersten Aufkleber kostenlos bestellen',
+  // The sticker card at the top of the vehicle screen (2026-11-29): first the free one, then a new one.
+  stickerFirstTitle: 'Ihr erster Aufkleber ist kostenlos',
+  stickerFirstText:
+    'Mit QR-Code und NFC-Chip, inklusive Versand. Bestellen Sie ihn jetzt, er kommt per Post zu Ihnen.',
+  stickerFirstButton: 'Jetzt kostenlos bestellen',
+  stickerNewTitle: 'Neuen Aufkleber bestellen',
+  stickerNewText:
+    'Aufkleber beschädigt oder verloren? Wir schicken Ihnen einen neuen mit QR-Code und NFC-Chip per Post.',
+  stickerNewButton: 'Neuen Aufkleber bestellen – {price}',
+  stickerLastOrder: 'Ihre Bestellung vom {date}: {status}',
   decalPrint: 'Drucken',
   decalShare: 'Teilen oder sichern',
   receiptSavePdf: 'Als PDF sichern',
-  designOpen: 'Design ändern',
-  designTitle: 'Design des Aufklebers',
-  designTemplates: 'Vorlage',
-  designHeadline: 'Überschrift',
   completeBlockingNote: 'Danach geht es direkt weiter.',
   footerDevNote: 'Hinweis für Tests: {text}',
   // single plan, mobile number, Sperren, print, owner escalation (2026-11-21)
@@ -464,7 +472,6 @@ const de = {
   revokeConfirm4: 'Selbst drucken ist kostenlos, drucken und zusenden lassen kostet {price}.',
   revokeDone: 'Gesperrt. Der alte Aufkleber funktioniert nicht mehr.',
   vehicleLimitNote: 'Ihr Tarif gilt für {limit, plural, one {# Fahrzeug} other {# Fahrzeuge}}.',
-  printOpen: 'Drucken oder zusenden lassen',
   printTitle: 'Aufkleber drucken',
   printIntro:
     'Wählen Sie, wie Sie Ihren Aufkleber bekommen. Den Preis sehen Sie bei jeder Möglichkeit.',
@@ -503,8 +510,6 @@ const de = {
   escStop_blocked: 'Sie haben den Absender blockiert.',
   escStop_resolved: 'Sie haben die Warnung als erledigt markiert.',
   escStop_seen: 'Sie haben die Warnung geöffnet.',
-  resolve: 'Erledigt',
-  resolveHint: 'Keine Erinnerung und keine SMS mehr für diese Warnung.',
   setupPhone: 'Handynummer für die SMS bestätigen',
   // Stage 3/4 (2026-11-21): block sender, Home, vehicle photo
   blockSender: 'Absender blockieren',
@@ -526,7 +531,6 @@ const de = {
   homeEnding: 'Abo endet am {date}',
   homeDecalTitle: 'Ihr QR-Aufkleber',
   homeViewTest: 'Ansehen / Testen',
-  homeEditDesign: 'Design bearbeiten',
   homeOpenAlertsLink:
     '{count, plural, one {1 offene Warnung ansehen} other {# offene Warnungen ansehen}}',
   carPhotoTitle: 'Foto Ihres Autos',
@@ -601,8 +605,6 @@ const de = {
   printConfirmNewCode:
     'Er hat einen neuen Code. Ihr bisheriger Code funktioniert weiter, bis Sie den neuen Aufkleber mit „Aufkleber testen“ geprüft haben (spätestens 14 Tage nach dem Versand).',
   printConfirmLabel: 'Aufschrift: „{label}“',
-  printConfirmDesign: 'Design: {design}',
-  printChangeDesign: 'Design ändern',
   // TODO [LEGAL REVIEW] LEGAL_REVIEW.md §16: generic sticker since 2026-11-27, wording to confirm.
   printPersonalNotice:
     'Bei einem Widerruf des Abos behalten wir den Wert des versandten Aufklebers ein.',
@@ -962,15 +964,21 @@ const en: Record<Key, string> = {
   addCarCta: 'Add your car',
   qrSuccessTitle: 'Your car is protected',
   qrSuccessText:
-    'The QR code for “{nickname}” is ready. Print it and stick it on the inside of the windscreen.',
+    'The QR code for “{nickname}” is ready. All that is missing is the sticker on the windscreen.',
   qrSuccessCta: 'Go to the QR code',
+  qrSuccessCtaFree: 'Order your first sticker free',
+  stickerFirstTitle: 'Your first sticker is free',
+  stickerFirstText:
+    'With QR code and NFC chip, shipping included. Order it now and it comes to you by post.',
+  stickerFirstButton: 'Order now for free',
+  stickerNewTitle: 'Order a new sticker',
+  stickerNewText:
+    'Sticker damaged or lost? We send you a new one with QR code and NFC chip by post.',
+  stickerNewButton: 'Order a new sticker – {price}',
+  stickerLastOrder: 'Your order of {date}: {status}',
   decalPrint: 'Print',
   decalShare: 'Share or save',
   receiptSavePdf: 'Save as PDF',
-  designOpen: 'Change design',
-  designTitle: 'Decal design',
-  designTemplates: 'Template',
-  designHeadline: 'Headline',
   completeBlockingNote: 'Then you continue right away.',
   footerDevNote: 'Note for testing: {text}',
   planName: 'ParkShield',
@@ -1095,7 +1103,6 @@ const en: Record<Key, string> = {
   revokeConfirm4: 'Printing it yourself is free; having it printed and shipped costs {price}.',
   revokeDone: 'Blocked. The old decal no longer works.',
   vehicleLimitNote: 'Your plan covers {limit, plural, one {# vehicle} other {# vehicles}}.',
-  printOpen: 'Print or have it sent',
   printTitle: 'Print the decal',
   printIntro: 'Choose how you get your decal. Each option shows its price.',
   printSelfTitle: 'Print it yourself – free',
@@ -1131,8 +1138,6 @@ const en: Record<Key, string> = {
   escStop_blocked: 'You blocked the sender.',
   escStop_resolved: 'You marked the alert as done.',
   escStop_seen: 'You opened the alert.',
-  resolve: 'Done',
-  resolveHint: 'No more reminder and no SMS for this alert.',
   setupPhone: 'Confirm your mobile number for the SMS',
   blockSender: 'Block sender',
   blockConfirmTitle: 'Block this sender?',
@@ -1153,7 +1158,6 @@ const en: Record<Key, string> = {
   homeEnding: 'Plan ends on {date}',
   homeDecalTitle: 'Your QR decal',
   homeViewTest: 'View / test',
-  homeEditDesign: 'Edit design',
   homeOpenAlertsLink: '{count, plural, one {View 1 open alert} other {View # open alerts}}',
   carPhotoTitle: 'Photo of your car',
   carPhotoHint: 'Tap to choose a photo of your car',
@@ -1219,8 +1223,6 @@ const en: Record<Key, string> = {
   printConfirmNewCode:
     'It has a new code. Your current code keeps working until you have checked the new decal with “Test decal” (at the latest 14 days after shipping).',
   printConfirmLabel: 'Text: “{label}”',
-  printConfirmDesign: 'Design: {design}',
-  printChangeDesign: 'Change design',
   printPersonalNotice:
     'If you withdraw from the subscription, we keep the value of the decal already sent.',
   printConfirmFree: 'Print and send now',

@@ -50,6 +50,10 @@ export function setupSteps(
   const printHref: Href = first
     ? { pathname: '/fahrzeug/drucken/[id]', params: { id: first.id } }
     : '/fahrzeuge';
+  // „Aufkleber bestellen“ opens the order confirmation at once (2026-11-29).
+  const orderHref: Href = first
+    ? { pathname: '/fahrzeug/drucken/[id]', params: { id: first.id, bestellen: '1' } }
+    : '/fahrzeuge';
   const sticker = stickerState(orders, first?.id);
   const decal: Pick<SetupStep, 'title' | 'info' | 'go' | 'href'> =
     sticker === 'order'
@@ -57,7 +61,7 @@ export function setupSteps(
           title: t('stickerOrderTitle'),
           info: t('stickerOrderInfo'),
           go: t('stickerOrderGo'),
-          href: printHref,
+          href: orderHref,
         }
       : sticker === 'pack'
         ? {

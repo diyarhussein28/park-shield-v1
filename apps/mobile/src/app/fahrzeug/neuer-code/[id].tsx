@@ -16,7 +16,7 @@ import {
   type PortalVehicle,
   type PrintOptions,
 } from '@/lib/portal';
-import { pt, type MessageKey } from '@/lib/portal-i18n';
+import { pt } from '@/lib/portal-i18n';
 import { type as typeScale } from '@/theme/tokens';
 
 type Phase = 'confirm' | 'paying' | 'done' | 'later' | 'canceled';
@@ -38,7 +38,7 @@ export async function waitForNewCode(
 
 /**
  * „Neuer Code + gedruckter Aufkleber (3 €)“ (owner decision 2026-11-24): one confirmation step like the
- * 3 € print (B1: design and vehicle label are frozen, personalised goods have no right of withdrawal,
+ * 3 € print (B1: the vehicle label is frozen, personalised goods have no right of withdrawal,
  * postal address), then Stripe's page inside the app — never an in-app purchase (a physical product).
  * The payment issues the new code on the server; this screen then shows it with „Drucken“ and the PDF.
  * Within the 10-day wait the API refuses before any payment page opens; the screen shows the date.
@@ -73,7 +73,7 @@ export default function PaidNewCode() {
   useEffect(() => {
     void authHeaders().then(setHeaders);
   }, []);
-  // Again when coming back from the design screen (a changed design is printed).
+  // Again on focus (back from Stripe's page).
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -93,7 +93,6 @@ export default function PaidNewCode() {
   const p = print?.personalization;
   const label = p?.label ?? v.nickname;
   const labelValid = p?.labelValid ?? true;
-  const template = p?.template ?? v.decal?.template;
   const preview = headers && decalPreviewUrl(v);
 
   const run = async (what: 'print' | 'share') => {
@@ -192,18 +191,6 @@ export default function PaidNewCode() {
             </View>
           )}
           <P>{t('printConfirmLabel', { label })}</P>
-          {template && (
-            <P>
-              {t('printConfirmDesign', {
-                design: pt(`decal.template_${template}` as MessageKey),
-              })}
-            </P>
-          )}
-          <Button
-            variant="secondary"
-            label={t('printChangeDesign')}
-            onPress={() => router.push({ pathname: '/fahrzeug/design/[id]', params: { id: v.id } })}
-          />
           {!labelValid && <Banner tone="err">{t('printLabelInvalid', { label })}</Banner>}
           <Text accessibilityRole="header" style={[typeScale.heading, { color: c.fg }]}>
             {t('printAddressTitle')}
