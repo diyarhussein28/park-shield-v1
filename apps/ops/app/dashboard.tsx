@@ -86,6 +86,11 @@ export function Dashboard({ me, overview: o }: { me: StaffMe; overview: Overview
     kpis.push(
       { label: t('ops.kpiCustomers'), value: o.customers.total, href: '/kunden' },
       { label: t('ops.kpiActive'), value: o.customers.activeSubscriptions, href: '/kunden' },
+      {
+        label: t('ops.kpiComplimentary'),
+        value: o.customers.complimentary,
+        href: me.permissions.includes('complimentary.read') ? '/gratiszugang' : undefined,
+      },
       { label: t('ops.kpiNew'), value: o.customers.newLast7Days },
     );
   }

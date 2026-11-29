@@ -1531,5 +1531,6 @@ owner's three decisions in [`docs/complimentary-access.md`](complimentary-access
 provider `complimentary` plus a `complimentary_grants` table; grants to accounts with a live paid
 subscription are refused; Influencer built now; claim only by sign-up/sign-in with the invited address.
 Phase 1 (backend: migration, service, ops API, claim at sign-in, billing exclusions, 12 API tests) done
-2026-11-29, details in §13 of the plan; the setting `complimentary.enabled` is off by default. Next: phase 2
-(ops page „Gratiszugang“), then e-mails, app, E2E. Not deployed.
+2026-11-29, details in §13 of the plan; the setting `complimentary.enabled` is off by default. Phase 2 (ops
+page „Gratiszugang“, dashboard split, Customer 360, E2E) done the same day (§14). Next: phase 3 (e-mails and
+the welcome letter line), then the app (phase 4) and the final QA. Not deployed.

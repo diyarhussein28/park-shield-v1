@@ -38,7 +38,7 @@ export interface CustomerView {
     periodEnd: string | null;
     cancelAtPeriodEnd: boolean;
     /** Unified billing: Stripe (web) or the App Store / Google Play through RevenueCat. */
-    provider: 'stripe' | 'app_store' | 'play_store';
+    provider: 'stripe' | 'app_store' | 'play_store' | 'complimentary';
     unifiedStatus: string;
     willRenew: boolean;
     /** Paid once (2026-11-26): no renewal, no period end. */
@@ -174,8 +174,20 @@ export function Customer360({
                   <li key={s.id}>
                     <b>{label(t, 'plan', s.plan)}</b> · {label(t, 'unified', s.unifiedStatus)} ·{' '}
                     {s.contractNo ?? '–'} ·{' '}
-                    {s.lifetime ? t('opsCustomers.subLifetime') : d(s.periodEnd)}
-                    {!s.lifetime && (s.cancelAtPeriodEnd || !s.willRenew)
+                    {s.provider === 'complimentary' ? (
+                      <Badge tone="info">
+                        {s.periodEnd
+                          ? t('opsCustomers.subComplimentaryUntil', { date: d(s.periodEnd) })
+                          : t('opsCustomers.subComplimentaryUnlimited')}
+                      </Badge>
+                    ) : s.lifetime ? (
+                      t('opsCustomers.subLifetime')
+                    ) : (
+                      d(s.periodEnd)
+                    )}
+                    {s.provider !== 'complimentary' &&
+                    !s.lifetime &&
+                    (s.cancelAtPeriodEnd || !s.willRenew)
                       ? ` · ${t('opsCustomers.subNoRenew')}`
                       : ''}
                     <br />
@@ -185,7 +197,7 @@ export function Customer360({
                         ? ` · ${t('opsCustomers.subStorePrice', { price: euro(s.storePriceCents, locale) })}`
                         : ''}
                     </span>
-                    {canRefund && s.provider !== 'stripe' && (
+                    {canRefund && s.provider !== 'stripe' && s.provider !== 'complimentary' && (
                       <>
                         {' · '}
                         <span className="text-muted">

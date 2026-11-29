@@ -51,6 +51,7 @@ const OPS = [
   '/partner',
   '/lager',
   '/gutscheine',
+  '/gratiszugang',
   '/einstellungen',
   '/einstellungen/anbieter',
   '/audit',

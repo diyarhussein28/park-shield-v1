@@ -130,6 +130,13 @@ export const NAV: NavGroup[] = [
         icon: 'ticket',
         show: (can) => can('promo.manage'),
       },
+      {
+        href: '/gratiszugang',
+        label: 'ops.navComplimentary',
+        about: 'ops.areaComplimentary',
+        icon: 'gift',
+        show: (can) => can('complimentary.read'),
+      },
     ],
   },
   {

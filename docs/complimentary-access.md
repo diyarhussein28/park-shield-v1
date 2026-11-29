@@ -4,7 +4,8 @@ Owner request 2026-11-29: staff grant selected people (influencers, friends and 
 promotions) full ParkShield access without a paid plan, by e-mail address only. **Status: plan, not
 built.** Implementation starts only after the owner's explicit approval.
 
-**Progress:** phase 1 (backend) done 2026-11-29 — see §13. Phases 2–5 open.
+**Progress:** phase 1 (backend) and phase 2 (ops page) done 2026-11-29 — see §13 and §14. Phases
+3–5 open.
 
 ## 1. Owner decisions (2026-11-29)
 
@@ -168,3 +169,20 @@ claims; staff can revoke all grants; the migration's down drops the table (the e
   exclusions and dashboard counts).
 - Not yet: invitation and the other e-mails (phase 3, so `invite_sent_at` stays empty), the ops page (phase
   2), the app screens (phase 4).
+
+## 14. Phase 2 — done (2026-11-29)
+
+- Ops page **„Gratiszugang“** (`apps/ops/app/gratiszugang/`), menu group „Betrieb“ (icon gift), shown with
+  `complimentary.read`. Form first: e-mail, category, unlimited or „Befristet bis …“ (end of that day), internal
+  note, the consent tick (the button stays off without it). Then the count per status, the filter (status,
+  category, e-mail search) and the list: e-mail, status, category, end date, account yes/no, free decal used or
+  open, who granted it and when, the note, a warning when a pending grant waits for a paid plan; „Beenden“ and
+  „Wieder aktivieren“ (optionally with a new end date) with `complimentary.manage`. A notice links to the
+  settings while `complimentary.enabled` is off.
+- Dashboard: „Zahlende Abos“ (was „Aktive Abos“, now without free access) and „Gratiszugänge“.
+- Customer 360: a complimentary contract shows „Gratiszugang, unbefristet“ or „Gratiszugang bis …“, no refund
+  link and no „kündigt nicht“ note.
+- Settings label `k_complimentary_enabled`; permission and provider labels (DE/EN).
+- E2E `complimentary.spec.ts` (desktop and mobile: grant, duplicate refused, claim through the app sign-in,
+  filter and search, end, reactivate, dashboard; no menu entry and no list without the permission);
+  `/gratiszugang` is in the axe sweep (`a11y.spec.ts`).
