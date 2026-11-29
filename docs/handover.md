@@ -1401,5 +1401,13 @@ Owner decisions after the TestFlight run:
    `POST /v1/app/alerts/:id/resolve` stays (old builds, E2E), and alerts closed with it still show as done.
 
 Tests: app 197/197, API (vehicles, scan, orders, store, ops, security, decal) 159/159, typecheck, lint and format
-green; E2E `qa-blackbox` updated (design route 404), E2E not run. **To ship:** deploy the API (migration) and a new
-EAS build (TestFlight / Play internal test).
+green; E2E `qa-blackbox` updated (design route 404), E2E not run.
+
+**Deployed to the test server 2026-11-29 (`cde52a0`):** migration applied, all 21 codes on the test server have
+the one design, API ready. The app part needs a new EAS build (TestFlight / Play internal test).
+
+**App icon (same day):** the native app still had Expo's template icons (the blue „A“ on a grid). They are now
+rendered from the official mark by `scripts/email-assets.ts` into `apps/mobile/assets`: `icon.png` (1024 px, white
+tile, no transparency as App Store Connect requires), the Android adaptive icon (mark in the safe zone on a white
+background, `backgroundColor` `#FFFFFF`) with a monochrome silhouette for themed icons, `splash-icon.png` and
+`favicon.png`. Visible after the next EAS build.

@@ -1,5 +1,5 @@
 // Renders the logo images into apps/web/public: the e-mail logo and line icons (public/email) and the
-// favicon and app icons (public/icons).
+// favicon and app icons (public/icons), and the native app's icons (apps/mobile/assets).
 //   npx tsx scripts/email-assets.ts
 // The logo is the official mark from apps/web/lib/brand-mark.ts (shield with the QR finder squares),
 // the one definition the website's header and footer use too; the icons are the paths in
@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { MAIL_ICONS } from '../apps/api/src/mail/icons.ts';
-import { markSvgBody } from '../apps/web/lib/brand-mark.ts';
+import { MARK_SHIELD, MARK_SQUARES, markSvgBody } from '../apps/web/lib/brand-mark.ts';
 import { ROOT } from './lib/paths.ts';
 
 const OUT = join(ROOT, 'apps/web/public/email');
@@ -83,4 +83,32 @@ for (const size of [192, 512]) {
 await sharp(svg(`<rect width="32" height="32" fill="#fff"/>${mark(6.4, 6.4, 0.6)}`, 512))
   .png()
   .toFile(join(ICONS, 'icon-maskable-512.png'));
-console.log(`e-mail assets written to ${OUT}, icons to ${ICONS}`);
+
+// The native app's icons (apps/mobile/app.config.ts), 2026-11-29: until then they were Expo's template
+// images. iOS: a white tile without transparency (App Store Connect refuses an alpha channel). Android
+// adaptive icon: the mark on a transparent foreground inside the 66 % safe zone, a white background, and
+// a monochrome silhouette (themed icons use only its alpha: the squares are holes in the shield).
+const APP = join(ROOT, 'apps/mobile/assets');
+await sharp(svg(`<rect width="32" height="32" fill="#fff"/>${mark(4, 4, 0.75)}`, 1024))
+  .flatten({ background: '#ffffff' })
+  .removeAlpha()
+  .png()
+  .toFile(join(APP, 'icon.png'));
+await sharp(svg(mark(8.5, 8.5, 0.47), 1024))
+  .png()
+  .toFile(join(APP, 'android-icon-foreground.png'));
+await sharp(svg('<rect width="32" height="32" fill="#fff"/>', 1024))
+  .png()
+  .toFile(join(APP, 'android-icon-background.png'));
+const holes = MARK_SQUARES.map(([x, y, sz]) => `M${x} ${y}h${sz}v${sz}h-${sz}Z`).join('');
+await sharp(
+  svg(
+    `<g transform="translate(8.5 8.5) scale(0.47)"><path d="${MARK_SHIELD}${holes}" fill="#000" fill-rule="evenodd"/></g>`,
+    1024,
+  ),
+)
+  .png()
+  .toFile(join(APP, 'android-icon-monochrome.png'));
+await sharp(svg(mark(), 1024)).png().toFile(join(APP, 'splash-icon.png'));
+await sharp(svg(mark(), 48)).png().toFile(join(APP, 'favicon.png'));
+console.log(`e-mail assets written to ${OUT}, icons to ${ICONS} and ${APP}`);

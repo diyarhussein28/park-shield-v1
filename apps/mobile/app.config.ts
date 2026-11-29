@@ -59,7 +59,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'de.parkshield.app',
     adaptiveIcon: {
-      backgroundColor: '#1D4ED8',
+      backgroundColor: '#FFFFFF',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
