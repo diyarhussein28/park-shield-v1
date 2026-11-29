@@ -109,6 +109,13 @@ await sharp(
 )
   .png()
   .toFile(join(APP, 'android-icon-monochrome.png'));
+// Google Play's store listing icon (uploaded by hand in the Play Console, not taken from the build):
+// 512 × 512, full square (Play rounds the corners itself).
+mkdirSync(join(APP, 'store'), { recursive: true });
+await sharp(svg(`<rect width="32" height="32" fill="#fff"/>${mark(4, 4, 0.75)}`, 512))
+  .flatten({ background: '#ffffff' })
+  .png()
+  .toFile(join(APP, 'store', 'play-icon-512.png'));
 await sharp(svg(mark(), 1024)).png().toFile(join(APP, 'splash-icon.png'));
 await sharp(svg(mark(), 48)).png().toFile(join(APP, 'favicon.png'));
 console.log(`e-mail assets written to ${OUT}, icons to ${ICONS} and ${APP}`);
