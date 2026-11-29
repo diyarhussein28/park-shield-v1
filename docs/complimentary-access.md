@@ -1,0 +1,139 @@
+# Complimentary Access (Gratiszugang) — plan
+
+Owner request 2026-11-29: staff grant selected people (influencers, friends and family, partners, team,
+promotions) full ParkShield access without a paid plan, by e-mail address only. **Status: plan, not
+built.** Implementation starts only after the owner's explicit approval.
+
+## 1. Owner decisions (2026-11-29)
+
+1. A person who already has a live paid subscription cannot get complimentary access at the same time:
+   there are no real paying customers yet (only testers), so ops **refuses** the grant with „Zahlt bereits
+   (Stripe/App Store/Google Play) bis …“ instead of a waiting „standby“ state. The paid subscription is never
+   changed. Staff can grant again once it ended.
+2. The category **Influencer** is built now. Tax and advertising questions go to the tax adviser and the
+   lawyer in parallel (`LEGAL_REVIEW.md`, new section).
+3. A grant is claimed only by **signing up or signing in** with the invited address (e-mail code). Changing
+   an existing account's e-mail to an invited address does **not** claim it.
+
+## 2. What exists today
+
+- `subscriptions` is the entitlement hub (`docs/billing-unified.md`): Stripe and RevenueCat (App Store,
+  Google Play) write one row per contract, `provider` says which; **one live row per account** (unique
+  index `subscriptions_one_live_per_user`, live = `active` or `past_due`).
+- Access is one check — „has a live row“ — in `EntitlementService` and in about 48 direct reads (scanner,
+  vehicle status, reminders, code rules, ops) plus 6 SQL functions and triggers. There is no plan gating.
+- `expireEnded()` (worker, hourly) ends rows after `current_period_end`.
+- The first printed decal is free once per account: `users.free_welcome_print_used`, flipped by a
+  conditional UPDATE under an advisory lock (`OrdersService`); further decals cost 3 € through Stripe. Deleting
+  a vehicle, reinstalling the app or a new onboarding does not reset it.
+- Ops: permissions in `staff_permissions` / role grants, every action audited, Customer 360, dashboard
+  counts (`overview.service.ts`: `active` counts every live row today).
+- Not in the product any more (so not in complimentary access either): alert e-mails (app push only),
+  trusted contacts (removed 2026-11-21). Alert photos stay behind `ALERT_PHOTOS_ENABLED`.
+
+## 3. Design: a fourth provider, plus a grants table
+
+- `billing_provider` gets the value **`complimentary`**. An active grant is an ordinary `subscriptions` row:
+  `plan = standard`, `provider = complimentary`, `interval = lifetime` (unlimited) or `year` with
+  `current_period_end = ends_at`, `cancel_at_period_end = true`, `will_renew = false` (time-limited). Every
+  existing access check, trigger, the scanner and the free decal then work unchanged.
+- Rejected alternative: a separate entitlement table read next to `subscriptions` — it would touch every
+  one of the ~54 access checks in stable code.
+- New table `complimentary_grants` (the admin lifecycle before an account exists):
+
+  | Column | |
+  | --- | --- |
+  | `id` uuid | |
+  | `email` citext | normalised (trim, lower case), like `users.email` |
+  | `category` enum | `influencer`, `friends_family`, `partner`, `team`, `promotion` |
+  | `ends_at` timestamptz null | null = unlimited |
+  | `note` text null | internal, max 500 characters |
+  | `status` enum | `pending` (no account yet) · `active` · `expired` · `revoked` |
+  | `user_id`, `subscription_id` | set when claimed |
+  | `consent_confirmed` boolean | staff confirm the person agreed to be invited (§ 7 UWG) |
+  | `granted_by`, `revoked_by`, timestamps | `created_at`, `claimed_at`, `revoked_at`, `invite_sent_at`, `invite_count` |
+
+  Partial unique indexes: one open grant (`pending`, `active`) per e-mail and per user.
+- Unclaimed `pending` grants are deleted after 12 months (retention job); account deletion revokes and
+  erases the grant (GDPR).
+
+## 4. Backend
+
+- `ComplimentaryService` (`apps/api/src/complimentary/`): `grant`, `revoke`, `reactivate`, `resendInvite`,
+  `claim(userId)`. `claim` runs under `pg_advisory_xact_lock(user)`, is idempotent and is called only after a
+  verified e-mail code (`AuthService.verifyEmailCode` / sign-in) and when staff grant to an existing account.
+- Grant to an existing account: active at once, unless the account has a live paid row (decision 1: 409
+  `paid_subscription_active` with its provider and end date).
+- Revoke: the row becomes `canceled` at once (scanner shows unprotected, the vehicle-status trigger clears
+  the status, like any ended contract). Reactivate: a new row from the same grant. Expiry: `expireEnded()`.
+- `GET /v1/billing/subscription`: `provider: 'complimentary'`, `complimentaryUntil`, unified status always
+  `ACTIVE`.
+- Excluded explicitly (each with a test): cancellation `/kuendigen` and withdrawal `/widerrufen` (answer
+  „kein kostenpflichtiger Vertrag“), refunds, renewal reminders, Stripe portal, store sync/restore, payment@
+  notifications, contract confirmation. Checkout and store purchase keep answering `already_subscribed`.
+- Ops API `/ops/v1/complimentary…`, permissions `complimentary.read` and `complimentary.manage` (admin);
+  every call audited (`complimentary.granted`, `.revoked`, `.reactivated`, `.invite_resent`, reads too).
+- Setting `complimentary.enabled` (default off) switches grant and claim off; existing rows stay valid.
+
+## 5. Ops app
+
+New page „Gratiszugang“: grant (e-mail, category, unlimited or until a date, note, consent tick), list
+with filters (status, category) and search, revoke, reactivate, resend invitation, free decal used yes/no
+(from `users.free_welcome_print_used` and the order). Customer 360 shows a „Gratis“ badge. Dashboard:
+„Zahlende Kunden“ and „Gratiszugänge“ counted separately (paid = live rows with a paying provider).
+
+## 6. App (iOS, Android) and website
+
+- App: after the sign-up profile, a live subscription skips `/tarif` and goes to „Fahrzeug hinzufügen“;
+  `/tarif` redirects when live. „Mein Plan“ shows „Gratiszugang · unbefristet / bis <Datum>“ and hides
+  cancel, withdraw, store management and receipts. JavaScript only: EAS Update for builds that have it; older
+  builds still work (the API refuses checkout with `already_subscribed`).
+- No code entry in the app, no purchase link for complimentary users (App Store 3.1.1 / Play payments).
+- Website: no sign-in since 2026-11-24; `/kuendigen` and `/widerrufen` answer for complimentary accounts;
+  invitation links to `/app`.
+
+## 7. E-mails and documents (shared layout `mail/layout.ts`, DE + EN)
+
+New: `complimentary_invite`, `complimentary_active`, `complimentary_expiring` (7 days before),
+`complimentary_expired`, `complimentary_revoked`. Welcome letter: plan line „Gratiszugang · 0,00 €“ (queued
+on claim like on checkout). Not sent to complimentary accounts: contract confirmation, renewal reminders,
+payment@ mails, invoices. Paid decals keep their existing documents.
+
+## 8. Security
+
+E-mail code required before a claim; matching on normalised `citext`; nothing in the app or website can
+create a grant; ops permission checked server-side; duplicates blocked by unique indexes; claim idempotent
+under a lock; the one-live-row index makes a second free decal impossible; revocation and expiry act on the
+one row every surface reads; a claimed grant belongs to the `user_id`, so e-mail changes never move it;
+paid subscriptions are never touched.
+
+## 9. Legal (to `LEGAL_REVIEW.md`)
+
+- Influencer access in return for posts is probably a barter (tauschähnlicher Umsatz, VAT) and the posts
+  need advertising labels — tax adviser and lawyer.
+- Invitation e-mails only with the person's consent (§ 7 UWG): the consent tick in ops.
+- AGB and Datenschutz apply as for every account; the Datenschutzerklärung names the grants table.
+
+## 10. Phases (about 8–12 working days)
+
+1. Migration (enum value, table, permissions), `ComplimentaryService`, claim hook, exclusions, dashboard
+   split; API tests.
+2. Ops page, Customer 360 badge, audit.
+3. E-mails, welcome letter line.
+4. App screens (EAS Update), website answers.
+5. E2E for every case in §11, QA on the test server, docs; then production behind `complimentary.enabled`.
+
+## 11. Tests
+
+Sign-up with an invited / not invited address; without a verified code; existing account; unlimited and
+time-limited; expiry and revocation (scanner, vehicle status, app); reactivation; first free decal; 3 €
+decal paid, failed and cancelled; two parallel free-decal requests; two parallel claims; e-mail change to
+and from an invited address; refusal for a live Stripe / App Store / Google Play row; checkout and store
+purchase refused while complimentary; cancellation and withdrawal pages; ops permissions and audit
+entries; every new e-mail and the welcome letter PDF; dashboard counts; the full existing suite as
+regression.
+
+## 12. Rollback
+
+Additive only (one enum value, one table, permissions). `complimentary.enabled = false` stops new grants and
+claims; staff can revoke all grants; the migration's down drops the table (the enum value stays, unused).

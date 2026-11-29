@@ -111,6 +111,10 @@ records. Old SendGrid and Brevo records stay but are unused.
 
 ## 3. Decisions
 
+- **Complimentary access (2026-11-29, plan).** Staff grant free full access by e-mail; design and the
+  owner's decisions (refuse while a paid subscription is live, Influencer category now, claim only at
+  sign-up/sign-in) in `docs/complimentary-access.md`. Waiting for approval to implement.
+
 - **Production plan and owner answers (2026-11-29).** Production gets its **own new server** with `infra/single`
   in production mode; the test server stays as staging (`test.park-shield.de`). The owner reports that the
   **lawyer approved all legal texts** (AGB, Datenschutz, Widerruf and the open `LEGAL_REVIEW.md` questions);

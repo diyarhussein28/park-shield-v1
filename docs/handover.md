@@ -1522,3 +1522,12 @@ Next (paused on the owner's request until Diyar is back, so two people do not se
 deploy `229cd00` (or later `main`) to the test server, tag it `v1.0.0`, then runbook steps 4–12 (build,
 `setup-env.sh --production park-shield.de`, live keys by the owner, start, backups, staff invite, DNS,
 webhooks, checks).
+
+## 40. Complimentary access (Gratiszugang): plan only (2026-11-29)
+
+Owner request: staff grant full access by e-mail (influencer, friends and family, partner, team,
+promotion), no payment, same rules as paid customers (first printed decal free, then 3 €). Plan and the
+owner's three decisions in [`docs/complimentary-access.md`](complimentary-access.md): a fourth subscription
+provider `complimentary` plus a `complimentary_grants` table; grants to accounts with a live paid
+subscription are refused; Influencer built now; claim only by sign-up/sign-in with the invited address.
+**Nothing built yet**: waiting for the owner's approval to implement.
