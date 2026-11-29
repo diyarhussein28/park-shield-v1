@@ -1629,3 +1629,29 @@ and a test scan brought no push. Also: twice the subscribe button reported succe
   test account); StoreKit answers a repeat purchase of an owned non-consumable at once and RevenueCat moves it to
   the new account (the old one becomes `expired`). Nothing was charged twice. Real customers see the same only
   with a second ParkShield account on the same Apple ID.
+
+## 43. First production app builds (2026-11-29)
+
+So the owner can test `park-shield.de` with a real app before the store release. Production builds talk only to
+`https://park-shield.de` (`eas.json` profile `production`, channel `production`); the test builds keep the test
+server.
+
+- **EAS environment `production`** had only the two Firebase files; the public RevenueCat SDK keys
+  (`EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `…_ANDROID_KEY`) were copied from `preview` (plaintext, public keys).
+  Without them a production build would sell the plan through the Stripe page instead of the stores.
+- **iOS build 10** (1.0.0, profile `production`), built locally like build 9 (`GOOGLE_SERVICE_PLIST` absolute
+  path, `--profile production`): contains the Firebase plist, `aps-environment = production`, the bundle has
+  `park-shield.de` and no test domain. Uploaded with `eas submit --profile testflight` (the profile only supplies
+  the ASC app id). TestFlight's internal group „Team (Expo)“ has exactly the owner and his partner, so only they
+  get it; the external group „ParkShield Tester“ only gets builds assigned by hand. TestFlight installs the newest
+  build: to go back to the test server, install build 9 under „Previous Builds“.
+- **Android versionCode 8** (profile `production`, app bundle) built on EAS. Play's internal testing list
+  „ParkShield intern“ has a third tester, so the production build does not go there: it is shared through
+  **Internal app sharing** (owner decision). Its Terms of Service were accepted with the owner's approval and
+  Google is generating the internal-sharing signing keys („may take up to 48 hours“). Then: upload the AAB there,
+  restrict the link to the owner, enable internal app sharing in the Play Store app, uninstall the test app first
+  (different signing key).
+- TestFlight / internal app sharing purchases are store sandbox purchases: no money, and the production
+  RevenueCat webhook (Production only) ignores them; the app's `/v1/billing/store/sync` still activates the plan.
+  The real-money check is a 3 € sticker order through Stripe live, refunded afterwards.
+
