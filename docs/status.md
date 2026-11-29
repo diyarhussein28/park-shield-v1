@@ -111,6 +111,18 @@ records. Old SendGrid and Brevo records stay but are unused.
 
 ## 3. Decisions
 
+- **Production plan and owner answers (2026-11-29).** Production gets its **own new server** with `infra/single`
+  in production mode; the test server stays as staging (`test.park-shield.de`). The owner reports that the
+  **lawyer approved all legal texts** (AGB, Datenschutz, Widerruf and the open `LEGAL_REVIEW.md` questions);
+  §17 (Expo updates, added the same day) still needs a check that it was part of it. **No Friendly Captcha**:
+  production must run without it (code change still open: today production refuses to start without captcha
+  keys; the scanner alerts, the website sign-in and the contact form call it). Google Play organisation
+  verification: waiting for Google. **Stripe live** (checked 2026-11-29): payments and payouts active, head
+  office Germany; still open: live product „ParkShield“ 19,99 €/year tax-inclusive and the Lifetime 29,99 €
+  one-time price (only the old Plus 10 € / Premium 15 € exist), a Germany tax registration (Tax → Locations),
+  payment methods as in AGENTS.md (Klarna and the Asian wallets on, Google Pay, PayPal and SEPA off), customer
+  portal with cancellation and plan changes off and the legal links set, and the live webhook (after the server).
+
 - **Lifetime plan 29,99 € once (2026-11-26).** Owner decision: besides the yearly 19,99 € the same plan
   can be paid once for 29,99 € (no renewal, nothing to cancel); kept at 29,99 € although only 10 € above
   one year. Shown as one yellow button under the yearly pay button (app and website), no second card.
