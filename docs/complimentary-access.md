@@ -4,8 +4,8 @@ Owner request 2026-11-29: staff grant selected people (influencers, friends and 
 promotions) full ParkShield access without a paid plan, by e-mail address only. **Status: plan, not
 built.** Implementation starts only after the owner's explicit approval.
 
-**Progress:** phases 1–4 (backend, ops page, e-mails and letter, app) done 2026-11-29 — §13–16.
-Phase 5 (final QA) open.
+**Progress:** all 5 phases done 2026-11-29 (§13–17), tested on an Android phone. Not deployed; the setting
+`complimentary.enabled` is off by default.
 
 ## 1. Owner decisions (2026-11-29)
 
@@ -219,4 +219,24 @@ claims; staff can revoke all grants; the migration's down drops the table (the e
 - Older builds keep working: the API refuses checkout and store purchases (`already_subscribed`) and their
   plan screen shows the plan as active.
 - Tests: 2 new cases in `portal-screens.test.tsx` (plan and contract card, paywall skipped); app suite 199/199.
+
+## 17. Phase 5 — done (2026-11-29)
+
+- E2E `complimentary.spec.ts` (desktop + mobile, 6 tests): the ops flow (grant, duplicate, invitation and
+  resend, claim through the app sign-in, filter and search, end, reactivate, dashboard), an owner without any
+  payment (free first decal, 3 € for the next, scanner protected, „Dieser Aufkleber ist nicht aktiv“ right after
+  „Beenden“ and the end e-mail) and the missing permission. Full E2E suite: 138 passed; the 5 that failed while
+  the API suite ran in parallel (axe sweep, Protected Mode, `/widerrufen` footer link) pass on their own.
+- Android (Galaxy S25, Expo Go against the local stack): staff invited `android-gratis@example.de`; sign-up with
+  the e-mail code activated it at once (`complimentary_active` mail); name, address, mobile number with SMS
+  code; the Face ID offer showed no plan hint and led to „Willkommen bei ParkShield! Ihr Gratiszugang ist aktiv,
+  ganz ohne Zahlung“ — no paywall; car added („Ihr Auto ist geschützt“, „Ersten Aufkleber kostenlos bestellen“);
+  „kostenlos (Willkommensdruck)“ and the free order went through (`order_received`); „Abo und Rechnungen“ shows
+  „Gratiszugang von ParkShield – Sie zahlen nichts“, „unbefristet, ohne Zahlung“, no payment button, and the
+  contract card „Es gibt nichts zu kündigen“; Konto: „ParkShield · Gratiszugang“.
+- Fixed from the phone run: the sign-up step hint said „Als Nächstes: Tarif wählen“ on the mobile number step
+  (now „Auto anlegen …“ for complimentary access), and the sticker order showed „Bei einem Widerruf des Abos
+  behalten wir den Wert …“ (hidden for complimentary access; app test added).
+- Open: deploy (migrations `20261216000000` and `…0100`, then `complimentary.enabled` on in ops), an EAS Update
+  for the app part, and the legal questions in `LEGAL_REVIEW.md` (influencer barter / VAT, invitation consent).
 

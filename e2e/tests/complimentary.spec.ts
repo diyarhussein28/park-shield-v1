@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  addVehicle,
   API_URL,
+  appOwner,
   appSession,
   expectAccessible,
+  scannerPage,
   staffBrowser,
   uniqueEmail,
   waitForMail,
@@ -61,7 +64,7 @@ test('staff grant complimentary access; the person gets it by signing in, staff 
 
   // The invitation went out in the ParkShield layout; staff can send it again.
   const invite = await waitForMail(request, email, 'complimentary_invite');
-  expect(invite.subject).toBe('Ihr kostenloser Zugang zu ParkShield');
+  expect(invite.text).toContain('Sie sind zu ParkShield eingeladen');
   expect(invite.text).toContain('0,00 €');
   await expect(row).toContainText('Einladung gesendet am');
   await row
@@ -116,6 +119,78 @@ test('staff grant complimentary access; the person gets it by signing in, staff 
   await admin.goto('/');
   await expect(admin.getByText('Gratiszugänge', { exact: true })).toBeVisible();
   await expect(admin.getByText('Zahlende Abos', { exact: true })).toBeVisible();
+  await admin.context().close();
+});
+
+/** The grant through the ops API, as the page sends it. */
+async function grantFor(page: Page, email: string) {
+  const csrf = (await page.context().cookies()).find((c) => c.name.endsWith('ps_ops_csrf'))!.value;
+  const res = await page.request.post('/ops/v1/complimentary', {
+    headers: { 'x-csrf-token': csrf },
+    data: { email, category: 'team', endsAt: null, consentConfirmed: true },
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  return { id: ((await res.json()) as { id: string }).id, csrf };
+}
+
+test('a complimentary owner: free first decal, 3 € for the next, protected until staff end it', async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const admin = await staffBrowser(browser, 'gratis-aufkleber', ['admin', 'superadmin']);
+  await enable(admin);
+  const email = uniqueEmail('gratis-auto');
+  const { id, csrf } = await grantFor(admin, email);
+
+  // Sign-up in the app (code, profile, verified number) and no payment at all.
+  const owner = await appOwner(request, email, { pay: false });
+  const vehicleId = await addVehicle(request, owner);
+  const options = async () =>
+    (
+      (await (
+        await request.get(`${API_URL}/v1/vehicles/${vehicleId}/print-options`, {
+          headers: owner.headers,
+        })
+      ).json()) as { shipped: { priceCents: number; free: boolean } }
+    ).shipped;
+  expect(await options()).toMatchObject({ priceCents: 0, free: true });
+  const order = await request.post(`${API_URL}/v1/vehicles/${vehicleId}/order-print`, {
+    headers: owner.headers,
+    data: {
+      address: {
+        name: 'Jonas Beispiel',
+        line1: 'Domstraße 1',
+        postalCode: '50667',
+        city: 'Köln',
+        country: 'DE',
+      },
+      personalizationConfirmed: true,
+    },
+  });
+  expect(order.status(), await order.text()).toBe(200);
+  expect(await order.json()).toMatchObject({ free: true });
+  expect(await options()).toMatchObject({ priceCents: 300, free: false });
+
+  // The decal works like a paid one.
+  const window = await request.post(`${API_URL}/v1/vehicles/${vehicleId}/test-window`, {
+    headers: owner.headers,
+  });
+  expect(window.status(), await window.text()).toBe(200);
+  const url = ((await window.json()) as { scanUrl: string }).scanUrl;
+  const scan = await scannerPage(browser, url);
+  await expect(scan.page.getByRole('button', { name: 'Licht brennt noch' })).toBeVisible();
+
+  // Staff end it: the decal is inactive at once, like after any ended plan.
+  const end = await admin.request.post(`/ops/v1/complimentary/${id}/revoke`, {
+    headers: { 'x-csrf-token': csrf },
+    data: {},
+  });
+  expect(end.status(), await end.text()).toBe(200);
+  await waitForMail(request, email, 'complimentary_revoked');
+  await scan.page.goto(url);
+  await expect(scan.page.getByText('Dieser Aufkleber ist nicht aktiv')).toBeVisible();
+  await scan.ctx.close();
   await admin.context().close();
 });
 

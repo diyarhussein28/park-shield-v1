@@ -11,8 +11,10 @@ import {
   type ProfileErrors,
 } from '@/components/profile-form';
 import { Banner, Button, P, Screen, Title } from '@/components/ui';
+import { api } from '@/lib/api';
+import { isComplimentary } from '@/lib/billing';
 import { t } from '@/lib/i18n';
-import { errorText } from '@/lib/portal';
+import { errorText, type SubscriptionSummary } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
 import { useProfile, type ProfileData } from '@/lib/profile';
 import { SIGNUP_STEPS } from './registrieren';
@@ -56,6 +58,14 @@ export default function ProfileScreen() {
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Complimentary access (claimed at sign-in): the plan step is skipped, the car comes next.
+  const [free, setFree] = useState(false);
+  useEffect(() => {
+    if (flow !== 'signup') return;
+    void api<{ subscription: SubscriptionSummary | null }>('/v1/billing/subscription')
+      .then((r) => setFree(isComplimentary(r.subscription)))
+      .catch(() => undefined);
+  }, [flow]);
 
   useEffect(() => {
     if (data?.profile) {
@@ -131,7 +141,13 @@ export default function ProfileScreen() {
           step={index}
           total={total}
           label={t('signUpStep', { step: index, total })}
-          next={flow === 'signup' ? t(`signUpNext${index}` as 'signUpNext2') : undefined}
+          next={
+            flow !== 'signup'
+              ? undefined
+              : free && index >= SIGNUP_STEPS - 1
+                ? t('signUpNext5')
+                : t(`signUpNext${index}` as 'signUpNext2')
+          }
         />
       )}
       {flow === 'complete' && step === 'name' && <P muted>{pt('profile.completeIntro')}</P>}

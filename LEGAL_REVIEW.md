@@ -625,3 +625,22 @@ version and channel (`preview` / `production`) and a random installation ID gene
    transfer: EU-US Data Privacy Framework or SCCs), and is a DPA with Expo needed?
 2. Store privacy labels (App Store „Data Linked / Not Linked“, Play „Data safety“): list „device or other
    IDs“ (the installation ID) for app functionality?
+
+## 18. Complimentary access (Gratiszugang) (2026-11-29)
+
+Staff grant full access without payment by e-mail address (categories influencer, friends and family, business
+partner, team, promotion; `docs/complimentary-access.md`). The person signs up with that address; nothing is
+charged, nothing renews, the first printed decal is free and further decals cost 3 € like for paying customers.
+
+1. **Influencers:** free access in return for posts is probably a barter (tauschähnlicher Umsatz, § 3 Abs. 12
+   UStG) with VAT on the value of the access, and the posts need advertising labels. Tax adviser: how to book
+   it; lawyer: what the agreement with the influencer must say.
+2. **Invitation e-mail:** sent only after staff confirm the person agreed to be invited (§ 7 UWG); is this
+   enough, and does the consent need to be recorded beyond the confirmation tick?
+3. **Contract and documents:** is complimentary access a contract under the AGB (unentgeltliche Nutzung) that
+   needs its own wording (no withdrawal right, staff may end it at any time, end date by e-mail), and is the
+   welcome letter line „Gratiszugang · 0,00 € (kein Abo)“ correct?
+4. **Datenschutzerklärung:** the invitee's e-mail address, category and internal note are stored before the
+   person has an account (legitimate interest / consent), deleted after 12 months if unclaimed.
+5. **App stores:** access granted by staff without any in-app code or purchase; physical decals paid through
+   Stripe. Confirm this matches App Store 3.1.1 / 3.1.3(e) and Google Play's payments policy.

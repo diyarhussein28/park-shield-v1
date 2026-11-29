@@ -6,6 +6,7 @@ import { NoCodeCard } from '@/components/no-code';
 import { AddressForm } from '@/components/vehicle-forms';
 import { Banner, Button, Card, Chip, Loading, P, Screen, Title, useTheme } from '@/components/ui';
 import { api, authHeaders } from '@/lib/api';
+import { isComplimentary } from '@/lib/billing';
 import { decalPreviewUrl, printDecalPdf, shareDecalFile, type DecalFile } from '@/lib/decal';
 import { lang, t } from '@/lib/i18n';
 import {
@@ -17,6 +18,7 @@ import {
   type OrderSummary,
   type PortalVehicle,
   type PrintOptions,
+  type SubscriptionSummary,
 } from '@/lib/portal';
 import { pt, type MessageKey } from '@/lib/portal-i18n';
 import { type as typeScale } from '@/theme/tokens';
@@ -41,6 +43,13 @@ export default function PrintScreen() {
   const { id, bestellen } = useLocalSearchParams<{ id: string; bestellen?: string }>();
   const [v, setV] = useState<PortalVehicle | null>(null);
   const [options, setOptions] = useState<PrintOptions | null>(null);
+  // Complimentary access has no contract to withdraw from: no notice about the sticker's value.
+  const [complimentary, setComplimentary] = useState(false);
+  useEffect(() => {
+    void api<{ subscription: SubscriptionSummary | null }>('/v1/billing/subscription')
+      .then((r) => setComplimentary(isComplimentary(r.subscription)))
+      .catch(() => undefined);
+  }, []);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,7 +95,13 @@ export default function PrintScreen() {
         </>
       ) : (
         <>
-          <Shipped vehicle={v} options={options} onOrdered={load} startOpen={bestellen === '1'} />
+          <Shipped
+            vehicle={v}
+            options={options}
+            onOrdered={load}
+            startOpen={bestellen === '1'}
+            complimentary={complimentary}
+          />
           <SelfPrint vehicleId={v.id} />
         </>
       )}
@@ -201,11 +216,14 @@ function Shipped({
   options,
   onOrdered,
   startOpen,
+  complimentary,
 }: {
   vehicle: PortalVehicle;
   options: PrintOptions;
   onOrdered: () => Promise<void>;
   startOpen: boolean;
+  /** Complimentary access: no contract to withdraw from, so no notice about the sticker's value. */
+  complimentary: boolean;
 }) {
   const c = useTheme();
   const router = useRouter();
@@ -288,9 +306,11 @@ function Shipped({
             {t('printAddressTitle')}
           </Text>
           {/* TODO [LEGAL REVIEW] LEGAL_REVIEW.md §16: the sticker's value on a withdrawal. */}
-          <View testID="ship-notice">
-            <Banner tone="info">{t('printPersonalNotice')}</Banner>
-          </View>
+          {!complimentary && (
+            <View testID="ship-notice">
+              <Banner tone="info">{t('printPersonalNotice')}</Banner>
+            </View>
+          )}
           <AddressForm
             intro={t(stock ? 'printShipText' : 'printShipTextOwn')}
             initial={options.addressPrefill ?? null}

@@ -1257,6 +1257,21 @@ describe('print options', () => {
     expect(screen.queryByTestId('ship-design')).toBeNull();
   });
 
+  it('complimentary access: the free print without the withdrawal notice (nothing to withdraw)', async () => {
+    routes(
+      { priceCents: 0, free: true, welcomePrint: true },
+      {
+        'GET /v1/billing/subscription': () =>
+          json({ subscription: { status: 'active', provider: 'complimentary' } }),
+      },
+    );
+    await render(<PrintScreen />);
+    expect(await screen.findByText('kostenlos (Willkommensdruck)')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ship-start'));
+    expect(await screen.findByLabelText(t('printConfirmFree'))).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('ship-notice')).toBeNull());
+  });
+
   it('stock sticker: the confirmation shows the generic sticker and the new code, no name or design', async () => {
     routes({ priceCents: 0, free: true, welcomePrint: true, stock: true });
     await render(<PrintScreen />);
