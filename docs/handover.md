@@ -1321,3 +1321,18 @@ after every step what comes next (`apps/mobile`, texts in `src/lib/i18n.ts`):
   „Aufkleber testen““.
 
 Tests: app 195/195 (onboarding five slides, next hints, the sticker states). Needs a new EAS build for testers.
+
+**End-to-end run on Android (2026-11-29, owner's Samsung over USB, Expo Go on Metro with
+`EXPO_PUBLIC_API_URL=https://test.park-shield.de`, new account `…+psguide1`, vehicle „Guide Car“):** intro (5 slides,
+the steps slide), sign-up steps 1–5 each with „Als Nächstes“, refusals (empty postcode/city, 4-digit postcode,
+landline, payment without the immediate-start declaration), Stripe test payment (yearly, sandbox), both success
+screens, free order („Bestellt. Als Nächstes …“), the Start card through „Ihr Aufkleber wird vorbereitet“ → (shipped
+in ops) „Aufkleber anbringen und testen“ → test alarm from the scan page → the sticker step done. All passed.
+Fixed on the way (`143c479`): the Face ID offer in the sign-up now says „Als Nächstes: Tarif wählen“; the QR success
+screen fits without scrolling; the payment success text no longer repeats the next step; the order text says „in
+Ihrem Design“ in on-demand mode (`printShipTextOwn`) and „neutral gestaltet“ only for stock.
+Test notes: Expo Go registers no push device, so its Start card stops at „Mitteilungen verbinden“ (a test row in
+`user_devices` showed the sticker states; the server removed it itself after the failed push). The Stripe return
+link opens the installed ParkShield build instead of Expo Go when both are on the phone (App Links); Expo Go then
+shows the success after switching back. A phone that still shows „Seite 1 von 4“ runs an old bundle: force-stop Expo
+Go and open `exp://<PC>:8082` again.
