@@ -1615,6 +1615,13 @@ and a test scan brought no push. Also: twice the subscribe button reported succe
   explanation (`/push-erlauben`) at once; after the first QR code only if still open. Tests:
   `src/__tests__/push-setup.test.tsx`. Published as **EAS Update on `preview`** the same day (Android group
   `b7dbd3fc-…`, iOS group `ba8baa74-…`, runtime 1.0.0); builds load it on their second cold start.
+- **iOS build 9 with Firebase** (the same evening): the plist was downloaded from the Firebase console (project
+  `parkshield-f4861`) into `apps/mobile/firebase/` (git-ignored). A local build copies only the files git tracks,
+  so the default path misses it (attempt 8 stopped in the new hook, as intended); pass the absolute path:
+  `GOOGLE_SERVICE_PLIST="$PWD/firebase/GoogleService-Info.plist" npx eas-cli build --platform ios --profile
+  testflight --local --output <file>.ipa` (in `apps/mobile`). Build **9** contains `GoogleService-Info.plist`
+  (`de.parkshield.app`) and `aps-environment = production`; `eas submit --profile testflight` uploaded it to App
+  Store Connect. To check after installing: a new iOS row in `user_devices` on the test server.
 - **„Paid without a sheet“ is not a payment:** RevenueCat `TRANSFER` events at 2026-11-28 02:56 and 2026-11-29
   17:10. The sandbox Apple ID already owns the Lifetime non-consumable (bought 2026-11-29 00:51 by an earlier
   test account); StoreKit answers a repeat purchase of an owned non-consumable at once and RevenueCat moves it to
