@@ -239,4 +239,14 @@ claims; staff can revoke all grants; the migration's down drops the table (the e
   behalten wir den Wert …“ (hidden for complimentary access; app test added).
 - Open: deploy (migrations `20261216000000` and `…0100`, then `complimentary.enabled` on in ops), an EAS Update
   for the app part, and the legal questions in `LEGAL_REVIEW.md` (influencer barter / VAT, invitation consent).
+- **Test server run (2026-11-29, Expo Go on the owner's Android against `test.park-shield.de`, `401ab71`):** a
+  pending grant for a fresh Gmail address (`+gratis`) was claimed by the sign-up with the real e-mail code
+  (grant `active`, subscription `complimentary` / `lifetime`, audit `complimentary.granted` + `.claimed`); the
+  real Mailjet mail „Ihr ParkShield-Gratiszugang ist aktiv“ arrived; name, address and the owner's real mobile
+  number (Twilio Verify) went through; the Face ID offer and the sign-up hint named the car, no paywall
+  („Ihr Gratiszugang ist aktiv, ganz ohne Zahlung“); the car got its code `test.park-shield.de/s/…`;
+  „Aufkleber drucken“ showed „kostenlos (Willkommensdruck)“ without the withdrawal notice (order not placed on
+  the test server); „Abo und Rechnungen“: „Gratiszugang von ParkShield – Sie zahlen nichts“, „unbefristet, ohne
+  Zahlung“; the welcome letter was created by itself (version 1). The grant was created in the database with an
+  audit entry (Chrome stopped at the test site's basic auth), so no invitation e-mail went out in this run.
 
