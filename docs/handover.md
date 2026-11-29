@@ -1336,3 +1336,25 @@ Test notes: Expo Go registers no push device, so its Start card stops at „Mitt
 link opens the installed ParkShield build instead of Expo Go when both are on the phone (App Links); Expo Go then
 shows the success after switching back. A phone that still shows „Seite 1 von 4“ runs an old bundle: force-stop Expo
 Go and open `exp://<PC>:8082` again.
+
+## 35. TestFlight (2026-11-29)
+
+New EAS profile **`testflight`** (`apps/mobile/eas.json`): the `preview` settings (API
+`https://test.park-shield.de`, EAS environment `preview` with `GOOGLE_SERVICE_PLIST` and the RevenueCat keys) with
+`distribution: store` and `autoIncrement`; submit profile `testflight` with `ascAppId` **6838108115** (App Store
+Connect „ParkShield“). `production` still points at `park-shield.de` and is for go-live only.
+
+First upload: build `4c6974cf` (1.0.0, build 3), submitted to App Store Connect 2026-11-29; EAS created the App
+Store provisioning profile (`U6F26X4UD6`, reusing distribution certificate `F894R898VT`), an App Store Connect API
+key (role APP_MANAGER, stored on EAS, so later uploads need no Apple login) and the internal TestFlight group
+„Team (Expo)“ with the owner's Apple ID.
+
+Next uploads (from `apps/mobile`, no Apple login needed any more):
+
+```powershell
+npx eas-cli build --platform ios --profile testflight --auto-submit
+```
+
+Testers: internal testers (App Store Connect team members) in „Team (Expo)“ can test as soon as Apple has
+processed the build; external testers need a group under „External Testing“ and one Beta App Review (test account:
+an e-mail address, the sign-in code arrives by e-mail). Purchases on TestFlight use the Apple sandbox.
