@@ -1586,3 +1586,29 @@ apple file), `/v1/ready`, `/v1/plans` 200; `www` 301 to the apex; `/ops/*`, `/de
 Was next: DNS switch at Strato (A records of `park-shield.de` and `www` only; never MX,
 DMARC, SPF or Mailjet), `docker compose up -d caddy`, remove `PUBLIC_DOMAIN` from the test server's `.env`,
 live webhooks (Stripe 7 events → `STRIPE_WEBHOOK_SECRET`, RevenueCat), a real payment + refund, scan, push, SMS.
+
+## 42. iOS build 7 gets no push; „paid at once“ was a store transfer (2026-11-29)
+
+Owner report from the iPhone (TestFlight build 7, test server): notifications allowed in iOS, the app's
+„Benachrichtigungen“ showed „Aus“ and „Mitteilungen sind eingeschaltet“ at once, „Noch kein Handy … angemeldet“,
+and a test scan brought no push. Also: twice the subscribe button reported success without any store sheet.
+
+- **No push, root cause:** build 7 was built locally (`eas build --local`, §36). The iOS Firebase file is the EAS
+  **secret** file variable `GOOGLE_SERVICE_PLIST`, which only EAS's own builders can read (`eas env:list`
+  shows it as secret), and `apps/mobile/firebase/` on the Mac holds only the README. So the binary has the React
+  Native Firebase module (`HAS_FIREBASE` is true) but no Firebase config: no FCM token, `registerDevice()` never
+  calls the API. Evidence on the test server: the last iOS row in `user_devices` is from 01:56, before build 7.
+  **Fix needs a new iOS binary:** an EAS build (free iOS quota from 2026-12-01) or a local build with
+  `GoogleService-Info.plist` downloaded from the Firebase console into `apps/mobile/firebase/` first. New guard:
+  `scripts/check-firebase.mjs` runs as the `eas-build-pre-install` hook and stops every build except `simulator`
+  when the Firebase file of its platform is missing.
+- **App texts:** when the system allows notifications but no device reached the API, „Benachrichtigungen“ now
+  says so (`pushNotRegistered`) with „Erneut anmelden“ instead of „Mitteilungen sind eingeschaltet“.
+- **Prompt after payment** (owner decision): the success screen after the payment opens the notification
+  explanation (`/push-erlauben`) at once; after the first QR code only if still open. Tests:
+  `src/__tests__/push-setup.test.tsx`. JavaScript only: an EAS Update on `preview` brings it to build 7.
+- **„Paid without a sheet“ is not a payment:** RevenueCat `TRANSFER` events at 2026-11-28 02:56 and 2026-11-29
+  17:10. The sandbox Apple ID already owns the Lifetime non-consumable (bought 2026-11-29 00:51 by an earlier
+  test account); StoreKit answers a repeat purchase of an owned non-consumable at once and RevenueCat moves it to
+  the new account (the old one becomes `expired`). Nothing was charged twice. Real customers see the same only
+  with a second ParkShield account on the same Apple ID.

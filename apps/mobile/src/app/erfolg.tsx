@@ -12,8 +12,9 @@ import { permission } from '@/lib/push';
 
 /**
  * The two success moments (§5.5, P8): after the payment („Willkommen bei ParkShield“ → add the car)
- * and after the first QR code („Ihr Auto ist geschützt“; the notification permission is asked here
- * for the first time, with our explanation first, P6). While the free first sticker is open, the
+ * and after the first QR code („Ihr Auto ist geschützt“). The notification permission (our explanation
+ * first, P6) is asked right after the payment (owner decision 2026-11-29) and, if still open, again
+ * after the first QR code. While the free first sticker is open, the
  * button is „Ersten Aufkleber kostenlos bestellen“ and opens its order confirmation on top of the
  * vehicle screen (owner decision 2026-11-29); otherwise „Zum QR-Code“.
  */
@@ -34,9 +35,19 @@ export default function Success() {
       .catch(() => undefined);
   }, [paid, vehicleId]);
 
+  // Our explanation, then the system prompt; only once and only while iOS / Android can still ask.
+  const askPush = async () => {
+    const asked = await getFlag('pushAsked');
+    const p = await permission().catch(() => 'granted' as const);
+    if (!asked && p === 'undetermined') router.push('/push-erlauben');
+  };
+
   const next = async () => {
     if (paid) {
       router.replace('/fahrzeuge');
+      // Owner decision 2026-11-29: right after the payment, before anything else, the app asks for
+      // notifications (alerts arrive by push only). Still asked after the first QR code if skipped.
+      await askPush();
       return;
     }
     router.replace({ pathname: '/fahrzeug/[id]', params: { id: vehicleId ?? '' } });
@@ -45,9 +56,7 @@ export default function Success() {
         pathname: '/fahrzeug/drucken/[id]',
         params: { id: vehicleId ?? '', bestellen: '1' },
       });
-    const asked = await getFlag('pushAsked');
-    const p = await permission().catch(() => 'granted' as const);
-    if (!asked && p === 'undetermined') router.push('/push-erlauben');
+    await askPush();
   };
 
   return (

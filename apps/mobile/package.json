@@ -57,7 +57,8 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "doctor": "expo-doctor",
-    "update": "node scripts/eas-update.mjs"
+    "update": "node scripts/eas-update.mjs",
+    "eas-build-pre-install": "node scripts/check-firebase.mjs"
   },
   "private": true,
   "jest": {

@@ -90,10 +90,22 @@ function AppPushCard({
         .catch(() => setPush(null));
     }, [none, reload]),
   );
+  const [retrying, setRetrying] = useState(false);
+  const [retryFailed, setRetryFailed] = useState(false);
   const allow = async () => {
     const p = await requestPermission().catch(() => 'undetermined' as const);
     setPush(p);
     if (p === 'granted') await reload();
+  };
+  // Allowed in the system, but no token reached the API (2026-11-29: an iOS build without the
+  // Firebase file). Never say „eingeschaltet“ then: the owner would wait for pushes that never come.
+  const retry = async () => {
+    setRetrying(true);
+    setRetryFailed(false);
+    const ok = await registerDevice().catch(() => false);
+    if (ok) await reload();
+    else setRetryFailed(true);
+    setRetrying(false);
   };
   const on = push === 'granted' && !none;
   return (
@@ -104,6 +116,19 @@ function AppPushCard({
       </View>
       {!HAS_FIREBASE ? (
         <Banner tone="warn">{t('pushNoFirebase')}</Banner>
+      ) : push === 'granted' && none ? (
+        <>
+          <Banner tone="warn" testID="push-not-registered">
+            {t('pushNotRegistered')}
+          </Banner>
+          {retryFailed && <Banner tone="err">{t('pushRetryFailed')}</Banner>}
+          <Button
+            label={t('pushRetry')}
+            onPress={() => void retry()}
+            disabled={retrying}
+            testID="push-retry"
+          />
+        </>
       ) : push === 'granted' ? (
         <P>{t('notificationsOn')}</P>
       ) : push === 'undetermined' ? (

@@ -47,6 +47,9 @@ chat or messengers.
 7. **Check**: open the app, sign in, allow notifications. On „Benachrichtigungen“ the line „App“ no
    longer says „noch nicht eingerichtet“; a test scan of your decal arrives as a push.
 
+**Local builds** (`eas build --local`) cannot read the secret EAS file variables: put both files into
+this folder first, or the build stops (`scripts/check-firebase.mjs`, the `eas-build-pre-install` hook).
+
 Store build later: `--profile production` (talks to https://park-shield.de), then
 `npx eas-cli@latest submit --platform ios`.
 

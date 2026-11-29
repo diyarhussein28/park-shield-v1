@@ -7,8 +7,9 @@ import { setFlag } from '@/lib/prefs';
 import { requestPermission } from '@/lib/push';
 
 /**
- * Our explanation first, then the system prompt (asked only once by iOS). Shown after the first QR
- * code, when the owner sees what it is for (P6), never by itself on Home.
+ * Our explanation first, then the system prompt (asked only once by iOS). Shown right after the
+ * payment (owner decision 2026-11-29) and, if still open, after the first QR code (P6); never by
+ * itself on Home.
  */
 export default function AllowPush() {
   const router = useRouter();

@@ -114,6 +114,11 @@ const de = {
   // settings
   notifications: 'Mitteilungen',
   notificationsOn: 'Mitteilungen sind eingeschaltet.',
+  pushNotRegistered:
+    'Mitteilungen sind erlaubt, aber dieses Handy ist noch nicht für Warnungen angemeldet. Bis dahin erfahren Sie von Warnungen erst nach 30 Minuten per SMS.',
+  pushRetry: 'Erneut anmelden',
+  pushRetryFailed:
+    'Die Anmeldung hat nicht geklappt. Bitte prüfen Sie die Internetverbindung oder installieren Sie die neueste Version der App.',
   help: 'Hilfe',
   helpText:
     'Antworten auf häufige Fragen finden Sie im Hilfe-Center auf park-shield.de. Bei Problemen mit Mitteilungen prüfen Sie den Fokus-Modus und die Mitteilungen für ParkShield in den Einstellungen Ihres Handys.',
@@ -777,6 +782,11 @@ const en: Record<Key, string> = {
   chatRead: 'Read',
   notifications: 'Notifications',
   notificationsOn: 'Notifications are on.',
+  pushNotRegistered:
+    'Notifications are allowed, but this phone is not signed up for alerts yet. Until then you only learn about alerts after 30 minutes by SMS.',
+  pushRetry: 'Sign up again',
+  pushRetryFailed:
+    'Signing up did not work. Please check the internet connection or install the latest version of the app.',
   help: 'Help',
   helpText:
     'The help centre on park-shield.de answers common questions. If notifications do not arrive, check Focus modes and the notification settings for ParkShield on your phone.',
