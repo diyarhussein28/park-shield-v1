@@ -1753,3 +1753,12 @@ accessibility, cancel/withdraw and the legal pages (`WEB_BASE_URL` as origin). E
 listed page answers 200). Owner, after the deploy: Search Console → Sitemaps → add `sitemap.xml`; the noindex report
 → „Validate fix“; URL Inspection → „Request indexing“ for the home page. Live in production with tag **`v1.0.4`**
 (2026-11-30, checked: robots.txt, 33 URLs in the sitemap, `/v1/ready`); the test server answers `Disallow: /`.
+
+**Production on Google Play (2026-11-30):** Google approved the organisation account, so the 14-day closed test is no
+longer required (the closed test itself was approved too). Production track: Germany only, release **10 (1.0.0)**,
+sent for review by the owner. **Managed publishing is on**: after approval the owner presses „Publish“ in Publishing
+overview, planned together with the iOS release. Before that: „Sperren“ the „Mein Auto“ code shown in the store
+screenshots and clean the production test data.
+
+**App Store: Guideline 2.1 Information Needed (2026-11-30):** Apple wants a screen recording on a device and notes
+2–6. Draft and recording script: `docs/store-listing.md`, „App Review reply“.
