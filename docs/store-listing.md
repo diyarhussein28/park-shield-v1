@@ -165,3 +165,21 @@ a demo vehicle („Mein Auto“), no real names, numbers or plates:
 
 Google Play: at least 2 phone screenshots (the same images work), the 512 × 512 icon
 (`apps/mobile/assets/store/play-icon-512.png`) and a 1024 × 500 feature graphic (to be made).
+
+## Google Play (filled 2026-11-30)
+
+- Default listing **German (de-DE)**: name, short description „Auto-Aufkleber mit QR-Code: Sie werden erreicht, ohne
+  Ihre Nummer zu zeigen.“, the full description above (Google account instead of Apple account), icon
+  `play-icon-512.png`, feature graphic `play-feature-1024x500.png` and five phone screenshots, all rendered by
+  `node scripts/play-store-assets.mjs <screenshots…>` (Play wants 9:16, so the iPhone shots are widened to
+  1573 × 2796; the widened files stay local, `assets/store/play-screens/` is git-ignored because the shots show a
+  real test account and QR code).
+- Store settings: App, category **Auto & Vehicles**, contact `contact@park-shield.de`, website
+  `https://park-shield.de`, no public phone number.
+- App content done: privacy policy, no ads, no advertising ID (`AD_ID` is blocked in `app.config.ts`), not a
+  government app, no financial features, no health features.
+- Still open: sign-in details (the owner enters the review code), content rating (IARC), target audience (18+),
+  Data safety, trader status (EU DSA: as a trader the address, phone and e-mail are shown on Google Play), photo and
+  video permissions (the build declares `READ_MEDIA_*` through `expo-media-library`; block them and rebuild, the
+  photo picker needs none).
+
