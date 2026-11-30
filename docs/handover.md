@@ -1739,3 +1739,16 @@ the internal testing track held build 7 (with `READ_MEDIA_*`); internal testing 
 for review on 2026-11-30 (Publishing overview: „Changes in review“). After Google's review the 14-day clock for at least 12 opted-in
 testers starts (personal developer account), then production access can be requested.
 Note: testers outside Germany cannot finish the sign-up (German mobile number required); they still count as testers.
+
+## 48. robots.txt and sitemap.xml (2026-11-30)
+
+Search Console mailed „Excluded by 'noindex' tag“ for 19 pages of `park-shield.de`: Google last crawled them on
+2026-11-24 … 28, while the test server (with `SITE_NOINDEX=1`) still served the domain. Production has sent no
+`noindex` since the DNS switch on 2026-11-29 (checked: `/`, `/agb`, `/hilfe`, `/app` without `X-Robots-Tag` or robots
+meta tag). New: `apps/web/app/robots.ts` and `sitemap.ts` (lists in `apps/web/lib/seo.ts`), read at request time:
+with `SITE_NOINDEX=1` (test server) `Disallow: /` and an empty sitemap; otherwise everything allowed except personal
+links and flows (`/s/`, `/v/`, `/v1/`, `/auth/`, `/app/…`, `/dev/`, `/design`, `/datenschutz-anfrage`,
+`/konto-loeschen-abbrechen`), and the sitemap lists home, `/app`, help centre and every article, contact, security,
+accessibility, cancel/withdraw and the legal pages (`WEB_BASE_URL` as origin). E2E `e2e/tests/seo.spec.ts` (every
+listed page answers 200). Owner, after the deploy: Search Console → Sitemaps → add `sitemap.xml`; the noindex report
+→ „Validate fix“; URL Inspection → „Request indexing“ for the home page.
