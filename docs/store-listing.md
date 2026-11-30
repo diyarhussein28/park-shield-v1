@@ -190,5 +190,5 @@ Google Play: at least 2 phone screenshots (the same images work), the 512 × 512
   2026-11-30; checked in the production AAB versionCode 10 (EAS build `0b46ebfe`): not in the manifest. The Play
   declaration goes away once that AAB is uploaded to a track.
 - Closed testing (2026-11-30): all countries, 51 testers (lists „ParkShield intern“ + „ParkShield Closed Test“),
-  release 10 (1.0.0); internal testing replaced by 12 (1.0.0) without gallery permissions. Sent for review from
-  Publishing overview; then 14 days with ≥ 12 opted-in testers, then production (Germany only).
+  release 10 (1.0.0); internal testing replaced by 12 (1.0.0) without gallery permissions. Sent for review on 2026-11-30
+  (Publishing overview); then 14 days with ≥ 12 opted-in testers, then production (Germany only).

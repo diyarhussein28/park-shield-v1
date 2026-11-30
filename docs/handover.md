@@ -1735,7 +1735,7 @@ live outside Germany; production stays Germany only), testers = email lists „P
 „ParkShield Closed Test“ (48 addresses from the owner), feedback `contact@park-shield.de`, release **10 (1.0.0)**
 (production build, `park-shield.de`) with German notes. Play still asked for the photo and video declaration because
 the internal testing track held build 7 (with `READ_MEDIA_*`); internal testing now runs **12 (1.0.0)** (EAS
-`3c49e884`, profile `play-internal`, test server, no gallery permissions) and the error is gone. Everything waits in
-Publishing overview („Submit 16 changes for review“). After Google's review the 14-day clock for at least 12 opted-in
+`3c49e884`, profile `play-internal`, test server, no gallery permissions) and the error is gone. The owner sent all 16 changes
+for review on 2026-11-30 (Publishing overview: „Changes in review“). After Google's review the 14-day clock for at least 12 opted-in
 testers starts (personal developer account), then production access can be requested.
 Note: testers outside Germany cannot finish the sign-up (German mobile number required); they still count as testers.
