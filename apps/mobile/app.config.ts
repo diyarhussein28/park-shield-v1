@@ -92,6 +92,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     blockedPermissions: [
       'android.permission.READ_PHONE_STATE',
       'com.google.android.gms.permission.AD_ID',
+      // Google Play's photo and video permissions policy (2026-11-30): the car photo comes from the
+      // system photo picker and a saved alert photo is written only, so no read access to the gallery.
+      // expo-media-library adds these; blocking them changes only the manifest (no runtime bump).
+      'android.permission.READ_MEDIA_IMAGES',
+      'android.permission.READ_MEDIA_VIDEO',
+      'android.permission.READ_MEDIA_AUDIO',
+      'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+      'android.permission.READ_EXTERNAL_STORAGE',
     ],
     predictiveBackGestureEnabled: false,
   },

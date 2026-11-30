@@ -180,6 +180,6 @@ Google Play: at least 2 phone screenshots (the same images work), the 512 × 512
   government app, no financial features, no health features.
 - Still open: sign-in details (the owner enters the review code), content rating (IARC), target audience (18+),
   Data safety, trader status (EU DSA: as a trader the address, phone and e-mail are shown on Google Play), photo and
-  video permissions (the build declares `READ_MEDIA_*` through `expo-media-library`; block them and rebuild, the
-  photo picker needs none).
+  video permissions: `READ_MEDIA_*` and `READ_EXTERNAL_STORAGE` are blocked in `app.config.ts` since 2026-11-30
+  (checked in the prebuilt manifest: `tools:node="remove"`); needs the new Android production build.
 
