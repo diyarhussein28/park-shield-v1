@@ -192,3 +192,53 @@ Google Play: at least 2 phone screenshots (the same images work), the 512 × 512
 - Closed testing (2026-11-30): all countries, 51 testers (lists „ParkShield intern“ + „ParkShield Closed Test“),
   release 10 (1.0.0); internal testing replaced by 12 (1.0.0) without gallery permissions. Sent for review on 2026-11-30
   (Publishing overview); then 14 days with ≥ 12 opted-in testers, then production (Germany only).
+
+## App Review reply: Guideline 2.1 Information Needed (2026-11-30)
+
+Apple asked for a screen recording on a physical device plus points 2–6 in the App Review Notes. Paste this into App
+Store Connect → App Review Information → Notes (replacing the old notes; keep the review number), attach the
+recording link (or upload it in the reply), and resubmit.
+
+### Screen recording (iPhone, latest iOS, production app from TestFlight build 10, German or English UI)
+
+Record with the iOS screen recorder, start on the home screen:
+
+1. Launch ParkShield → onboarding slides → „Registrieren“ with a fresh e-mail address → 6-digit code from the e-mail.
+2. Profile: name, address, German mobile number → SMS code.
+3. Paywall: show both offers; buy the yearly plan with the **sandbox** Apple ID (Apple's sheet must be visible).
+4. Add a vehicle → QR code → „Aufkleber testen“ → on the scan page pick a problem and send → the alert arrives in the
+   app → tap „Ich komme“.
+5. Open the chat of that alert, write one line; show **„Absender blockieren“** (block = abuse report) on the alert.
+6. Sign out → sign in again with the same e-mail and code (login flow).
+7. Konto → Ihre Daten → **Konto löschen** → confirm (account deletion flow).
+
+Do it with a test address, not the review account, and delete that account at the end (step 7 does it).
+
+### Notes text (English)
+
+> **1. Screen recording:** <link to the recording>
+>
+> **2. Purpose and audience:** ParkShield is a QR/NFC sticker for the car windscreen. Anyone who sees a problem with a
+> parked car (blocked exit, lights on, window open, tow truck) scans the sticker with the phone camera, picks the
+> problem on a web page and sends it – no app or account needed for that person. The car owner gets the alert in the
+> ParkShield app and answers with one tap („I'm coming“, „In about 30 min“, „I'm not nearby“) or in an anonymous
+> chat. Nobody sees the owner's phone number, name or licence plate. Audience: private car owners in Germany (adults;
+> the app sells a yearly subscription or a one-time lifetime purchase).
+>
+> **3. How to use it / login:** Sign in with review@park-shield.de; the 6-digit sign-in code is in the password field
+> (no e-mail is sent). If asked for a mobile number, enter <review number> and the same 6-digit code as the SMS code
+> (no SMS is sent). Purchases use the sandbox. To test an alert: Fahrzeuge (Vehicles) → add a vehicle → „Aufkleber
+> testen“ (Test the decal) opens the scan page of your own sticker; send an alert and it arrives in the app. Reporting
+> and blocking: open an alert → „Absender blockieren“ (Block sender). Account deletion: Konto (Account) → Ihre Daten
+> (Your data) → Konto löschen (Delete account). Language: Konto → Sprache (German/English).
+>
+> **4. External services:** Apple In-App Purchase through RevenueCat (subscription and lifetime purchase); Stripe (only
+> for the optional printed replacement sticker, a physical good shipped by post); Firebase Cloud Messaging (push
+> notifications); Twilio (SMS code to verify the owner's mobile number and one reminder SMS when an alert is not
+> answered for 30 minutes); Mailjet (sign-in and contract e-mails). Our own servers are in Germany (Contabo).
+>
+> **5. Regional differences:** The app is offered in Germany only (App Store availability: Germany). It works the same
+> everywhere; sign-up needs a German mobile number because the reminder SMS goes to German numbers.
+>
+> **6. Regulated industry / third-party material:** Not applicable. ParkShield is not a financial, medical or
+> government service and uses no third-party protected content.
