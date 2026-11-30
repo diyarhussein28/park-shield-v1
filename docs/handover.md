@@ -4,7 +4,7 @@
 `CLAUDE.md`). The full task is [single-plan-update-prompt.md](single-plan-update-prompt.md); the owner's
 answers and the design sheets are summarised below.
 
-_Last updated: 2026-11-29 (production mode of `infra/single`, §39). Before: 2026-11-29 (no captcha in production, §38). Before: 2026-11-29 (EAS Update in the app, §37; needs a new EAS build). Before: 2026-11-28 (app paywall: both buttons inside the plan card like the website; needs an EAS build). Before: 2026-11-28 (dark navy design step 2: dark title band on every other page; deployed `8527c19`). Before: 2026-11-28 (home page in the dark navy design, step 1 of 2; deployed `51f1fc2`). Before: 2026-11-27 (website explains QR + NFC with the new sticker; deployed `9e984ff`). Before: 2026-11-27 (owner sticker design in the batch print file, `layoutStockSticker`). Before: 2026-11-27 (test guide §12a: NFC sticker scenarios). Before: 2026-11-27 (test server: all test customers and their orders deleted, §27). Before: 2026-11-27 (NFC stickers deployed to the test server, `662a338`, still on demand, §27). Before: 2026-11-27 (NFC stickers Phase 5 done: stock overview, low-stock warning, lost batch; all five phases built, §27; not deployed). Before: 2026-11-27 (NFC stickers Phase 4 done: app sticker card and change-over notice, texts, shipping mail, §27; not deployed, app needs an EAS build). Before: 2026-11-27 (NFC stickers Phase 3 done: change-over from the old code to the packed stock sticker, §27; not deployed). Before: 2026-11-27 (NFC stickers Phase 2 done: write, check and lock the chip in ops, packing gate, §27; not deployed). Before: 2026-11-27 (NFC stickers Phase 1 done: in-house batches, serials, exports, „Aufkleber-Lager“, §27; not deployed). Before: 2026-11-27 (NFC sticker plan, Phase 0, `docs/nfc-sticker-plan.md`, waiting for approval; §27). Before: 2026-11-27 (NFC sticker decisions and the task prompt `docs/nfc-sticker-prompt.md`, §27). Before: 2026-11-27 (CI green again: the app's icon list got `moon`, the contract mail test the `lifetime` value). Before: 2026-11-27 (`/favicon.ico` with the current logo, deployed `8890db7`, §26). Before: 2026-11-26 (home page: four new parts after comparing a competitor site, deployed `288e6db`, §24). Before: 2026-11-26 („Bin gleich zurück“ tested on an Android phone, two app fixes, §23). Before: 2026-11-26 („Bin gleich zurück“ deployed to the test server `9618790`, §23). Before: 2026-11-26 (QA case file 1.1: expected results checked against the build, §22). Before: 2026-11-26 (scan page asked for basic auth after „Senden“: `/scanner-assets/*` opened in the Caddyfile, §21, deployed `cf1a6ca`). Before: 2026-11-26 (QA fixes deployed `7c15291`, §20). Before: 2026-11-26 (all 213 QA cases run, 5 defects fixed, §20). Before: 2026-11-26 (NFC decal spec; company block in the website footer, deployed `f743aae`, §19). Before: 2026-11-25 (first Google Play purchase works, §17). Before: 2026-11-25 (deployed `7726a04`: the app says why a plan ended, clear store purchase errors, §17). Before: 2026-11-25 (website: one logo source, pages open at the top, deployed `162ec31`, §16). Before: 2026-11-25 (deployed `1a13c01` to the test server, §15b). Before: 2026-11-25 (owner decisions on the QA findings: first lock without cooldown, paywall, receipt print/PDF, localized `<title>`, worker warn, §15b). Before: 2026-11-25 (full QA run on web, iOS, Android, e-mails and ops; fixes and open findings in §15). Before: 2026-11-24 (owner decisions on `/aktivieren`, `/antwort`, passkeys and the first code done, §14). Before: 2026-11-24 (all 4 phases done: app UI for the new code, §14). Before: 2026-11-24 (phase 3: paid 3 € new code through Stripe, refunds keep the code, Customer 360, §14). Before: 2026-11-24 (phase 2: new-code rules, 10-day cooldown, free once per year, §14). Before: 2026-11-24 (phase 1: website without sign-in, portal and checkout, §14). Before: 2026-11-24 (park-shield.de switched to the server, §13). Before: 2026-11-24 (`__Host-` cookies, Vercel dropped, §13). Before: 2026-11-24 (website e-mail change, scanner 110/112 links, trusted-contact clean-up, ops subscription source, Google Play pause, §12). Before: 2026-11-24 (Konto: change e-mail and mobile number, §11). Before: 2026-11-23 (USt-IdNr. in the e-mail footer and support replies via Webmail signatures, §10). Before: 2026-11-23 (in-app contact form and the renewal reminder fix, §9). Before: 2026-11-22 (evening). **Unified billing (RevenueCat + Stripe) and the personalised sticker are implemented** (§8, `docs/billing-unified.md`). Earlier the same day: **the seven fix prompts of 2026-11-22 are implemented, tested and pushed** (see §7): block state + unblock, Alerts screen design, German default + onboarding + sign-out, badge, website footer, unified e-mail layout + contract PDF, support@/payment@ routing. API 615 tests, app Jest 152, typecheck, lint, prettier, db:check green. Deployed to the test server with this commit; the app changes need a new EAS build._
+_Last updated: 2026-11-30 (release workflow after the first store release, §49). Before: 2026-11-29 (production mode of `infra/single`, §39). Before: 2026-11-29 (no captcha in production, §38). Before: 2026-11-29 (EAS Update in the app, §37; needs a new EAS build). Before: 2026-11-28 (app paywall: both buttons inside the plan card like the website; needs an EAS build). Before: 2026-11-28 (dark navy design step 2: dark title band on every other page; deployed `8527c19`). Before: 2026-11-28 (home page in the dark navy design, step 1 of 2; deployed `51f1fc2`). Before: 2026-11-27 (website explains QR + NFC with the new sticker; deployed `9e984ff`). Before: 2026-11-27 (owner sticker design in the batch print file, `layoutStockSticker`). Before: 2026-11-27 (test guide §12a: NFC sticker scenarios). Before: 2026-11-27 (test server: all test customers and their orders deleted, §27). Before: 2026-11-27 (NFC stickers deployed to the test server, `662a338`, still on demand, §27). Before: 2026-11-27 (NFC stickers Phase 5 done: stock overview, low-stock warning, lost batch; all five phases built, §27; not deployed). Before: 2026-11-27 (NFC stickers Phase 4 done: app sticker card and change-over notice, texts, shipping mail, §27; not deployed, app needs an EAS build). Before: 2026-11-27 (NFC stickers Phase 3 done: change-over from the old code to the packed stock sticker, §27; not deployed). Before: 2026-11-27 (NFC stickers Phase 2 done: write, check and lock the chip in ops, packing gate, §27; not deployed). Before: 2026-11-27 (NFC stickers Phase 1 done: in-house batches, serials, exports, „Aufkleber-Lager“, §27; not deployed). Before: 2026-11-27 (NFC sticker plan, Phase 0, `docs/nfc-sticker-plan.md`, waiting for approval; §27). Before: 2026-11-27 (NFC sticker decisions and the task prompt `docs/nfc-sticker-prompt.md`, §27). Before: 2026-11-27 (CI green again: the app's icon list got `moon`, the contract mail test the `lifetime` value). Before: 2026-11-27 (`/favicon.ico` with the current logo, deployed `8890db7`, §26). Before: 2026-11-26 (home page: four new parts after comparing a competitor site, deployed `288e6db`, §24). Before: 2026-11-26 („Bin gleich zurück“ tested on an Android phone, two app fixes, §23). Before: 2026-11-26 („Bin gleich zurück“ deployed to the test server `9618790`, §23). Before: 2026-11-26 (QA case file 1.1: expected results checked against the build, §22). Before: 2026-11-26 (scan page asked for basic auth after „Senden“: `/scanner-assets/*` opened in the Caddyfile, §21, deployed `cf1a6ca`). Before: 2026-11-26 (QA fixes deployed `7c15291`, §20). Before: 2026-11-26 (all 213 QA cases run, 5 defects fixed, §20). Before: 2026-11-26 (NFC decal spec; company block in the website footer, deployed `f743aae`, §19). Before: 2026-11-25 (first Google Play purchase works, §17). Before: 2026-11-25 (deployed `7726a04`: the app says why a plan ended, clear store purchase errors, §17). Before: 2026-11-25 (website: one logo source, pages open at the top, deployed `162ec31`, §16). Before: 2026-11-25 (deployed `1a13c01` to the test server, §15b). Before: 2026-11-25 (owner decisions on the QA findings: first lock without cooldown, paywall, receipt print/PDF, localized `<title>`, worker warn, §15b). Before: 2026-11-25 (full QA run on web, iOS, Android, e-mails and ops; fixes and open findings in §15). Before: 2026-11-24 (owner decisions on `/aktivieren`, `/antwort`, passkeys and the first code done, §14). Before: 2026-11-24 (all 4 phases done: app UI for the new code, §14). Before: 2026-11-24 (phase 3: paid 3 € new code through Stripe, refunds keep the code, Customer 360, §14). Before: 2026-11-24 (phase 2: new-code rules, 10-day cooldown, free once per year, §14). Before: 2026-11-24 (phase 1: website without sign-in, portal and checkout, §14). Before: 2026-11-24 (park-shield.de switched to the server, §13). Before: 2026-11-24 (`__Host-` cookies, Vercel dropped, §13). Before: 2026-11-24 (website e-mail change, scanner 110/112 links, trusted-contact clean-up, ops subscription source, Google Play pause, §12). Before: 2026-11-24 (Konto: change e-mail and mobile number, §11). Before: 2026-11-23 (USt-IdNr. in the e-mail footer and support replies via Webmail signatures, §10). Before: 2026-11-23 (in-app contact form and the renewal reminder fix, §9). Before: 2026-11-22 (evening). **Unified billing (RevenueCat + Stripe) and the personalised sticker are implemented** (§8, `docs/billing-unified.md`). Earlier the same day: **the seven fix prompts of 2026-11-22 are implemented, tested and pushed** (see §7): block state + unblock, Alerts screen design, German default + onboarding + sign-out, badge, website footer, unified e-mail layout + contract PDF, support@/payment@ routing. API 615 tests, app Jest 152, typecheck, lint, prettier, db:check green. Deployed to the test server with this commit; the app changes need a new EAS build._
 
 ---
 
@@ -1766,3 +1766,68 @@ now hold points 1–6 (text as in `docs/store-listing.md`, review number unchang
 recording (iPhone, build 10) was sent at 12:20 and version 1.0 (build 10) was resubmitted at 12:21: „Waiting for Review“.
 A second short recording (blocking and reporting a sender, „Absender blockieren“) was added at about 12:35 as the
 App Review Information attachment (replies are closed while waiting) and note 1 names both recordings.
+
+## 49. Release workflow after the first store release (2026-11-30)
+
+Standing rule for everyone (people and agents) once iOS 1.0.0 (10) is approved. It keeps the store app, the
+production server and the test builds apart:
+
+| | Store (production) | Test |
+| --- | --- | --- |
+| App build profile | `production` | `testflight` / `preview` / `play-internal` |
+| EAS Update channel | `production` | `preview` |
+| Server | `park-shield.de` (deployed from a tag `v1.x.y`) | `test.park-shield.de` (`origin/main`) |
+
+**While a version waits for review:** keep developing on `main`, deploy to the test server, publish JavaScript to
+`preview` and upload new `testflight` builds (a new upload never touches the build under review). Never publish an
+EAS Update to `production` (the reviewer's build and every store install would load it), never deploy a production
+tag that breaks the reviewed build, and leave `version` in `apps/mobile/app.config.ts` as it is.
+
+### 1. Release
+1. Apple approves → the owner presses **Release** in App Store Connect (manual release).
+2. Smoke test from the App Store against `park-shield.de`: sign in, vehicle visible, a test alert arrives as push.
+
+### 2. Mark what is in the store (once per store version)
+3. Tag the commit the store build was made from, e.g. `app-v1.0.0` (the commit is in the build details on
+   expo.dev). Every later fix for that store version starts from this tag.
+4. Note the store release in `docs/status.md`.
+
+### 3. Open the next version (right after the release)
+5. On `main`, raise `version` in `apps/mobile/app.config.ts` (`1.0.0` → `1.1.0`). Apple closes a version once it is
+   released, so new builds need a higher one; and `runtimeVersion` follows `version` (`policy: 'appVersion'`, §37),
+   so nothing published from `main` can reach the store's 1.0.0 installs any more.
+
+### 4. Daily work on new features
+6. Commit to `main`, deploy to the test server (`infra/single/deploy.sh`). Production does not change.
+7. JavaScript-only change: `npm --prefix apps/mobile run update -- preview --message "…"`.
+8. Native change (module, config plugin, `app.config.ts`): a new TestFlight build, 1.1.0 (11), (12) … against the
+   test server: `cd apps/mobile && npx eas-cli build --platform ios --profile testflight` (Android:
+   `--profile play-internal`).
+9. Never run `update -- production` from `main` for new features.
+
+### 5. Server changes for production
+10. Production moves only with a new tag (`v1.0.3`, …) and its deploy (`infra/single/README.md` „Production“).
+11. Every production release must keep working with **every app version still installed** (some people never
+    update): only add API fields, routes and columns; never remove or rename what an older app uses; deploy the
+    server **before** the app version that needs it.
+
+### 6. Urgent fix for store users (JavaScript only)
+12. Branch from the store tag (`app-v1.0.0`; `version` there is still `1.0.0`) and fix it there.
+13. Test: from that branch publish to `preview`; it reaches a 1.0.0 test build (TestFlight build 9) on the test server.
+14. Publish: `npm --prefix apps/mobile run update -- production --message "…"`. Every 1.0.0 store install loads it
+    on its next start, no review.
+15. Bring the same fix into `main`.
+
+A fix that needs native code cannot go out as an update: it is a new store version (section 7).
+
+### 7. Ship the new features to the store (1.1.0)
+16. Test everything on TestFlight against the test server.
+17. Deploy the server part to production first (tag, deploy, check).
+18. Store build: `cd apps/mobile && npx eas-cli build --platform ios --profile production` (build number
+    increments itself), then `eas submit`.
+19. App Store Connect: new version **1.1.0**, „What's New“, choose the build, submit for review with manual release.
+20. After approval: Release, tag `app-v1.1.0`, raise `version` to `1.2.0` on `main`; the cycle starts again.
+
+### Android
+The same flow with the same `version`. There is no Play production release yet (production access pending); the
+first one is a `production` build (AAB) from the same commit as the current store version.
