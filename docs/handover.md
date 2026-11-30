@@ -1705,5 +1705,9 @@ App Store Connect the same night (signed in with the partner's App Store Connect
 (`docs/store-listing.md`), build 10, App Review information (`review@park-shield.de`, the owner entered the code),
 manual release; App Information (subtitle, Utilities / Lifestyle, no third-party content), age rating 4+, price Free
 with Germany as base country, App Privacy (8 data types, App Functionality, linked, no tracking) **published**.
-Open: screenshots (German, a real alert from a second phone, original 1290 × 2796 files), then „Add for Review“.
+Screenshots: five German ones (Start, Warnung with „Ich komme“, Chat, Warnungen, Fahrzeuge) from the partner's iPhone
+14 Pro Max, scaled from 1290 × 2796 to the required 1179 × 2556 (iPhone with Dynamic Island, medium display; Apple
+scales them for the other sizes). **Submitted for App Review on 2026-11-30 01:07 (build 1.0.0 (10), „Waiting for
+Review“, submitted by the owner after he entered the review code).** Release is manual: after approval the owner
+presses „Release“.
 
