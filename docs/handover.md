@@ -1729,3 +1729,13 @@ löschen), the e-mail route and the 8-year invoice retention, as Google asks for
 The production AAB versionCode 10 (EAS `0b46ebfe`) has no `READ_MEDIA_*` / `READ_EXTERNAL_STORAGE` (checked in the
 AAB manifest), so the photo and video declaration clears once it is uploaded. Next: closed testing (12 testers for
 14 days on the personal account) or the organisation account, then production with Germany only.
+
+**Closed testing set up (2026-11-30):** track „Closed testing - Alpha“, all 177 countries (owner decision: testers may
+live outside Germany; production stays Germany only), testers = email lists „ParkShield intern“ (3) and
+„ParkShield Closed Test“ (48 addresses from the owner), feedback `contact@park-shield.de`, release **10 (1.0.0)**
+(production build, `park-shield.de`) with German notes. Play still asked for the photo and video declaration because
+the internal testing track held build 7 (with `READ_MEDIA_*`); internal testing now runs **12 (1.0.0)** (EAS
+`3c49e884`, profile `play-internal`, test server, no gallery permissions) and the error is gone. Everything waits in
+Publishing overview („Submit 16 changes for review“). After Google's review the 14-day clock for at least 12 opted-in
+testers starts (personal developer account), then production access can be requested.
+Note: testers outside Germany cannot finish the sign-up (German mobile number required); they still count as testers.

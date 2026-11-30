@@ -189,5 +189,6 @@ Google Play: at least 2 phone screenshots (the same images work), the 512 × 512
 - Photo and video permissions: `READ_MEDIA_*` and `READ_EXTERNAL_STORAGE` are blocked in `app.config.ts` since
   2026-11-30; checked in the production AAB versionCode 10 (EAS build `0b46ebfe`): not in the manifest. The Play
   declaration goes away once that AAB is uploaded to a track.
-- Still open: closed testing (12 testers × 14 days, personal account) or the organisation account, then the
-  production release (countries: Germany only).
+- Closed testing (2026-11-30): all countries, 51 testers (lists „ParkShield intern“ + „ParkShield Closed Test“),
+  release 10 (1.0.0); internal testing replaced by 12 (1.0.0) without gallery permissions. Sent for review from
+  Publishing overview; then 14 days with ≥ 12 opted-in testers, then production (Germany only).
