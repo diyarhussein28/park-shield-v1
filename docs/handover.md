@@ -1764,3 +1764,5 @@ screenshots and clean the production test data.
 2–6. Draft and recording script: `docs/store-listing.md`, „App Review reply“. Done the same day: the App Review Notes
 now hold points 1–6 (text as in `docs/store-listing.md`, review number unchanged), the reply with the owner's screen
 recording (iPhone, build 10) was sent at 12:20 and version 1.0 (build 10) was resubmitted at 12:21: „Waiting for Review“.
+A second short recording (blocking and reporting a sender, „Absender blockieren“) was added at about 12:35 as the
+App Review Information attachment (replies are closed while waiting) and note 1 names both recordings.
