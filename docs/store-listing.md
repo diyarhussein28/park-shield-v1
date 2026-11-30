@@ -178,8 +178,16 @@ Google Play: at least 2 phone screenshots (the same images work), the 512 × 512
   `https://park-shield.de`, no public phone number.
 - App content done: privacy policy, no ads, no advertising ID (`AD_ID` is blocked in `app.config.ts`), not a
   government app, no financial features, no health features.
-- Still open: sign-in details (the owner enters the review code), content rating (IARC), target audience (18+),
-  Data safety, trader status (EU DSA: as a trader the address, phone and e-mail are shown on Google Play), photo and
-  video permissions: `READ_MEDIA_*` and `READ_EXTERNAL_STORAGE` are blocked in `app.config.ts` since 2026-11-30
-  (checked in the prebuilt manifest: `tools:node="remove"`); needs the new Android production build.
-
+- Done 2026-11-30: trader status (owner), sign-in details (`review@park-shield.de`, the owner typed the code), target
+  audience **18 and over** (paid contracts; not an age lock, the store rating decides who sees the app), content
+  rating (IARC, category „All Other App Types“: users interact, block/report, moderated chat, digital purchases →
+  **USK ab 0**, PEGI 3, ESRB Everyone, ClassInd 14+), Data safety (8 types collected, none shared, encrypted in
+  transit, sign-in „username and other authentication“; Name, E-mail, User IDs, Address, Phone, Purchase history
+  required for app functionality + account management; Other in-app messages and Device or other IDs optional, app
+  functionality; delete-account URL `https://park-shield.de/hilfe/daten-herunterladen-und-konto-loeschen`, the help
+  article lists the app steps, the e-mail route and the 8-year invoice retention).
+- Photo and video permissions: `READ_MEDIA_*` and `READ_EXTERNAL_STORAGE` are blocked in `app.config.ts` since
+  2026-11-30; checked in the production AAB versionCode 10 (EAS build `0b46ebfe`): not in the manifest. The Play
+  declaration goes away once that AAB is uploaded to a track.
+- Still open: closed testing (12 testers × 14 days, personal account) or the organisation account, then the
+  production release (countries: Germany only).

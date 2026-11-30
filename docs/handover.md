@@ -1716,3 +1716,16 @@ scales them for the other sizes). **Submitted for App Review on 2026-11-30 01:07
 Review“, submitted by the owner after he entered the review code).** Release is manual: after approval the owner
 presses „Release“.
 
+
+## 47. Google Play App content complete (2026-11-30)
+
+Play Console → App content is filled except the release itself (details in `docs/store-listing.md`, „Google Play“):
+trader status (the owner), sign-in details, target audience 18+, content rating (IARC: **USK ab 0**, PEGI 3), Data
+safety (8 types, nothing shared, delete-account URL = the help article
+`/hilfe/daten-herunterladen-und-konto-loeschen`). That article now names the app steps (Konto → Ihre Daten → Konto
+löschen), the e-mail route and the 8-year invoice retention, as Google asks for the delete-account link
+(`apps/web/lib/help-articles.ts`, commit `61ddbdb`); it reaches `park-shield.de` with the next production tag.
+
+The production AAB versionCode 10 (EAS `0b46ebfe`) has no `READ_MEDIA_*` / `READ_EXTERNAL_STORAGE` (checked in the
+AAB manifest), so the photo and video declaration clears once it is uploaded. Next: closed testing (12 testers for
+14 days on the personal account) or the organisation account, then production with Germany only.
