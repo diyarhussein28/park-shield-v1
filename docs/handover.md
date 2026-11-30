@@ -1724,7 +1724,7 @@ trader status (the owner), sign-in details, target audience 18+, content rating 
 safety (8 types, nothing shared, delete-account URL = the help article
 `/hilfe/daten-herunterladen-und-konto-loeschen`). That article now names the app steps (Konto → Ihre Daten → Konto
 löschen), the e-mail route and the 8-year invoice retention, as Google asks for the delete-account link
-(`apps/web/lib/help-articles.ts`, commit `61ddbdb`); it reaches `park-shield.de` with the next production tag.
+(`apps/web/lib/help-articles.ts`, commit `61ddbdb`); live in production with tag **`v1.0.3`** (2026-11-30, checked).
 
 The production AAB versionCode 10 (EAS `0b46ebfe`) has no `READ_MEDIA_*` / `READ_EXTERNAL_STORAGE` (checked in the
 AAB manifest), so the photo and video declaration clears once it is uploaded. Next: closed testing (12 testers for
