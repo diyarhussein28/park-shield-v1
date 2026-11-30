@@ -1751,4 +1751,5 @@ links and flows (`/s/`, `/v/`, `/v1/`, `/auth/`, `/app/…`, `/dev/`, `/design`,
 `/konto-loeschen-abbrechen`), and the sitemap lists home, `/app`, help centre and every article, contact, security,
 accessibility, cancel/withdraw and the legal pages (`WEB_BASE_URL` as origin). E2E `e2e/tests/seo.spec.ts` (every
 listed page answers 200). Owner, after the deploy: Search Console → Sitemaps → add `sitemap.xml`; the noindex report
-→ „Validate fix“; URL Inspection → „Request indexing“ for the home page.
+→ „Validate fix“; URL Inspection → „Request indexing“ for the home page. Live in production with tag **`v1.0.4`**
+(2026-11-30, checked: robots.txt, 33 URLs in the sitemap, `/v1/ready`); the test server answers `Disallow: /`.
