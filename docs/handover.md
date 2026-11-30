@@ -1761,4 +1761,6 @@ overview, planned together with the iOS release. Before that: „Sperren“ the 
 screenshots and clean the production test data.
 
 **App Store: Guideline 2.1 Information Needed (2026-11-30):** Apple wants a screen recording on a device and notes
-2–6. Draft and recording script: `docs/store-listing.md`, „App Review reply“.
+2–6. Draft and recording script: `docs/store-listing.md`, „App Review reply“. Done the same day: the App Review Notes
+now hold points 1–6 (text as in `docs/store-listing.md`, review number unchanged), the reply with the owner's screen
+recording (iPhone, build 10) was sent at 12:20 and version 1.0 (build 10) was resubmitted at 12:21: „Waiting for Review“.
