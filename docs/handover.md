@@ -1651,6 +1651,11 @@ server.
   Google is generating the internal-sharing signing keys („may take up to 48 hours“). Then: upload the AAB there,
   restrict the link to the owner, enable internal app sharing in the Play Store app, uninstall the test app first
   (different signing key).
+- Internal app sharing turned out to need a published app („needs to be published before you can use internal app
+  sharing“), so the owner's Android production test uses a direct install instead: profile **`production-apk`**
+  (`extends: production`, internal distribution, APK; same channel `production`, so EAS Updates reach it). Uninstall
+  the Play test app first (different signing). Google Play Billing usually does not work in a sideloaded build; the
+  in-app subscription was already checked on iOS.
 - TestFlight / internal app sharing purchases are store sandbox purchases: no money, and the production
   RevenueCat webhook (Production only) ignores them; the app's `/v1/billing/store/sync` still activates the plan.
   The real-money check is a 3 € sticker order through Stripe live, refunded afterwards.

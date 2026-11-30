@@ -13,6 +13,13 @@
         "EXPO_PUBLIC_API_URL": "https://park-shield.de"
       }
     },
+    "production-apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "preview": {
       "distribution": "internal",
       "environment": "preview",
