@@ -1973,3 +1973,19 @@ from the app. Problem list: „Blockiert Ausfahrt“, „Licht an“, „Fenster
 abgeschleppt“, „Eigene Nachricht“; after „Ich komme“ the scan page says „Der Fahrzeughalter ist unterwegs.“; the
 „Bin gleich zurück“ button on the scan page is „Ich warte“. The placeholders of episodes 1, 2, 4 and 5 now name these
 labels (videos re-rendered). Spoken lines and captions quote no UI label.
+
+## 58. iOS 1.0.0 released in the App Store (2026-12-01)
+
+Apple approved iOS 1.0 (build 10) after the App Review 2.1 answer (§47). Released by hand in App Store Connect
+(„Release This Version“, Germany only) on 2026-12-01: status „Ready for Distribution“. The steps of §49:
+
+- **Tag `app-v1.0.0` = `5bc9b40`.** Build 10 was built locally (§43, no commit on expo.dev); its app code is that of
+  `3b6c90b` (2026-11-29 23:25, the next `apps/mobile` change came at 23:54). The `production` channel already
+  carries one EAS Update (runtime 1.0.0, iOS and Android) made from `5bc9b40` (order confirmation screen,
+  JavaScript only: `git diff 3b6c90b 5bc9b40 -- apps/mobile` touches no native file). Store users therefore run
+  `5bc9b40`, so the tag is there: a hotfix branched from it keeps that screen.
+- **`main` opened 1.1.0:** `version` in `apps/mobile/app.config.ts` is `1.1.0`, so the runtime version of everything
+  built or published from `main` is 1.1.0 and can no longer reach the 1.0.0 store installs. Test builds from
+  `main` are 1.1.0 (11), (12) … (TestFlight build 9 stays the 1.0.0 test build for hotfixes, §49 step 13).
+- Still open: the smoke test from the App Store against `park-shield.de` (sign in, vehicle, test alert as push;
+  §49 step 2) and the first Android production release (production access pending).
