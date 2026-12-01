@@ -1850,7 +1850,7 @@ retry of the `accounts.delete` job (every 10 min). Two accounts were stuck on pr
 
 **Production (2026-12-01, owner's approval):** the migration's `up` SQL was applied by hand in one transaction
 (key now `ON DELETE SET NULL`), without a deploy, so the next `accounts.delete` run could delete the two stuck
-accounts (with the old code still running each gets one last mail). The migration is not recorded in
+accounts (with the old code still running each gets one last mail). Verified 2026-12-01 15:07: both deleted, no worker error since; their requests stay `in_progress` for the manual steps. The migration is not recorded in
 `schema_migrations` there; the next production deploy runs it again, which is harmless (it drops and re-adds the
 same key). **Still open:** the next tag + deploy brings the mail-after-delete change to production.
 
