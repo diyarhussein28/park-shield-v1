@@ -1859,6 +1859,16 @@ same key).
 `/v1/ready` answer 200). The same release forces `cross-spawn` ≥ 7.1.0 (npm override, advisory
 GHSA-ghv9-86vm-4v8m, dev-only), which had turned the CI OSV scan red.
 
+**Follow-up, retention fallback (2026-12-01, `v1.0.6`):** the two stuck accounts were in fact deleted by the hourly
+`run_retention()` (fallback for due deletions), not by `accounts.delete`. It deleted the users row but left the
+request's `parkshield_db` step `pending`, which ops may not tick (automated step), so the requests could never be
+closed. Migration `20261217000100_retention_marks_erasure` (only the last block of the function changes): it
+marks that step done, deletes, and closes the request when no step is open (tests in `db/retention.test.ts`).
+Deployed: test server `fbd1058`, then tag **`v1.0.6`** on production. The two existing requests (requested
+2026-11-30) got the step set to `done` by hand (exactly 2 rows). **Open for staff in ops → Datenschutz:** their
+manual steps Mailjet, print partner, support mailbox and Twilio, then close them. The retention path sends no
+„account deleted“ mail; it only runs when `accounts.delete` did not finish first.
+
 ## 51. Marketing reel „Bruno“ (2026-12-01)
 
 A 41 s vertical reel (1080 × 1920, 30 fps, H.264 + AAC) for Instagram/TikTok: Bruno, a cartoon dachshund,

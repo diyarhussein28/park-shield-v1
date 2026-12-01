@@ -1,0 +1,175 @@
+-- migrate:up
+-- run_retention() also deletes accounts whose deletion is due (fallback to the worker's
+-- accounts.delete). It deleted the users row but left the request's parkshield_db step pending,
+-- which ops may not tick (automated step), so such a request could never be closed (production
+-- 2026-12-01). Now it marks that step done and closes the request when no step is open. Only the
+-- last block of the function changes.
+
+CREATE OR REPLACE FUNCTION run_retention()
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  due_users uuid[];
+  due_requests uuid[];
+BEGIN
+  UPDATE alerts SET scanner_ref = NULL, scanner_country = NULL
+   WHERE (scanner_ref IS NOT NULL OR scanner_country IS NOT NULL)
+     AND created_at < now() - interval '24 hours';
+
+  UPDATE alerts SET block_ref = NULL
+   WHERE block_ref IS NOT NULL AND created_at < now() - interval '30 days';
+
+  UPDATE alerts SET custom_message_enc = NULL
+   WHERE custom_message_enc IS NOT NULL AND created_at < now() - interval '7 days';
+
+  -- Live chat: messages and the scanner's token hash 24 h after the chat closed. The 7-day rule stays
+  -- as a backstop for messages of a chat that never closed properly.
+  DELETE FROM alert_messages m
+   USING chat_sessions s
+   WHERE s.alert_id = m.alert_id AND s.status = 'closed' AND s.closed_at < now() - interval '24 hours';
+  UPDATE chat_sessions SET token_hash = NULL, purged_at = now()
+   WHERE status = 'closed' AND purged_at IS NULL AND closed_at < now() - interval '24 hours';
+  DELETE FROM alert_messages WHERE created_at < now() - interval '7 days';
+  DELETE FROM moderation_reviews WHERE created_at < now() - interval '30 days';
+
+  UPDATE alerts SET status = 'expired'
+   WHERE status IN ('created', 'dispatched', 'delivered') AND expires_at < now();
+
+  -- verified_phone_hash and content_hidden go with the alert (and its chat session).
+  DELETE FROM alerts WHERE created_at < now() - interval '90 days';
+  DELETE FROM abuse_reports WHERE kind = 'fake_decal' AND created_at < now() - interval '90 days';
+
+  UPDATE parking_sessions SET location_enc = NULL
+   WHERE location_enc IS NOT NULL AND ended_at < now() - interval '24 hours';
+
+  UPDATE decal_orders SET shipping_address_enc = '\x'::bytea
+   WHERE delivered_at < now() - interval '90 days' AND octet_length(shipping_address_enc) > 0;
+
+  DELETE FROM magic_link_tokens WHERE expires_at < now() - interval '1 day';
+  DELETE FROM sessions          WHERE expires_at < now() - interval '7 days';
+  DELETE FROM user_devices      WHERE last_seen_at < now() - interval '90 days';
+  DELETE FROM scanner_blocks    WHERE expires_at < now();
+  DELETE FROM phone_bans        WHERE expires_at < now();
+  DELETE FROM phone_ban_reviews WHERE decided_at < now() - interval '13 months';
+  DELETE FROM vehicle_protection
+   WHERE (source = 'auto' AND active_until < now()) OR NOT active;
+  DELETE FROM vehicle_modes     WHERE ends_at < now() - interval '1 day';
+  UPDATE vehicle_transfers SET status = 'expired' WHERE status = 'pending' AND expires_at < now();
+  DELETE FROM vehicle_transfers WHERE created_at < now() - interval '90 days';
+
+  UPDATE break_glass_requests SET status = 'expired'
+   WHERE status IN ('requested', 'approved')
+     AND COALESCE(valid_until, created_at + interval '24 hours') < now();
+
+  DELETE FROM vehicle_members
+   WHERE consent IN ('pending', 'declined') AND invited_at < now() - interval '14 days';
+
+  DELETE FROM users
+   WHERE kind = 'customer' AND email_verified_at IS NULL AND created_at < now() - interval '24 hours';
+
+  DELETE FROM provider_status_events WHERE captured_at < now() - interval '90 days';
+  DELETE FROM outbox_events WHERE processed_at < now() - interval '7 days';
+
+  DELETE FROM audit_logs
+   WHERE created_at < now() - interval '12 months'
+     AND id <= (SELECT last_id FROM audit_stream_state WHERE id = 1);
+
+  -- Fallback for due deletions (the worker's accounts.delete normally does this and mails the person):
+  -- mark the database step done, delete, and close the request when nothing else is open.
+  SELECT coalesce(array_agg(u.id), '{}') INTO due_users FROM users u
+   WHERE u.status = 'pending_deletion' AND u.deletion_due_at < now()
+     AND NOT EXISTS (
+       SELECT 1 FROM data_subject_requests r
+         JOIN dsr_processor_steps s ON s.dsr_id = r.id
+        WHERE r.user_id = u.id AND r.type = 'erasure' AND s.automated
+          AND s.processor <> 'parkshield_db' AND s.status IN ('pending', 'failed'));
+  SELECT coalesce(array_agg(r.id), '{}') INTO due_requests FROM data_subject_requests r
+   WHERE r.user_id = ANY (due_users) AND r.type = 'erasure' AND r.status = 'in_progress';
+  UPDATE dsr_processor_steps
+     SET status = 'done', evidence_ref = 'users row and cascades deleted (retention)', completed_at = now()
+   WHERE dsr_id = ANY (due_requests) AND processor = 'parkshield_db' AND status IN ('pending', 'failed');
+  DELETE FROM users WHERE id = ANY (due_users);
+  UPDATE data_subject_requests r SET status = 'completed', completed_at = now()
+   WHERE r.id = ANY (due_requests)
+     AND NOT EXISTS (
+       SELECT 1 FROM dsr_processor_steps s
+        WHERE s.dsr_id = r.id AND s.status IN ('pending', 'failed'));
+END $function$;
+
+-- migrate:down
+CREATE OR REPLACE FUNCTION run_retention()
+ RETURNS void
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  UPDATE alerts SET scanner_ref = NULL, scanner_country = NULL
+   WHERE (scanner_ref IS NOT NULL OR scanner_country IS NOT NULL)
+     AND created_at < now() - interval '24 hours';
+
+  UPDATE alerts SET block_ref = NULL
+   WHERE block_ref IS NOT NULL AND created_at < now() - interval '30 days';
+
+  UPDATE alerts SET custom_message_enc = NULL
+   WHERE custom_message_enc IS NOT NULL AND created_at < now() - interval '7 days';
+
+  -- Live chat: messages and the scanner's token hash 24 h after the chat closed. The 7-day rule stays
+  -- as a backstop for messages of a chat that never closed properly.
+  DELETE FROM alert_messages m
+   USING chat_sessions s
+   WHERE s.alert_id = m.alert_id AND s.status = 'closed' AND s.closed_at < now() - interval '24 hours';
+  UPDATE chat_sessions SET token_hash = NULL, purged_at = now()
+   WHERE status = 'closed' AND purged_at IS NULL AND closed_at < now() - interval '24 hours';
+  DELETE FROM alert_messages WHERE created_at < now() - interval '7 days';
+  DELETE FROM moderation_reviews WHERE created_at < now() - interval '30 days';
+
+  UPDATE alerts SET status = 'expired'
+   WHERE status IN ('created', 'dispatched', 'delivered') AND expires_at < now();
+
+  -- verified_phone_hash and content_hidden go with the alert (and its chat session).
+  DELETE FROM alerts WHERE created_at < now() - interval '90 days';
+  DELETE FROM abuse_reports WHERE kind = 'fake_decal' AND created_at < now() - interval '90 days';
+
+  UPDATE parking_sessions SET location_enc = NULL
+   WHERE location_enc IS NOT NULL AND ended_at < now() - interval '24 hours';
+
+  UPDATE decal_orders SET shipping_address_enc = '\x'::bytea
+   WHERE delivered_at < now() - interval '90 days' AND octet_length(shipping_address_enc) > 0;
+
+  DELETE FROM magic_link_tokens WHERE expires_at < now() - interval '1 day';
+  DELETE FROM sessions          WHERE expires_at < now() - interval '7 days';
+  DELETE FROM user_devices      WHERE last_seen_at < now() - interval '90 days';
+  DELETE FROM scanner_blocks    WHERE expires_at < now();
+  DELETE FROM phone_bans        WHERE expires_at < now();
+  DELETE FROM phone_ban_reviews WHERE decided_at < now() - interval '13 months';
+  DELETE FROM vehicle_protection
+   WHERE (source = 'auto' AND active_until < now()) OR NOT active;
+  DELETE FROM vehicle_modes     WHERE ends_at < now() - interval '1 day';
+  UPDATE vehicle_transfers SET status = 'expired' WHERE status = 'pending' AND expires_at < now();
+  DELETE FROM vehicle_transfers WHERE created_at < now() - interval '90 days';
+
+  UPDATE break_glass_requests SET status = 'expired'
+   WHERE status IN ('requested', 'approved')
+     AND COALESCE(valid_until, created_at + interval '24 hours') < now();
+
+  DELETE FROM vehicle_members
+   WHERE consent IN ('pending', 'declined') AND invited_at < now() - interval '14 days';
+
+  DELETE FROM users
+   WHERE kind = 'customer' AND email_verified_at IS NULL AND created_at < now() - interval '24 hours';
+
+  DELETE FROM provider_status_events WHERE captured_at < now() - interval '90 days';
+  DELETE FROM outbox_events WHERE processed_at < now() - interval '7 days';
+
+  DELETE FROM audit_logs
+   WHERE created_at < now() - interval '12 months'
+     AND id <= (SELECT last_id FROM audit_stream_state WHERE id = 1);
+
+  DELETE FROM users u
+   WHERE u.status = 'pending_deletion' AND u.deletion_due_at < now()
+     AND NOT EXISTS (
+       SELECT 1 FROM data_subject_requests r
+         JOIN dsr_processor_steps s ON s.dsr_id = r.id
+        WHERE r.user_id = u.id AND r.type = 'erasure' AND s.automated
+          AND s.processor <> 'parkshield_db' AND s.status IN ('pending', 'failed'));
+END $function$;
