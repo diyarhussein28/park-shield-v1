@@ -1868,3 +1868,8 @@ Deployed: test server `fbd1058`, then tag **`v1.0.6`** on production. The two ex
 2026-11-30) got the step set to `done` by hand (exactly 2 rows). **Open for staff in ops → Datenschutz:** their
 manual steps Mailjet, print partner, support mailbox and Twilio, then close them. The retention path sends no
 „account deleted“ mail; it only runs when `accounts.delete` did not finish first.
+
+**Print files (2026-12-01, owner's approval):** the 6 print files of the two deleted customers (orders
+`PRINT-GP7JSN`, `PRINT-P3VQD5`, `PRINT-MDYSMV`, PDF + job-ticket JSON) were deleted from `data/print-outbox` on
+production; the other customers' files stay. Staff can now tick the `print_partner` step of both requests in
+ops. `PRINT-GP7JSN` and `PRINT-MDYSMV` are still `in_production`: cancel them in ops, do not ship.
