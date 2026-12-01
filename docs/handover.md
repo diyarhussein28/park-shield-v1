@@ -1848,6 +1848,8 @@ retry of the `accounts.delete` job (every 10 min). Two accounts were stuck on pr
 - Tests in `privacy/privacy.test.ts` (owner with a sticker order is deleted and mailed once; no mail while
   the delete keeps failing).
 
-**Still open:** apply on production (tag + deploy, or the migration's SQL first to stop the mails at once). After
-it, the next `accounts.delete` run deletes the two stuck accounts; with the old code still running they get
-one last mail, with the new code exactly one.
+**Production (2026-12-01, owner's approval):** the migration's `up` SQL was applied by hand in one transaction
+(key now `ON DELETE SET NULL`), without a deploy, so the next `accounts.delete` run could delete the two stuck
+accounts (with the old code still running each gets one last mail). The migration is not recorded in
+`schema_migrations` there; the next production deploy runs it again, which is harmless (it drops and re-adds the
+same key). **Still open:** the next tag + deploy brings the mail-after-delete change to production.
