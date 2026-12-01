@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Folge 1 – Licht an</title>
+    <style>
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 700;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_700Bold.ttf');
+      }
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 800;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_800ExtraBold.ttf');
+      }
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+      svg {
+        display: block;
+        font-family: 'Jakarta', sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      id="stage"
+      xmlns="http://www.w3.org/2000/svg"
+      width="1080"
+      height="1920"
+      viewBox="0 0 1080 1920"
+    ></svg>
+    <script>
+      window.STICKER_URL = '../../../apps/web/public/images/sticker-nfc.svg';
+    </script>
+    <script src="../art.js"></script>
+    <script>
+      // Episode 1 „Licht an“. window.TL (out/timeline.json) is set by render.mjs before init().
+      // Phone screens are placeholders: the real screen recordings replace them in the edit.
+      const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+      const ease = (x) => {
+        x = clamp(x);
+        return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      };
+      const back = (x) => {
+        x = clamp(x);
+        const c = 1.7;
+        return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+      };
+      const lerp = (a, b, x) => a + (b - a) * clamp(x);
+      let TL, EV;
+      const L = (o) => person({ who: 'lena', ...o });
+      const M = (o) => person({ who: 'max', ...o });
+
+      const level = (who, t) => {
+        const v = TL.levels[who];
+        const i = Math.floor(t * TL.fps);
+        return v && i >= 0 && i < v.length ? v[i] : 0;
+      };
+      const blinkAt = (t, seed) => (t + seed) % 3.3 < 0.12;
+      const sceneAt = (t) => {
+        let cur = TL.cuts[0];
+        for (const c of TL.cuts) if (t >= c.t) cur = c;
+        const i = TL.cuts.indexOf(cur);
+        const end = i + 1 < TL.cuts.length ? TL.cuts[i + 1].t : TL.duration;
+        return { id: cur.scene, t0: cur.t, t1: end, local: t - cur.t };
+      };
+
+      function walkPose(phase, run = false) {
+        const s = Math.sin(phase);
+        if (run)
+          return {
+            la: [25 * s, -40 * s + 20],
+            ra: [-25 * s, 40 * s - 20],
+            ll: [28 * s, 28 * s - 18 * Math.max(0, -s)],
+            rl: [-28 * s, -28 * s - 18 * Math.max(0, s)],
+          };
+        return {
+          la: [-8 + 10 * s, -4 + 14 * s],
+          ra: [8 + 10 * s, 4 + 14 * s],
+          ll: [16 * s, 16 * s - 8 * Math.max(0, -s)],
+          rl: [-16 * s, -16 * s - 8 * Math.max(0, s)],
+        };
+      }
+
+      function subtitle(t) {
+        const ln = TL.lines.find((l) => t >= l.t0 - 0.05 && t <= l.t1 + 0.35);
+        if (!ln || ln.who === 'sprecher') return '';
+        const lines = wrap(`„${ln.text}“`, 26);
+        const h = lines.length * 66 + 98;
+        const y0 = 1600 - h;
+        const a = clamp((t - ln.t0 + 0.05) / 0.12);
+        let s = `<g opacity="${a}"><rect x="80" y="${y0}" width="920" height="${h}" rx="28" fill="#0b1020" opacity="0.82"/>`;
+        s += `<text x="540" y="${y0 + 52}" text-anchor="middle" font-size="32" font-weight="800" fill="${C.yellow}">${esc(ln.name)}</text>`;
+        lines.forEach(
+          (l, i) =>
+            (s += `<text x="540" y="${y0 + 118 + i * 66}" text-anchor="middle" font-size="54" font-weight="800" fill="#fff">${esc(l)}</text>`),
+        );
+        return s + '</g>';
+      }
+      function caption(text, a) {
+        if (a <= 0) return '';
+        const w = text.length * 27 + 90;
+        return `<g opacity="${a}" transform="translate(540 ${330 - 30 * (1 - a)})"><rect x="${-w / 2}" y="-52" width="${w}" height="96" rx="48" fill="${C.yellow}"/><text y="12" text-anchor="middle" font-size="48" font-weight="800" fill="#0b1020">${esc(text)}</text></g>`;
+      }
+      const badge = `<g transform="translate(880 64)"><rect width="164" height="50" rx="10" fill="#fff" opacity="0.9"/><text x="82" y="34" text-anchor="middle" font-size="24" font-weight="800" fill="#0b1020">KI-generiert</text></g>`;
+      const cam = (inner, sc, cx = 540, cy = 960, dx = 0, dy = 0) =>
+        `<g transform="translate(${cx + dx} ${cy + dy}) scale(${sc}) translate(${-cx} ${-cy})">${inner}</g>`;
+
+      // ---------- neighbour in a window (scene 1)
+      function neighbour(t) {
+        const open = ease((t - EV.windowOpen) / 0.35);
+        if (open <= 0) return '';
+        const lv = level('nachbar', t);
+        const x = 600,
+          y = 640;
+        const lean = ease((t - EV.windowOpen - 0.2) / 0.3);
+        const fist = Math.sin(t * 18) * 10 * clamp((t - 5.9) / 0.2) * clamp((7.5 - t) / 0.3);
+        return `<g>
+          <rect x="${x}" y="${y}" width="150" height="190" fill="#fcd34d" stroke="${INK}" stroke-width="5"/>
+          <g transform="translate(${x + 75} ${y + 200 - 60 * lean})">
+            <path d="M-70 40 C-70 -10 70 -10 70 40Z" fill="#6b7280" stroke="${INK}" stroke-width="4"/>
+            <circle cx="0" cy="-40" r="44" fill="${C.skin}" stroke="${INK}" stroke-width="4"/>
+            <path d="M-44 -50 C-40 -98 40 -98 44 -50 L30 -60 L0 -70 L-30 -60Z" fill="#e5e7eb" stroke="${INK}" stroke-width="4"/>
+            <path d="M-26 -52 L-8 -44 M26 -52 L8 -44" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="-15" cy="-36" r="5" fill="${INK}"/><circle cx="15" cy="-36" r="5" fill="${INK}"/>
+            <ellipse cx="0" cy="-12" rx="${8 + 10 * lv}" ry="${3 + 12 * lv}" fill="#7f1d1d" stroke="${INK}" stroke-width="3"/>
+            <g transform="translate(66 -10) rotate(${-30 + fist})"><path d="M0 0 L40 -50" stroke="#6b7280" stroke-width="26" stroke-linecap="round"/><circle cx="44" cy="-56" r="18" fill="${C.skin}" stroke="${INK}" stroke-width="4"/></g>
+          </g>
+          <rect x="${x - 70 * open}" y="${y}" width="${75 * (1 - open) + 70 * open}" height="190" fill="#2563eb" opacity="0.85" stroke="${INK}" stroke-width="4"/>
+          <rect x="${x + 150 - 5 * (1 - open)}" y="${y}" width="${75 * (1 - open) + 70 * open}" height="190" transform="translate(${-75 * (1 - open)} 0)" fill="#2563eb" opacity="0.85" stroke="${INK}" stroke-width="4"/>
+        </g>`;
+      }
+
+      // ---------- scenes
+      function sStreet(t) {
+        let s = street('evening');
+        s += neighbour(t);
+        s += car({ x: 150, y: 1560, lights: true });
+        const walk = clamp(t / 0.9);
+        const lx = lerp(1260, 840, ease(walk));
+        let pose = walk < 1 ? walkPose(t * 11) : 'pointL';
+        if (t > 3.2 && t < 5.9) pose = 'hands';
+        if (t >= 5.9) pose = 'stand';
+        const expr = t < 3.2 ? 'surprised' : t < 5.9 ? 'smile' : 'worried';
+        const bob = walk < 1 ? -10 * Math.abs(Math.sin(t * 11)) : 0;
+        s += L({
+          x: lx,
+          y: 1870 + bob,
+          s: 0.95,
+          pose,
+          expr,
+          talk: level('lena', t),
+          blink: blinkAt(t, 0.4),
+        });
+        const pan = t > 5.3 ? ease((t - 5.3) / 0.5) * (1 - ease((t - 7.0) / 0.6)) : 0;
+        const zoom = 1 + 0.05 * ease(t / 7.7) + 0.12 * pan;
+        return cam(s, zoom, 540, 960, 0, 130 * pan);
+      }
+      function phoneHand(x, y, rot, text) {
+        return `<g transform="translate(${x} ${y}) rotate(${rot})">
+          <path d="M-60 260 C-80 120 -60 40 0 30 C70 20 100 120 90 300Z" fill="${C.skin}" stroke="${INK}" stroke-width="6"/>
+          <rect x="-120" y="-250" width="240" height="440" rx="34" fill="#111827" stroke="${INK}" stroke-width="6"/>
+          ${placeholderScreen(-102, -228, 204, 396, text, 28)}
+          <ellipse cx="-70" cy="60" rx="26" ry="40" fill="${C.skin}" stroke="${INK}" stroke-width="5"/>
+        </g>`;
+      }
+      function sSticker(t) {
+        let s = stickerCloseup({ night: true });
+        const g = (t - 0.35) / 0.6;
+        if (g > 0 && g < 1)
+          s += `<g opacity="0.6"><path d="M${200 + 700 * g} 560 l60 0 l-160 520 l-60 0Z" fill="#fff"/></g>`;
+        const inP = ease((t - (EV.phoneIn - 7.7)) / 0.6);
+        if (inP > 0) s += phoneHand(760, 1320 + 700 * (1 - inP), -18, 'Kamera scannt den QR-Code');
+        return cam(s, 1 + 0.08 * ease(t / 5), 540, 840);
+      }
+      function sInsert(t, text, sub, cap, tap) {
+        let s = `<rect width="1080" height="1920" fill="#dbeafe"/><circle cx="540" cy="900" r="700" fill="#bfdbfe"/>`;
+        const p = back(t / 0.45);
+        s += `<g transform="translate(0 ${400 * (1 - p)})">${bigPhone(text, sub)}</g>`;
+        if (tap != null && t > tap && t < tap + 0.6) {
+          const k = (t - tap) / 0.6;
+          s += `<circle cx="540" cy="1250" r="${30 + 90 * k}" fill="none" stroke="${C.yellow}" stroke-width="10" opacity="${1 - k}"/>`;
+        }
+        s += caption(cap, ease((t - 0.3) / 0.3));
+        return s;
+      }
+      function sBiergarten(t) {
+        const T = t + 14.9;
+        let s = biergarten();
+        const buzzing = T >= EV.buzz && T < EV.buzz + 1.3;
+        const lifted = T >= EV.buzz + 0.35;
+        const expr = T < EV.buzz ? 'laugh' : 'surprised';
+        const shake = buzzing ? Math.sin(T * 70) * 6 : 0;
+        s += `<g transform="translate(${shake} 0)">${M({ x: 540, y: 1900, s: 1.12, pose: lifted ? 'phoneUp' : 'stand', expr, talk: level('max', T), blink: !buzzing && blinkAt(T, 1.1) })}</g>`;
+        if (buzzing && lifted) {
+          const k = (T * 4) % 1;
+          s += `<g stroke="${C.yellow}" stroke-width="8" stroke-linecap="round" opacity="${1 - k}"><path d="M${760 + 20 * k} 1020 l30 -20 M${770 + 20 * k} 1080 l40 0 M${760 + 20 * k} 1140 l30 20"/></g>`;
+        }
+        if (T < EV.buzz)
+          s += `<text x="300" y="900" font-size="64" font-weight="800" fill="#fde68a" opacity="${0.8}">haha!</text>`;
+        return cam(s, 1 + 0.06 * ease(t / 3.3), 540, 1000);
+      }
+      function sBack(t) {
+        const T = t + 21.6;
+        let s = street('evening');
+        s += car({ x: 150, y: 1560, lights: T < EV.lightsOff });
+        // Lena waits on the right
+        const lenaPose = T >= 25.75 ? 'thumb' : 'stand';
+        const lenaExpr = T >= 25.75 ? 'wink' : 'smile';
+        s += L({
+          x: 860,
+          y: 1870,
+          s: 0.95,
+          pose: lenaPose,
+          expr: lenaExpr,
+          flip: true,
+          talk: level('lena', T),
+          blink: blinkAt(T, 2),
+        });
+        // Max runs in from the left, switches the lights off, then thanks Lena
+        const run = clamp((T - 21.6) / 1.3);
+        const mx = lerp(-220, 420, ease(run));
+        let pose =
+          run < 1
+            ? walkPose(T * 14, true)
+            : T < EV.lightsOff + 0.15
+              ? 'pointL'
+              : T < 23.4
+                ? 'stand'
+                : 'wave';
+        const bob = run < 1 ? -16 * Math.abs(Math.sin(T * 14)) : 0;
+        const expr = T < 23.4 ? 'worried' : 'laugh';
+        s += M({
+          x: mx,
+          y: 1880 + bob,
+          s: 0.95,
+          pose,
+          expr,
+          flip: T >= 23.4,
+          talk: level('max', T),
+          blink: blinkAt(T, 0.7),
+        });
+        if (T >= 25.75 && T < 26.6) {
+          const k = (T - 25.75) / 0.85;
+          s += `<g transform="translate(790 ${1050 - 40 * k})" opacity="${1 - k}"><path d="M0 -30 L8 -8 L30 0 L8 8 L0 30 L-8 8 L-30 0 L-8 -8Z" fill="${C.yellow}"/></g>`;
+        }
+        return cam(s, 1.02 + 0.04 * ease(t / 5.7), 540, 1100);
+      }
+      function sEnd(t) {
+        let s = `<rect width="1080" height="1920" fill="#0b1a4a"/><radialGradient id="eg" cx="0.5" cy="0.35" r="0.7"><stop offset="0" stop-color="#1d4ed8" stop-opacity="0.8"/><stop offset="1" stop-color="#0b1a4a" stop-opacity="0"/></radialGradient><rect width="1080" height="1920" fill="url(#eg)"/>`;
+        const a = back(t / 0.5);
+        s += `<g transform="translate(540 560) scale(${a}) rotate(${-4 * (1 - a)}) translate(-200 -200)"><rect x="-10" y="-10" width="420" height="420" rx="24" fill="#000" opacity="0.3"/><image href="${STICKER}" width="400" height="400"/></g>`;
+        const b = ease((t - 0.3) / 0.4);
+        s += `<g opacity="${b}" transform="translate(0 ${30 * (1 - b)})">${shield(540, 900, 3.2, '#fff')}<text x="540" y="1090" text-anchor="middle" font-size="96" font-weight="800" fill="#fff">ParkShield</text></g>`;
+        const c = ease((t - 0.8) / 0.4);
+        s += `<g opacity="${c}" transform="translate(0 ${30 * (1 - c)})"><text x="540" y="1200" text-anchor="middle" font-size="52" font-weight="800" fill="#fff">Erreichbar –</text><text x="540" y="1270" text-anchor="middle" font-size="52" font-weight="800" fill="${C.yellow}">ohne deine Nummer zu teilen.</text></g>`;
+        const d = back((t - 1.6) / 0.4);
+        s += `<g transform="translate(540 1382) scale(${d})"><rect x="-210" y="-42" width="420" height="84" rx="42" fill="#fff"/><text y="14" text-anchor="middle" font-size="44" font-weight="800" fill="#0b1a4a">park-shield.de</text></g>`;
+        return s;
+      }
+
+      window.init = () => {
+        TL = window.TL;
+        EV = TL.events;
+        return true;
+      };
+      window.render = (t) => {
+        const sc = sceneAt(t);
+        let s = DEFS;
+        switch (sc.id) {
+          case 'street':
+            s += sStreet(sc.local);
+            break;
+          case 'sticker':
+            s += sSticker(sc.local);
+            break;
+          case 'scanInsert':
+            s += sInsert(
+              sc.local,
+              'Hier echte Aufnahme: Scan-Seite → „Licht ist an“ → Senden',
+              'Lenas Handy · Demo-Fahrzeug',
+              'Ohne App. Ohne Nummer.',
+              1.4,
+            );
+            break;
+          case 'biergarten':
+            s += sBiergarten(sc.local);
+            break;
+          case 'appInsert':
+            s += sInsert(
+              sc.local,
+              'Hier echte Aufnahme: Push-Nachricht → Warnung → „Ich komme“',
+              'Max’ Handy · Demo-Konto',
+              '',
+              EV.tapCome - 18.2,
+            );
+            break;
+          case 'webInsert':
+            s += sInsert(
+              sc.local,
+              'Hier echte Aufnahme: Lenas Scan-Seite zeigt „Der Fahrer kommt“',
+              'Lenas Handy',
+              'Der Fahrer antwortet sofort.',
+              null,
+            );
+            break;
+          case 'back':
+            s += sBack(sc.local);
+            break;
+          case 'end':
+            s += sEnd(sc.local);
+            break;
+        }
+        // short punch-in at every cut
+        const k = sc.local < 0.12 && sc.t0 > 0 ? 1 - sc.local / 0.12 : 0;
+        if (k > 0) s += `<rect width="1080" height="1920" fill="#fff" opacity="${0.35 * k}"/>`;
+        s += subtitle(t) + badge;
+        document.getElementById('stage').innerHTML = s;
+      };
+    </script>
+  </body>
+</html>

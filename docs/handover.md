@@ -1876,3 +1876,20 @@ the end card (`out/end-card.png`). Drawn in SVG (`storyboard.html`), rendered wi
 rules: the sticker is the real artwork (`apps/web/public/images/sticker-nfc.svg`), every phone screen is a
 yellow „ECHTE AUFNAHME“ placeholder for the real screen recording, no licence plates, „KI-generiert“ on
 every frame. Concept only; the final ad still needs the real recordings, voices and music.
+
+## 53. Episode 1 „Licht an“ as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep1/out/folge1-licht-an.mp4` (31.8 s, 1080 × 1920, 30 fps): the script's episode 1 with
+Lena and Max animated in the storyboard style (`../art.js`, shared with the storyboard), German subtitles,
+„KI-generiert“ on every frame and the end card. Voices are ElevenLabs (`voice/*.mp3`, flow „ParkShield Folge 1 –
+Licht an“): Lena = „Emily – Natürlich & Sympathisch“, Max = „Christian – klar, unaufgeregt und nahbar“, neighbour
+= „Old Hubert – Grumpy“, narrator = „Lukas German“; keep these voices for episodes 2–4. Music and sound effects are
+synthesized in `mix.py` (no licences needed).
+
+Build: `python3 mix.py` (timeline + `out/final.wav`), then `FFMPEG=$(which ffmpeg) node render.mjs` (needs
+`playwright`). All times live in `mix.py` (`LINES`, `CUTS`, `EVENTS`).
+
+**Not final:** the three phone inserts (12.9–14.9 s scan page, 18.2–20.0 s push + „Ich komme“, 20.0–21.6 s „Der
+Fahrer kommt“) are yellow „ECHTE AUFNAHME“ placeholders; the script requires the real screen recordings there
+(demo account, demo vehicle, German UI). Replace them in the edit, or put the recordings into the scene.
+The cloud environment allows `elevenlabsusercontent.com` since 2026-12-01 so the voice files can be downloaded.
