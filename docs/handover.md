@@ -2010,8 +2010,14 @@ app version**. The page also listed the language as „Englisch“ only (no loca
 - `parkshield_lifetime` had no review screenshot (the yearly one had). Added: the Android paywall with both buttons
   (from the owner's WhatsApp composite, scaled to 1290 × 2796; Apple rejects other sizes) and a review note that
   the iOS paywall shows the same „29,99 € einmalig“ button.
-- To do before „Submit for Review“: attach build 11, add both products under „In-App Purchases and
-  Subscriptions“ on the version page, then submit. After approval: Release, tag `app-v1.1.0`,
+- **Submitted 2026-12-01 ~22:40 (owner approval):** one review submission with 4 items: iOS 1.1.0 (build 11),
+  `parkshield_yearly`, its subscription group „ParkShield“ and `parkshield_lifetime`; all „Waiting for Review“,
+  manual release. The version page has no purchases section any more: each product (and the group) is added with
+  its own „Add for Review“ → the existing „Draft Submission“, then the version, then „Submit for Review“ in the
+  draft panel.
+- Build 11 reached App Store Connect only after ~1 h 40 min: `eas submit` waits silently in the EAS **free tier
+  queue** (it did not hang; the queued submission survives a killed CLI, so a second `eas submit` only queues a
+  duplicate, cancelled on expo.dev). Use `--no-wait` and check expo.dev → Submissions. After approval: Release, tag `app-v1.1.0`,
   raise `version` to `1.2.0` (§49 section 7).
 - **Lesson:** a version that adds the first store products must list them on the version page before
   submitting; check in App Store Connect that each product reads „Waiting for Review“ together with the app.
