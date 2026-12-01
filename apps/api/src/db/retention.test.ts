@@ -517,5 +517,44 @@ describe('run_retention() (US-33)', () => {
         .select(['user_id', 'status'])
         .executeTakeFirstOrThrow(),
     ).toEqual({ user_id: null, status: 'in_progress' });
+    // Production 2026-12-01: this fallback left the database step pending, and ops cannot tick it,
+    // so such a request could never be closed.
+    expect(
+      await h.db
+        .selectFrom('dsr_processor_steps')
+        .select(['status', 'evidence_ref'])
+        .where('dsr_id', '=', dsr.id)
+        .where('processor', '=', 'parkshield_db')
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ status: 'done', evidence_ref: 'users row and cascades deleted (retention)' });
+  });
+
+  it('closes the request when the retention delete was its last open step', async () => {
+    const f = await fixture();
+    await h.db
+      .updateTable('users')
+      .set({ status: 'pending_deletion', deletion_due_at: ago('1 hour') })
+      .where('id', '=', f.userId)
+      .execute();
+    const dsr = await h.db
+      .insertInto('data_subject_requests')
+      .values({ user_id: f.userId, type: 'erasure', status: 'in_progress' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await h.db
+      .insertInto('dsr_processor_steps')
+      .values([
+        { dsr_id: dsr.id, processor: 'parkshield_db', automated: true },
+        { dsr_id: dsr.id, processor: 'stripe', automated: true, status: 'done' },
+      ])
+      .execute();
+    await run();
+    const r = await h.db
+      .selectFrom('data_subject_requests')
+      .select(['user_id', 'status', 'completed_at'])
+      .where('id', '=', dsr.id)
+      .executeTakeFirstOrThrow();
+    expect(r).toMatchObject({ user_id: null, status: 'completed' });
+    expect(r.completed_at).not.toBeNull();
   });
 });
