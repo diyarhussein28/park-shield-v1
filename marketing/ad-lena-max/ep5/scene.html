@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Folge 5 – Kofferraum offen</title>
+    <style>
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 700;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_700Bold.ttf');
+      }
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 800;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_800ExtraBold.ttf');
+      }
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+      svg {
+        display: block;
+        font-family: 'Jakarta', sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      id="stage"
+      xmlns="http://www.w3.org/2000/svg"
+      width="1080"
+      height="1920"
+      viewBox="0 0 1080 1920"
+    ></svg>
+    <script>
+      window.STICKER_URL = '../../../apps/web/public/images/sticker-nfc.svg';
+    </script>
+    <script src="../art.js"></script>
+    <script src="../episode.js"></script>
+    <script>
+      // Episode 5 „Kofferraum offen“ at a Christmas market (2D version of script.md).
+      // Max left his tailgate open, full of presents; Lena's paper note blows away; ParkShield saves the presents.
+      // Phone screens are placeholders: the real screen recordings replace them in the edit.
+      const CAR_X = 0;
+      const CAR_Y = 1560;
+      const LW = (o) => L({ winter: true, ...o });
+      const MW = (o) => M({ winter: true, ...o });
+
+      // ---------- snow
+      function snow(t, amount = 1, wind = 0) {
+        const n = Math.round(120 * amount);
+        let s = '<g fill="#fff" opacity="0.9">';
+        for (let i = 0; i < n; i++) {
+          const speed = 80 + (i % 7) * 18;
+          const y = ((i * 263) % 1980) + ((t * speed) % 1980);
+          const x = ((i * 157) % 1140) + Math.sin(t * 1.3 + i) * 18 + wind * t * 600;
+          s += `<circle cx="${(((x % 1140) + 1140) % 1140) - 30}" cy="${(y % 1980) - 30}" r="${2.5 + (i % 4) * 1.6}"/>`;
+        }
+        return s + '</g>';
+      }
+
+      // ---------- Christmas market at blue hour: half-timbered houses, tree, stalls, string lights, cobbles
+      function fachwerk(x, w, top, facade) {
+        let s = `<path d="M${x} 1180 L${x} ${top} L${x + w / 2} ${top - 170} L${x + w} ${top} L${x + w} 1180Z" fill="${facade}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`;
+        // timber frame
+        s += `<g stroke="#4a2c14" stroke-width="10" fill="none">`;
+        for (let fy = top; fy < 1180; fy += 160) s += `<path d="M${x} ${fy} h${w}"/>`;
+        s += `<path d="M${x + 8} ${top} V1180 M${x + w - 8} ${top} V1180 M${x + w / 2} ${top} V1180"/>`;
+        for (let fy = top; fy + 160 <= 1180; fy += 160)
+          s += `<path d="M${x + 8} ${fy + 160} L${x + w / 2} ${fy}"/><path d="M${x + w - 8} ${fy + 160} L${x + w / 2} ${fy}"/>`;
+        s += `</g>`;
+        for (let fy = top + 40; fy + 90 < 1180; fy += 160)
+          for (const wx of [x + w / 4 - 26, x + (3 * w) / 4 - 26])
+            s += `<rect x="${wx}" y="${fy}" width="52" height="76" rx="4" fill="#fcd34d" stroke="${INK}" stroke-width="4"/>`;
+        // roof and snow cap
+        s += `<path d="M${x - 16} ${top + 8} L${x + w / 2} ${top - 186} L${x + w + 16} ${top + 8}" fill="none" stroke="#7f1d1d" stroke-width="26" stroke-linejoin="round"/>`;
+        s += `<path d="M${x - 20} ${top - 6} L${x + w / 2} ${top - 200} L${x + w + 20} ${top - 6}" fill="none" stroke="#f8fafc" stroke-width="12" stroke-linejoin="round"/>`;
+        return s;
+      }
+      function tree(x, base, h) {
+        let s = `<rect x="${x - 22}" y="${base - 60}" width="44" height="60" fill="#5b3a1e" stroke="${INK}" stroke-width="4"/>`;
+        for (let i = 0; i < 4; i++) {
+          const w = 260 - i * 50;
+          const y = base - 60 - i * (h / 4.6);
+          s += `<path d="M${x - w} ${y} L${x} ${y - h / 3} L${x + w} ${y}Z" fill="${i % 2 ? '#166534' : '#15803d'}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`;
+          s += `<path d="M${x - w + 20} ${y - 4} Q${x} ${y - 30} ${x + w - 20} ${y - 4}" fill="none" stroke="#f8fafc" stroke-width="8" opacity="0.8"/>`;
+        }
+        const balls = [
+          [-120, -120, '#dc2626'],
+          [80, -150, '#facc15'],
+          [-40, -260, '#facc15'],
+          [110, -330, '#dc2626'],
+          [-90, -400, '#dc2626'],
+          [30, -480, '#facc15'],
+          [-30, -580, '#dc2626'],
+        ];
+        s += balls
+          .map(
+            ([bx, by, c]) =>
+              `<circle cx="${x + bx}" cy="${base + by}" r="16" fill="${c}" stroke="${INK}" stroke-width="3"/>`,
+          )
+          .join('');
+        s += `<path d="M${x} ${base - h - 70} l14 30 l32 4 l-24 22 l8 32 l-30 -16 l-30 16 l8 -32 l-24 -22 l32 -4Z" fill="${C.yellow}" stroke="${INK}" stroke-width="4"/>`;
+        return s;
+      }
+      function stall(x, w, label, lit = true) {
+        return `<g transform="translate(${x} 1120)">
+          <rect x="0" y="40" width="${w}" height="240" fill="#92400e" stroke="${INK}" stroke-width="5"/>
+          <rect x="16" y="80" width="${w - 32}" height="110" fill="${lit ? '#fde68a' : '#78350f'}" stroke="${INK}" stroke-width="4"/>
+          <rect x="0" y="190" width="${w}" height="26" fill="#b45309" stroke="${INK}" stroke-width="4"/>
+          <path d="M-20 50 L${w / 2} -50 L${w + 20} 50Z" fill="#7c2d12" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M-24 40 L${w / 2} -60 L${w + 24} 40" fill="none" stroke="#f8fafc" stroke-width="12" stroke-linejoin="round"/>
+          <rect x="${w / 2 - 90}" y="8" width="180" height="44" rx="8" fill="#14532d" stroke="${INK}" stroke-width="3"/>
+          <text x="${w / 2}" y="40" text-anchor="middle" font-size="28" font-weight="800" fill="#fef3c7">${label}</text>
+        </g>`;
+      }
+      function lights(y0, t) {
+        let s = `<path d="M-20 ${y0} Q270 ${y0 + 90} 540 ${y0 + 10} Q810 ${y0 - 60} 1100 ${y0 + 60}" fill="none" stroke="#111" stroke-width="4"/>`;
+        for (let i = 0; i < 16; i++) {
+          const k = i / 15;
+          const x = -20 + k * 1120;
+          const y =
+            k < 0.5
+              ? y0 + 90 * Math.sin(k * Math.PI * 2) * 0.6 + 10 * k
+              : y0 + 10 - 70 * Math.sin((k - 0.5) * Math.PI * 2) * 0.8 + 50 * (k - 0.5);
+          const on = 0.75 + 0.25 * Math.sin(t * 3 + i);
+          const c = ['#fde68a', '#fca5a5', '#86efac', '#93c5fd'][i % 4];
+          s += `<circle cx="${x}" cy="${y + 18}" r="34" fill="url(#lampGlow)" opacity="${on}"/><circle cx="${x}" cy="${y + 18}" r="11" fill="${c}" stroke="${INK}" stroke-width="3"/>`;
+        }
+        return s;
+      }
+      function market(t) {
+        let s = `<linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1e4a"/><stop offset="0.55" stop-color="#2b3f8f"/><stop offset="1" stop-color="#7c6fc4"/></linearGradient><rect width="1080" height="1920" fill="url(#blue)"/>`;
+        s +=
+          fachwerk(-60, 300, 560, '#f5e6c8') +
+          fachwerk(240, 260, 640, '#fde2c4') +
+          fachwerk(500, 300, 520, '#f1e4d0') +
+          fachwerk(800, 320, 600, '#fbe8cf');
+        s += tree(560, 1150, 620);
+        s += stall(20, 300, 'Lebkuchen') + stall(760, 300, 'Glühwein');
+        s += lights(330, t) + lights(760, t + 1);
+        // cobbled square, road and pavement under snow
+        s += `<rect x="0" y="1380" width="1080" height="60" fill="#e2e8f0" stroke="${INK}" stroke-width="4"/>`;
+        s += `<rect x="0" y="1440" width="1080" height="190" fill="#64748b"/>`;
+        s += Array.from(
+          { length: 40 },
+          (_, i) =>
+            `<ellipse cx="${(i * 97) % 1080}" cy="${1460 + ((i * 53) % 160)}" rx="30" ry="12" fill="#94a3b8" opacity="0.6"/>`,
+        ).join('');
+        s += `<rect x="0" y="1630" width="1080" height="290" fill="#e2e8f0"/>`;
+        s += Array.from(
+          { length: 30 },
+          (_, i) =>
+            `<ellipse cx="${(i * 131) % 1080}" cy="${1660 + ((i * 71) % 240)}" rx="34" ry="13" fill="#cbd5e1"/>`,
+        ).join('');
+        s += `<path d="M0 1630 L1080 1630" stroke="${INK}" stroke-width="6"/>`;
+        return s;
+      }
+      // narrator subtitle (the script asks for it in the first shot)
+      function narratorSub(text, a) {
+        if (a <= 0) return '';
+        const lines = wrap(text, 26);
+        const h = lines.length * 66 + 98;
+        const y0 = 1600 - h;
+        return `<g opacity="${a}"><rect x="80" y="${y0}" width="920" height="${h}" rx="28" fill="#0b1020" opacity="0.82"/><text x="540" y="${y0 + 52}" text-anchor="middle" font-size="32" font-weight="800" fill="${C.yellow}">Sprecher</text>${lines
+          .map(
+            (l, i) =>
+              `<text x="540" y="${y0 + 118 + i * 66}" text-anchor="middle" font-size="54" font-weight="800" fill="#fff">${esc(l)}</text>`,
+          )
+          .join('')}</g>`;
+      }
+
+      // ---------- scenes
+      function sMarket(t) {
+        let s = market(t) + car({ x: CAR_X, y: CAR_Y, trunkOpen: true });
+        if (t > EV.lenaIn) {
+          const walk = clamp((t - EV.lenaIn) / 0.9);
+          const lx = lerp(-220, 420, ease(walk));
+          const pose = walk < 1 ? { ...walkPose(t * 11), la: [-12, -150], coffee: 'l' } : 'coffee';
+          const bob = walk < 1 ? -10 * Math.abs(Math.sin(t * 11)) : 0;
+          s += LW({
+            x: lx,
+            y: 1880 + bob,
+            s: 0.95,
+            pose,
+            expr: t > 4.5 ? 'surprised' : 'smile',
+            talk: level('lena', t),
+            blink: blinkAt(t, 0.4),
+          });
+        }
+        s += snow(t, 1);
+        const push = ease(t / 3.6);
+        return (
+          cam(s, 1 + 0.6 * push, lerp(540, 900, push), lerp(960, 1400, push), 0, -300 * push) +
+          narratorSub(
+            'Weihnachtsmarkt. Kofferraum offen. Fahrer: weg.',
+            ease((t - 0.3) / 0.15) * (1 - ease((t - 4.3) / 0.2)),
+          )
+        );
+      }
+      function sNote(t) {
+        const T = t + 7.4;
+        let s = market(T) + car({ x: CAR_X, y: CAR_Y, trunkOpen: true, note: T >= EV.noteTucked });
+        const pose =
+          T < 8.9
+            ? { la: [-20, -140], ra: [25, -150], ll: [-3, 0], rl: [3, 0], note: 'r' }
+            : T < EV.noteTucked + 0.2
+              ? 'pointL'
+              : 'stand';
+        s += LW({
+          x: 640,
+          y: 1880,
+          s: 0.95,
+          pose,
+          expr: 'smile',
+          talk: level('lena', T),
+          blink: blinkAt(T, 0.4),
+        });
+        s += snow(T, 1);
+        return cam(s, 1.3, 480, 1350);
+      }
+      function sWind(t) {
+        const T = t + 10.0;
+        let s = market(T);
+        const flying = T >= EV.gust;
+        s += car({ x: CAR_X, y: CAR_Y, trunkOpen: true, note: !flying });
+        // stall owner behind the Glühwein counter, with a steaming mug
+        const landed = T >= EV.noteLands;
+        const blink = landed && (T - EV.noteLands) % 0.5 < 0.12;
+        s += `<g transform="translate(910 1215)">
+          <circle cx="0" cy="0" r="44" fill="${C.skin}" stroke="${INK}" stroke-width="4"/>
+          <path d="M-46 -14 C-40 -70 40 -70 46 -14Z" fill="#dc2626" stroke="${INK}" stroke-width="4"/><circle cx="40" cy="-58" r="12" fill="#fff" stroke="${INK}" stroke-width="3"/>
+          ${blink ? `<path d="M-24 -4 h14 M10 -4 h14" stroke="${INK}" stroke-width="5"/>` : `<circle cx="-16" cy="-4" r="6" fill="${INK}"/><circle cx="16" cy="-4" r="6" fill="${INK}"/>`}
+          <path d="M-22 18 Q0 8 22 18" fill="none" stroke="#6b4423" stroke-width="10" stroke-linecap="round"/>
+          <g transform="translate(-70 70)"><rect x="-26" y="-34" width="52" height="60" rx="8" fill="#fff" stroke="${INK}" stroke-width="4"/><path d="M26 -20 q22 10 0 30" fill="none" stroke="${INK}" stroke-width="5"/><rect x="-20" y="-28" width="40" height="18" fill="#7f1d1d"/>
+          ${[0, 1, 2].map((i) => `<path d="M${-12 + i * 12} -40 q8 -18 0 -36" fill="none" stroke="#fff" stroke-width="4" opacity="${0.5 + 0.3 * Math.sin(T * 4 + i)}"/>`).join('')}</g>
+        </g>`;
+        if (landed && T < EV.noteLands + 1.2) {
+          const k = (T - EV.noteLands) / 1.2;
+          s += `<text x="950" y="${1100 - 30 * k}" font-size="80" font-weight="800" fill="${C.yellow}" stroke="${INK}" stroke-width="4" opacity="${1 - k}">?</text>`;
+        }
+        // the note's flight from the wiper into the mug
+        if (flying && !landed) {
+          const k = (T - EV.gust) / (EV.noteLands - EV.gust);
+          const x = lerp(300, 840, k);
+          const y = 1346 - Math.sin(k * Math.PI) * 650 + (k > 0.5 ? 0 : 0);
+          s += `<g transform="translate(${x} ${y}) rotate(${k * 720})"><rect x="-30" y="-20" width="60" height="40" fill="#fffbea" stroke="${INK}" stroke-width="3"/><path d="M-18 -6 h34 M-18 6 h26" stroke="#64748b" stroke-width="3"/></g>`;
+        }
+        if (landed && T < EV.noteLands + 0.4) {
+          const k = (T - EV.noteLands) / 0.4;
+          s += `<g fill="#7f1d1d" opacity="${1 - k}">${[-30, 0, 30].map((dx) => `<circle cx="${840 + dx * (1 + k)}" cy="${1250 - 50 * k + Math.abs(dx)}" r="8"/>`).join('')}</g>`;
+        }
+        // gust lines
+        if (T > EV.gust - 0.1 && T < EV.gust + 0.8) {
+          const k = (T - EV.gust + 0.1) / 0.9;
+          s += `<g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity="${0.8 * (1 - k)}">${[
+            1200, 1300, 1420,
+          ]
+            .map((y, i) => `<path d="M${-200 + 1300 * k + i * 60} ${y} q120 -60 240 0 t240 0"/>`)
+            .join('')}</g>`;
+        }
+        s += snow(T, 1, T > EV.gust && T < EV.gust + 1 ? 1 : 0);
+        s += caption('Klassisch … klappt nicht.', ease((T - 11.5) / 0.3));
+        return cam(s, 1.08, 640, 1250);
+      }
+      function sSticker(t) {
+        let s = stickerCloseup({ night: true });
+        s +=
+          '<g fill="#fff" opacity="0.85">' +
+          Array.from(
+            { length: 34 },
+            (_, i) =>
+              `<path d="M${((i * 173) % 1040) + 20} ${((i * 307) % 1300) + 260} m-9 0 h18 m-9 -9 v18 m-6 -6 l12 12 m0 -12 l-12 12" stroke="#fff" stroke-width="3"/>`,
+          ).join('') +
+          '</g>';
+        s += snow(t + 12, 0.6);
+        const g = (t - 0.3) / 0.6;
+        if (g > 0 && g < 1)
+          s += `<g opacity="0.5"><path d="M${200 + 700 * g} 560 l60 0 l-160 520 l-60 0Z" fill="#fff"/></g>`;
+        return cam(s, 1 + 0.1 * ease(t / 2.2), 540, 830);
+      }
+      function sGluehwein(t) {
+        const T = t + 18.4;
+        let s = `<linearGradient id="blue2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1e4a"/><stop offset="1" stop-color="#3b3f8f"/></linearGradient><rect width="1080" height="1920" fill="url(#blue2)"/>`;
+        s += lights(260, T);
+        // a big Glühwein stall behind Max
+        s += `<g transform="translate(-36 -892) scale(1.6)">${stall(60, 640, 'Glühwein')}</g>`;
+        s += `<g fill="#2a2140"><circle cx="150" cy="1150" r="70"/><path d="M40 1480 C40 1250 260 1250 260 1480Z"/><circle cx="930" cy="1140" r="72"/><path d="M820 1480 C820 1240 1040 1240 1040 1480Z"/></g>`;
+        s += `<rect x="0" y="1480" width="1080" height="440" fill="#e2e8f0"/>`;
+        const buzzing = T >= EV.buzz && T < EV.buzz + 1.3;
+        const lifted = T >= EV.buzz + 0.35;
+        const shake = buzzing ? Math.sin(T * 70) * 6 : 0;
+        const expr = T < EV.buzz ? 'laugh' : 'surprised';
+        s += `<g transform="translate(${shake} 0)">${MW({ x: 540, y: 1900, s: 1.12, pose: lifted ? 'phoneUp' : 'stand', expr, talk: level('max', T), blink: !buzzing && blinkAt(T, 1.1) })}</g>`;
+        if (buzzing && lifted) {
+          const k = (T * 4) % 1;
+          s += `<g stroke="${C.yellow}" stroke-width="8" stroke-linecap="round" opacity="${1 - k}"><path d="M${760 + 20 * k} 1020 l30 -20 M${770 + 20 * k} 1080 l40 0 M${760 + 20 * k} 1140 l30 20"/></g>`;
+        }
+        if (T < EV.buzz)
+          s += `<text x="260" y="880" font-size="64" font-weight="800" fill="#fde68a" opacity="0.85">haha!</text>`;
+        s += snow(T, 0.8);
+        return cam(s, 1 + 0.06 * ease(t / 3), 540, 1000);
+      }
+      function sBack(t) {
+        const T = t + 23.8;
+        let s = market(T) + car({ x: CAR_X, y: CAR_Y, trunkOpen: T < EV.trunkClose });
+        // Lena with her hot chocolate, facing the car's rear
+        const lenaPose = T >= 29.5 ? 'thumb' : 'coffee';
+        s += LW({
+          x: 380,
+          y: 1880,
+          s: 0.92,
+          pose: lenaPose,
+          expr: T >= 29.5 ? 'wink' : 'smile',
+          talk: level('lena', T),
+          blink: blinkAt(T, 2),
+        });
+        // Max runs in through the snow, slams the tailgate, thanks Lena with a gingerbread heart
+        const run = clamp((T - 23.8) / 1.2);
+        const give = ease((T - 27.0) / 0.6);
+        const mx = lerp(1250, 900, ease(run)) - 230 * give;
+        let pose;
+        if (run < 1) pose = walkPose(T * 14, true);
+        else if (T < EV.trunkClose + 0.25)
+          pose = { la: [-8, -4], ra: [150, 175], ll: [-3, 0], rl: [3, 0] };
+        else if (T < 27.0) pose = 'stand';
+        else pose = { la: [-8, -4], ra: [70, 100], ll: [-3, 0], rl: [3, 0], heart: 'r' };
+        const bob = run < 1 ? -16 * Math.abs(Math.sin(T * 14)) : 0;
+        s += MW({
+          x: mx,
+          y: 1880 + bob,
+          s: 0.92,
+          pose,
+          expr: T < 25.4 ? 'worried' : 'laugh',
+          flip: run < 1 || T >= 25.4,
+          talk: level('max', T),
+          blink: blinkAt(T, 0.7),
+        });
+        if (T >= 29.5 && T < 30.35) {
+          const k = (T - 29.5) / 0.85;
+          s += `<g transform="translate(450 ${1050 - 40 * k})" opacity="${1 - k}"><path d="M0 -30 L8 -8 L30 0 L8 8 L0 30 L-8 8 L-30 0 L-8 -8Z" fill="${C.yellow}"/></g>`;
+        }
+        s += snow(T, 1);
+        return cam(s, 1.04 + 0.04 * ease(t / 7.3), 620, 1200);
+      }
+
+      window.SCENES = {
+        market: sMarket,
+        note: sNote,
+        wind: sWind,
+        sticker: sSticker,
+        scanInsert: (t) =>
+          sInsert(
+            t,
+            'Hier echte Aufnahme: QR-Scan oder NFC-Tipp → Scan-Seite → „Eigene Nachricht“: „Kofferraum offen“ → Senden',
+            'Lenas Handy · Demo-Fahrzeug',
+            'Ohne App. Ohne Nummer.',
+            EV.tapSend - 14.6,
+          ),
+        gluehwein: sGluehwein,
+        appInsert: (t) =>
+          sInsert(
+            t,
+            'Hier echte Aufnahme: Push-Nachricht → Warnung → „Ich komme“',
+            'Max’ Handy · Demo-Konto',
+            '',
+            EV.tapCome - 21.4,
+          ),
+        webInsert: (t) =>
+          sInsert(
+            t,
+            'Hier echte Aufnahme: Lenas Scan-Seite zeigt „Der Fahrzeughalter ist unterwegs.“',
+            'Lenas Handy',
+            'Antwort in Sekunden.',
+            null,
+          ),
+        back: sBack,
+        end: (t) => sEnd(t) + snow(t + 31, 0.7),
+      };
+    </script>
+  </body>
+</html>

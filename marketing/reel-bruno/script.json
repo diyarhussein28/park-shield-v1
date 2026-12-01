@@ -1,0 +1,64 @@
+{
+  "voice": "de-DE-ChristophNeural",
+  "pitch": "+12Hz",
+  "rate": "+9%",
+  "leadIn": 0.5,
+  "tail": 2.4,
+  "segments": [
+    {
+      "id": "s01",
+      "scene": "street",
+      "text": "Also … ich steh hier seit 'ner Stunde.",
+      "pause": 0.35
+    },
+    {
+      "id": "s02",
+      "scene": "car",
+      "text": "Vor mir: ein Auto. Licht an. Fenster offen.",
+      "pause": 0.35
+    },
+    { "id": "s03", "scene": "street", "text": "Und der Besitzer? Keine Spur.", "pause": 0.45 },
+    {
+      "id": "s04",
+      "scene": "note",
+      "text": "Früher hätte ich jetzt einen Zettel geschrieben. Mit Pfote. Schwierig.",
+      "pause": 0.45
+    },
+    {
+      "id": "s05",
+      "scene": "sticker",
+      "text": "Aber da klebt so ein kleiner QR-Code an der Scheibe. ParkShield.",
+      "pause": 0.35
+    },
+    {
+      "id": "s06",
+      "scene": "phone",
+      "text": "Handy drauf, Problem antippen, „Licht an“, senden. Fertig.",
+      "pause": 0.3
+    },
+    {
+      "id": "s07",
+      "scene": "phone",
+      "text": "Keine App, kein Konto, keine Telefonnummer.",
+      "pause": 0.45
+    },
+    {
+      "id": "s08",
+      "scene": "reply",
+      "text": "Oh! Da kommt schon die Antwort: „Ich komme.“",
+      "pause": 0.45
+    },
+    {
+      "id": "s09",
+      "scene": "street",
+      "text": "Siehste. So einfach kann Nachbarschaft sein.",
+      "pause": 0.4
+    },
+    {
+      "id": "s10",
+      "scene": "end",
+      "text": "ParkShield. Erreichbar bleiben. Privat bleiben.",
+      "pause": 0
+    }
+  ]
+}

@@ -1,0 +1,1575 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bruno reel</title>
+    <!--
+      One frame of the Bruno reel at a time: render.mjs injects window.TL (timeline.json from voice.py)
+      and window.QR (QR matrix of park-shield.de), calls init() once and then render(t) per frame.
+      Everything is drawn here (SVG + HTML), no external images.
+    -->
+    <style>
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 700;
+        src: url('../../apps/api/assets/fonts/PlusJakartaSans_700Bold.ttf');
+      }
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 800;
+        src: url('../../apps/api/assets/fonts/PlusJakartaSans_800ExtraBold.ttf');
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #0b1220;
+      }
+      #stage {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        font-family: 'Jakarta', system-ui, sans-serif;
+        background: #0b1220;
+      }
+      #world {
+        position: absolute;
+        inset: 0;
+      }
+      #dim {
+        position: absolute;
+        inset: 0;
+        background: #020617;
+        opacity: 0;
+      }
+      /* Captions */
+      #cap {
+        position: absolute;
+        left: 90px;
+        right: 90px;
+        top: 1430px;
+        display: flex;
+        justify-content: center;
+        opacity: 0;
+      }
+      #cap .box {
+        background: rgba(11, 18, 32, 0.78);
+        border-radius: 30px;
+        padding: 20px 30px 24px;
+        text-align: center;
+        font-weight: 800;
+        font-size: 56px;
+        line-height: 1.22;
+        color: #fff;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+      }
+      #cap span {
+        display: inline-block;
+        transition: none;
+      }
+      #cap span.on {
+        color: #facc15;
+      }
+      #cap span.done {
+        color: #fff;
+      }
+      #cap span.todo {
+        color: rgba(255, 255, 255, 0.55);
+      }
+      /* Labels popping next to things in the world */
+      .tag {
+        position: absolute;
+        font-weight: 800;
+        font-size: 46px;
+        color: #0b1220;
+        background: #facc15;
+        border-radius: 999px;
+        padding: 14px 30px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        transform-origin: center;
+        opacity: 0;
+        white-space: nowrap;
+      }
+      /* Phone */
+      #phone {
+        position: absolute;
+        left: 305px;
+        top: 300px;
+        width: 470px;
+        height: 960px;
+        border-radius: 70px;
+        background: #0f172a;
+        box-shadow:
+          0 0 0 10px #1e293b,
+          0 0 0 13px #475569,
+          0 40px 90px rgba(0, 0, 0, 0.6);
+        overflow: hidden;
+        transform: translateY(1700px);
+      }
+      #phone .notch {
+        position: absolute;
+        top: 18px;
+        left: 50%;
+        width: 130px;
+        height: 36px;
+        margin-left: -65px;
+        border-radius: 20px;
+        background: #020617;
+        z-index: 5;
+      }
+      #phone .screen {
+        position: absolute;
+        inset: 0;
+        background: #f8fafc;
+        color: #0f172a;
+      }
+      #vf {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 50% 45%, #334155, #020617 75%);
+        z-index: 3;
+      }
+      #vf svg {
+        position: absolute;
+        left: 95px;
+        top: 260px;
+      }
+      #vf .pill {
+        position: absolute;
+        left: 50%;
+        top: 110px;
+        transform: translateX(-50%);
+        background: rgba(248, 250, 252, 0.95);
+        color: #0f172a;
+        font-weight: 800;
+        font-size: 26px;
+        padding: 14px 26px;
+        border-radius: 999px;
+        white-space: nowrap;
+        opacity: 0;
+      }
+      .ps-head {
+        background: #1d4ed8;
+        color: #fff;
+        padding: 74px 30px 26px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-weight: 800;
+        font-size: 30px;
+      }
+      .ps-sub {
+        padding: 26px 30px 6px;
+        font-weight: 800;
+        font-size: 34px;
+      }
+      .ps-intro {
+        padding: 0 30px 18px;
+        font-weight: 700;
+        font-size: 19px;
+        line-height: 1.4;
+        color: #475569;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        padding: 0 30px;
+      }
+      .opt {
+        position: relative;
+        border: 3px solid #cbd5e1;
+        border-radius: 22px;
+        background: #fff;
+        height: 104px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-weight: 800;
+        font-size: 22px;
+        color: #0f172a;
+        text-align: center;
+        line-height: 1.2;
+        padding: 0 8px;
+        overflow: hidden;
+      }
+      .opt .ic {
+        width: 34px;
+        height: 34px;
+      }
+      .opt.sel {
+        border-color: #1d4ed8;
+        background: #dbeafe;
+      }
+      .send {
+        position: relative;
+        margin: 22px 30px 0;
+        height: 86px;
+        border-radius: 24px;
+        background: #94a3b8;
+        color: #fff;
+        font-weight: 800;
+        font-size: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .send.ready {
+        background: #1d4ed8;
+      }
+      .ripple {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        margin: -20px 0 0 -20px;
+        border-radius: 50%;
+        background: rgba(29, 78, 216, 0.35);
+        pointer-events: none;
+        opacity: 0;
+      }
+      .finger {
+        position: absolute;
+        width: 70px;
+        height: 70px;
+        margin: -35px 0 0 -35px;
+        border-radius: 50%;
+        background: rgba(15, 23, 42, 0.18);
+        border: 4px solid rgba(255, 255, 255, 0.9);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+        opacity: 0;
+        z-index: 4;
+      }
+      #status {
+        position: absolute;
+        inset: 0;
+        top: 152px;
+        background: #f8fafc;
+        padding: 30px;
+        opacity: 0;
+        z-index: 2;
+      }
+      #status h3 {
+        margin: 0 0 22px;
+        font-size: 32px;
+        font-weight: 800;
+      }
+      .step {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        font-weight: 800;
+        font-size: 26px;
+        color: #94a3b8;
+        margin-bottom: 18px;
+      }
+      .step .dot {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-size: 26px;
+      }
+      .step.ok {
+        color: #0f172a;
+      }
+      .step.ok .dot {
+        background: #16a34a;
+      }
+      #reply {
+        margin-top: 28px;
+        border-radius: 26px;
+        background: #dcfce7;
+        border: 3px solid #16a34a;
+        padding: 24px;
+        opacity: 0;
+      }
+      #reply .who {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 800;
+        font-size: 22px;
+        color: #166534;
+      }
+      #reply .live {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #16a34a;
+      }
+      #reply .msg {
+        margin-top: 14px;
+        font-weight: 800;
+        font-size: 46px;
+        color: #14532d;
+      }
+      #reply .sub {
+        margin-top: 8px;
+        font-weight: 700;
+        font-size: 22px;
+        color: #166534;
+      }
+      #chips {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+      }
+      .chip {
+        position: absolute;
+        left: 590px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        background: #fff;
+        color: #0f172a;
+        font-weight: 800;
+        font-size: 40px;
+        line-height: 1.1;
+        border-radius: 30px;
+        padding: 22px 28px;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+        opacity: 0;
+        width: 440px;
+        box-sizing: border-box;
+      }
+      .chip .x {
+        flex: none;
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: #dc2626;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      /* Note */
+      #note {
+        position: absolute;
+        left: 470px;
+        top: 190px;
+        width: 580px;
+        height: 596px;
+        opacity: 0;
+      }
+      /* End card */
+      #end {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 50% 38%, #1e3a8a 0%, #0f1b3d 45%, #0b1220 80%);
+        opacity: 0;
+        color: #fff;
+        text-align: center;
+      }
+      #end .mark {
+        position: absolute;
+        left: 50%;
+        top: 360px;
+        width: 330px;
+        height: 330px;
+        margin-left: -165px;
+      }
+      #end .name {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 760px;
+        font-weight: 800;
+        font-size: 128px;
+        letter-spacing: -2px;
+      }
+      #end .l1,
+      #end .l2 {
+        position: absolute;
+        left: 0;
+        right: 0;
+        font-weight: 800;
+        font-size: 70px;
+      }
+      #end .l1 {
+        top: 960px;
+      }
+      #end .l2 {
+        top: 1050px;
+        color: #facc15;
+      }
+      #end .url {
+        position: absolute;
+        left: 50%;
+        top: 1230px;
+        transform: translateX(-50%);
+        font-weight: 800;
+        font-size: 48px;
+        padding: 18px 44px;
+        border-radius: 999px;
+        background: #fff;
+        color: #1d4ed8;
+        white-space: nowrap;
+      }
+      #end .peek {
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <svg
+        id="world"
+        width="1080"
+        height="1920"
+        viewBox="0 0 1080 1920"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#070d1a" />
+            <stop offset="0.45" stop-color="#172554" />
+            <stop offset="0.8" stop-color="#3b2a5a" />
+            <stop offset="1" stop-color="#9a4a24" />
+          </linearGradient>
+          <radialGradient id="lampGlow">
+            <stop offset="0" stop-color="#fde68a" stop-opacity="0.95" />
+            <stop offset="0.25" stop-color="#fbbf24" stop-opacity="0.45" />
+            <stop offset="1" stop-color="#fbbf24" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="headGlow">
+            <stop offset="0" stop-color="#fffbeb" stop-opacity="1" />
+            <stop offset="0.3" stop-color="#fef3c7" stop-opacity="0.6" />
+            <stop offset="1" stop-color="#fef3c7" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="tailGlow">
+            <stop offset="0" stop-color="#fecaca" stop-opacity="1" />
+            <stop offset="0.3" stop-color="#ef4444" stop-opacity="0.6" />
+            <stop offset="1" stop-color="#ef4444" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="beam" x1="1" y1="0" x2="0" y2="0">
+            <stop offset="0" stop-color="#fef9c3" stop-opacity="0.55" />
+            <stop offset="1" stop-color="#fef9c3" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="carBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e2e8f0" />
+            <stop offset="0.45" stop-color="#94a3b8" />
+            <stop offset="1" stop-color="#475569" />
+          </linearGradient>
+          <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#1e3a5f" />
+            <stop offset="0.5" stop-color="#0f172a" />
+            <stop offset="1" stop-color="#1e293b" />
+          </linearGradient>
+          <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#151d2e" />
+            <stop offset="1" stop-color="#232d40" />
+          </linearGradient>
+          <linearGradient id="walk" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#3a4558" />
+            <stop offset="1" stop-color="#2a3344" />
+          </linearGradient>
+          <radialGradient id="fur" cx="0.45" cy="0.35" r="0.75">
+            <stop offset="0" stop-color="#b8612a" />
+            <stop offset="0.7" stop-color="#9a4a1c" />
+            <stop offset="1" stop-color="#6e3212" />
+          </radialGradient>
+          <radialGradient id="furHead" cx="0.45" cy="0.3" r="0.8">
+            <stop offset="0" stop-color="#c06a2e" />
+            <stop offset="0.65" stop-color="#9f4d1d" />
+            <stop offset="1" stop-color="#6e3212" />
+          </radialGradient>
+          <radialGradient id="muzzle" cx="0.5" cy="0.35" r="0.7">
+            <stop offset="0" stop-color="#e8b27a" />
+            <stop offset="1" stop-color="#c98a52" />
+          </radialGradient>
+          <linearGradient id="ear" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#7a3714" />
+            <stop offset="1" stop-color="#4e220c" />
+          </linearGradient>
+          <linearGradient id="markGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#3b82f6" />
+            <stop offset="1" stop-color="#1d4ed8" />
+          </linearGradient>
+          <clipPath id="eyeClip"><ellipse rx="46" ry="52" /></clipPath>
+          <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="6" />
+          </filter>
+          <filter id="shadowBlur" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="14" />
+          </filter>
+        </defs>
+
+        <g id="cam">
+          <!-- Sky and town across the street -->
+          <rect x="-600" y="-400" width="3400" height="1460" fill="url(#sky)" />
+          <g id="stars"></g>
+          <circle cx="1780" cy="240" r="46" fill="#fef3c7" opacity="0.9" />
+          <circle cx="1795" cy="230" r="46" fill="#172554" opacity="0.9" />
+          <g id="town"></g>
+          <rect x="-600" y="1000" width="3400" height="52" fill="#475569" />
+          <rect x="-600" y="1048" width="3400" height="14" fill="#64748b" />
+          <rect x="-600" y="1062" width="3400" height="360" fill="url(#road)" />
+          <g id="lamps"></g>
+
+          <!-- The parked car, front to the left -->
+          <g id="car" transform="translate(700 1400)">
+            <ellipse
+              cx="500"
+              cy="-6"
+              rx="520"
+              ry="26"
+              fill="#020617"
+              opacity="0.55"
+              filter="url(#soft)"
+            />
+            <polygon id="beamL" points="40,-165 -700,-330 -700,60 40,-130" fill="url(#beam)" />
+            <circle id="glowF" cx="70" cy="-150" r="150" fill="url(#headGlow)" />
+            <circle id="glowR" cx="965" cy="-185" r="110" fill="url(#tailGlow)" />
+            <path
+              d="M30 -60 L30 -150 Q40 -192 130 -202 L300 -215 L425 -338 Q445 -356 490 -356 L800 -356 Q862 -350 902 -300 L962 -200 L976 -120 L976 -60 Q976 -30 946 -30 L60 -30 Q30 -30 30 -60 Z"
+              fill="url(#carBody)"
+              stroke="#334155"
+              stroke-width="4"
+            />
+            <!-- windows -->
+            <polygon points="322,-212 436,-330 600,-330 600,-212" fill="#020617" />
+            <g id="seat">
+              <path
+                d="M470 -214 L470 -270 Q470 -300 500 -300 L525 -300 Q548 -300 548 -270 L548 -214 Z"
+                fill="#1e293b"
+              />
+              <rect x="486" y="-322" width="46" height="26" rx="10" fill="#1e293b" />
+            </g>
+            <polygon
+              id="frontGlass"
+              points="322,-212 436,-330 600,-330 600,-212"
+              fill="url(#glass)"
+              opacity="0.85"
+            />
+            <line
+              id="glassEdge"
+              x1="322"
+              y1="-212"
+              x2="600"
+              y2="-212"
+              stroke="#cbd5e1"
+              stroke-width="5"
+            />
+            <polygon points="620,-212 620,-330 796,-330 868,-286 900,-212" fill="url(#glass)" />
+            <polygon
+              points="640,-330 700,-330 650,-212 620,-212 620,-300"
+              fill="#ffffff"
+              opacity="0.06"
+            />
+            <rect x="600" y="-336" width="20" height="126" fill="#334155" />
+            <!-- the decal inside the rear side window -->
+            <g id="decal" transform="translate(640 -300)">
+              <rect x="0" y="0" width="70" height="86" rx="8" fill="#ffffff" />
+              <g transform="translate(25 2) scale(0.62)">
+                <path
+                  d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z"
+                  fill="url(#markGrad)"
+                />
+                <rect x="10" y="10" width="5" height="5" rx="1" fill="#fff" />
+                <rect x="17" y="10" width="5" height="5" rx="1" fill="#facc15" />
+                <rect x="10" y="17" width="5" height="5" rx="1" fill="#fff" />
+                <rect x="17.5" y="17.5" width="2" height="2" fill="#fff" />
+                <rect x="20.5" y="20.5" width="2" height="2" fill="#fff" />
+              </g>
+              <g id="decalQr" transform="translate(12 24)"></g>
+              <text
+                x="35"
+                y="82"
+                text-anchor="middle"
+                font-family="Jakarta"
+                font-weight="800"
+                font-size="6.2"
+                fill="#1d4ed8"
+              >
+                park-shield.de
+              </text>
+              <rect
+                id="glint"
+                x="-30"
+                y="0"
+                width="14"
+                height="86"
+                fill="#ffffff"
+                opacity="0"
+                transform="skewX(-20)"
+              />
+            </g>
+            <!-- doors, handles, lights, mirror -->
+            <path
+              d="M318 -205 L318 -60 M612 -205 L612 -60 M900 -205 L905 -60"
+              stroke="#475569"
+              stroke-width="4"
+              fill="none"
+            />
+            <rect x="520" y="-180" width="54" height="12" rx="6" fill="#334155" />
+            <rect x="800" y="-180" width="54" height="12" rx="6" fill="#334155" />
+            <path d="M300 -226 L340 -238 L352 -214 L310 -206 Z" fill="#64748b" />
+            <path
+              id="headlight"
+              d="M34 -168 Q70 -178 118 -172 L112 -140 Q66 -136 34 -142 Z"
+              fill="#e2e8f0"
+            />
+            <path id="taillight" d="M944 -205 L972 -190 L974 -150 L948 -156 Z" fill="#7f1d1d" />
+            <rect x="30" y="-96" width="946" height="10" fill="#334155" opacity="0.6" />
+            <!-- wheels -->
+            <g id="wheels">
+              <circle cx="205" cy="-40" r="92" fill="#0b1220" />
+              <circle cx="805" cy="-40" r="92" fill="#0b1220" />
+              <circle cx="205" cy="-40" r="76" fill="#111827" />
+              <circle cx="805" cy="-40" r="76" fill="#111827" />
+              <circle cx="205" cy="-40" r="44" fill="#94a3b8" />
+              <circle cx="805" cy="-40" r="44" fill="#94a3b8" />
+              <circle cx="205" cy="-40" r="12" fill="#475569" />
+              <circle cx="805" cy="-40" r="12" fill="#475569" />
+            </g>
+          </g>
+
+          <!-- near curb and the pavement Bruno sits on -->
+          <rect x="-600" y="1420" width="3400" height="22" fill="#94a3b8" />
+          <rect x="-600" y="1442" width="3400" height="900" fill="url(#walk)" />
+          <g id="tiles"></g>
+          <ellipse
+            id="lampPool"
+            cx="360"
+            cy="1700"
+            rx="520"
+            ry="120"
+            fill="#fbbf24"
+            opacity="0.07"
+          />
+
+          <!-- Bruno, origin at the ground below his chest -->
+          <g id="bruno" transform="translate(360 1860)">
+            <ellipse
+              cx="120"
+              cy="-6"
+              rx="380"
+              ry="34"
+              fill="#020617"
+              opacity="0.5"
+              filter="url(#shadowBlur)"
+            />
+            <g id="tail">
+              <path
+                d="M470 -170 Q560 -260 600 -360"
+                stroke="#7a3714"
+                stroke-width="34"
+                stroke-linecap="round"
+                fill="none"
+              />
+            </g>
+            <!-- long body going back to the right -->
+            <ellipse cx="230" cy="-150" rx="270" ry="135" fill="url(#fur)" />
+            <ellipse cx="420" cy="-70" rx="80" ry="70" fill="#8a4019" />
+            <ellipse cx="430" cy="-14" rx="70" ry="22" fill="#6e3212" />
+            <g id="breath">
+              <!-- chest and front legs -->
+              <ellipse cx="0" cy="-250" rx="160" ry="215" fill="url(#fur)" />
+              <ellipse cx="0" cy="-230" rx="95" ry="150" fill="#c06a2e" opacity="0.55" />
+              <rect x="-110" y="-170" width="72" height="168" rx="34" fill="#9a4a1c" />
+              <rect x="38" y="-170" width="72" height="168" rx="34" fill="#9a4a1c" />
+              <ellipse cx="-74" cy="-10" rx="52" ry="24" fill="#c98a52" />
+              <ellipse cx="74" cy="-10" rx="52" ry="24" fill="#c98a52" />
+              <path
+                d="M-96 -14 v12 M-74 -16 v14 M-52 -14 v12 M52 -14 v12 M74 -16 v14 M96 -14 v12"
+                stroke="#7a3714"
+                stroke-width="4"
+              />
+              <!-- collar with the blue shield tag -->
+              <path d="M-128 -420 Q0 -360 128 -420 L122 -388 Q0 -330 -122 -388 Z" fill="#dc2626" />
+              <g transform="translate(-22 -372) scale(1.4)">
+                <path
+                  d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z"
+                  fill="url(#markGrad)"
+                  stroke="#fde68a"
+                  stroke-width="1.5"
+                />
+                <rect x="10" y="10" width="5" height="5" rx="1" fill="#fff" />
+                <rect x="17" y="10" width="5" height="5" rx="1" fill="#facc15" />
+                <rect x="10" y="17" width="5" height="5" rx="1" fill="#fff" />
+              </g>
+              <!-- the head -->
+              <g id="head" transform="translate(0 -580)">
+                <g id="earL" transform="translate(-140 -60)">
+                  <path
+                    d="M0 0 Q-80 20 -86 150 Q-90 250 -30 270 Q20 270 30 160 Q40 60 30 0 Z"
+                    fill="url(#ear)"
+                  />
+                </g>
+                <g id="earR" transform="translate(140 -60)">
+                  <path
+                    d="M0 0 Q80 20 86 150 Q90 250 30 270 Q-20 270 -30 160 Q-40 60 -30 0 Z"
+                    fill="url(#ear)"
+                  />
+                </g>
+                <ellipse cx="0" cy="-30" rx="175" ry="160" fill="url(#furHead)" />
+                <!-- muzzle: upper part fixed, jaw drops with the voice -->
+                <g id="jaw">
+                  <ellipse cx="0" cy="110" rx="78" ry="46" fill="#c98a52" />
+                </g>
+                <g id="mouthOpen">
+                  <ellipse id="mouthHole" cx="0" cy="96" rx="58" ry="10" fill="#3b0d0d" />
+                  <ellipse id="tongue" cx="0" cy="104" rx="34" ry="6" fill="#f472b6" />
+                </g>
+                <ellipse cx="0" cy="60" rx="112" ry="78" fill="url(#muzzle)" />
+                <path
+                  id="smile"
+                  d="M-58 92 Q0 112 58 92"
+                  stroke="#5b2a10"
+                  stroke-width="7"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+                <ellipse cx="0" cy="22" rx="44" ry="31" fill="#1c1917" />
+                <ellipse cx="-12" cy="12" rx="13" ry="8" fill="#ffffff" opacity="0.45" />
+                <path d="M0 52 L0 82" stroke="#5b2a10" stroke-width="6" stroke-linecap="round" />
+                <!-- eyes -->
+                <g id="eyeL" transform="translate(-72 -62)">
+                  <ellipse rx="46" ry="52" fill="#ffffff" />
+                  <g clip-path="url(#eyeClip)">
+                    <g class="pupil">
+                      <circle r="25" fill="#1c1917" />
+                      <circle cx="-8" cy="-9" r="8" fill="#fff" />
+                    </g>
+                    <path
+                      class="lid"
+                      d="M-60 -170 L60 -170 L60 -54 Q0 -40 -60 -54 Z"
+                      fill="#a8551f"
+                    />
+                  </g>
+                  <ellipse rx="46" ry="52" fill="none" stroke="#6e3212" stroke-width="4" />
+                </g>
+                <g id="eyeR" transform="translate(72 -62)">
+                  <ellipse rx="46" ry="52" fill="#ffffff" />
+                  <g clip-path="url(#eyeClip)">
+                    <g class="pupil">
+                      <circle r="25" fill="#1c1917" />
+                      <circle cx="-8" cy="-9" r="8" fill="#fff" />
+                    </g>
+                    <path
+                      class="lid"
+                      d="M-60 -170 L60 -170 L60 -54 Q0 -40 -60 -54 Z"
+                      fill="#a8551f"
+                    />
+                  </g>
+                  <ellipse rx="46" ry="52" fill="none" stroke="#6e3212" stroke-width="4" />
+                </g>
+                <rect id="browL" x="-118" y="-150" width="86" height="20" rx="10" fill="#5b2a10" />
+                <rect id="browR" x="32" y="-150" width="86" height="20" rx="10" fill="#5b2a10" />
+              </g>
+            </g>
+          </g>
+        </g>
+      </svg>
+
+      <div id="dim"></div>
+      <div class="tag" id="tagLight">Licht an</div>
+      <div class="tag" id="tagWin">Fenster offen</div>
+      <div class="tag" id="tagWho">Besitzer: ???</div>
+
+      <!-- Bruno's attempt at a note -->
+      <svg id="note" viewBox="0 0 740 760" xmlns="http://www.w3.org/2000/svg">
+        <g id="noteCard">
+          <rect
+            x="70"
+            y="40"
+            width="600"
+            height="560"
+            rx="10"
+            fill="#fde68a"
+            transform="rotate(-3 370 320)"
+          />
+          <rect
+            x="70"
+            y="40"
+            width="600"
+            height="60"
+            fill="#fcd34d"
+            transform="rotate(-3 370 320)"
+          />
+          <path
+            id="scribble"
+            d="M140 210 q20 -40 40 0 t40 0 t40 -10 q30 30 50 -20 t40 30 t30 -40 q20 60 50 0 t40 20 M140 320 q40 -60 60 10 t50 -30 q10 70 60 -10 t60 40 q30 -70 80 0 M150 430 q60 30 120 -40 t90 60 q40 -90 120 10"
+            stroke="#1e3a8a"
+            stroke-width="9"
+            fill="none"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </g>
+        <g id="pencil">
+          <g transform="rotate(35)">
+            <rect x="-14" y="-230" width="28" height="200" rx="4" fill="#f59e0b" />
+            <rect x="-14" y="-250" width="28" height="26" rx="4" fill="#f472b6" />
+            <polygon points="-14,-30 14,-30 0,0" fill="#fde68a" />
+            <polygon points="-5,-10 5,-10 0,0" fill="#1e3a8a" />
+          </g>
+          <g transform="translate(50 -150)">
+            <ellipse rx="85" ry="72" fill="#9a4a1c" />
+            <ellipse cx="0" cy="20" rx="62" ry="42" fill="#c98a52" />
+            <path d="M-30 55 v-18 M0 60 v-20 M30 55 v-18" stroke="#7a3714" stroke-width="5" />
+          </g>
+        </g>
+      </svg>
+
+      <!-- The phone with the scanner page -->
+      <div id="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="ps-head">
+            <svg width="44" height="44" viewBox="0 0 32 32">
+              <path
+                d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z"
+                fill="#fff"
+              />
+              <rect x="10" y="10" width="5" height="5" rx="1" fill="#1d4ed8" />
+              <rect x="17" y="10" width="5" height="5" rx="1" fill="#facc15" />
+              <rect x="10" y="17" width="5" height="5" rx="1" fill="#1d4ed8" />
+            </svg>
+            <span>Fahrer benachrichtigen</span>
+          </div>
+          <div class="ps-sub">Was ist los?</div>
+          <div class="ps-intro">
+            Ein Tipp genügt. Der Fahrer wird sofort benachrichtigt. Niemand sieht Ihre oder seine
+            Nummer.
+          </div>
+          <div class="grid">
+            <div class="opt"><span>Blockiert Ausfahrt</span></div>
+            <div class="opt" id="optLight">
+              <span>Licht an</span>
+              <div class="ripple" id="rip1" style="left: 50%; top: 50%"></div>
+            </div>
+            <div class="opt"><span>Fenster offen</span></div>
+            <div class="opt"><span>Wird abgeschleppt</span></div>
+            <div class="opt"><span>Schaden</span></div>
+            <div class="opt"><span>Alarmanlage</span></div>
+          </div>
+          <div class="send" id="send">
+            <span>Warnung senden</span>
+            <div
+              class="ripple"
+              id="rip2"
+              style="left: 50%; top: 50%; background: rgba(255, 255, 255, 0.4)"
+            ></div>
+          </div>
+          <div id="status">
+            <h3 id="statusTitle">Ihre Warnung wurde gesendet.</h3>
+            <div class="step ok" id="st1">
+              <div class="dot">✓</div>
+              Gesendet
+            </div>
+            <div class="step" id="st2">
+              <div class="dot">✓</div>
+              Zugestellt
+            </div>
+            <div class="step" id="st3">
+              <div class="dot">✓</div>
+              Bestätigt
+            </div>
+            <div id="reply">
+              <div class="who">
+                <div class="live" id="liveDot"></div>
+                Antwort vom Fahrer
+              </div>
+              <div class="msg">„Ich komme“</div>
+              <div class="sub">Der Fahrzeughalter ist unterwegs.</div>
+            </div>
+          </div>
+          <div class="finger" id="finger"></div>
+          <div id="vf">
+            <svg width="280" height="344" viewBox="0 0 70 86">
+              <use href="#decalCopy" />
+            </svg>
+            <svg width="470" height="960" viewBox="0 0 470 960" style="left: 0; top: 0">
+              <g id="frame" stroke="#facc15" stroke-width="8" fill="none" stroke-linecap="round">
+                <path d="M70 240 v-50 h50 M400 240 v-50 h-50 M70 630 v50 h50 M400 630 v50 h-50" />
+              </g>
+            </svg>
+            <div class="pill" id="camPill">park-shield.de öffnen</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="chips">
+        <div class="chip" id="chip1" style="top: 430px">
+          <div class="x">
+            <svg width="26" height="26" viewBox="0 0 26 26">
+              <path
+                d="M5 5 L21 21 M21 5 L5 21"
+                stroke="#fff"
+                stroke-width="5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+          Keine App
+        </div>
+        <div class="chip" id="chip2" style="top: 600px">
+          <div class="x">
+            <svg width="26" height="26" viewBox="0 0 26 26">
+              <path
+                d="M5 5 L21 21 M21 5 L5 21"
+                stroke="#fff"
+                stroke-width="5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+          Kein Konto
+        </div>
+        <div class="chip" id="chip3" style="top: 770px">
+          <div class="x">
+            <svg width="26" height="26" viewBox="0 0 26 26">
+              <path
+                d="M5 5 L21 21 M21 5 L5 21"
+                stroke="#fff"
+                stroke-width="5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+          Keine Telefon&shy;nummer
+        </div>
+      </div>
+
+      <div id="end">
+        <svg class="mark" id="endMark" viewBox="0 0 32 32">
+          <path
+            d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z"
+            fill="url(#markGrad)"
+          />
+          <rect x="10" y="10" width="5" height="5" rx="1" fill="#fff" />
+          <rect x="17" y="10" width="5" height="5" rx="1" fill="#facc15" />
+          <rect x="10" y="17" width="5" height="5" rx="1" fill="#fff" />
+          <rect x="17.5" y="17.5" width="2" height="2" fill="#fff" />
+          <rect x="20.5" y="20.5" width="2" height="2" fill="#fff" />
+        </svg>
+        <div class="name" id="endName">ParkShield</div>
+        <div class="l1" id="endL1">Erreichbar bleiben.</div>
+        <div class="l2" id="endL2">Privat bleiben.</div>
+        <div class="url" id="endUrl">park-shield.de</div>
+        <svg class="peek" width="1080" height="1920" viewBox="0 0 1080 1920">
+          <g id="peek" transform="translate(540 2700) scale(0.75)"><use href="#head" /></g>
+        </svg>
+      </div>
+
+      <div id="cap"><div class="box" id="capBox"></div></div>
+    </div>
+
+    <svg width="0" height="0" style="position: absolute">
+      <defs><g id="decalCopy"></g></defs>
+    </svg>
+
+    <script>
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+      const lerp = (a, b, k) => a + (b - a) * k;
+      const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+      const easeOut = (k) => 1 - Math.pow(1 - k, 3);
+      // 0 → 1 between a and a + d, eased.
+      const ramp = (t, a, d = 0.35) => ease(clamp((t - a) / d));
+      // Springy pop 0 → 1 with a small overshoot.
+      const pop = (t, a, d = 0.45) => {
+        const k = clamp((t - a) / d);
+        if (k >= 1) return 1;
+        return 1 - Math.exp(-6 * k) * Math.cos(9 * k);
+      };
+      function rng(seed) {
+        return () => {
+          seed |= 0;
+          seed = (seed + 0x6d2b79f5) | 0;
+          let r = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+          return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      const NS = 'http://www.w3.org/2000/svg';
+      function el(tag, attrs, parent) {
+        const e = document.createElementNS(NS, tag);
+        for (const k in attrs) e.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(e);
+        return e;
+      }
+
+      let SEG = {};
+      let EV = {};
+
+      // Time of the first word of a segment that starts with `prefix` (fallback: segment start).
+      function wordAt(seg, prefix, after = 0) {
+        const s = SEG[seg];
+        const w = s.words.find(
+          (x) => x.t0 >= s.t0 + after - 0.001 && x.w.toLowerCase().startsWith(prefix.toLowerCase()),
+        );
+        return w ? w.t0 : s.t0;
+      }
+
+      window.init = function () {
+        for (const s of TL.segments) SEG[s.id] = s;
+
+        // Stars, town, lamps, pavement tiles.
+        const r = rng(7);
+        const stars = $('stars');
+        for (let i = 0; i < 60; i++)
+          el(
+            'circle',
+            {
+              cx: -400 + r() * 3000,
+              cy: -300 + r() * 700,
+              r: 1.5 + r() * 2.5,
+              fill: '#e2e8f0',
+              opacity: 0.3 + r() * 0.6,
+              class: 'star',
+            },
+            stars,
+          );
+        const town = $('town');
+        const cols = ['#1b2640', '#232c47', '#2a2541', '#1d3346', '#30284a', '#26304d'];
+        let x = -600;
+        while (x < 2800) {
+          const w = 260 + Math.floor(r() * 140);
+          const h = 430 + Math.floor(r() * 300);
+          const top = 1000 - h;
+          const c = cols[Math.floor(r() * cols.length)];
+          const g = el('g', {}, town);
+          el('rect', { x, y: top, width: w, height: h, fill: c }, g);
+          if (r() < 0.6)
+            el(
+              'polygon',
+              {
+                points: `${x - 6},${top} ${x + w / 2},${top - 90 - r() * 60} ${x + w + 6},${top}`,
+                fill: '#141c30',
+              },
+              g,
+            );
+          else el('rect', { x: x - 8, y: top - 18, width: w + 16, height: 22, fill: '#141c30' }, g);
+          el('rect', { x, y: top + 70, width: w, height: 8, fill: '#000', opacity: 0.15 }, g);
+          const nc = w > 330 ? 4 : 3;
+          const ww = 46;
+          const gap = (w - nc * ww) / (nc + 1);
+          for (let row = 0; top + 110 + row * 130 < 880; row++) {
+            for (let col = 0; col < nc; col++) {
+              const wx = x + gap + col * (ww + gap);
+              const wy = top + 110 + row * 130;
+              const lit = r() < 0.38;
+              if (lit)
+                el(
+                  'rect',
+                  {
+                    x: wx - 10,
+                    y: wy - 10,
+                    width: ww + 20,
+                    height: 94,
+                    fill: '#fbbf24',
+                    opacity: 0.12,
+                    rx: 8,
+                  },
+                  g,
+                );
+              el(
+                'rect',
+                {
+                  x: wx,
+                  y: wy,
+                  width: ww,
+                  height: 74,
+                  rx: 4,
+                  fill: lit ? '#fcd34d' : '#0d1424',
+                  opacity: lit ? 0.9 : 1,
+                },
+                g,
+              );
+              el(
+                'rect',
+                { x: wx - 4, y: wy + 72, width: ww + 8, height: 6, fill: '#0f172a', opacity: 0.6 },
+                g,
+              );
+            }
+          }
+          el(
+            'rect',
+            { x: x + w / 2 - 34, y: 870, width: 68, height: 130, rx: 30, fill: '#0f172a' },
+            g,
+          );
+          x += w + 6;
+        }
+        const lamps = $('lamps');
+        for (const lx of [80, 2050]) {
+          el('circle', { cx: lx, cy: 560, r: 230, fill: 'url(#lampGlow)', opacity: 0.55 }, lamps);
+          el('rect', { x: lx - 7, y: 560, width: 14, height: 492, fill: '#0f172a' }, lamps);
+          el(
+            'path',
+            {
+              d: `M${lx - 40} 560 L${lx + 40} 560 L${lx + 22} 532 L${lx - 22} 532 Z`,
+              fill: '#0f172a',
+            },
+            lamps,
+          );
+          el('rect', { x: lx - 26, y: 560, width: 52, height: 14, fill: '#fef3c7' }, lamps);
+        }
+        const tiles = $('tiles');
+        for (let ty = 1530; ty < 2300; ty += 110)
+          el(
+            'rect',
+            { x: -600, y: ty, width: 3400, height: 3, fill: '#4b5669', opacity: 0.6 },
+            tiles,
+          );
+        for (let tx = -600; tx < 2800; tx += 180)
+          el(
+            'rect',
+            { x: tx, y: 1442, width: 3, height: 900, fill: '#4b5669', opacity: 0.4 },
+            tiles,
+          );
+
+        // Real QR code of park-shield.de on the decal.
+        const q = $('decalQr');
+        const n = QR.size;
+        const cell = 46 / n;
+        el('rect', { x: -2, y: -2, width: 50, height: 50, fill: '#fff' }, q);
+        for (let i = 0; i < n; i++)
+          for (let j = 0; j < n; j++)
+            if (QR.data[i * n + j])
+              el(
+                'rect',
+                {
+                  x: j * cell,
+                  y: i * cell,
+                  width: cell + 0.05,
+                  height: cell + 0.05,
+                  fill: '#0f172a',
+                },
+                q,
+              );
+        // A copy of the decal for the phone camera.
+        const copy = $('decal').cloneNode(true);
+        copy.removeAttribute('id');
+        copy.removeAttribute('transform');
+        for (const e of copy.querySelectorAll('[id]')) e.removeAttribute('id');
+        $('decalCopy').appendChild(copy);
+
+        // Events (seconds), also exported for the sound effects.
+        EV = {
+          lookCar: SEG.s02.t0,
+          tagLight: wordAt('s02', 'Licht'),
+          tagWin: wordAt('s02', 'Fenster'),
+          tagWho: wordAt('s03', 'Keine'),
+          noteIn: SEG.s04.t0 - 0.2,
+          pawWrite: wordAt('s04', 'Zettel'),
+          pawFail: wordAt('s04', 'Mit'),
+          pencilDrop: wordAt('s04', 'Schwierig'),
+          sticker: SEG.s05.t0 - 0.15,
+          glint: wordAt('s05', 'ParkShield'),
+          phoneIn: SEG.s06.t0 - 0.1,
+          camPill: wordAt('s06', 'drauf'),
+          pageOpen: wordAt('s06', 'Problem') - 0.15,
+          tapLight: wordAt('s06', 'Licht'),
+          tapSend: wordAt('s06', 'senden'),
+          sent: wordAt('s06', 'Fertig'),
+          chip1: wordAt('s07', 'App'),
+          chip2: wordAt('s07', 'Konto'),
+          chip3: wordAt('s07', 'Telefon'),
+          delivered: SEG.s08.t0 - 0.2,
+          reply: wordAt('s08', 'Ich') - 0.15,
+          phoneOut: SEG.s08.t1 + 0.1,
+          lightsOff: SEG.s09.t1 - 0.4,
+          end: SEG.s10.t0 - 0.35,
+        };
+        window.EVENTS = EV;
+
+        // Camera shots: world point at the screen centre and zoom.
+        const S = {
+          bruno: { x: 520, y: 1230, s: 1.3 },
+          brunoWide: { x: 600, y: 1180, s: 1.12 },
+          car: { x: 1180, y: 1180, s: 0.98 },
+          note: { x: 640, y: 1290, s: 1.18 },
+          decal: { x: 1375, y: 1143, s: 6.2 },
+          peek: { x: 800, y: 1250, s: 1.3 },
+        };
+        window.SHOTS = [
+          [0, S.brunoWide],
+          [0.3, S.bruno],
+          [EV.lookCar + 0.15, S.car],
+          [SEG.s03.t0, S.bruno],
+          [EV.noteIn, S.note],
+          [EV.sticker, S.decal],
+          [EV.pageOpen, S.peek],
+          [EV.phoneOut, S.brunoWide],
+        ];
+        return EV;
+      };
+
+      function shotAt(t) {
+        const L = window.SHOTS;
+        let cur = L[0][1];
+        for (let i = 1; i < L.length; i++) {
+          const [ti, sh] = L[i];
+          if (t < ti) break;
+          const prev = cur;
+          const k = ease(clamp((t - ti) / 0.75));
+          cur = {
+            x: lerp(prev.x, sh.x, k),
+            y: lerp(prev.y, sh.y, k),
+            s: Math.exp(lerp(Math.log(prev.s), Math.log(sh.s), k)),
+          };
+        }
+        return cur;
+      }
+
+      function show(id, o, transform) {
+        const e = $(id);
+        e.style.opacity = o;
+        if (transform !== undefined) e.style.transform = transform;
+      }
+
+      let lastCapKey = '';
+      function captions(t) {
+        const seg = TL.segments.find((s) => t >= s.t0 - 0.12 && t < s.t1 + 0.32);
+        const cap = $('cap');
+        if (!seg || seg.id === 's10') {
+          cap.style.opacity = 0;
+          return;
+        }
+        const key = seg.id;
+        if (key !== lastCapKey) {
+          lastCapKey = key;
+          // Words from the voice; punctuation from the script text.
+          const parts = seg.text.split(/\s+/);
+          $('capBox').innerHTML = parts.map((p, i) => `<span data-i="${i}">${p}</span>`).join(' ');
+        }
+        const spans = $('capBox').querySelectorAll('span');
+        // Map script tokens to voice word times in order (the voice skips punctuation-only tokens).
+        let wi = 0;
+        spans.forEach((sp) => {
+          const tok = sp.textContent.replace(/[^\p{L}\p{N}]/gu, '');
+          let w = null;
+          if (tok) {
+            w = seg.words[wi];
+            if (w) wi++;
+          }
+          sp.className = !w
+            ? 'done'
+            : t >= w.t0 && t < w.t1 + 0.08
+              ? 'on'
+              : t >= w.t1
+                ? 'done'
+                : 'todo';
+        });
+        const a = clamp((t - (seg.t0 - 0.12)) / 0.15);
+        cap.style.opacity = a;
+        cap.style.transform = `translateY(${(1 - a) * 20}px)`;
+        const phoneScene = seg.scene === 'phone' || seg.scene === 'reply';
+        cap.style.top = phoneScene ? '1330px' : '1430px';
+      }
+
+      window.render = function (t) {
+        const fps = TL.fps;
+        const fi = Math.min(TL.mouth.length - 1, Math.max(0, Math.round(t * fps)));
+        const m = TL.mouth[fi];
+
+        // Camera
+        const sh = shotAt(t);
+        const shake = 1.2 * Math.sin(t * 1.7) + 0.8 * Math.sin(t * 2.9);
+        $('cam').setAttribute(
+          'transform',
+          `translate(540 ${960 + shake}) scale(${sh.s}) translate(${-sh.x} ${-sh.y})`,
+        );
+
+        // Stars twinkle
+        // (cheap: skipped per star; the sky stays still)
+
+        // Car lights: on until the owner arrives (after "Siehste").
+        const lightsOn = t < EV.lightsOff ? 1 : 1 - ramp(t, EV.lightsOff, 0.12);
+        const flick = 0.92 + 0.08 * Math.sin(t * 23) * Math.sin(t * 7);
+        $('beamL').setAttribute('opacity', lightsOn * flick);
+        $('glowF').setAttribute('opacity', lightsOn * flick);
+        $('glowR').setAttribute('opacity', lightsOn * 0.9);
+        $('headlight').setAttribute('fill', lightsOn > 0.5 ? '#fffbeb' : '#cbd5e1');
+        $('taillight').setAttribute('fill', lightsOn > 0.5 ? '#f87171' : '#7f1d1d');
+        // Window: open (lowered) the whole time
+        $('frontGlass').setAttribute('transform', 'translate(0 100)');
+        $('frontGlass').setAttribute('opacity', 0.0);
+        $('glassEdge').setAttribute('transform', 'translate(0 -6)');
+        // Decal glint
+        const gk = clamp((t - EV.glint) / 0.6);
+        $('glint').setAttribute('x', -30 + gk * 130);
+        $('glint').setAttribute('opacity', gk > 0 && gk < 1 ? 0.7 : 0);
+
+        // Bruno
+        const breath = Math.sin(t * 2.2);
+        $('breath').setAttribute(
+          'transform',
+          `translate(0 ${breath * 3}) scale(1 ${1 + breath * 0.006})`,
+        );
+        const talkBob = m * 4;
+        let tilt = Math.sin(t * 1.3) * 2 + m * 2.5 * Math.sin(t * 9);
+        let browL = 0;
+        let browR = 0; // lift in px (positive = up)
+        let browRot = 0;
+        let lid = 0.25; // 0 open, 1 closed
+        let look = [0, 0];
+        let smile = 0; // -1 frown .. 1 grin
+        const sc = (TL.segments.find((s) => t >= s.t0 - 0.2 && t < s.t1 + 0.45) || {}).id;
+        if (t < SEG.s01.t1 + 0.3) {
+          lid = 0.42;
+          browL = -4;
+          browR = -4;
+          smile = -0.5;
+        }
+        if (sc === 's02') {
+          look = [14, 2];
+          lid = 0.15;
+          browL = 10 * ramp(t, EV.tagLight);
+          browR = 14 * ramp(t, EV.tagWin);
+        }
+        if (sc === 's03') {
+          look = [0, 0];
+          browR = 22;
+          browL = -6;
+          browRot = 1;
+          tilt += -7 * ramp(t, SEG.s03.t0);
+          smile = -0.7;
+        }
+        if (sc === 's04') {
+          look = [-4, 10];
+          browL = 8;
+          browR = 8;
+          browRot = -1;
+          smile = -0.4;
+        }
+        if (sc === 's05') {
+          look = [16, -4];
+          browL = 16;
+          browR = 16;
+          lid = 0;
+          smile = 0.5;
+        }
+        if (sc === 's06' || sc === 's07') {
+          look = [16, 4];
+          lid = 0.05;
+          browL = 10;
+          browR = 10;
+          smile = 0.6;
+        }
+        if (sc === 's08') {
+          const k = ramp(t, EV.reply, 0.2);
+          look = [16, 2];
+          lid = 0;
+          browL = 8 + 18 * k;
+          browR = 8 + 18 * k;
+          smile = 0.4 + 0.6 * k;
+        }
+        if (sc === 's09') {
+          look = [0, 0];
+          lid = 0.3;
+          browL = 6;
+          browR = -2;
+          smile = 1;
+          tilt += 5 * ramp(t, SEG.s09.t0);
+        }
+        if (t >= EV.end) {
+          look = [0, 0];
+          lid = 0.1;
+          browL = 10;
+          browR = 10;
+          smile = 1;
+        }
+        // Blink every ~3.4 s
+        const bp = (t + 0.7) % 3.4;
+        const blink = bp < 0.16 ? Math.sin((bp / 0.16) * Math.PI) : 0;
+        const lidK = clamp(lid + (1 - lid) * blink);
+        for (const id of ['eyeL', 'eyeR']) {
+          const e = $(id);
+          e.querySelector('.pupil').setAttribute('transform', `translate(${look[0]} ${look[1]})`);
+          // lid covers from the top: 0 → top only, 1 → whole eye
+          e.querySelector('.lid').setAttribute('transform', `translate(0 ${lidK * 108})`);
+        }
+        $('browL').setAttribute(
+          'transform',
+          `translate(0 ${-browL}) rotate(${browRot * 10 + 4} -75 -140)`,
+        );
+        $('browR').setAttribute(
+          'transform',
+          `translate(0 ${-browR}) rotate(${-browRot * 10 - 4} 75 -140)`,
+        );
+        $('head').setAttribute('transform', `translate(0 ${-580 - talkBob}) rotate(${tilt})`);
+        // Mouth
+        const open = clamp(m * 1.1);
+        $('jaw').setAttribute('transform', `translate(0 ${open * 36})`);
+        $('mouthHole').setAttribute('ry', 8 + open * 40);
+        $('mouthHole').setAttribute('cy', 100 + open * 22);
+        $('tongue').setAttribute('ry', 4 + open * 16);
+        $('tongue').setAttribute('cy', 108 + open * 40);
+        $('mouthOpen').setAttribute('opacity', open > 0.05 ? 1 : 0);
+        const sy = 92 + open * 26;
+        const curve = 20 * smile;
+        $('smile').setAttribute(
+          'd',
+          `M-58 ${sy - curve * 0.2} Q0 ${sy + curve} 58 ${sy - curve * 0.2}`,
+        );
+        // Ears and tail
+        $('earL').setAttribute(
+          'transform',
+          `translate(-140 -60) rotate(${4 * Math.sin(t * 2.1) + tilt * 0.6 + m * 3})`,
+        );
+        $('earR').setAttribute(
+          'transform',
+          `translate(140 -60) rotate(${-4 * Math.sin(t * 2.1 + 0.6) + tilt * 0.6 - m * 3})`,
+        );
+        const wag = smile > 0.4 ? 16 * Math.sin(t * 14) : 5 * Math.sin(t * 3);
+        $('tail').setAttribute('transform', `rotate(${wag} 470 -170)`);
+
+        // Tags next to the car
+        const carOn = sc === 's02' ? 1 : 0;
+        const tl = carOn * pop(t, EV.tagLight);
+        show('tagLight', clamp(tl * 1.2), `translate(110px, 1010px) scale(${tl}) rotate(-4deg)`);
+        const tw = carOn * pop(t, EV.tagWin);
+        show('tagWin', clamp(tw * 1.2), `translate(470px, 640px) scale(${tw}) rotate(3deg)`);
+        const tw2 = sc === 's03' ? pop(t, EV.tagWho) : 0;
+        show('tagWho', clamp(tw2 * 1.2), `translate(560px, 380px) scale(${tw2}) rotate(4deg)`);
+
+        // Note
+        const noteOn = t >= EV.noteIn && t < SEG.s04.t1 + 0.35 ? 1 : 0;
+        const nIn = noteOn * ramp(t, EV.noteIn, 0.4) * (1 - ramp(t, SEG.s04.t1 + 0.1, 0.25));
+        show('note', nIn, `translateY(${(1 - nIn) * 120}px) rotate(${(1 - nIn) * 8}deg)`);
+        const scrib = $('scribble');
+        const len = 2600;
+        scrib.setAttribute('stroke-dasharray', len);
+        const wk = clamp((t - EV.pawWrite) / (EV.pencilDrop - EV.pawWrite));
+        scrib.setAttribute('stroke-dashoffset', len * (1 - wk));
+        let px, py;
+        try {
+          const p = scrib.getPointAtLength(len * wk * 0.999);
+          px = p.x;
+          py = p.y;
+        } catch {
+          px = 140;
+          py = 210;
+        }
+        const jitter = 6 * Math.sin(t * 40);
+        let pr = 0;
+        let pdy = 0;
+        if (t > EV.pencilDrop) {
+          const k = clamp((t - EV.pencilDrop) / 0.5);
+          pr = 70 * easeOut(k);
+          pdy = 500 * k * k;
+        }
+        $('pencil').setAttribute(
+          'transform',
+          `translate(${px + jitter} ${py + pdy}) rotate(${pr})`,
+        );
+        $('noteCard').setAttribute(
+          'transform',
+          t > EV.pawFail
+            ? `rotate(${2 * Math.sin(t * 30) * (t < EV.pencilDrop ? 1 : 0)} 370 320)`
+            : '',
+        );
+
+        // Dim the world under overlays
+        let dim = 0;
+        if (noteOn) dim = 0.35 * nIn;
+        const phoneVis = t >= EV.phoneIn && t < EV.phoneOut + 0.5;
+        const pIn = phoneVis ? ramp(t, EV.phoneIn, 0.5) * (1 - ramp(t, EV.phoneOut, 0.35)) : 0;
+        dim = Math.max(dim, 0.45 * pIn);
+        $('dim').style.opacity = dim;
+
+        // Phone
+        const s07 = SEG.s07;
+        const side = ramp(t, s07.t0 - 0.2, 0.4) * (1 - ramp(t, EV.delivered, 0.4));
+        const px0 = lerp(0, -200, side);
+        $('phone').style.display = pIn <= 0.001 ? 'none' : 'block';
+        $('phone').style.transform =
+          `translate(${px0}px, ${(1 - pIn) * 1800}px) rotate(${(1 - pIn) * 6 - side * 2}deg)`;
+        const camOn = t < EV.pageOpen ? 1 : 1 - ramp(t, EV.pageOpen, 0.25);
+        $('vf').style.opacity = camOn;
+        $('vf').style.display = camOn <= 0.001 ? 'none' : 'block';
+        const cp = pop(t, EV.camPill);
+        $('camPill').style.opacity = clamp(cp);
+        $('camPill').style.transform = `translateX(-50%) scale(${0.6 + 0.4 * cp})`;
+        $('frame').setAttribute('opacity', 0.6 + 0.4 * Math.sin(t * 8));
+        // taps
+        const finger = $('finger');
+        let fo = 0;
+        let fx = 0;
+        let fy = 0;
+        let fs = 1;
+        const tapAt = (te, x, y) => {
+          const k = (t - (te - 0.35)) / 0.7;
+          if (k < 0 || k > 1) return false;
+          fo = Math.sin(k * Math.PI);
+          fx = x;
+          fy = y;
+          fs = k > 0.45 && k < 0.65 ? 0.85 : 1;
+          return true;
+        };
+        tapAt(EV.tapLight, 340, 372) || tapAt(EV.tapSend, 235, 740);
+        finger.style.opacity = fo;
+        finger.style.left = fx + 'px';
+        finger.style.top = fy + 'px';
+        finger.style.transform = `scale(${fs})`;
+        $('optLight').classList.toggle('sel', t >= EV.tapLight);
+        $('send').classList.toggle('ready', t >= EV.tapLight);
+        const rip = (id, te) => {
+          const k = clamp((t - te) / 0.5);
+          const r = $(id);
+          r.style.opacity = k > 0 && k < 1 ? 1 - k : 0;
+          r.style.transform = `scale(${1 + k * 8})`;
+        };
+        rip('rip1', EV.tapLight);
+        rip('rip2', EV.tapSend);
+        $('send').style.transform =
+          `scale(${t > EV.tapSend - 0.05 && t < EV.tapSend + 0.12 ? 0.96 : 1})`;
+        const stOn = ramp(t, EV.sent - 0.1, 0.25);
+        $('status').style.opacity = stOn;
+        $('st2').classList.toggle('ok', t >= EV.delivered + 0.3);
+        $('st3').classList.toggle('ok', t >= EV.reply);
+        const rp = pop(t, EV.reply, 0.5);
+        $('reply').style.opacity = clamp(rp * 1.5);
+        $('reply').style.transform = `scale(${0.7 + 0.3 * rp})`;
+        $('liveDot').style.opacity = 0.5 + 0.5 * Math.sin(t * 7);
+        $('statusTitle').textContent =
+          t >= EV.reply ? 'Der Fahrer hat geantwortet.' : 'Ihre Warnung wurde gesendet.';
+
+        // Chips
+        const chipsOut = 1 - ramp(t, EV.delivered - 0.1, 0.3);
+        for (const [id, te] of [
+          ['chip1', EV.chip1],
+          ['chip2', EV.chip2],
+          ['chip3', EV.chip3],
+        ]) {
+          const k = pop(t, te - 0.05) * chipsOut;
+          show(id, clamp(k * 1.3), `translateX(${(1 - k) * 160}px) scale(${0.8 + 0.2 * k})`);
+        }
+
+        // End card
+        const eIn = ramp(t, EV.end, 0.45);
+        $('end').style.opacity = eIn;
+        const s10 = SEG.s10;
+        const mk = pop(t, EV.end + 0.1, 0.6);
+        $('endMark').style.transform = `scale(${mk}) rotate(${(1 - mk) * -20}deg)`;
+        const nk = pop(t, wordAt('s10', 'ParkShield'), 0.45);
+        show('endName', clamp(nk * 1.3), `translateY(${(1 - nk) * 40}px)`);
+        const l1 = pop(t, wordAt('s10', 'Erreichbar'), 0.45);
+        show('endL1', clamp(l1 * 1.3), `translateY(${(1 - l1) * 40}px)`);
+        const l2 = pop(t, wordAt('s10', 'Privat'), 0.45);
+        show('endL2', clamp(l2 * 1.3), `translateY(${(1 - l2) * 40}px)`);
+        const uk = pop(t, s10.t1 + 0.1, 0.5);
+        show('endUrl', clamp(uk * 1.3), `translateX(-50%) scale(${0.7 + 0.3 * uk})`);
+        const peek = ramp(t, s10.t1 + 0.3, 0.6);
+        $('peek').setAttribute('transform', `translate(540 ${2700 - peek * 645}) scale(0.75)`);
+
+        captions(t);
+      };
+    </script>
+  </body>
+</html>

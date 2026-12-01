@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lena & Max storyboard</title>
+    <style>
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 700;
+        src: url('../../apps/api/assets/fonts/PlusJakartaSans_700Bold.ttf');
+      }
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 800;
+        src: url('../../apps/api/assets/fonts/PlusJakartaSans_800ExtraBold.ttf');
+      }
+      html,
+      body {
+        margin: 0;
+        background: #0b1020;
+      }
+      svg {
+        display: block;
+        font-family: 'Jakarta', sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      id="frame"
+      xmlns="http://www.w3.org/2000/svg"
+      width="1080"
+      height="1920"
+      viewBox="0 0 1080 1920"
+    ></svg>
+    <script src="art.js"></script>
+    <script>
+      // ---------- frames
+      const L = (o) => person({ who: 'lena', ...o });
+      const M = (o) => person({ who: 'max', ...o });
+      const FRAMES = {
+        // character sheet
+        cast: () => {
+          let s = `<rect width="1080" height="1920" fill="#eef2ff"/><rect y="0" width="1080" height="220" fill="#1d4ed8"/>`;
+          s += `<text x="540" y="100" text-anchor="middle" font-size="62" font-weight="800" fill="#fff">Lena &amp; Max</text><text x="540" y="168" text-anchor="middle" font-size="34" font-weight="700" fill="#bfdbfe">Figurenblatt · Konzept (2.5D Cel-Shading)</text>`;
+          s += `<ellipse cx="290" cy="1520" rx="230" ry="40" fill="#c7d2fe"/><ellipse cx="800" cy="1520" rx="230" ry="40" fill="#c7d2fe"/>`;
+          s += L({ x: 290, y: 1500, s: 1.18, pose: 'thumb', expr: 'wink' });
+          s += M({ x: 800, y: 1500, s: 1.18, pose: 'wave', expr: 'smile' });
+          const card = (x, title, lines) =>
+            `<g transform="translate(${x} 1600)"><rect width="480" height="270" rx="22" fill="#fff" stroke="#c7d2fe" stroke-width="4"/><text x="28" y="56" font-size="40" font-weight="800" fill="#1d4ed8">${title}</text>${lines.map((l, i) => `<text x="28" y="${104 + i * 42}" font-size="27" font-weight="700" fill="#334155">${esc(l)}</text>`).join('')}</g>`;
+          s += card(50, 'Lena', [
+            'Anfang 20 · die Helferin',
+            'Pferdeschwanz, grüne Augen',
+            'blaue Jacke, weißer Schal',
+            '„Erledigt!“',
+          ]);
+          s += card(550, 'Max', [
+            'Mitte 20 · der Fahrer',
+            'verwuschelt, blau-grau',
+            'blauer Hoodie, Chinos',
+            'vergisst immer etwas',
+          ]);
+          return s;
+        },
+        // Episode 1 – Licht an
+        e1a: () =>
+          street('evening') +
+          car({ x: 150, y: 1560, lights: true }) +
+          L({ x: 860, y: 1870, s: 0.95, pose: 'pointL', expr: 'surprised' }) +
+          overlay({
+            ep: 'Folge 1',
+            time: '0–3 s',
+            source: 'ai',
+            speaker: 'Lena',
+            sub: '„Hey … das Licht ist ja noch an!“',
+          }),
+        e1b: () =>
+          stickerCloseup({ night: true, phone: true }) +
+          overlay({
+            ep: 'Folge 1',
+            time: '6–14 s',
+            source: 'sticker',
+            speaker: 'Lena',
+            sub: '„Ah – ParkShield! Scannen, auswählen, fertig.“',
+            note: 'Danach Vollbild: echte Scan-Seite → „Licht ist an“ → Senden. Ohne App. Ohne Nummer.',
+          }),
+        e1c: () =>
+          biergarten() +
+          M({ x: 540, y: 1900, s: 1.12, pose: 'phoneUp', expr: 'surprised' }) +
+          overlay({
+            ep: 'Folge 1',
+            time: '14–21 s',
+            source: 'mix',
+            speaker: 'Max',
+            sub: '„Oh nein – mein Licht!“',
+            note: 'Einschub: echte Push-Nachricht, echte Warnung, Max tippt „Ich komme“.',
+          }),
+        e1d: () =>
+          street('evening') +
+          car({ x: 330, y: 1560, lights: false }) +
+          M({ x: 760, y: 1880, s: 1.0, pose: 'wave', expr: 'laugh', flip: true }) +
+          L({ x: 290, y: 1880, s: 1.0, pose: 'thumb', expr: 'wink' }) +
+          overlay({
+            ep: 'Folge 1',
+            time: '21–27 s',
+            source: 'ai',
+            speaker: 'Max · Lena',
+            sub: '„Danke dir!“ – „Erledigt!“',
+          }),
+        // Episode 2 – Zugeparkt
+        e2a: () =>
+          street('morning') +
+          car({ x: 560, y: 1560, color: '#dc2626', shade: '#991b1b', sticker: false }) +
+          car({ x: -520, y: 1560, color: '#c7ccd4' }) +
+          L({ x: 560, y: 1880, s: 1.05, pose: 'coffeeShrug', expr: 'worried' }) +
+          overlay({
+            ep: 'Folge 2',
+            time: '0–6 s',
+            source: 'ai',
+            speaker: 'Lena',
+            sub: '„Nicht dein Ernst … ich muss um neun da sein!“',
+          }),
+        e2b: () =>
+          stickerCloseup({ phone: true, nfc: true }) +
+          overlay({
+            ep: 'Folge 2',
+            time: '8–14 s',
+            source: 'real',
+            speaker: 'Lena',
+            sub: '„Einfach antippen … zum Glück gibt’s ParkShield.“',
+            note: 'Echt gedreht: echtes Handy an echtem Aufkleber hinter der Scheibe (NFC). Dann echte Scan-Seite → „Ich bin zugeparkt“.',
+          }),
+        e2c: () =>
+          bakery() +
+          M({ x: 540, y: 1900, s: 1.12, pose: 'phoneUp', expr: 'worried' }) +
+          overlay({
+            ep: 'Folge 2',
+            time: '14–20 s',
+            source: 'mix',
+            speaker: 'Max',
+            sub: '„Oh – sorry, sorry!“',
+            note: 'Einschub: echte Push-Nachricht → Warnung → „Ich komme“. Lena sieht: „Der Fahrer kommt“.',
+          }),
+        e2d: () =>
+          street('morning') +
+          car({ x: 560, y: 1560, color: '#dc2626', shade: '#991b1b', sticker: false }) +
+          M({ x: 300, y: 1880, s: 1.0, pose: 'bread', expr: 'sorry' }) +
+          L({ x: 790, y: 1880, s: 1.0, pose: 'thumb', expr: 'smile', flip: true }) +
+          overlay({
+            ep: 'Folge 2',
+            time: '20–27 s',
+            source: 'ai',
+            speaker: 'Max · Lena',
+            sub: '„Tut mir leid – bin schon weg!“ – „Erledigt!“',
+          }),
+        // Episode 3 – Fenster offen
+        e3a: () =>
+          street('rain') +
+          car({ x: 150, y: 1560, openRear: true }) +
+          L({ x: 820, y: 1880, s: 1.0, pose: 'umbrella', expr: 'surprised', flip: true }) +
+          overlay({
+            ep: 'Folge 3',
+            time: '0–6 s',
+            source: 'ai',
+            speaker: 'Lena',
+            sub: '„Oh oh – das Fenster ist offen!“',
+          }),
+        e3b: () =>
+          stickerCloseup({ rain: true, phone: true }) +
+          overlay({
+            ep: 'Folge 3',
+            time: '6–15 s',
+            source: 'sticker',
+            speaker: 'Lena',
+            sub: '„Mit Foto – dann weiß er sofort Bescheid.“',
+            note: 'Echte Scan-Seite → „Fenster offen“ → echter Foto-Schritt (Demo-Auto, kein Kennzeichen) → Senden.',
+          }),
+        e3c: () =>
+          office() +
+          M({ x: 540, y: 1900, s: 1.12, pose: 'phoneUp', expr: 'worried' }) +
+          overlay({
+            ep: 'Folge 3',
+            time: '15–21 s',
+            source: 'mix',
+            speaker: 'Max',
+            sub: '„Mist – das Fenster!“',
+            note: 'Einschub: echte Push-Nachricht → Warnung mit Foto → „Ich komme“.',
+          }),
+        e3d: () =>
+          street('rain') +
+          car({ x: 120, y: 1560 }) +
+          M({ x: 330, y: 1880, s: 1.0, pose: 'jacketHead', expr: 'laugh' }) +
+          L({ x: 800, y: 1880, s: 1.0, pose: 'umbrellaWave', expr: 'smile', flip: true }) +
+          overlay({
+            ep: 'Folge 3',
+            time: '21–27 s',
+            source: 'ai',
+            speaker: 'Max · Lena',
+            sub: '„Du hast mein Auto gerettet!“ – „Erledigt!“',
+          }),
+        // Episode 4 – Bin gleich zurück
+        e4a: () =>
+          street('day') +
+          car({ x: 600, y: 1560, color: '#dc2626', shade: '#991b1b', sticker: false }) +
+          car({ x: -250, y: 1560 }) +
+          M({ x: 760, y: 1880, s: 1.05, pose: 'box', expr: 'smile', flip: true }) +
+          overlay({
+            ep: 'Folge 4',
+            time: '0–4 s',
+            source: 'ai',
+            speaker: 'Max',
+            sub: '„Nur ganz kurz einladen …“',
+          }),
+        e4b: () =>
+          `<rect width="1080" height="1920" fill="#dbeafe"/>` +
+          bigPhone(
+            'App: Bin gleich zurück → Vorlage → 5 Min → Aktivieren. Banner mit Countdown.',
+            'Max’ Handy · Demo-Konto',
+          ) +
+          overlay({
+            ep: 'Folge 4',
+            time: '4–9 s',
+            source: 'real',
+            speaker: 'Max',
+            sub: '„… und Bescheid geben.“',
+          }),
+        e4c: () =>
+          street('day') +
+          car({ x: 600, y: 1560, color: '#dc2626', shade: '#991b1b', sticker: false }) +
+          car({ x: -250, y: 1560 }) +
+          L({ x: 560, y: 1880, s: 1.05, pose: 'phone', expr: 'smile' }) +
+          overlay({
+            ep: 'Folge 4',
+            time: '9–16 s',
+            source: 'sticker',
+            speaker: 'Lena',
+            sub: '„Hm? … Okay – ich warte.“',
+            note: 'Echte Scan-Seite: Max’ Nachricht zuerst, „Zurück in ca. 4 Min“ → „Ich warte“.',
+          }),
+        e4d: () =>
+          street('day') +
+          car({ x: -250, y: 1560 }) +
+          M({ x: 330, y: 1880, s: 1.0, pose: 'boxWave', expr: 'laugh' }) +
+          L({ x: 800, y: 1880, s: 1.0, pose: 'stand', expr: 'smile', flip: true }) +
+          overlay({
+            ep: 'Folge 4',
+            time: '19–26 s',
+            source: 'ai',
+            speaker: 'Max · Lena',
+            sub: '„Bin schon da – danke fürs Warten!“ – „Erledigt!“',
+          }),
+        end: () => endCard() + overlay({ ep: 'Alle Folgen', time: '27–30 s', source: 'end' }),
+      };
+
+      window.FRAME_IDS = Object.keys(FRAMES);
+      window.draw = (id) => {
+        document.getElementById('frame').innerHTML = DEFS + FRAMES[id]();
+        return new Promise((res) => {
+          const imgs = [...document.querySelectorAll('image')];
+          let left = imgs.length;
+          if (!left) return requestAnimationFrame(() => res());
+          imgs.forEach((im) => {
+            const probe = new Image();
+            probe.onload = probe.onerror = () => --left === 0 && requestAnimationFrame(() => res());
+            probe.src = im.getAttribute('href');
+          });
+        });
+      };
+    </script>
+  </body>
+</html>

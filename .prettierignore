@@ -14,3 +14,4 @@ apps/mobile/.expo
 .superpowers
 apps/mobile/expo-env.d.ts
 apps/api/.vitest
+marketing/reel-bruno/out

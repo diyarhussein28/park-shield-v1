@@ -1873,3 +1873,103 @@ manual steps Mailjet, print partner, support mailbox and Twilio, then close them
 `PRINT-GP7JSN`, `PRINT-P3VQD5`, `PRINT-MDYSMV`, PDF + job-ticket JSON) were deleted from `data/print-outbox` on
 production; the other customers' files stay. Staff can now tick the `print_partner` step of both requests in
 ops. `PRINT-GP7JSN` and `PRINT-MDYSMV` are still `in_production`: cancel them in ops, do not ship.
+
+## 51. Marketing reel „Bruno“ (2026-12-01)
+
+A 41 s vertical reel (1080 × 1920, 30 fps, H.264 + AAC) for Instagram/TikTok: Bruno, a cartoon dachshund,
+explains in German how a passer-by reaches a car owner through the ParkShield decal (no app, no account, no
+phone number) and gets „Ich komme“ back. Everything is in `marketing/reel-bruno/`, no third-party assets:
+
+- `script.json` (text per segment) → `voice.py` (German TTS, `out/voice/*.mp3`, `out/voice.wav`, `out/timeline.json`)
+- `scene.html` (the animated scenes, drawn in SVG/CSS, driven by the timeline) → `node render.mjs --events`
+- `sfx.py` (numpy: music bed + sound effects → `out/final.wav`)
+- `FFMPEG=$(which ffmpeg) node render.mjs` → `out/bruno-reel.mp4` (needs `playwright` and `qrcode` resolvable)
+
+Finished video: `marketing/reel-bruno/out/bruno-reel.mp4`. Not posted anywhere yet.
+
+## 52. Ad storyboard „Lena & Max“ (2026-12-01)
+
+Concept storyboard for the four ad episodes in `marketing/ad-lena-max/scripts.md` (owner's script): character
+sheet (`out/cast.png`), one sheet per episode with four key frames (`out/sheet-e1.png` … `sheet-e4.png`) and
+the end card (`out/end-card.png`). Drawn in SVG (`storyboard.html`), rendered with `node render.mjs`
+(needs `playwright`; single frames go to the git-ignored `out/frames/`). It follows the script's production
+rules: the sticker is the real artwork (`apps/web/public/images/sticker-nfc.svg`), every phone screen is a
+yellow „ECHTE AUFNAHME“ placeholder for the real screen recording, no licence plates, „KI-generiert“ on
+every frame. Concept only; the final ad still needs the real recordings, voices and music.
+
+## 53. Episode 1 „Licht an“ as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep1/out/folge1-licht-an.mp4` (31.8 s, 1080 × 1920, 30 fps): the script's episode 1 with
+Lena and Max animated in the storyboard style (`../art.js`, shared with the storyboard), German subtitles,
+„KI-generiert“ on every frame and the end card. Voices are ElevenLabs (`voice/*.mp3`, flow „ParkShield Folge 1 –
+Licht an“): Lena = „Emily – Natürlich & Sympathisch“, Max = „Christian – klar, unaufgeregt und nahbar“, neighbour
+= „Old Hubert – Grumpy“, narrator = „Lukas German“; keep these voices for episodes 2–4. Music and sound effects are
+synthesized in `mix.py` (no licences needed).
+
+Build (from `marketing/ad-lena-max`): `python3 ep1/mix.py` (timeline + `out/final.wav`), then
+`FFMPEG=$(which ffmpeg) node render-episode.mjs ep1` (needs `playwright`; `--still 3,18` for single frames). All
+times live in the episode's `mix.py` (`LINES`, `CUTS`, `EVENTS`). Shared code: `art.js` (drawing), `episode.js`
+(timing, subtitles, inserts, end card), `mixlib.py` (voices, music, sound effects), `render-episode.mjs`.
+
+**Not final:** the three phone inserts (12.9–14.9 s scan page, 18.2–20.0 s push + „Ich komme“, 20.0–21.6 s „Der
+Fahrer kommt“) are yellow „ECHTE AUFNAHME“ placeholders; the script requires the real screen recordings there
+(demo account, demo vehicle, German UI). Replace them in the edit, or put the recordings into the scene.
+The cloud environment allows `elevenlabsusercontent.com` since 2026-12-01 so the voice files can be downloaded.
+
+## 54. Episode 2 „Zugeparkt“ as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep2/out/folge2-zugeparkt.mp4` (32.1 s): Lena with her coffee finds Max' car double-parked
+next to hers, taps the sticker (NFC), sends „Ich bin zugeparkt“; Max (bakery queue) apologises at once, runs back
+with his bread and drives off; Lena: „Erledigt!“. Same voices as episode 1 (ElevenLabs flow „ParkShield Folge 2 –
+Zugeparkt“); „Erledigt!“ and the narrator reuse episode 1's takes. Build: `python3 ep2/mix.py`, then
+`node render-episode.mjs ep2`.
+
+**Not final:** placeholders for the real NFC tap (filmed for real per the script, 8.3–10.6 s), the scan page with
+„Ich bin zugeparkt“ (10.6–14.4 s), Max' push + „Ich komme“ (18.0–19.6 s) and „Der Fahrer kommt“ (19.6–21.0 s).
+
+## 55. Episode 3 „Fenster offen“ as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep3/out/folge3-fenster-offen.mp4` (31.4 s): rain starts („Regen in drei, zwei …“, narrator),
+Lena with her umbrella sees Max' rear window open, sends „Fenster offen“ with a photo; Max (office meeting) runs back
+with his jacket over his head and closes the window: „Du hast mein Auto gerettet!“ – „Erledigt!“. Same voices (flow
+„ParkShield Folge 3 – Fenster offen“); „Erledigt!“ and the closing narrator reuse episode 1's takes. Build:
+`python3 ep3/mix.py`, then `node render-episode.mjs ep3`.
+
+**Publish only while alert photos are live** (script rule A4; `ALERT_PHOTOS_ENABLED` is off in production until
+the legal review, status.md §4a). **Not final:** placeholders for the real scan page with the photo step
+(8.6–14.4 s; demo car, no plate, no people) and Max' push + alert with the photo + „Ich komme“ (18.2–20.4 s).
+
+## 56. Episode 4 „Bin gleich zurück“ as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep4/out/folge4-bin-gleich-zurueck.mp4` (31.1 s): Max stops for a moment to load boxes from a
+shop and sets „Bin gleich zurück“ (5 min) in the app; Lena finds her car blocked, scans, sees his message first and
+taps „Ich warte“; Max gets „Jemand wartet an deinem Fahrzeug“, comes out with the last box: „Bin schon da – danke
+fürs Warten!“, drives off; „Erledigt!“. The end card adds „Neu in der App: Bin gleich zurück.“ Same voices (flow
+„ParkShield Folge 4 – Bin gleich zurück“); „Erledigt!“ and the narrator reuse episode 1's takes. Build:
+`python3 ep4/mix.py`, then `node render-episode.mjs ep4`.
+
+**Publish only once „Bin gleich zurück“ is released in the store app** (script rule A4). **Not final:**
+placeholders for the real app flow (4.6–9.4 s), the scan page with Max' message and „Ich warte“ (12.2–16.2 s) and
+Max' push + „Ich komme“ (16.2–18.8 s); use the app's exact labels.
+
+## 57. Episode 5 „Kofferraum offen“ (Christmas market) as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep5/out/folge5-kofferraum-offen.mp4` (34.3 s), from the owner's script `ep5/script.md`. The
+script asks for a 3D feature-film look; the owner chose the 2D style of episodes 1–4 instead (2026-12-01). Story: a
+snowy Christmas market, Max' tailgate open and full of presents; Lena's paper note under the wiper blows away into a
+Glühwein mug („Klassisch … klappt nicht.“); she taps the sticker and sends „Kofferraum offen“; Max (Glühwein stand)
+runs back, closes the tailgate and gives her a gingerbread heart: „Du hast Weihnachten gerettet!“ – „Erledigt!“; the
+narrator ends with „ParkShield. Frohe Weihnachten.“ Winter outfits (`winter: true`), the open tailgate with presents
+(`trunkOpen`) and the note on the wiper (`note`) are new options in `art.js`; jingle bells, slide whistle and splash
+in `mixlib.py`. Same voices (flow „ParkShield Folge 5 – Kofferraum offen“); „Erledigt!“ reuses episode 1's take.
+Build: `python3 ep5/mix.py`, then `node render-episode.mjs ep5`.
+
+**Not final:** placeholders for the real QR scan or NFC tap and the scan page with „Kofferraum offen“ (14.6–18.4 s),
+Max' push + „Ich komme“ (21.4–22.7 s) and the scanner's „Der Fahrzeughalter ist unterwegs.“ (22.7–23.8 s). There
+is no alert type „Kofferraum offen“: the scanner picks „Eigene Nachricht“ and types „Kofferraum offen“.
+
+**Real labels in all episodes (checked 2026-12-01 against `packages/i18n`):** the scripts' bracketed labels differ
+from the app. Problem list: „Blockiert Ausfahrt“, „Licht an“, „Fenster offen“, „Schaden“, „Alarmanlage“, „Wird
+abgeschleppt“, „Eigene Nachricht“; after „Ich komme“ the scan page says „Der Fahrzeughalter ist unterwegs.“; the
+„Bin gleich zurück“ button on the scan page is „Ich warte“. The placeholders of episodes 1, 2, 4 and 5 now name these
+labels (videos re-rendered). Spoken lines and captions quote no UI label.
