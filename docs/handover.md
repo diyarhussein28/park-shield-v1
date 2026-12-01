@@ -1950,5 +1950,11 @@ in `mixlib.py`. Same voices (flow „ParkShield Folge 5 – Kofferraum offen“)
 Build: `python3 ep5/mix.py`, then `node render-episode.mjs ep5`.
 
 **Not final:** placeholders for the real QR scan or NFC tap and the scan page with „Kofferraum offen“ (14.6–18.4 s),
-Max' push + „Ich komme“ (21.4–22.7 s) and „Der Fahrer kommt“ (22.7–23.8 s). Check the real alert type list has
-„Kofferraum offen“ before recording; otherwise the scene has to use the label the app really shows.
+Max' push + „Ich komme“ (21.4–22.7 s) and the scanner's „Der Fahrzeughalter ist unterwegs.“ (22.7–23.8 s). There
+is no alert type „Kofferraum offen“: the scanner picks „Eigene Nachricht“ and types „Kofferraum offen“.
+
+**Real labels in all episodes (checked 2026-12-01 against `packages/i18n`):** the scripts' bracketed labels differ
+from the app. Problem list: „Blockiert Ausfahrt“, „Licht an“, „Fenster offen“, „Schaden“, „Alarmanlage“, „Wird
+abgeschleppt“, „Eigene Nachricht“; after „Ich komme“ the scan page says „Der Fahrzeughalter ist unterwegs.“; the
+„Bin gleich zurück“ button on the scan page is „Ich warte“. The placeholders of episodes 1, 2, 4 and 5 now name these
+labels (videos re-rendered). Spoken lines and captions quote no UI label.
