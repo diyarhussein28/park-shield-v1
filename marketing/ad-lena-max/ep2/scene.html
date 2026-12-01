@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Folge 2 – Zugeparkt</title>
+    <style>
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 700;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_700Bold.ttf');
+      }
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 800;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_800ExtraBold.ttf');
+      }
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+      svg {
+        display: block;
+        font-family: 'Jakarta', sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      id="stage"
+      xmlns="http://www.w3.org/2000/svg"
+      width="1080"
+      height="1920"
+      viewBox="0 0 1080 1920"
+    ></svg>
+    <script>
+      window.STICKER_URL = '../../../apps/web/public/images/sticker-nfc.svg';
+    </script>
+    <script src="../art.js"></script>
+    <script src="../episode.js"></script>
+    <script>
+      // Episode 2 „Zugeparkt“. Max double-parked next to Lena's car; he apologises and moves at once.
+      // Phone screens and the NFC tap are placeholders: the real recordings replace them in the edit.
+
+      // Lena's red car at the kerb, Max' silver car double-parked in the lane beside it.
+      const lenaCar = () =>
+        car({ x: 470, y: 1505, s: 0.9, color: '#dc2626', shade: '#991b1b', sticker: false });
+      const maxCar = (dx = 0) => car({ x: -120 + dx, y: 1630, s: 1 });
+
+      function sStreet(t) {
+        let s = street('morning') + lenaCar() + maxCar();
+        const walk = clamp(t / 0.9);
+        const lx = lerp(1260, 800, ease(walk));
+        let pose;
+        if (walk < 1) {
+          const w = walkPose(t * 11);
+          pose = { ...w, la: [-12, -150], coffee: 'l' };
+        } else pose = t >= 4.7 ? 'coffeeShrug' : 'coffee';
+        // she looks around for the driver: turns left and right while saying „Na super.“
+        const flip = t > 4.4 && t < 6.6 && Math.floor((t - 4.4) / 0.7) % 2 === 0;
+        const bob = walk < 1 ? -10 * Math.abs(Math.sin(t * 11)) : 0;
+        s += L({
+          x: lx,
+          y: 1880 + bob,
+          s: 0.95,
+          pose,
+          expr: 'worried',
+          flip,
+          talk: level('lena', t),
+          blink: blinkAt(t, 0.4),
+        });
+        if (t > 1.0 && t < 4.4) {
+          const k = (t - 1.0) / 3.4;
+          s += `<text x="${620 - 40 * k}" y="${780 - 20 * k}" font-size="96" font-weight="800" fill="#ef4444" stroke="${INK}" stroke-width="4" opacity="${clamp(k * 6) * clamp((1 - k) * 6)}">!?</text>`;
+        }
+        return cam(s, 1 + 0.05 * ease(t / 6.9), 540, 1100);
+      }
+      function sSticker(t) {
+        let s = stickerCloseup({});
+        const g = (t - 0.4) / 0.6;
+        if (g > 0 && g < 1)
+          s += `<g opacity="0.6"><path d="M${200 + 700 * g} 560 l60 0 l-160 520 l-60 0Z" fill="#fff"/></g>`;
+        const p = back((t - 0.2) / 0.35);
+        if (p > 0)
+          s += `<g transform="translate(800 470) scale(${p})"><circle r="70" fill="${C.yellow}" stroke="${INK}" stroke-width="6"/><text y="34" text-anchor="middle" font-size="100" font-weight="800" fill="${INK}">!</text></g>`;
+        return cam(s, 1 + 0.12 * ease(t / 1.4), 540, 830);
+      }
+      function sNfc(t) {
+        let s = stickerCloseup({});
+        // a hand brings the phone right onto the sticker behind the glass
+        const p = ease(t / 0.9);
+        const x = lerp(820, 540, p);
+        const y = lerp(1500, 1000, p);
+        s += phoneHand(x, y, lerp(-20, -8, p), 'Hier echt gedreht: NFC-Tipp am Aufkleber');
+        const read = t - (EV.nfcRead - 8.3);
+        if (read > 0 && read < 1.4) {
+          const k = (read % 0.7) / 0.7;
+          s += `<g fill="none" stroke="${C.yellow}" stroke-width="10" stroke-linecap="round" opacity="${1 - k}">${[
+            60, 100, 140,
+          ]
+            .map(
+              (rr) =>
+                `<path d="M${540 - rr * (1 + k)} ${700} A${rr * (1 + k)} ${rr * (1 + k)} 0 0 1 ${540 + rr * (1 + k)} 700"/>`,
+            )
+            .join('')}</g>`;
+        }
+        s += caption('Scannen oder antippen (NFC)', ease((t - 0.3) / 0.3));
+        return cam(s, 1.04, 540, 900);
+      }
+      function sBakery(t) {
+        const T = t + 14.4;
+        let s = bakery();
+        const buzzing = T >= EV.buzz && T < EV.buzz + 1.3;
+        const lifted = T >= EV.buzz + 0.35;
+        const shake = buzzing ? Math.sin(T * 70) * 6 : 0;
+        const expr = T < EV.buzz ? 'smile' : T < 15.6 ? 'surprised' : 'sorry';
+        s += `<g transform="translate(${shake} 0)">${M({ x: 540, y: 1900, s: 1.12, pose: lifted ? 'phoneUp' : 'bread', expr, talk: level('max', T), blink: !buzzing && blinkAt(T, 1.1) })}</g>`;
+        if (buzzing && lifted) {
+          const k = (T * 4) % 1;
+          s += `<g stroke="${C.yellow}" stroke-width="8" stroke-linecap="round" opacity="${1 - k}"><path d="M${760 + 20 * k} 1020 l30 -20 M${770 + 20 * k} 1080 l40 0 M${760 + 20 * k} 1140 l30 20"/></g>`;
+        }
+        return cam(s, 1 + 0.06 * ease(t / 3.6), 540, 1000);
+      }
+      function sBack(t) {
+        const T = t + 21.0;
+        let s = street('morning') + lenaCar();
+        // Max' car drives off to the left once he is in
+        const drive = clamp((T - EV.driveOff) / 1.3);
+        const dx = -1300 * drive * drive;
+        s += maxCar(dx);
+        if (drive > 0 && drive < 1)
+          s += `<g stroke="#9ca3af" stroke-width="8" stroke-linecap="round" opacity="${0.8 * (1 - drive)}">${[
+            1460, 1500, 1540,
+          ]
+            .map((y, i) => `<path d="M${830 + dx + i * 30} ${y} l${120 + 80 * drive} 0"/>`)
+            .join('')}</g>`;
+        // Lena waits on the pavement
+        const lenaPose = T >= 26.1 ? 'thumb' : 'coffee';
+        const lenaExpr = T >= 26.1 ? 'wink' : T >= 22.4 ? 'smile' : 'worried';
+        s += L({
+          x: 860,
+          y: 1880,
+          s: 0.95,
+          pose: lenaPose,
+          expr: lenaExpr,
+          flip: true,
+          talk: level('lena', T),
+          blink: blinkAt(T, 2),
+        });
+        // Max runs in with his bread, apologises, gets in (fades out behind the car door)
+        const run = clamp((T - 21.0) / 1.2);
+        const mx = lerp(-220, 380, ease(run));
+        const pose = run < 1 ? walkPose(T * 14, true) : 'bread';
+        const bob = run < 1 ? -16 * Math.abs(Math.sin(T * 14)) : 0;
+        const gone = clamp((T - (EV.doorClose - 0.3)) / 0.3);
+        if (gone < 1)
+          s += `<g opacity="${1 - gone}">${M({ x: mx, y: 1880 + bob, s: 0.95, pose, expr: 'sorry', flip: true, talk: level('max', T), blink: blinkAt(T, 0.7) })}</g>`;
+        if (T >= 26.1 && T < 26.95) {
+          const k = (T - 26.1) / 0.85;
+          s += `<g transform="translate(800 ${1050 - 40 * k})" opacity="${1 - k}"><path d="M0 -30 L8 -8 L30 0 L8 8 L0 30 L-8 8 L-30 0 L-8 -8Z" fill="${C.yellow}"/></g>`;
+        }
+        return cam(s, 1.02 + 0.04 * ease(t / 6.6), 540, 1100);
+      }
+
+      window.SCENES = {
+        street: sStreet,
+        sticker: sSticker,
+        nfc: sNfc,
+        scanInsert: (t) =>
+          sInsert(
+            t,
+            'Hier echte Aufnahme: Scan-Seite → „Ich bin zugeparkt“ → kurzer Text → Senden',
+            'Lenas Handy · Demo-Fahrzeug',
+            'Fahrer erreichen – ohne seine Nummer.',
+            EV.tapSend - 10.6,
+          ),
+        bakery: sBakery,
+        appInsert: (t) =>
+          sInsert(
+            t,
+            'Hier echte Aufnahme: Push-Nachricht → Warnung → „Ich komme“',
+            'Max’ Handy · Demo-Konto',
+            '',
+            EV.tapCome - 18.0,
+          ),
+        webInsert: (t) =>
+          sInsert(
+            t,
+            'Hier echte Aufnahme: Lenas Scan-Seite zeigt „Der Fahrer kommt“',
+            'Lenas Handy',
+            '',
+            null,
+          ),
+        back: sBack,
+        end: sEnd,
+      };
+    </script>
+  </body>
+</html>

@@ -1,19 +1,19 @@
-// Renders scene.html frame by frame with Playwright's Chromium and encodes episode 1 with ffmpeg.
+// Renders an episode's scene.html frame by frame with Playwright's Chromium and encodes it with ffmpeg.
 //
-//   node render.mjs --still 3.2,18    writes out/stills/<t>.png for a quick look
-//   node render.mjs                   writes out/folge1-licht-an.mp4 (1080 × 1920, 30 fps, H.264 + AAC)
+//   node render-episode.mjs ep1 --still 3.2,18   writes ep1/out/stills/<t>.png for a quick look
+//   node render-episode.mjs ep1                  writes ep1/out/<timeline.output> (1080 × 1920, 30 fps, H.264 + AAC)
 //
-// Needs out/timeline.json and out/final.wav (python3 mix.py) and the env var FFMPEG for the video.
+// Needs <ep>/out/timeline.json and <ep>/out/final.wav (python3 <ep>/mix.py) and the env var FFMPEG for the video.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 
-const here = dirname(fileURLToPath(import.meta.url));
+const here = join(dirname(fileURLToPath(import.meta.url)), process.argv[2] ?? '');
 const out = join(here, 'out');
 const tl = JSON.parse(readFileSync(join(out, 'timeline.json'), 'utf8'));
-const args = process.argv.slice(2);
+const args = process.argv.slice(3);
 
 const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
 const page = await browser.newPage({
@@ -45,7 +45,7 @@ if (args[0] === '--still') {
   const ffmpeg = process.env.FFMPEG;
   if (!ffmpeg) throw new Error('Set FFMPEG to the path of an ffmpeg binary.');
   const frames = Math.round(tl.duration * tl.fps);
-  const mp4 = join(out, 'folge1-licht-an.mp4');
+  const mp4 = join(out, tl.output);
   const ff = spawn(
     ffmpeg,
     [

@@ -1891,10 +1891,23 @@ Licht an“): Lena = „Emily – Natürlich & Sympathisch“, Max = „Christia
 = „Old Hubert – Grumpy“, narrator = „Lukas German“; keep these voices for episodes 2–4. Music and sound effects are
 synthesized in `mix.py` (no licences needed).
 
-Build: `python3 mix.py` (timeline + `out/final.wav`), then `FFMPEG=$(which ffmpeg) node render.mjs` (needs
-`playwright`). All times live in `mix.py` (`LINES`, `CUTS`, `EVENTS`).
+Build (from `marketing/ad-lena-max`): `python3 ep1/mix.py` (timeline + `out/final.wav`), then
+`FFMPEG=$(which ffmpeg) node render-episode.mjs ep1` (needs `playwright`; `--still 3,18` for single frames). All
+times live in the episode's `mix.py` (`LINES`, `CUTS`, `EVENTS`). Shared code: `art.js` (drawing), `episode.js`
+(timing, subtitles, inserts, end card), `mixlib.py` (voices, music, sound effects), `render-episode.mjs`.
 
 **Not final:** the three phone inserts (12.9–14.9 s scan page, 18.2–20.0 s push + „Ich komme“, 20.0–21.6 s „Der
 Fahrer kommt“) are yellow „ECHTE AUFNAHME“ placeholders; the script requires the real screen recordings there
 (demo account, demo vehicle, German UI). Replace them in the edit, or put the recordings into the scene.
 The cloud environment allows `elevenlabsusercontent.com` since 2026-12-01 so the voice files can be downloaded.
+
+## 54. Episode 2 „Zugeparkt“ as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep2/out/folge2-zugeparkt.mp4` (32.1 s): Lena with her coffee finds Max' car double-parked
+next to hers, taps the sticker (NFC), sends „Ich bin zugeparkt“; Max (bakery queue) apologises at once, runs back
+with his bread and drives off; Lena: „Erledigt!“. Same voices as episode 1 (ElevenLabs flow „ParkShield Folge 2 –
+Zugeparkt“); „Erledigt!“ and the narrator reuse episode 1's takes. Build: `python3 ep2/mix.py`, then
+`node render-episode.mjs ep2`.
+
+**Not final:** placeholders for the real NFC tap (filmed for real per the script, 8.3–10.6 s), the scan page with
+„Ich bin zugeparkt“ (10.6–14.4 s), Max' push + „Ich komme“ (18.0–19.6 s) and „Der Fahrer kommt“ (19.6–21.0 s).
