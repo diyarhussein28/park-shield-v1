@@ -1869,6 +1869,11 @@ Deployed: test server `fbd1058`, then tag **`v1.0.6`** on production. The two ex
 manual steps Mailjet, print partner, support mailbox and Twilio, then close them. The retention path sends no
 „account deleted“ mail; it only runs when `accounts.delete` did not finish first.
 
+**Print files (2026-12-01, owner's approval):** the 6 print files of the two deleted customers (orders
+`PRINT-GP7JSN`, `PRINT-P3VQD5`, `PRINT-MDYSMV`, PDF + job-ticket JSON) were deleted from `data/print-outbox` on
+production; the other customers' files stay. Staff can now tick the `print_partner` step of both requests in
+ops. `PRINT-GP7JSN` and `PRINT-MDYSMV` are still `in_production`: cancel them in ops, do not ship.
+
 ## 51. Marketing reel „Bruno“ (2026-12-01)
 
 A 41 s vertical reel (1080 × 1920, 30 fps, H.264 + AAC) for Instagram/TikTok: Bruno, a cartoon dachshund,
