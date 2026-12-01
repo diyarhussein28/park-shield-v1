@@ -219,4 +219,65 @@ describe('account deletion (US-32)', () => {
     expect(dsr.email_bidx).toHaveLength(32);
     expect(await privacy.processDue()).toBe(0);
   });
+
+  // Production 2026-12-01: an owner with a printed sticker order got „account deleted“ every
+  // 10 minutes, because the kept order's line blocked deleting the QR code (and so the user).
+  it('deletes an owner with a sticker order (the order stays, without the code) and mails once', async () => {
+    const { s, v } = await owner();
+    const order = await h.app.inject({
+      method: 'POST',
+      url: `/v1/vehicles/${v.id}/order-print`,
+      headers: s.headers,
+      payload: {
+        address: {
+          name: 'Jonas Beispiel',
+          line1: 'Musterweg 1',
+          postalCode: '50667',
+          city: 'Köln',
+          country: 'DE',
+        },
+        personalizationConfirmed: true,
+      },
+    });
+    expect(order.statusCode).toBe(200);
+    await remove(s);
+    await sql`UPDATE users SET deletion_due_at = now() - interval '1 minute'`.execute(h.db);
+    const privacy = h.app.get(PrivacyService);
+    expect(await privacy.processDue()).toBe(1);
+    expect(await privacy.processDue()).toBe(0);
+    expect(
+      await h.db.selectFrom('users').select('id').where('email', '=', OWNER).executeTakeFirst(),
+    ).toBeUndefined();
+    expect(await h.db.selectFrom('qr_tokens').selectAll().execute()).toHaveLength(0);
+    const kept = await h.db
+      .selectFrom('decal_orders as o')
+      .innerJoin('decal_order_items as i', 'i.order_id', 'o.id')
+      .select(['o.user_id', 'i.qr_token_id'])
+      .where('o.id', '=', order.json().id)
+      .executeTakeFirstOrThrow();
+    expect(kept).toEqual({ user_id: null, qr_token_id: null });
+    expect((await mailbox(h)).filter((m) => m.tag === 'account_deleted')).toHaveLength(1);
+  });
+
+  it('sends no „account deleted“ mail while the deletion keeps failing', async () => {
+    const { s } = await owner();
+    await remove(s);
+    await sql`UPDATE users SET deletion_due_at = now() - interval '1 minute'`.execute(h.db);
+    const privacy = h.app.get(PrivacyService);
+    // Make the final DELETE fail, as the old sticker-order key did.
+    await sql`CREATE OR REPLACE FUNCTION test_block_user_delete() RETURNS trigger
+      LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocked'; END $$`.execute(h.db);
+    await sql`CREATE TRIGGER test_block_user_delete BEFORE DELETE ON users
+      FOR EACH ROW EXECUTE FUNCTION test_block_user_delete()`.execute(h.db);
+    try {
+      expect(await privacy.processDue()).toBe(0);
+      expect(await privacy.processDue()).toBe(0);
+      expect((await mailbox(h)).filter((m) => m.tag === 'account_deleted')).toHaveLength(0);
+    } finally {
+      await sql`DROP TRIGGER test_block_user_delete ON users`.execute(h.db);
+      await sql`DROP FUNCTION test_block_user_delete()`.execute(h.db);
+    }
+    expect(await privacy.processDue()).toBe(1);
+    expect((await mailbox(h)).filter((m) => m.tag === 'account_deleted')).toHaveLength(1);
+  });
 });

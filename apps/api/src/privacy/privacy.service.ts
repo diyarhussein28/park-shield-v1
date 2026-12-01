@@ -695,12 +695,9 @@ export class PrivacyService {
     if (open('brevo'))
       await this.setStep(r.id, 'brevo', 'done', 'transactional only: no contact stored');
 
-    // The last automated step: tell the person, then remove the rows (cascades to everything theirs).
-    await this.mail
-      .send({ to: r.email, template: 'account_deleted', locale: r.preferred_lang })
-      .catch((err: unknown) =>
-        this.logger.warn({ err: String(err) }, 'account_deleted mail failed'),
-      );
+    // The last automated step: remove the rows (cascades to everything theirs), then tell the
+    // person. The mail goes out only after the delete committed: a failing delete is retried every
+    // run, and must not mail „account deleted“ each time.
     await this.db.transaction().execute(async (trx) => {
       await trx
         .updateTable('dsr_processor_steps')
@@ -731,6 +728,11 @@ export class PrivacyService {
         )
         .execute();
     });
+    await this.mail
+      .send({ to: r.email, template: 'account_deleted', locale: r.preferred_lang })
+      .catch((err: unknown) =>
+        this.logger.warn({ err: String(err) }, 'account_deleted mail failed'),
+      );
     return true;
   }
 }

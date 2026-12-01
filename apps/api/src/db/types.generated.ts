@@ -440,7 +440,7 @@ export interface DecalOrderItems {
   id: Generated<string>;
   order_id: string;
   product: DecalProduct;
-  qr_token_id: string;
+  qr_token_id: string | null;
   quantity: Generated<number>;
   unit_gross_cents: number;
 }

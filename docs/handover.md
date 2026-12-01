@@ -1831,3 +1831,23 @@ A fix that needs native code cannot go out as an update: it is a new store versi
 ### Android
 The same flow with the same `version`. There is no Play production release yet (production access pending); the
 first one is a `production` build (AAB) from the same commit as the current store version.
+
+## 50. Account deletion blocked by sticker orders, „account deleted“ mail every 10 min (2026-12-01)
+
+**Found on production:** a deleted owner received „Your ParkShield account has been deleted“ every 10 minutes
+(19 times). The worker log showed `decal_order_items_qr_token_id_fkey` (`ON DELETE RESTRICT`) blocking the
+delete: deleting a user cascades to `vehicles` → `qr_tokens`, but sticker orders are kept for bookkeeping
+(`decal_orders.user_id SET NULL`), and their lines pointed at the QR code. So **no owner who ever ordered a
+sticker could be deleted**, and `PrivacyService.runSteps` mailed `account_deleted` *before* the delete, on every
+retry of the `accounts.delete` job (every 10 min). Two accounts were stuck on production.
+
+**Fix (code, tested locally):**
+- Migration `20261217000000_order_items_keep_on_erasure`: `decal_order_items.qr_token_id` nullable,
+  `ON DELETE SET NULL` (the order line keeps product and price, loses only the code).
+- `privacy.service.ts`: the `account_deleted` mail goes out only after the delete committed.
+- Tests in `privacy/privacy.test.ts` (owner with a sticker order is deleted and mailed once; no mail while
+  the delete keeps failing).
+
+**Still open:** apply on production (tag + deploy, or the migration's SQL first to stop the mails at once). After
+it, the next `accounts.delete` run deletes the two stuck accounts; with the old code still running they get
+one last mail, with the new code exactly one.
