@@ -124,6 +124,28 @@ def engine(dur=1.6):
     return x * shape * 0.35
 
 
+def shutter():
+    """A phone camera shutter."""
+    return noise(0.04, 0.006, 2) * 0.6 + np.concatenate([np.zeros(int(0.06 * SR)), noise(0.05, 0.008, 2) * 0.5])[: int(0.04 * SR)]
+
+
+def rain(dur, start_ramp=1.5):
+    """Steady rain: filtered noise with a slow fade-in."""
+    n = int(dur * SR)
+    x = rng.standard_normal(n)
+    x = x - np.convolve(x, np.ones(12) / 12, mode="same")
+    t = np.arange(n) / SR
+    return x * np.clip(t / start_ramp, 0, 1) * 0.05
+
+
+def motor(dur=0.45):
+    """An electric window motor."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    x = np.sign(np.sin(2 * np.pi * (180 + 60 * t / dur) * t)) * 0.08
+    return np.convolve(x, np.ones(10) / 10, mode="same") * np.clip(t / 0.03, 0, 1) * np.clip((dur - t) / 0.05, 0, 1)
+
+
 def steps(t0, t1, rate=0.3):
     out = []
     t = t0

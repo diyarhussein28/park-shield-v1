@@ -1911,3 +1911,15 @@ Zugeparkt“); „Erledigt!“ and the narrator reuse episode 1's takes. Build: 
 
 **Not final:** placeholders for the real NFC tap (filmed for real per the script, 8.3–10.6 s), the scan page with
 „Ich bin zugeparkt“ (10.6–14.4 s), Max' push + „Ich komme“ (18.0–19.6 s) and „Der Fahrer kommt“ (19.6–21.0 s).
+
+## 55. Episode 3 „Fenster offen“ as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep3/out/folge3-fenster-offen.mp4` (31.4 s): rain starts („Regen in drei, zwei …“, narrator),
+Lena with her umbrella sees Max' rear window open, sends „Fenster offen“ with a photo; Max (office meeting) runs back
+with his jacket over his head and closes the window: „Du hast mein Auto gerettet!“ – „Erledigt!“. Same voices (flow
+„ParkShield Folge 3 – Fenster offen“); „Erledigt!“ and the closing narrator reuse episode 1's takes. Build:
+`python3 ep3/mix.py`, then `node render-episode.mjs ep3`.
+
+**Publish only while alert photos are live** (script rule A4; `ALERT_PHOTOS_ENABLED` is off in production until
+the legal review, status.md §4a). **Not final:** placeholders for the real scan page with the photo step
+(8.6–14.4 s; demo car, no plate, no people) and Max' push + alert with the photo + „Ich komme“ (18.2–20.4 s).
