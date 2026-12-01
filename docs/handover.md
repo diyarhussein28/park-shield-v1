@@ -2032,3 +2032,21 @@ dev-only, the OSV scanner failed). Fixed with root `overrides` like `cross-spawn
 update <pkg>` applied the override. CI green on `35c38a6`; test server deployed and checked (`ws` 8.23.1 in the
 `api` container, `/v1/ready` and the socket.io polling handshake 200); then tag **`v1.0.7`** on production, the
 same checks plus the public pages, no errors in the API and worker logs.
+
+## 61. iOS 1.1.0 approved, tag `app-v1.1.0`, `main` opens 1.2.0 (2026-12-02)
+
+The owner reports that Apple approved iOS 1.1.0 (build 11) with the four review items of §59 and that the app is in
+the App Store. §49 section 7, step 20:
+
+- **Tag `app-v1.1.0` = `06d7a5f`**, the commit build 11 was made from (§59). `apps/mobile` is unchanged from there to
+  this commit, and the `production` channel has no EAS Update for runtime 1.1.0, so store users run exactly that code.
+  Urgent JavaScript fixes for 1.1.0 branch from this tag (§49 section 6, with 1.1.0 instead of 1.0.0).
+- **`main` opened 1.2.0:** `version` in `apps/mobile/app.config.ts` is `1.2.0`, so nothing built or published from
+  `main` reaches the 1.1.0 (or 1.0.0) store installs. Test builds from `main` are 1.2.0 (12), (13) …
+- **1.0.0 installs** cannot buy in the store (§59); the fix is native, so only the store update to 1.1.0 helps.
+- **Still open (owner):** the smoke test from the App Store against `park-shield.de` (§49 step 2) and one real
+  purchase: the paywall shows 19,99 € / Jahr and „29,99 € einmalig“ (no „Der Store ist gerade nicht erreichbar“),
+  the subscription is active in the app, in RevenueCat and in ops (source App Store), a test alert arrives as push;
+  then cancel in iOS Settings → Apple ID → Abonnements (refund via reportaproblem.apple.com if wanted).
+- Android: unchanged, release 10 (1.0.0) in Google's review with managed publishing (§48); its store products were
+  active on Google Play already, so the iOS problem of §59 does not apply there.
