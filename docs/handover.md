@@ -1923,3 +1923,16 @@ with his jacket over his head and closes the window: „Du hast mein Auto gerett
 **Publish only while alert photos are live** (script rule A4; `ALERT_PHOTOS_ENABLED` is off in production until
 the legal review, status.md §4a). **Not final:** placeholders for the real scan page with the photo step
 (8.6–14.4 s; demo car, no plate, no people) and Max' push + alert with the photo + „Ich komme“ (18.2–20.4 s).
+
+## 56. Episode 4 „Bin gleich zurück“ as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep4/out/folge4-bin-gleich-zurueck.mp4` (31.1 s): Max stops for a moment to load boxes from a
+shop and sets „Bin gleich zurück“ (5 min) in the app; Lena finds her car blocked, scans, sees his message first and
+taps „Ich warte“; Max gets „Jemand wartet an deinem Fahrzeug“, comes out with the last box: „Bin schon da – danke
+fürs Warten!“, drives off; „Erledigt!“. The end card adds „Neu in der App: Bin gleich zurück.“ Same voices (flow
+„ParkShield Folge 4 – Bin gleich zurück“); „Erledigt!“ and the narrator reuse episode 1's takes. Build:
+`python3 ep4/mix.py`, then `node render-episode.mjs ep4`.
+
+**Publish only once „Bin gleich zurück“ is released in the store app** (script rule A4). **Not final:**
+placeholders for the real app flow (4.6–9.4 s), the scan page with Max' message and „Ich warte“ (12.2–16.2 s) and
+Max' push + „Ich komme“ (16.2–18.8 s); use the app's exact labels.

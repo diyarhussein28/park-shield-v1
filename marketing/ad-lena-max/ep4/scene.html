@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Folge 4 – Bin gleich zurück</title>
+    <style>
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 700;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_700Bold.ttf');
+      }
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 800;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_800ExtraBold.ttf');
+      }
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+      svg {
+        display: block;
+        font-family: 'Jakarta', sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      id="stage"
+      xmlns="http://www.w3.org/2000/svg"
+      width="1080"
+      height="1920"
+      viewBox="0 0 1080 1920"
+    ></svg>
+    <script>
+      window.STICKER_URL = '../../../apps/web/public/images/sticker-nfc.svg';
+    </script>
+    <script src="../art.js"></script>
+    <script src="../episode.js"></script>
+    <script>
+      // Episode 4 „Bin gleich zurück“ (only publish once the feature is live in the app).
+      // Max stops for a moment to load boxes and says so in the app; Lena sees his message when she scans.
+      // Phone screens are placeholders: the real screen recordings replace them in the edit.
+      const lenaCar = () =>
+        car({ x: 470, y: 1505, s: 0.9, color: '#dc2626', shade: '#991b1b', sticker: false });
+      const maxCar = (dx = 0) => car({ x: -120 + dx, y: 1630, s: 1 });
+
+      // a small shop with an awning on the right
+      function shop() {
+        let s = `<g transform="translate(700 1060)"><rect x="0" y="0" width="380" height="300" fill="#fef3c7" stroke="${INK}" stroke-width="5"/>`;
+        s += `<rect x="30" y="90" width="150" height="210" fill="#7dd3fc" stroke="${INK}" stroke-width="4"/><rect x="220" y="90" width="130" height="210" fill="#5b3a1e" stroke="${INK}" stroke-width="4"/>`;
+        for (let i = 0; i < 8; i++)
+          s += `<path d="M${i * 50} 0 l50 0 l-6 60 l-38 0Z" fill="${i % 2 ? '#fff' : '#16a34a'}" stroke="${INK}" stroke-width="3"/>`;
+        s += `<rect x="40" y="-70" width="300" height="60" rx="10" fill="#166534" stroke="${INK}" stroke-width="4"/><text x="190" y="-30" text-anchor="middle" font-size="34" font-weight="800" fill="#fff">Möbel &amp; Mehr</text>`;
+        s += `<g transform="translate(60 160)"><rect width="50" height="40" fill="#c58b4a" stroke="${INK}" stroke-width="3"/><rect x="60" y="10" width="40" height="30" fill="#c58b4a" stroke="${INK}" stroke-width="3"/></g></g>`;
+        return s;
+      }
+      const scene = () => street('day') + shop() + lenaCar();
+      const boxPose = (w) => ({ ...w, la: [-12, 70], ra: [12, -70], box: true });
+
+      function sLoad(t) {
+        let s = scene() + maxCar();
+        // Max carries a box from the shop to his car, puts it in, takes out his phone
+        const walk = clamp((t - 0.3) / 1.7);
+        const mx = lerp(930, 700, ease(walk));
+        let pose;
+        if (t < EV.boxIn) pose = walk < 1 ? boxPose(walkPose(t * 10)) : 'box';
+        else pose = t < 3.2 ? 'stand' : 'phone';
+        const bob = walk < 1 && walk > 0 ? -8 * Math.abs(Math.sin(t * 10)) : 0;
+        s += M({
+          x: mx,
+          y: 1880 + bob,
+          s: 0.95,
+          pose,
+          expr: t < EV.boxIn ? 'worried' : 'smile',
+          flip: walk < 1,
+          talk: level('max', t),
+          blink: blinkAt(t, 0.7),
+        });
+        return cam(s, 1 + 0.05 * ease(t / 4.6), 540, 1150);
+      }
+      function sLena(t) {
+        const T = t + 9.4;
+        let s = scene() + maxCar();
+        const walk = clamp(t / 0.9);
+        const lx = lerp(-220, 380, ease(walk));
+        const pose = walk < 1 ? walkPose(T * 11) : T < 11.2 ? 'pointL' : 'phone';
+        const bob = walk < 1 ? -10 * Math.abs(Math.sin(T * 11)) : 0;
+        s += L({
+          x: lx,
+          y: 1880 + bob,
+          s: 0.95,
+          pose: walk < 1 ? pose : pose === 'pointL' ? 'point' : pose,
+          expr: T < 11.2 ? 'surprised' : 'smile',
+          flip: false,
+          talk: level('lena', T),
+          blink: blinkAt(T, 0.4),
+        });
+        if (T > 10.6 && T < 11.6) {
+          const k = (T - 10.6) / 1.0;
+          s += `<text x="${470}" y="${760 - 30 * k}" font-size="96" font-weight="800" fill="${C.yellow}" stroke="${INK}" stroke-width="4" opacity="${clamp(k * 6) * clamp((1 - k) * 4)}">?</text>`;
+        }
+        return cam(s, 1 + 0.06 * ease(t / 2.8), 540, 1150);
+      }
+      function sBack(t) {
+        const T = t + 18.8;
+        let s = scene();
+        const drive = clamp((T - EV.driveOff) / 1.3);
+        const dx = -1300 * drive * drive;
+        s += maxCar(dx);
+        if (drive > 0 && drive < 1)
+          s += `<g stroke="#9ca3af" stroke-width="8" stroke-linecap="round" opacity="${0.8 * (1 - drive)}">${[
+            1460, 1500, 1540,
+          ]
+            .map((y, i) => `<path d="M${830 + dx + i * 30} ${y} l${120 + 80 * drive} 0"/>`)
+            .join('')}</g>`;
+        // Lena waits next to her car
+        const lenaPose = T >= 24.9 ? 'thumb' : 'stand';
+        const lenaExpr = T >= 24.9 ? 'wink' : 'smile';
+        s += L({
+          x: 300,
+          y: 1880,
+          s: 0.95,
+          pose: lenaPose,
+          expr: lenaExpr,
+          talk: level('lena', T),
+          blink: blinkAt(T, 2),
+        });
+        // Max comes out of the shop with the second box, waves, loads it, gets in
+        const walk = clamp((T - 18.9) / 1.3);
+        const mx = lerp(1000, 720, ease(walk));
+        let pose;
+        if (T < EV.boxIn2) pose = walk < 1 ? boxPose(walkPose(T * 10)) : 'boxWave';
+        else pose = 'wave';
+        const gone = clamp((T - (EV.doorClose - 0.3)) / 0.3);
+        if (gone < 1)
+          s += `<g opacity="${1 - gone}">${M({ x: mx, y: 1880, s: 0.95, pose, expr: 'laugh', flip: true, talk: level('max', T), blink: blinkAt(T, 0.7) })}</g>`;
+        if (T >= 24.9 && T < 25.75) {
+          const k = (T - 24.9) / 0.85;
+          s += `<g transform="translate(360 ${1050 - 40 * k})" opacity="${1 - k}"><path d="M0 -30 L8 -8 L30 0 L8 8 L0 30 L-8 8 L-30 0 L-8 -8Z" fill="${C.yellow}"/></g>`;
+        }
+        return cam(s, 1.02 + 0.04 * ease(t / 7.8), 540, 1150);
+      }
+      function sEndNew(t) {
+        const a = ease((t - 2.2) / 0.5);
+        return (
+          sEnd(t) +
+          `<g opacity="${a}" transform="translate(540 ${1530 + 20 * (1 - a)})"><rect x="-330" y="-46" width="660" height="80" rx="40" fill="${C.yellow}"/><text y="8" text-anchor="middle" font-size="38" font-weight="800" fill="#0b1a4a">Neu in der App: Bin gleich zurück.</text></g>`
+        );
+      }
+
+      window.SCENES = {
+        load: sLoad,
+        statusInsert: (t) =>
+          sInsert(
+            t,
+            'Hier echte Aufnahme: App → Fahrzeug → „Bin gleich zurück“ → Vorlage „Lade gerade ein oder aus“ → 5 Min → Aktivieren → Banner mit Countdown',
+            'Max’ Handy · Demo-Konto',
+            'Neu: Bin gleich zurück',
+            EV.tapActivate - 4.6,
+          ),
+        lena: sLena,
+        scanInsert: (t) =>
+          sInsert(
+            t,
+            'Hier echte Aufnahme: Scan-Seite zeigt zuerst Max’ Nachricht, „Zurück in ca. 4 Min“ → „Ich warte“',
+            'Lenas Handy · Demo-Fahrzeug',
+            'Seine Nachricht – sofort beim Scannen.',
+            EV.tapWait - 12.2,
+          ),
+        pushInsert: (t) =>
+          sInsert(
+            t,
+            'Hier echte Aufnahme: Push „Jemand wartet an deinem Fahrzeug“ → „Ich komme“',
+            'Max’ Handy · Demo-Konto',
+            '',
+            EV.tapCome - 16.2,
+          ),
+        back: sBack,
+        end: sEndNew,
+      };
+    </script>
+  </body>
+</html>
