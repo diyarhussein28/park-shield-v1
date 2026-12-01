@@ -1852,7 +1852,12 @@ retry of the `accounts.delete` job (every 10 min). Two accounts were stuck on pr
 (key now `ON DELETE SET NULL`), without a deploy, so the next `accounts.delete` run could delete the two stuck
 accounts (with the old code still running each gets one last mail). Verified 2026-12-01 15:07: both deleted, no worker error since; their requests stay `in_progress` for the manual steps. The migration is not recorded in
 `schema_migrations` there; the next production deploy runs it again, which is harmless (it drops and re-adds the
-same key). **Still open:** the next tag + deploy brings the mail-after-delete change to production.
+same key).
+
+**Deployed 2026-12-01:** `7f0c684` on the test server, then tag **`v1.0.5`** on production (migration
+`20261217000000` recorded, key `SET NULL`, column nullable; no errors after the restart; home page, `/hilfe` and
+`/v1/ready` answer 200). The same release forces `cross-spawn` ≥ 7.1.0 (npm override, advisory
+GHSA-ghv9-86vm-4v8m, dev-only), which had turned the CI OSV scan red.
 
 ## 51. Marketing reel „Bruno“ (2026-12-01)
 
