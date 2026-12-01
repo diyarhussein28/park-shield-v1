@@ -1936,3 +1936,19 @@ fürs Warten!“, drives off; „Erledigt!“. The end card adds „Neu in der A
 **Publish only once „Bin gleich zurück“ is released in the store app** (script rule A4). **Not final:**
 placeholders for the real app flow (4.6–9.4 s), the scan page with Max' message and „Ich warte“ (12.2–16.2 s) and
 Max' push + „Ich komme“ (16.2–18.8 s); use the app's exact labels.
+
+## 57. Episode 5 „Kofferraum offen“ (Christmas market) as an animated video (2026-12-01)
+
+`marketing/ad-lena-max/ep5/out/folge5-kofferraum-offen.mp4` (34.3 s), from the owner's script `ep5/script.md`. The
+script asks for a 3D feature-film look; the owner chose the 2D style of episodes 1–4 instead (2026-12-01). Story: a
+snowy Christmas market, Max' tailgate open and full of presents; Lena's paper note under the wiper blows away into a
+Glühwein mug („Klassisch … klappt nicht.“); she taps the sticker and sends „Kofferraum offen“; Max (Glühwein stand)
+runs back, closes the tailgate and gives her a gingerbread heart: „Du hast Weihnachten gerettet!“ – „Erledigt!“; the
+narrator ends with „ParkShield. Frohe Weihnachten.“ Winter outfits (`winter: true`), the open tailgate with presents
+(`trunkOpen`) and the note on the wiper (`note`) are new options in `art.js`; jingle bells, slide whistle and splash
+in `mixlib.py`. Same voices (flow „ParkShield Folge 5 – Kofferraum offen“); „Erledigt!“ reuses episode 1's take.
+Build: `python3 ep5/mix.py`, then `node render-episode.mjs ep5`.
+
+**Not final:** placeholders for the real QR scan or NFC tap and the scan page with „Kofferraum offen“ (14.6–18.4 s),
+Max' push + „Ich komme“ (21.4–22.7 s) and „Der Fahrer kommt“ (22.7–23.8 s). Check the real alert type list has
+„Kofferraum offen“ before recording; otherwise the scene has to use the label the app really shows.

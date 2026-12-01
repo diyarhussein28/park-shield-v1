@@ -146,6 +146,33 @@ def motor(dur=0.45):
     return np.convolve(x, np.ones(10) / 10, mode="same") * np.clip(t / 0.03, 0, 1) * np.clip((dur - t) / 0.05, 0, 1)
 
 
+def slide_whistle(dur=0.9):
+    """Comic slide whistle going up then down (the note flies away)."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 700 + 900 * np.sin(np.pi * t / dur)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t / dur) * 0.12
+
+
+def splash():
+    """A small splash into a cup."""
+    return noise(0.35, 0.08, 4) * 0.35 + tone(500, 0.35, 0.002, 0.05, (1, 0.3)) * 0.12
+
+
+def sleigh_bells(dur, rate=0.25):
+    """Soft jingling bells on every beat, for the Christmas episode."""
+    n = int(dur * SR)
+    out = np.zeros(n + SR)
+    t = 0.0
+    while t < dur:
+        i = int(t * SR)
+        for f in (2637, 3136, 3520):
+            b = tone(f * (1 + 0.01 * rng.standard_normal()), 0.25, 0.001, 0.05, (1, 0.3)) * 0.02
+            out[i : i + b.size] += b
+        t += rate
+    return out[:n]
+
+
 def steps(t0, t1, rate=0.3):
     out = []
     t = t0

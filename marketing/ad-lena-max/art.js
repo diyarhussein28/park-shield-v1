@@ -164,6 +164,23 @@ const POSES = {
   reach: { la: [-8, -4], ra: [70, 120], ll: [-3, 0], rl: [3, 0] },
 };
 
+// winter outfit (episode 5): Lena's puffer jacket quilting and white knit beanie; Max' open beige coat and red scarf
+function winterTop(lena) {
+  if (lena)
+    return `<g stroke="${C.blueDark}" stroke-width="5" fill="none" opacity="0.7"><path d="M-104 -620 Q0 -606 104 -620"/><path d="M-102 -560 Q0 -546 102 -560"/><path d="M-98 -500 Q0 -486 98 -500"/></g>`;
+  return `<path d="M-116 -688 C-126 -600 -120 -470 -112 -380 L-46 -380 C-50 -500 -54 -620 -40 -700Z" fill="#d6c3a0" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M116 -688 C126 -600 120 -470 112 -380 L46 -380 C50 -500 54 -620 40 -700Z" fill="#d6c3a0" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M60 -690 C90 -600 92 -480 86 -384" fill="none" stroke="#bfa77f" stroke-width="6"/>
+    <path d="M-66 -706 C-40 -676 40 -676 66 -706 C54 -726 -54 -726 -66 -706Z" fill="#dc2626" stroke="${INK}" stroke-width="4"/>
+    <path d="M18 -690 C26 -640 30 -600 24 -560 L50 -560 C52 -600 46 -650 40 -692Z" fill="#dc2626" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`;
+}
+function beanie() {
+  return `<path d="M-108 -868 C-108 -990 108 -990 108 -868 Z" fill="#f8fafc" stroke="${INK}" stroke-width="5"/>
+    <rect x="-114" y="-892" width="228" height="40" rx="18" fill="#e2e8f0" stroke="${INK}" stroke-width="5"/>
+    <g stroke="#cbd5e1" stroke-width="4">${[-80, -50, -20, 10, 40, 70].map((x) => `<path d="M${x} -888 l0 32"/>`).join('')}</g>
+    <circle cx="0" cy="-990" r="26" fill="#f8fafc" stroke="${INK}" stroke-width="5"/>`;
+}
+
 // person: feet at (x,y), scale s; who = lena|max; pose; expr; flip
 function person({
   who,
@@ -176,10 +193,11 @@ function person({
   swing = 0,
   blink = false,
   talk = 0,
+  winter = false,
 }) {
   const p = typeof pose === 'string' ? POSES[pose] : pose;
   const lena = who === 'lena';
-  const top = lena ? C.blue : C.blue;
+  const top = !lena && winter ? '#d6c3a0' : C.blue; // Max' winter coat sleeves are beige
   const pants = lena ? C.jeans : C.chinos;
   const shoeCol = lena ? '#ffffff' : '#e5e7eb';
   const sh = lena ? 96 : 108;
@@ -211,6 +229,10 @@ function person({
   const LH = L.hand,
     RH = R.hand;
   if (p.phone === 'r') props += phoneAt(RH, pose === 'phoneUp' ? 0 : -14);
+  if (p.note === 'r')
+    props += `<g transform="translate(${r(RH[0])} ${r(RH[1] - 30)}) rotate(-8)"><rect x="-34" y="-44" width="68" height="80" fill="#fffbea" stroke="${INK}" stroke-width="4"/><path d="M-22 -24 h40 M-22 -8 h44 M-22 8 h30" stroke="#64748b" stroke-width="4"/></g>`;
+  if (p.heart === 'r')
+    props += `<g transform="translate(${r(RH[0])} ${r(RH[1] - 46)})"><path d="M0 40 C-60 0 -60 -40 -30 -48 C-12 -52 0 -40 0 -28 C0 -40 12 -52 30 -48 C60 -40 60 0 0 40Z" fill="#b45309" stroke="${INK}" stroke-width="5"/><path d="M0 30 C-44 0 -44 -32 -24 -38 C-12 -40 0 -30 0 -20 C0 -30 12 -40 24 -38 C44 -32 44 0 0 30Z" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="6 6"/><text y="-2" text-anchor="middle" font-size="22" font-weight="800" fill="#fff">Danke!</text></g>`;
   if (p.box || p.boxSide) {
     const bx = p.box ? 0 : -120;
     const by = p.box ? -560 : -520;
@@ -239,13 +261,23 @@ function person({
     ${umbrella}
     ${hairBack(who, swing)}
     ${LL.svg}${RL.svg}${shoe(LL.hand, -1)}${shoe(RL.hand, 1)}
-    ${neck}${torso}
+    ${neck}${torso}${winter ? winterTop(lena) : ''}
     ${L.svg}${R.svg}
     <g>${face(who, expr, blink, talk)}</g>
-    ${hairFront(who)}
+    ${hairFront(who)}${winter && lena ? beanie() : ''}
     ${hand(LH)}${hand(RH)}${thumb}
     ${props}${jacket}
   </g>`;
+}
+
+// the open tailgate of the car, full of wrapped presents (episode 5)
+function trunk() {
+  const gift = (x, y, w, h, c, rib) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="${INK}" stroke-width="4"/><path d="M${x + w / 2} ${y} v${h} M${x} ${y + h / 2} h${w}" stroke="${rib}" stroke-width="7"/>`;
+  return `<path d="M790 -205 L905 -205 L905 -120 L790 -120Z" fill="#141b2b" stroke="${INK}" stroke-width="5"/>
+    ${gift(796, -190, 50, 66, '#dc2626', '#facc15')}${gift(850, -176, 50, 52, '#16a34a', '#fff')}${gift(812, -238, 44, 50, '#2563eb', '#fef08a')}${gift(858, -226, 40, 52, '#facc15', '#dc2626')}
+    <path d="M770 -296 L1010 -420 L1030 -390 L800 -270Z" fill="#c7ccd4" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M800 -286 L990 -386" stroke="#9fb7cc" stroke-width="14"/>`;
 }
 
 // ---------- car (side view, front on the left), ground at y; no licence plate is ever visible
@@ -259,6 +291,8 @@ function car({
   openRear = false,
   sticker = true,
   flip = false,
+  trunkOpen = false,
+  note = false,
 }) {
   const beam = lights
     ? `<polygon points="20,-160 -620,-330 -620,40 20,-130" fill="url(#beam)"/><circle cx="26" cy="-148" r="120" fill="url(#headGlow)"/>`
@@ -280,6 +314,8 @@ function car({
     ${sticker ? `<image href="${STICKER}" x="268" y="-246" width="34" height="34"/><rect x="268" y="-246" width="34" height="34" fill="none" stroke="${INK}" stroke-width="2"/>` : ''}
     <ellipse cx="22" cy="-150" rx="16" ry="22" fill="${lights ? '#fffbe6' : '#e5e7eb'}" stroke="${INK}" stroke-width="4"/>
     <path d="M893 -175 L905 -175 L905 -130 L893 -130Z" fill="#b91c1c" stroke="${INK}" stroke-width="3"/>
+    ${trunkOpen ? trunk() : ''}
+    ${note ? `<g transform="translate(300 -214) rotate(${typeof note === 'number' ? note : -6})"><rect x="-26" y="-18" width="52" height="34" fill="#fffbea" stroke="${INK}" stroke-width="3"/><path d="M-16 -6 h30 M-16 4 h24" stroke="#64748b" stroke-width="3"/></g><path d="M250 -205 L345 -232" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>` : ''}
     ${[180, 730].map((wx) => `<g transform="translate(${wx} -50)"><circle r="78" fill="#1f2937" stroke="${INK}" stroke-width="6"/><circle r="44" fill="#9ca3af" stroke="${INK}" stroke-width="4"/><circle r="12" fill="#4b5563"/></g>`).join('')}
   </g>`;
 }
