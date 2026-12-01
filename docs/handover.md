@@ -1848,6 +1848,21 @@ retry of the `accounts.delete` job (every 10 min). Two accounts were stuck on pr
 - Tests in `privacy/privacy.test.ts` (owner with a sticker order is deleted and mailed once; no mail while
   the delete keeps failing).
 
-**Still open:** apply on production (tag + deploy, or the migration's SQL first to stop the mails at once). After
-it, the next `accounts.delete` run deletes the two stuck accounts; with the old code still running they get
-one last mail, with the new code exactly one.
+**Production (2026-12-01, owner's approval):** the migration's `up` SQL was applied by hand in one transaction
+(key now `ON DELETE SET NULL`), without a deploy, so the next `accounts.delete` run could delete the two stuck
+accounts (with the old code still running each gets one last mail). The migration is not recorded in
+`schema_migrations` there; the next production deploy runs it again, which is harmless (it drops and re-adds the
+same key). **Still open:** the next tag + deploy brings the mail-after-delete change to production.
+
+## 51. Marketing reel „Bruno“ (2026-12-01)
+
+A 41 s vertical reel (1080 × 1920, 30 fps, H.264 + AAC) for Instagram/TikTok: Bruno, a cartoon dachshund,
+explains in German how a passer-by reaches a car owner through the ParkShield decal (no app, no account, no
+phone number) and gets „Ich komme“ back. Everything is in `marketing/reel-bruno/`, no third-party assets:
+
+- `script.json` (text per segment) → `voice.py` (German TTS, `out/voice/*.mp3`, `out/voice.wav`, `out/timeline.json`)
+- `scene.html` (the animated scenes, drawn in SVG/CSS, driven by the timeline) → `node render.mjs --events`
+- `sfx.py` (numpy: music bed + sound effects → `out/final.wav`)
+- `FFMPEG=$(which ffmpeg) node render.mjs` → `out/bruno-reel.mp4` (needs `playwright` and `qrcode` resolvable)
+
+Finished video: `marketing/reel-bruno/out/bruno-reel.mp4`. Not posted anywhere yet.
