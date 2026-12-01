@@ -1866,3 +1866,13 @@ phone number) and gets „Ich komme“ back. Everything is in `marketing/reel-br
 - `FFMPEG=$(which ffmpeg) node render.mjs` → `out/bruno-reel.mp4` (needs `playwright` and `qrcode` resolvable)
 
 Finished video: `marketing/reel-bruno/out/bruno-reel.mp4`. Not posted anywhere yet.
+
+## 52. Ad storyboard „Lena & Max“ (2026-12-01)
+
+Concept storyboard for the four ad episodes in `marketing/ad-lena-max/scripts.md` (owner's script): character
+sheet (`out/cast.png`), one sheet per episode with four key frames (`out/sheet-e1.png` … `sheet-e4.png`) and
+the end card (`out/end-card.png`). Drawn in SVG (`storyboard.html`), rendered with `node render.mjs`
+(needs `playwright`; single frames go to the git-ignored `out/frames/`). It follows the script's production
+rules: the sticker is the real artwork (`apps/web/public/images/sticker-nfc.svg`), every phone screen is a
+yellow „ECHTE AUFNAHME“ placeholder for the real screen recording, no licence plates, „KI-generiert“ on
+every frame. Concept only; the final ad still needs the real recordings, voices and music.
