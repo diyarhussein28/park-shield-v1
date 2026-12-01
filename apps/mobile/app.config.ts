@@ -63,6 +63,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // App lock (docs/app-redesign.md §6). TODO [LEGAL REVIEW] wording with the privacy labels.
       NSFaceIDUsageDescription: FACE_ID_TEXT,
       ITSAppUsesNonExemptEncryption: false,
+      // German is the source language (2026-12-01): without it the App Store listed the app as
+      // „Englisch“ only. `locales` below adds de.lproj / en.lproj with the permission texts.
+      CFBundleDevelopmentRegion: 'de',
     },
     entitlements: {
       // Time-sensitive notifications break through Focus modes (no Critical Alerts: those need a
@@ -148,6 +151,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
     ...(hasFirebase ? ['@react-native-firebase/app', '@react-native-firebase/messaging'] : []),
   ],
+  // iOS languages of the bundle (App Store „Sprachen“) and the permission texts per language.
+  locales: { de: './locales/de.json', en: './locales/en.json' },
   experiments: { typedRoutes: true },
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? `https://${DOMAIN}`,

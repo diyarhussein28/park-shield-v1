@@ -1,0 +1,6 @@
+{
+  "CFBundleDisplayName": "ParkShield",
+  "NSFaceIDUsageDescription": "ParkShield nutzt Face ID nur, um die App auf diesem Gerät zu entsperren. Ihr Gesicht verlässt das Gerät nie.",
+  "NSPhotoLibraryAddUsageDescription": "ParkShield speichert ein Foto zu einer Warnung nur, wenn Sie auf „Speichern“ tippen.",
+  "NSPhotoLibraryUsageDescription": "ParkShield zeigt ein Foto Ihres Autos auf der Startseite. Das Foto bleibt nur auf diesem Gerät und wird nie hochgeladen."
+}
