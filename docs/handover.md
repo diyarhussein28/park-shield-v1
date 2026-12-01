@@ -2015,3 +2015,14 @@ app version**. The page also listed the language as „Englisch“ only (no loca
   raise `version` to `1.2.0` (§49 section 7).
 - **Lesson:** a version that adds the first store products must list them on the version page before
   submitting; check in App Store Connect that each product reads „Waiting for Review“ together with the app.
+
+## 60. `v1.0.7`: ws and minimatch advisories (2026-12-01)
+
+CI turned red on two advisories published the same day: **ws** 8.21.3 (GHSA-37g9-w4hg-h9qr, high: memory
+exhaustion through unbounded pong replies; production dependency of socket.io, engine.io and socket.io-client, so
+`npm audit` failed) and **minimatch** 11.0.5 (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75;
+dev-only, the OSV scanner failed). Fixed with root `overrides` like `cross-spawn`: `ws` `^8.23.0` (now 8.23.1,
+`d09952e`) and `minimatch` `^11.0.8` (now 11.0.10, `35c38a6`). npm kept the old versions on `npm install`; `npm
+update <pkg>` applied the override. CI green on `35c38a6`; test server deployed and checked (`ws` 8.23.1 in the
+`api` container, `/v1/ready` and the socket.io polling handshake 200); then tag **`v1.0.7`** on production, the
+same checks plus the public pages, no errors in the API and worker logs.
