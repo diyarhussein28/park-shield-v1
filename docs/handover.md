@@ -1989,3 +1989,29 @@ Apple approved iOS 1.0 (build 10) after the App Review 2.1 answer (§47). Releas
   `main` are 1.1.0 (11), (12) … (TestFlight build 9 stays the 1.0.0 test build for hotfixes, §49 step 13).
 - Still open: the smoke test from the App Store against `park-shield.de` (sign in, vehicle, test alert as push;
   §49 step 2) and the first Android production release (production access pending).
+
+## 59. iOS 1.1.0: the store purchases and German (2026-12-01)
+
+**Found on the live store page (1.0, released the same day):** both store products were still „Prepare for
+Submission“: the subscription `parkshield_yearly` (19,99 €) and the non-consumable `parkshield_lifetime` (29,99 €).
+They were never added to the 1.0 submission, so Apple never approved them and **the store app cannot sell
+anything**: RevenueCat gets no products, the paywall shows `storeUnavailable` („Der Store ist gerade nicht
+erreichbar“) and no Lifetime button (`lib/purchases.ts`). App Review did not notice because sandbox purchases work
+with unapproved products. Apple: the first subscription and the first non-consumable must be submitted **with a new
+app version**. The page also listed the language as „Englisch“ only (no localizations in the bundle).
+
+**1.1.0:**
+- `06d7a5f`: `CFBundleDevelopmentRegion = de` and Expo `locales` (`apps/mobile/locales/de.json`, `en.json`) with the
+  Face ID and photo permission texts, so the bundle has `de.lproj` / `en.lproj`. Native change, so a new build.
+- iOS build **1.1.0 (11)**, profile `production` (EAS cloud, environment `production` with Firebase and the
+  RevenueCat keys), from `06d7a5f`. The app changed only slightly since 1.0.0 (Android permissions, a build
+  profile, the locales), so it needs nothing new from the production server.
+- App Store Connect: version **1.1.0** created, „What's New“ (German) saved, manual release.
+- `parkshield_lifetime` had no review screenshot (the yearly one had). Added: the Android paywall with both buttons
+  (from the owner's WhatsApp composite, scaled to 1290 × 2796; Apple rejects other sizes) and a review note that
+  the iOS paywall shows the same „29,99 € einmalig“ button.
+- To do before „Submit for Review“: attach build 11, add both products under „In-App Purchases and
+  Subscriptions“ on the version page, then submit. After approval: Release, tag `app-v1.1.0`,
+  raise `version` to `1.2.0` (§49 section 7).
+- **Lesson:** a version that adds the first store products must list them on the version page before
+  submitting; check in App Store Connect that each product reads „Waiting for Review“ together with the app.
