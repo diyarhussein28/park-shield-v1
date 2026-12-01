@@ -23,7 +23,10 @@ const QR = { size: qr.modules.size, data: Array.from(qr.modules.data) };
 
 const args = process.argv.slice(2);
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({
+  viewport: { width: 1080, height: 1920 },
+  deviceScaleFactor: 1,
+});
 page.on('pageerror', (e) => console.error('page error:', e.message));
 await page.goto(pathToFileURL(join(here, 'scene.html')).href);
 await page.evaluate(
@@ -54,27 +57,57 @@ if (args[0] === '--events') {
 } else {
   const ffmpeg = process.env.FFMPEG;
   if (!ffmpeg) throw new Error('Set FFMPEG to the path of an ffmpeg binary.');
-  const audio = existsSync(join(out, 'final.wav')) ? join(out, 'final.wav') : join(out, 'voice.wav');
+  const audio = existsSync(join(out, 'final.wav'))
+    ? join(out, 'final.wav')
+    : join(out, 'voice.wav');
   const frames = Math.round(tl.duration * tl.fps);
   const mp4 = join(out, 'bruno-reel.mp4');
   const ff = spawn(
     ffmpeg,
     [
-      '-y', '-v', 'error',
-      '-f', 'image2pipe', '-framerate', String(tl.fps), '-c:v', 'mjpeg', '-i', '-',
-      '-i', audio,
-      '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-pix_fmt', 'yuv420p', '-r', String(tl.fps),
-      '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart',
+      '-y',
+      '-v',
+      'error',
+      '-f',
+      'image2pipe',
+      '-framerate',
+      String(tl.fps),
+      '-c:v',
+      'mjpeg',
+      '-i',
+      '-',
+      '-i',
+      audio,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'medium',
+      '-crf',
+      '19',
+      '-pix_fmt',
+      'yuv420p',
+      '-r',
+      String(tl.fps),
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-shortest',
+      '-movflags',
+      '+faststart',
       mp4,
     ],
     { stdio: ['pipe', 'inherit', 'inherit'] },
   );
-  const done = new Promise((res, rej) => ff.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg ${c}`)))));
+  const done = new Promise((res, rej) =>
+    ff.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg ${c}`)))),
+  );
   const t0 = Date.now();
   for (let i = 0; i < frames; i++) {
     const buf = await frameAt(i / tl.fps);
     if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
-    if (i % 150 === 0) console.log(`frame ${i}/${frames} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    if (i % 150 === 0)
+      console.log(`frame ${i}/${frames} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   }
   ff.stdin.end();
   await done;
