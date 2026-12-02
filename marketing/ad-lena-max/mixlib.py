@@ -20,6 +20,8 @@ SPEAKER_NAME = {
     "nachbar": "Nachbar",
     "noah": "Noah",
     "clara": "Clara",
+    "jonas": "Jonas",
+    "sophie": "Sophie",
     "sprecher": "Sprecher",
 }
 
