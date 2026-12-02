@@ -2037,7 +2037,7 @@ same checks plus the public pages, no errors in the API and worker logs.
 
 The owner reports that Apple approved iOS 1.1.0 (build 11) with the four review items of §59. **Correction
 (2026-12-02):** the version then still waited as „Pending Developer Release“ (manual release, §59), so the store kept
-selling 1.0 without store purchases; released in App Store Connect on 2026-12-02 on the owner's go (Germany only), now
+offering 1.0; released in App Store Connect on 2026-12-02 on the owner's go (Germany only), now
 „Ready for Distribution“ (Apple's store pages and the lookup API can take a few hours to show 1.1). §49 section 7,
 step 20:
 
@@ -2046,9 +2046,12 @@ step 20:
   Urgent JavaScript fixes for 1.1.0 branch from this tag (§49 section 6, with 1.1.0 instead of 1.0.0).
 - **`main` opened 1.2.0:** `version` in `apps/mobile/app.config.ts` is `1.2.0`, so nothing built or published from
   `main` reaches the 1.1.0 (or 1.0.0) store installs. Test builds from `main` are 1.2.0 (12), (13) …
-- **1.0.0 installs** cannot buy in the store (§59); the fix is native, so only the store update to 1.1.0 helps.
+- **1.0.0 installs can buy too:** the purchase code was already in 1.0; only the products were missing (§59). Apple
+  made them available as soon as they were approved with 1.1.0, before the version itself was released: the owner's
+  real purchase (below) was made that way.
 - **Real purchase done (owner report, 2026-12-02):** the owner bought the yearly subscription with real money in the
-  App Store version; the payment succeeded and was charged through Apple Pay. Still to confirm in passing: the
+  App Store version 1.0, after the products were approved and before 1.1.0 was released; the payment succeeded and
+  was charged through Apple. Still to confirm in passing: the
   subscription shows as active in the app, in RevenueCat and in ops (source App Store); cancel or keep it as the owner
   decides.
 - **Originally open (owner):** the smoke test from the App Store against `park-shield.de` (§49 step 2) and one real
