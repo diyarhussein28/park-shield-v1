@@ -2069,5 +2069,6 @@ unchanged and stays the default.
   per sticker in ops: „geschrieben (NFC Tools)“, „Chip prüfen“ (read-back must equal the QR URL), then lock it
   ourselves; failures „Beschädigt“. If partner writing becomes the normal route, add a method `partner` to
   `NfcMethod` (now recorded as `nfc_tools`).
-- **Deploy:** needs the test server and then a production tag (`v1.0.8`) so the owner can download the 80 × 50 file
-  for the batch PS-000001 … PS-000010 that already exists in production.
+- **Deployed 2026-12-02:** CI green on `192678c`, test server deployed and checked (`/v1/ready` 200, the new layout in
+  the `ops-api` container); then tag **`v1.0.8`** on production, the same checks plus the public pages, no errors in
+  the API, worker and ops API logs. The owner downloads the 80 × 50 file for the batch PS-000001 … PS-000010 in ops.
