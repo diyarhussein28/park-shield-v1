@@ -1841,7 +1841,7 @@ export function makeParis() {
   world.add(towerRefl);
   // far bank: a row of Haussmann buildings
   const fb = rng(31);
-  for (let x = -90; x < 90; ) {
+  for (let x = -90; x < 90;) {
     const w = 7 + fb() * 5;
     const h = 11 + fb() * 6;
     const b = haussmann(w, h, 9, 0.55, Math.floor(fb() * 1000));
