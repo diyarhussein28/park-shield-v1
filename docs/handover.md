@@ -2035,8 +2035,11 @@ same checks plus the public pages, no errors in the API and worker logs.
 
 ## 61. iOS 1.1.0 approved, tag `app-v1.1.0`, `main` opens 1.2.0 (2026-12-02)
 
-The owner reports that Apple approved iOS 1.1.0 (build 11) with the four review items of §59 and that the app is in
-the App Store. §49 section 7, step 20:
+The owner reports that Apple approved iOS 1.1.0 (build 11) with the four review items of §59. **Correction
+(2026-12-02):** the version then still waited as „Pending Developer Release“ (manual release, §59), so the store kept
+selling 1.0 without store purchases; released in App Store Connect on 2026-12-02 on the owner's go (Germany only), now
+„Ready for Distribution“ (Apple's store pages and the lookup API can take a few hours to show 1.1). §49 section 7,
+step 20:
 
 - **Tag `app-v1.1.0` = `06d7a5f`**, the commit build 11 was made from (§59). `apps/mobile` is unchanged from there to
   this commit, and the `production` channel has no EAS Update for runtime 1.1.0, so store users run exactly that code.
