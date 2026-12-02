@@ -118,6 +118,8 @@
         document.getElementById('bg').getContext('2d').clearRect(0, 0, 1080, 1920);
       }
 
+      // our logo (the real app icon) on every video shot
+      const brand = `<g transform="translate(36 52)"><rect width="290" height="76" rx="38" fill="#fff" opacity="0.94"/><image href="../../../apps/web/public/email/parkshield-logo.png" x="12" y="8" width="60" height="60"/><text x="84" y="50" font-size="34" font-weight="800" fill="#1d4ed8">ParkShield</text></g>`;
       const SCENES2D = {
         scanInsert: (t) =>
           scanTileInsert(t, {
@@ -146,7 +148,7 @@
         let s = DEFS;
         if (CLIP[sc.id]) {
           await drawClip(sc.id, sc.local);
-          s += caption(CLIP[sc.id][2], ease((sc.local - 0.2) / 0.3));
+          s += caption(CLIP[sc.id][2], ease((sc.local - 0.2) / 0.3)) + brand;
         } else {
           clearBg();
           s += SCENES2D[sc.id](sc.local);
