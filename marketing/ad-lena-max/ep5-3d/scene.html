@@ -547,13 +547,12 @@
             cap: 'Ohne App. Ohne Nummer.',
           }),
         appInsert: (t) =>
-          sInsert(
-            t,
-            'Hier echte Aufnahme: Push-Nachricht → Warnung → „Ich komme“',
-            'Max’ Handy · Demo-Konto',
-            '',
-            EV.tapCome - 21.4,
-          ),
+          chatReplyInsert(t, {
+            message: 'Kofferraum offen – alle Geschenke sichtbar!',
+            tap: EV.tapCome - 21.4,
+            sub: 'Max’ Handy · Demo-Konto',
+            cap: 'Antwort mit einem Tipp.',
+          }),
         webInsert: (t) => scanReplyInsert(t, { sub: 'Lenas Handy', cap: 'Antwort in Sekunden.' }),
         end: (t) => sEnd(t) + snow2d(t + 31, 0.7),
       };

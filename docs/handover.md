@@ -2092,6 +2092,11 @@ AI video service. `marketing/ad-lena-max/ep5-3d/`:
   MIT, ignored by Prettier) through `world3d.js` (low-poly characters, the car with the real sticker
   artwork, the market, snow, bloom). The phone shots, the end card and all subtitles are the 2D overlay of
   `episode.js`; phone screens stay „ECHTE AUFNAHME“ placeholders, „KI-generiert“ on every frame.
+- Phone inserts (2026-12-02): `marketing/ad-lena-max/scanner-screen.js` redraws the scan page (problem tiles,
+  „Eigene Nachricht“, message form, status steps) and the owner's chat in the app (quick replies from the
+  setting `chat.quick_replies`) in German from the real texts, with a made-up vehicle („Kombi“), instead of
+  the „ECHTE AUFNAHME“ placeholders. Other episodes can use `scanCustomInsert`, `chatReplyInsert` and
+  `scanReplyInsert`.
 - `mix.py` reuses the voices, timeline and sound of `ep5/mix.py` (`voice` is a symlink to `../ep5/voice`).
 - Build: `python3 ep5-3d/mix.py`, then `node render-episode.mjs ep5-3d` (Chromium uses SwiftShader for
   WebGL; about 10 minutes for 34 s). Output `ep5-3d/out/folge5-kofferraum-offen-3d.mp4`.

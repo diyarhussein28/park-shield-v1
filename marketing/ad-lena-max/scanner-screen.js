@@ -194,6 +194,73 @@
     }
     return frame(t, screen, o.sub, o.cap, extra, scroll);
   };
+
+  // ---------- the owner's chat in the app (apps/mobile chat screen, German texts, quick replies from settings)
+  const QUICK = [
+    ['Ich bin in 2 Minuten am Fahrzeug.'],
+    ['Ich komme sofort.', 'Ich kümmere mich darum.'],
+    ['Vielen Dank für den Hinweis!'],
+  ];
+  const chipW = (q) => q.length * 10.2 + 36;
+  function bubble(x, y, w, who, text, mine) {
+    const lines = wrapLines(text, 30);
+    const h = 44 + lines.length * 28;
+    let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22" fill="${mine ? BLUE : '#f5f7fa'}" stroke="${mine ? BLUE : '#e2e8f0'}" stroke-width="2"/>`;
+    s += txt(x + 20, y + 28, who, 15, { c: mine ? '#dbe4ff' : '#64748b' });
+    lines.forEach((l, i) => (s += txt(x + 20, y + 58 + i * 28, l, 21, { c: mine ? '#fff' : TXT })));
+    return [s, h];
+  }
+  function chatView(message, reply, pressed) {
+    let s = `<rect x="20" y="60" width="128" height="50" rx="25" fill="#fff" stroke="#eef2f7" stroke-width="2"/>`;
+    s +=
+      `<path d="M46 75 l-10 10 l10 10" fill="none" stroke="${TXT}" stroke-width="3.5" stroke-linecap="round"/>` +
+      txt(62, 93, 'Zurück', 20, { w: 500 });
+    s += txt(268, 94, 'Chat', 22, { w: 800, a: 'middle' });
+    const [b1, h1] = bubble(20, 140, 360, 'Absender · 18:42', message, false);
+    s += b1;
+    let y = 140 + h1 + 16;
+    if (reply) {
+      const [b2, h2] = bubble(196, y, 320, 'Sie · 18:43', reply, true);
+      s += b2;
+      y += h2 + 14;
+      s += txt(516, y + 18, 'Gelesen', 16, { c: '#64748b', a: 'end' });
+    }
+    s += `<rect x="0" y="590" width="${W}" height="2" fill="#e5e7eb"/>`;
+    QUICK.forEach((row, r) => {
+      let x = 14;
+      row.forEach((q) => {
+        const w = chipW(q);
+        const on = pressed === q;
+        s += `<rect x="${x}" y="${606 + r * 62}" width="${w}" height="52" rx="26" fill="${on ? '#dbe4ff' : '#fff'}" stroke="${BLUE}" stroke-width="2.5"/>`;
+        s += txt(x + 17, 638 + r * 62, q, 17, { w: 700, c: BLUE });
+        x += w + 8;
+      });
+    });
+    s +=
+      `<rect x="14" y="800" width="508" height="54" rx="14" fill="#fff" stroke="#64748b" stroke-width="2.5"/>` +
+      txt(32, 834, 'Nachricht …', 19, { c: '#64748b' });
+    s += txt(14, 880, '0 / 500', 16, { c: '#64748b' });
+    s +=
+      `<rect x="14" y="894" width="508" height="58" rx="14" fill="#93a5e6"/>` +
+      txt(268, 931, 'Senden', 20, { w: 800, c: '#fff', a: 'middle' });
+    s +=
+      `<rect x="14" y="964" width="508" height="58" rx="14" fill="#fff" stroke="${BLUE}" stroke-width="2.5"/>` +
+      txt(268, 1001, 'Erledigt / Chat schließen', 20, { w: 800, c: BLUE, a: 'middle' });
+    return s;
+  }
+  /** Max answers in the chat with the quick reply „Ich komme sofort.“ at o.tap (local time). */
+  window.chatReplyInsert = (t, o) => {
+    const reply = 'Ich komme sofort.';
+    const pressed = t > o.tap && t < o.tap + 0.2 ? reply : null;
+    const extra = tapAt(14 + chipW(reply) / 2, 694, (t - o.tap) / 0.5);
+    return frame(
+      t,
+      chatView(o.message, t > o.tap + 0.15 ? reply : null, pressed),
+      o.sub,
+      o.cap,
+      extra,
+    );
+  };
   /** The status after the owner tapped „Ich komme“. */
   window.scanReplyInsert = (t, o) =>
     frame(
