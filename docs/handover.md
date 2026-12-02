@@ -2104,3 +2104,20 @@ AI video service. `marketing/ad-lena-max/ep5-3d/`:
   parks at the start (nose dips while braking, body rocks, brake lights, headlights, exhaust), the tailgate
   opens, and at the end the tailgate slams and the indicators flash twice when Max locks it. Extra sounds
   (engine, door, lock) are added in `ep5-3d/mix.py`. Max wears a camel coat and dark jeans.
+
+## 64. Episode 6 „Licht an in Paris“ in 3D (2026-12-02)
+
+Owner request: the same kind of ad with other characters, a different idea and Paris or Tokyo as the
+background. `marketing/ad-lena-max/ep6-paris/` (33 s, 1080 × 1920): a Seine quai at dusk with the Eiffel
+Tower across the river (`makeParis` in `world3d.js`: Haussmann buildings, river with light reflections, a
+pleasure boat, Paris lamps, plane trees, the café „Café Lumière“; the tower sparkles). New cast: **Noah**
+(passer-by with a baguette) and **Clara** (the owner, beret, at the café). Clara's car still has its
+headlights on; Noah scans the sticker and taps „Licht brennt noch“ → „Warnung senden“ (`scanTileInsert`),
+Clara answers „Ich komme“ in the app's alert screen (`alertReplyInsert`), walks over and switches the
+lights off (double flash), thanks Noah („Merci!“ – „De rien!“). No brand badge on the car, no plate.
+
+- Voices (ElevenLabs flow „ParkShield Paris – Licht an“): narrator „Lukas German“, Noah „Luca – Funny &
+  Warm“, Clara „Merle – Fresh and Natural“; `voice/*.mp3`. Speakers `noah`, `clara` added to `mixlib.py`.
+- Build: `python3 ep6-paris/mix.py`, `npx prettier --write ep6-paris/out/timeline.json`, then
+  `node render-episode.mjs ep6-paris` (about 10 minutes). Output `ep6-paris/out/folge6-paris-licht-an.mp4`.
+- Note: the launch market is Germany; the Paris setting is only the ad's scenery.

@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Folge 6 – Licht an in Paris (3D)</title>
+    <style>
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 700;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_700Bold.ttf');
+      }
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 800;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_800ExtraBold.ttf');
+      }
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+      #stage {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+      }
+      #gl,
+      #overlay {
+        position: absolute;
+        inset: 0;
+        display: block;
+      }
+      svg {
+        font-family: 'Jakarta', sans-serif;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "../vendor/three/three.module.min.js",
+          "three/addons/": "../vendor/three/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="gl" width="1080" height="1920"></canvas>
+      <svg
+        id="overlay"
+        xmlns="http://www.w3.org/2000/svg"
+        width="1080"
+        height="1920"
+        viewBox="0 0 1080 1920"
+      ></svg>
+    </div>
+    <script>
+      window.STICKER_URL = '../../../apps/web/public/images/sticker-nfc.svg';
+    </script>
+    <script src="../art.js"></script>
+    <script src="../episode.js"></script>
+    <script src="../scanner-screen.js"></script>
+    <script type="module">
+      // Episode 6 „Licht an in Paris“ (three.js). New cast: Noah (passer-by) and Clara (owner).
+      // A Seine quai at dusk, the Eiffel Tower across the river; Clara's car still has its lights on.
+      import * as THREE from 'three';
+      import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+      import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+      import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+      import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+      import * as W from '../world3d.js';
+
+      const { clamp: cl, ease: ez, lerp: lp } = W;
+      const V = (x, y, z) => new THREE.Vector3(x, y, z);
+      let renderer, composer, scene, camera, R;
+      const CAR = V(-1.2, 0, -0.6);
+
+      async function setup() {
+        await document.fonts.load('800 64px Jakarta');
+        renderer = new THREE.WebGLRenderer({
+          canvas: document.getElementById('gl'),
+          antialias: true,
+          preserveDrawingBuffer: true,
+        });
+        renderer.setPixelRatio(1);
+        renderer.setSize(1080, 1920, false);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        scene = new THREE.Scene();
+        // dusk sky: deep blue above, violet and a warm glow at the horizon
+        const sky = document.createElement('canvas');
+        sky.width = 4;
+        sky.height = 512;
+        const g = sky.getContext('2d');
+        const grd = g.createLinearGradient(0, 0, 0, 512);
+        grd.addColorStop(0, '#0a1238');
+        grd.addColorStop(0.45, '#2a2f7a');
+        grd.addColorStop(0.75, '#7a4f9e');
+        grd.addColorStop(1, '#f0946a');
+        g.fillStyle = grd;
+        g.fillRect(0, 0, 4, 512);
+        const skyTex = new THREE.CanvasTexture(sky);
+        skyTex.colorSpace = THREE.SRGBColorSpace;
+        scene.background = skyTex;
+        scene.fog = new THREE.Fog('#3a3477', 40, 190);
+        camera = new THREE.PerspectiveCamera(46, 1080 / 1920, 0.05, 400);
+
+        scene.add(new THREE.HemisphereLight('#9aa4ff', '#3a2a40', 1.0));
+        const moon = new THREE.DirectionalLight('#c3b8ff', 1.1);
+        moon.position.set(-10, 14, 8);
+        moon.castShadow = true;
+        moon.shadow.mapSize.set(2048, 2048);
+        Object.assign(moon.shadow.camera, {
+          left: -16,
+          right: 16,
+          top: 16,
+          bottom: -16,
+          near: 1,
+          far: 60,
+        });
+        moon.shadow.bias = -0.0005;
+        scene.add(moon);
+        const key = new THREE.DirectionalLight('#ffd2a6', 1.0);
+        key.position.set(6, 5, 12);
+        scene.add(key);
+
+        const fill = new THREE.PointLight('#ffe2c4', 0, 6, 1.5);
+        scene.add(fill);
+        const sticker = await W.loadImageTexture(window.STICKER_URL, 1024);
+        const paris = W.makeParis();
+        scene.add(paris.world);
+        const car = W.makeCar({ sticker, color: '#1e3a8a' });
+        car.car.position.copy(CAR);
+        scene.add(car.car);
+        // light pool of the headlights on the street
+        const beam = new THREE.SpotLight('#fff4d6', 0, 14, 0.5, 0.6, 1.5);
+        beam.position.set(CAR.x - 0.8, 0.7, CAR.z);
+        beam.target.position.set(CAR.x - 8, 0, CAR.z);
+        scene.add(beam, beam.target);
+
+        const noah = W.makePerson({
+          look: {
+            hair: '#14110f',
+            iris: '#3b2a1a',
+            top: '#3f6212',
+            sleeve: '#3f6212',
+            pants: '#d6c7a1',
+            shoes: '#f8fafc',
+            scarf: null,
+            skin: '#8d5a3b',
+            nose: '#7a4a2f',
+            female: false,
+          },
+          logo: false,
+        });
+        const clara = W.makePerson({
+          look: {
+            hair: '#2a1a12',
+            iris: '#2f6b4f',
+            top: '#b91c1c',
+            sleeve: '#b91c1c',
+            pants: '#1f2a44',
+            shoes: '#111827',
+            scarf: '#f5e6c8',
+            skin: '#e8b996',
+            female: true,
+          },
+          logo: false,
+          beret: '#111827',
+        });
+        for (const p of [noah, clara]) scene.add(p.root);
+        const bread = W.baguette();
+        noah.hand.L.add(bread);
+        bread.rotation.set(-1.1, 0, -0.2);
+        const nPhone = W.phone();
+        noah.hand.R.add(nPhone);
+        const cPhone = W.phone();
+        clara.hand.R.add(cPhone);
+        const coffee = W.espresso();
+        scene.add(coffee);
+        const tablePhone = W.phone();
+        scene.add(tablePhone);
+        // windshield close-up set
+        const shield = W.makeWindshield(sticker);
+        shield.group.position.set(100, 1.2, 0);
+        scene.add(shield.group);
+
+        composer = new EffectComposer(renderer);
+        composer.setPixelRatio(1);
+        composer.setSize(1080, 1920);
+        composer.addPass(new RenderPass(scene, camera));
+        const bloom = new UnrealBloomPass(new THREE.Vector2(1080, 1920), 0.55, 0.55, 0.85);
+        composer.addPass(bloom);
+        composer.addPass(new OutputPass());
+        R = {
+          fill,
+          bloom,
+          paris,
+          car,
+          beam,
+          noah,
+          clara,
+          bread,
+          nPhone,
+          cPhone,
+          coffee,
+          tablePhone,
+          shield,
+        };
+      }
+
+      // ---------- helpers
+      const lv = (who, t) => level(who, t);
+      const bl = (t, s) => blinkAt(t, s);
+      function look(from, to, fov = 46) {
+        if (camera.fov !== fov) {
+          camera.fov = fov;
+          camera.updateProjectionMatrix();
+        }
+        camera.position.copy(from);
+        camera.lookAt(to);
+      }
+      function project(v) {
+        const p = v.clone().project(camera);
+        return [(p.x * 0.5 + 0.5) * 1080, (-p.y * 0.5 + 0.5) * 1920];
+      }
+      function place(p, x, z, rotY) {
+        p.root.position.set(x, 0.14 * (z > 2 ? 1 : 0), z);
+        p.root.rotation.y = rotY;
+        p.root.visible = true;
+      }
+      // headlights on (1) or off (0); the light pool on the street follows
+      function lights(on, T, blink = 0) {
+        R.car.setMotion({ lights: on, blink, time: T });
+        R.beam.intensity = 40 * on;
+      }
+      function hideAll(T) {
+        R.noah.root.visible = R.clara.root.visible = false;
+        R.nPhone.visible = R.cPhone.visible = false;
+        R.coffee.visible = R.tablePhone.visible = false;
+        R.bloom.strength = 0.55;
+        R.fill.intensity = 0;
+        R.car.setTrunk(0);
+        R.car.car.position.copy(CAR);
+        R.car.setDrive(0);
+        lights(1, T);
+        R.paris.update(T);
+      }
+      // the café table where Clara stands
+      const cafeTable = () => R.paris.tables[1].getWorldPosition(new THREE.Vector3());
+
+      // ---------- 3D scenes (absolute time T)
+      function sParis(T) {
+        hideAll(T);
+        // from the tower down to the quai and the car with its lights still on
+        const k = ez(T / 4.6);
+        look(
+          V(lp(-6, 2.2, k), lp(9, 2.4, k), lp(16, 9.6, k)),
+          V(lp(-13, -2.2, k), lp(22, 3.2, k), lp(-110, -10, k)),
+          lp(52, 46, k),
+        );
+      }
+      function sNoah(T) {
+        hideAll(T);
+        const k = (T - 5.6) / 3.9;
+        look(V(lp(-6.6, -6.2, k), 1.6, lp(8.2, 7.8, k)), V(-0.4, 1.0, 1.2), 50);
+        // Noah strolls along the pavement, sees the lights, stops and turns to them
+        const w = cl((T - 5.6) / (EV.noahStop - 5.6));
+        const x = lp(5.5, 0.4, ez(w));
+        let rot = -Math.PI / 2;
+        if (T > EV.noahStop) rot = lp(-Math.PI / 2, -0.8, (T - EV.noahStop) / 0.4);
+        place(R.noah, x, 2.6, rot);
+        R.noah.setPose(w < 1 ? W.walk(T * 9) : T > 8.2 ? W.POSE.surprisedHands : W.POSE.stand);
+        R.noah.setFace({
+          expr: T > 6.0 ? 'surprised' : 'smile',
+          talk: lv('noah', T),
+          blink: bl(T, 0.5),
+          time: T,
+          headTurn: T > 6.0 && T < EV.noahStop ? -0.5 : 0,
+        });
+      }
+      function sSticker(t) {
+        hideAll(t + 9.6);
+        R.bloom.strength = 0.2;
+        const k = ez(t / 2.0);
+        look(V(100.05, 1.25, lp(2.4, 1.8, k)), V(100.05, 1.25, 0), 40);
+        const g = (t - 0.25) / 0.7;
+        R.shield.glint.material.opacity = g > 0 && g < 1 ? 0.35 : 0;
+        R.shield.glint.position.x = -1.2 + 2.4 * cl(g);
+      }
+      function sCafe(T) {
+        hideAll(T);
+        const tb = cafeTable();
+        look(
+          V(tb.x + 0.15, 1.55, tb.z - lp(3.2, 2.7, (T - 15.4) / 3.5)),
+          V(tb.x + 0.15, 1.45, tb.z + 0.4),
+          44,
+        );
+        R.bloom.strength = 0.3;
+        R.fill.intensity = 6;
+        R.fill.position.set(tb.x + 0.2, 1.9, tb.z - 1.4);
+        const buzzing = T >= EV.buzz && T < EV.buzz + 1.3;
+        const lifted = T >= EV.buzz + 0.5;
+        place(R.clara, tb.x + 0.15, tb.z + 0.5, Math.PI);
+        R.clara.root.position.y = 0.14;
+        R.coffee.visible = true;
+        R.coffee.position.set(tb.x - 0.12, tb.y + 1.11, tb.z - 0.05);
+        R.tablePhone.visible = !lifted;
+        R.tablePhone.position.set(tb.x + 0.12, tb.y + 1.075, tb.z - 0.1);
+        R.tablePhone.rotation.set(-Math.PI / 2, 0, 0.3 + (buzzing ? Math.sin(T * 70) * 0.05 : 0));
+        R.tablePhone.userData.screen.material.emissiveIntensity = buzzing
+          ? 2 + Math.sin(T * 30)
+          : 0.6;
+        R.cPhone.visible = lifted;
+        R.cPhone.userData.screen.material.emissiveIntensity = 1.6;
+        R.clara.setPose(lifted ? W.POSE.phone : { aL: [0.35, 0.1, 1.2], aR: [0.35, -0.1, 1.2] });
+        R.clara.setFace({
+          expr: T < EV.buzz ? 'smile' : T < 16.4 ? 'surprised' : 'worried',
+          talk: lv('clara', T),
+          blink: bl(T, 0.8),
+          time: T,
+          headTilt: lifted ? 0.15 : 0.1,
+        });
+      }
+      let sparkleAt = null;
+      function sBack(T) {
+        hideAll(T);
+        const d = (T - 22.1) / 6.1;
+        look(V(lp(1.9, 1.5, d), 1.75, lp(11.4, 10.8, d)), V(lp(-1.1, -0.9, d), 2.2, -4), 46);
+        // headlights go out with the double flash when Clara taps her phone
+        const off = cl((T - EV.lightsOff) / 0.25);
+        const lk = T - EV.lightsOff;
+        lights(1 - off, T, (lk > 0 && lk < 0.16) || (lk > 0.3 && lk < 0.46) ? 1 : 0);
+        // Noah waits on the pavement
+        place(R.noah, 0.7, 2.8, -1.25);
+        R.noah.setPose(T >= EV.thumb ? { ...W.POSE.thumb, aL: W.POSE.stand.aL } : W.POSE.stand);
+        R.noah.setFace({
+          expr: T >= EV.thumb ? 'wink' : T > 24 ? 'smile' : 'surprised',
+          talk: lv('noah', T),
+          blink: bl(T, 1.4),
+          time: T,
+          headTurn: -0.3,
+        });
+        // Clara hurries over from the café, switches the lights off with her phone, thanks Noah
+        const run = cl((T - 22.1) / 1.5);
+        const x = lp(-7.5, -1.0, ez(run));
+        let rot = Math.PI / 2;
+        if (T > 24.1) rot = lp(Math.PI / 2, 1.15, (T - 24.1) / 0.35);
+        place(R.clara, x, 2.7, rot);
+        R.cPhone.visible = T < 24.4;
+        let pose;
+        if (run < 1) pose = W.walk(T * 12, true);
+        else if (T < 24.2) pose = W.POSE.phone;
+        else if (T < 26.6) pose = W.POSE.wave;
+        else pose = W.POSE.stand;
+        R.clara.setPose(pose);
+        R.clara.setFace({
+          expr: T < 23.9 ? 'worried' : 'laugh',
+          talk: lv('clara', T),
+          blink: bl(T, 0.7),
+          time: T,
+        });
+        sparkleAt =
+          T >= EV.thumb && T < EV.thumb + 0.85
+            ? project(R.noah.root.position.clone().add(V(0.25, 1.9, 0)))
+            : null;
+      }
+
+      // ---------- 2D overlay
+      function narratorSub(text, a) {
+        if (a <= 0) return '';
+        const lines = wrap(text, 26);
+        const h = lines.length * 66 + 98;
+        const y0 = 1600 - h;
+        return `<g opacity="${a}"><rect x="80" y="${y0}" width="920" height="${h}" rx="28" fill="#0b1020" opacity="0.82"/><text x="540" y="${y0 + 52}" text-anchor="middle" font-size="32" font-weight="800" fill="${C.yellow}">Sprecher</text>${lines
+          .map(
+            (l, i) =>
+              `<text x="540" y="${y0 + 118 + i * 66}" text-anchor="middle" font-size="54" font-weight="800" fill="#fff">${esc(l)}</text>`,
+          )
+          .join('')}</g>`;
+      }
+      const SCENES3D = {
+        paris: (t) => sParis(t),
+        noah: (t) => sNoah(t + 5.6),
+        sticker: sSticker,
+        cafe: (t) => sCafe(t + 15.4),
+        back: (t) => sBack(t + 22.1),
+      };
+      const SCENES2D = {
+        scanInsert: (t) =>
+          scanTileInsert(t, {
+            tile: 1,
+            vehicle: 'Mein Auto',
+            tapTile: EV.tapTile - 11.6,
+            tapSend: EV.tapSend - 11.6,
+            sub: 'Noahs Handy · Demo-Fahrzeug',
+            cap: 'Ohne App. Ohne Nummer.',
+          }),
+        appInsert: (t) =>
+          alertReplyInsert(t, {
+            title: 'Licht brennt noch',
+            vehicle: 'Mein Auto',
+            time: '20:14',
+            tap: EV.tapCome - 18.9,
+            sub: 'Claras Handy · Demo-Konto',
+            cap: 'Antwort mit einem Tipp.',
+          }),
+        webInsert: (t) => scanReplyInsert(t, { sub: 'Noahs Handy', cap: 'Sie ist unterwegs.' }),
+        end: (t) => sEnd(t),
+      };
+
+      const baseInit = window.init;
+      window.init = async () => {
+        baseInit();
+        await setup();
+        return true;
+      };
+      window.render = (t) => {
+        const sc = sceneAt(t);
+        let s = DEFS;
+        const gl = document.getElementById('gl');
+        if (SCENES3D[sc.id]) {
+          gl.style.visibility = 'visible';
+          sparkleAt = null;
+          SCENES3D[sc.id](sc.local);
+          composer.render();
+          if (sparkleAt) {
+            const k = (t - EV.thumb) / 0.85;
+            s += `<g transform="translate(${sparkleAt[0]} ${sparkleAt[1] - 40 * k})" opacity="${1 - k}"><path d="M0 -36 L10 -10 L36 0 L10 10 L0 36 L-10 10 L-36 0 L-10 -10Z" fill="${C.yellow}"/></g>`;
+          }
+          if (sc.id === 'cafe' && t >= EV.buzz && t < EV.buzz + 0.5) {
+            const [px, py] = project(R.tablePhone.getWorldPosition(new THREE.Vector3()));
+            const k = (t * 4) % 1;
+            s += `<g stroke="${C.yellow}" stroke-width="8" stroke-linecap="round" opacity="${1 - k}"><path d="M${px + 60 + 20 * k} ${py - 40} l30 -20 M${px + 70 + 20 * k} ${py} l40 0 M${px + 60 + 20 * k} ${py + 40} l30 20"/></g>`;
+          }
+          if (sc.id === 'paris')
+            s += narratorSub(
+              'Paris am Abend. Das Auto steht – und das Licht brennt noch.',
+              ease((t - 0.3) / 0.15) * (1 - ease((t - 5.4) / 0.2)),
+            );
+          if (sc.id === 'sticker')
+            s += narratorSub('Zum Glück hat es ParkShield.', ease((t - 9.75) / 0.15));
+        } else {
+          gl.style.visibility = 'hidden';
+          s += SCENES2D[sc.id](sc.local);
+        }
+        const k = sc.local < 0.12 && sc.t0 > 0 ? 1 - sc.local / 0.12 : 0;
+        if (k > 0) s += `<rect width="1080" height="1920" fill="#fff" opacity="${0.35 * k}"/>`;
+        s += subtitle(t) + badge;
+        document.getElementById('overlay').innerHTML = s;
+      };
+      window.ready3d = true;
+    </script>
+  </body>
+</html>

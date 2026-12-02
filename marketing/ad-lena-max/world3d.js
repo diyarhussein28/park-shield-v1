@@ -102,7 +102,7 @@ export function makePerson(o) {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const mSkin = mat(SKIN, { roughness: 0.6 });
+  const mSkin = mat(look.skin || SKIN, { roughness: 0.6 });
   const mTop = mat(look.top, { roughness: o.winter && look.female ? 0.45 : 0.85 });
   const mSleeve = mat(look.sleeve);
   const mPants = mat(look.pants, { roughness: 0.9 });
@@ -185,21 +185,23 @@ export function makePerson(o) {
     logo.position.set(look.female ? 0.08 : 0, 1.23, 0.145);
     body.add(logo);
   }
-  // scarf
-  const scarf = mesh(
-    new THREE.TorusGeometry(0.1, 0.045, 10, 24),
-    mat(look.scarf, { roughness: 0.95 }),
-  );
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = 1.4;
-  body.add(scarf);
-  const tail = mesh(
-    new RoundedBoxGeometry(0.07, 0.24, 0.035, 2, 0.015),
-    mat(look.scarf, { roughness: 0.95 }),
-  );
-  tail.position.set(look.female ? -0.05 : 0.05, 1.28, 0.13);
-  tail.rotation.z = 0.08;
-  body.add(tail);
+  // scarf (looks without one set scarf: null)
+  if (look.scarf) {
+    const scarf = mesh(
+      new THREE.TorusGeometry(0.1, 0.045, 10, 24),
+      mat(look.scarf, { roughness: 0.95 }),
+    );
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = 1.4;
+    body.add(scarf);
+    const tail = mesh(
+      new RoundedBoxGeometry(0.07, 0.24, 0.035, 2, 0.015),
+      mat(look.scarf, { roughness: 0.95 }),
+    );
+    tail.position.set(look.female ? -0.05 : 0.05, 1.28, 0.13);
+    tail.rotation.z = 0.08;
+    body.add(tail);
+  }
   // neck + head
   const neck = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 12), mSkin);
   neck.position.y = 1.43;
@@ -271,7 +273,7 @@ export function makePerson(o) {
     head.add(b);
     brows.push({ m: b, sx });
   }
-  const nose = mesh(new THREE.SphereGeometry(0.022, 12, 10), mat('#eab08f'), false);
+  const nose = mesh(new THREE.SphereGeometry(0.022, 12, 10), mat(look.nose || '#eab08f'), false);
   nose.position.set(0, -0.04, 0.17);
   head.add(nose);
   for (const sx of [1, -1]) {
@@ -388,6 +390,17 @@ export function makePerson(o) {
     const pom = mesh(new THREE.SphereGeometry(0.05, 12, 10), mat('#f8fafc', { roughness: 1 }));
     pom.position.y = 0.24;
     head.add(pom);
+  }
+  if (o.beret) {
+    // a beret, tilted to one side
+    const b = mesh(new THREE.SphereGeometry(0.2, 24, 12), mat(o.beret, { roughness: 0.9 }));
+    b.scale.set(1.05, 0.32, 1.05);
+    b.position.set(0.03, 0.17, -0.01);
+    b.rotation.z = -0.2;
+    head.add(b);
+    const stalk = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 6), mat(o.beret));
+    stalk.position.set(0.02, 0.24, 0);
+    head.add(stalk);
   }
   if (o.beard) {
     const b = mesh(new THREE.SphereGeometry(0.15, 20, 14), mat(o.beard, { roughness: 1 }));
@@ -1446,4 +1459,527 @@ export async function loadImageTexture(url, size = 1024) {
   img.src = url;
   await img.decode();
   return canvasTexture(size, size, (g) => g.drawImage(img, 0, 0, size, size));
+}
+
+// ---------- Paris: a quai on the Seine at dusk, the Eiffel Tower across the river, a café on the near side
+export function baguette() {
+  const g = new THREE.Group();
+  const b = mesh(new THREE.CapsuleGeometry(0.035, 0.5, 6, 14), mat('#d08a3c', { roughness: 0.8 }));
+  b.rotation.x = Math.PI / 2 - 0.5;
+  b.position.set(0, 0.02, 0.12);
+  g.add(b);
+  for (let i = -2; i <= 2; i++) {
+    const cut = mesh(new THREE.BoxGeometry(0.05, 0.012, 0.018), mat('#f2c57c'), false);
+    cut.position.set(0, 0.055 + i * 0.05 * Math.cos(0.5) * -1, 0.12 + i * 0.1);
+    cut.rotation.x = -0.5;
+    cut.visible = false;
+    g.add(cut);
+  }
+  const paper = mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.18, 12, 1, true), mat('#f5f0e1'));
+  paper.rotation.x = Math.PI / 2 - 0.5;
+  paper.position.set(0, -0.06, -0.02);
+  g.add(paper);
+  return g;
+}
+export function espresso() {
+  const g = new THREE.Group();
+  const cup = mesh(
+    new THREE.CylinderGeometry(0.035, 0.028, 0.055, 16),
+    mat('#f8fafc', { roughness: 0.3 }),
+  );
+  g.add(cup);
+  const coffee = mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.004, 16), mat('#3b2314'), false);
+  coffee.position.y = 0.026;
+  g.add(coffee);
+  const saucer = mesh(
+    new THREE.CylinderGeometry(0.06, 0.055, 0.008, 20),
+    mat('#f8fafc', { roughness: 0.3 }),
+  );
+  saucer.position.y = -0.03;
+  g.add(saucer);
+  return g;
+}
+
+function haussmannTexture(lit, seed) {
+  const r = rng(seed);
+  return canvasTexture(256, 512, (g, w, h) => {
+    g.fillStyle = '#e4d6b8';
+    g.fillRect(0, 0, w, h);
+    // stone joints
+    g.strokeStyle = 'rgba(120,100,70,0.25)';
+    g.lineWidth = 1;
+    for (let y = 0; y < h; y += 12) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(w, y);
+      g.stroke();
+    }
+    const floors = 6;
+    const fh = h / (floors + 0.6);
+    for (let f = 0; f < floors; f++) {
+      const y = h - (f + 1) * fh + fh * 0.18;
+      for (let i = 0; i < 3; i++) {
+        const x = 22 + i * 80;
+        const on = r() < lit;
+        g.fillStyle = on ? (r() < 0.5 ? '#ffd27a' : '#ffb45e') : '#2b3346';
+        g.fillRect(x, y, 52, fh * 0.62);
+        g.fillStyle = 'rgba(0,0,0,0.25)';
+        g.fillRect(x + 25, y, 2, fh * 0.62);
+        // balcony rails on floors 2 and 5
+        if (f === 1 || f === 4) {
+          g.fillStyle = '#1f2430';
+          g.fillRect(x - 6, y + fh * 0.5, 64, 4);
+          for (let k = 0; k < 9; k++) g.fillRect(x - 4 + k * 7.5, y + fh * 0.5, 2, fh * 0.14);
+        }
+      }
+    }
+    // ground floor shop
+    g.fillStyle = '#4a2a1c';
+    g.fillRect(0, h - fh * 0.95, w, fh * 0.95);
+    g.fillStyle = r() < 0.7 ? '#ffcf8a' : '#2b3346';
+    g.fillRect(18, h - fh * 0.8, w - 36, fh * 0.6);
+  });
+}
+function haussmann(w, hgt, d, lit, seed) {
+  const g = new THREE.Group();
+  const tex = haussmannTexture(lit, seed);
+  const facade = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissive: '#ffffff',
+    emissiveMap: tex,
+    emissiveIntensity: 0.22,
+    roughness: 0.9,
+  });
+  const side = mat('#d9c9a8', { roughness: 0.95 });
+  const box = mesh(new THREE.BoxGeometry(w, hgt, d), [side, side, side, side, facade, side]);
+  box.position.y = hgt / 2;
+  g.add(box);
+  // grey-blue mansard roof with dormers
+  const roof = new THREE.Shape();
+  roof.moveTo(-d / 2, 0);
+  roof.lineTo(-d / 2 + 0.9, 2.4);
+  roof.lineTo(d / 2 - 0.9, 2.4);
+  roof.lineTo(d / 2, 0);
+  roof.lineTo(-d / 2, 0);
+  const rg = new THREE.ExtrudeGeometry(roof, { depth: w, bevelEnabled: false });
+  rg.translate(0, 0, -w / 2);
+  const rf = mesh(rg, mat('#4b5a6e', { roughness: 0.7, metalness: 0.2 }));
+  rf.rotation.y = Math.PI / 2;
+  rf.position.y = hgt;
+  g.add(rf);
+  for (let i = 0; i < Math.floor(w / 2.2); i++) {
+    const dm = mesh(new THREE.BoxGeometry(0.7, 0.9, 0.5), mat('#e4d6b8'));
+    dm.position.set(-w / 2 + 1.2 + i * 2.2, hgt + 0.9, d / 2 - 0.55);
+    g.add(dm);
+    const win = mesh(
+      new THREE.PlaneGeometry(0.4, 0.5),
+      glow(i % 3 ? '#ffcf8a' : '#2b3346', 0.6),
+      false,
+    );
+    win.position.set(-w / 2 + 1.2 + i * 2.2, hgt + 0.85, d / 2 - 0.29);
+    g.add(win);
+  }
+  // chimneys
+  for (const x of [-w / 3, w / 4]) {
+    const c = mesh(new THREE.BoxGeometry(0.5, 1.2, 0.8), mat('#b8a27f'));
+    c.position.set(x, hgt + 2.6, 0);
+    g.add(c);
+  }
+  return g;
+}
+
+function eiffelTower(H = 45) {
+  const g = new THREE.Group();
+  // half-width of the tower at height h (the classic curve: wide feet, first and second floor, slim top)
+  const hw = (h) => {
+    const k = h / H;
+    return 0.62 * H * Math.pow(1 - k, 2.6) * 0.35 + 0.012 * H;
+  };
+  const iron = new THREE.MeshStandardMaterial({
+    color: '#6b4a2b',
+    emissive: '#ff9f3a',
+    emissiveIntensity: 0.55,
+    roughness: 0.6,
+    metalness: 0.3,
+  });
+  const bright = glow('#ffc26b', 1.6);
+  // four curved legs
+  for (const [sx, sz] of [
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ]) {
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const h = (i / 24) * H * 0.93;
+      const w = hw(h);
+      pts.push(new THREE.Vector3(sx * w, h, sz * w));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const r0 = 0.045 * H * 0.35;
+    const tube = new THREE.TubeGeometry(curve, 48, r0, 6, false);
+    // thinner towards the top
+    const pos = tube.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      const c = curve.getPoint(Math.min(1, Math.max(0, y / (H * 0.93))));
+      const t = 1 - 0.75 * (y / H);
+      pos.setX(i, c.x + (pos.getX(i) - c.x) * t);
+      pos.setZ(i, c.z + (pos.getZ(i) - c.z) * t);
+    }
+    tube.computeVertexNormals();
+    g.add(mesh(tube, iron, false));
+  }
+  // lattice rings and diagonal braces between the legs
+  const levels = 22;
+  for (let i = 1; i < levels; i++) {
+    const h = (i / levels) * H * 0.9;
+    const w = hw(h);
+    const th = 0.006 * H;
+    for (let s = 0; s < 4; s++) {
+      const bar = mesh(new THREE.BoxGeometry(2 * w, th, th), iron, false);
+      bar.position.y = h;
+      if (s < 2) bar.position.z = s ? w : -w;
+      else {
+        bar.rotation.y = Math.PI / 2;
+        bar.position.x = s === 2 ? w : -w;
+      }
+      g.add(bar);
+    }
+  }
+  // platforms
+  for (const [hk, ext] of [
+    [0.12, 0.1],
+    [0.38, 0.06],
+    [0.9, 0.03],
+  ]) {
+    const h = hk * H;
+    const w = hw(h) + ext * H * 0.3;
+    const p = mesh(new THREE.BoxGeometry(2 * w, 0.03 * H, 2 * w), iron, false);
+    p.position.y = h;
+    g.add(p);
+    const rim = mesh(new THREE.BoxGeometry(2 * w + 0.1, 0.008 * H, 2 * w + 0.1), bright, false);
+    rim.position.y = h + 0.018 * H;
+    g.add(rim);
+  }
+  // arches between the feet
+  for (let s = 0; s < 4; s++) {
+    const w = hw(0.06 * H);
+    const arch = mesh(new THREE.TorusGeometry(w * 0.9, 0.012 * H, 6, 24, Math.PI), iron, false);
+    arch.position.y = 0.035 * H;
+    arch.rotation.y = (s * Math.PI) / 2;
+    arch.position.x = s === 1 ? w : s === 3 ? -w : 0;
+    arch.position.z = s === 0 ? w : s === 2 ? -w : 0;
+    g.add(arch);
+  }
+  // spire and beacon
+  const spire = mesh(new THREE.ConeGeometry(0.02 * H, 0.1 * H, 8), iron, false);
+  spire.position.y = H * 0.98;
+  g.add(spire);
+  const beacon = mesh(new THREE.SphereGeometry(0.02 * H, 12, 10), glow('#fff3c4', 4), false);
+  beacon.position.y = H * 1.03;
+  g.add(beacon);
+  // sparkles: little lights all over the tower, switched on and off in update()
+  const N = 420;
+  const r = rng(77);
+  const pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const h = r() * H * 0.95;
+    const w = hw(h);
+    const side = Math.floor(r() * 4);
+    const u = (r() * 2 - 1) * w;
+    const x = side < 2 ? u : side === 2 ? w : -w;
+    const z = side >= 2 ? u : side === 0 ? w : -w;
+    pos.set([x, h, z], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const alpha = new Float32Array(N);
+  geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
+  const sparkM = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { size: { value: 90 } },
+    vertexShader:
+      'attribute float alpha; varying float vA; uniform float size; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size / -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader:
+      'varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c); float a = vA * smoothstep(0.5, 0.0, d); gl_FragColor = vec4(1.0, 0.97, 0.85, a); }',
+  });
+  const sparks = new THREE.Points(geo, sparkM);
+  g.add(sparks);
+  function update(t, on = 1) {
+    for (let i = 0; i < N; i++) {
+      const ph = Math.sin(t * (9 + (i % 7)) + i * 12.9898) * 43758.5453;
+      const f = ph - Math.floor(ph);
+      alpha[i] = on * (f > 0.72 ? 1 : 0);
+    }
+    geo.attributes.alpha.needsUpdate = true;
+    beacon.material.emissiveIntensity = 3 + 2 * Math.sin(t * 3);
+  }
+  update(0);
+  return { group: g, update };
+}
+
+function parisLamp(withLight) {
+  const lamp = new THREE.Group();
+  const black = mat('#141821', { metalness: 0.5, roughness: 0.4 });
+  const base = mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.5, 10), black);
+  base.position.y = 0.25;
+  lamp.add(base);
+  const pole = mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 10), black);
+  pole.position.y = 2.2;
+  lamp.add(pole);
+  const lantern = mesh(new THREE.CylinderGeometry(0.2, 0.12, 0.45, 6), glow('#ffd58a', 2.6), false);
+  lantern.position.y = 4.15;
+  lamp.add(lantern);
+  const cap = mesh(new THREE.ConeGeometry(0.26, 0.25, 6), black);
+  cap.position.y = 4.5;
+  lamp.add(cap);
+  if (withLight) {
+    const l = new THREE.PointLight('#ffcf8a', 10, 10, 2);
+    l.position.y = 4.0;
+    lamp.add(l);
+  }
+  return lamp;
+}
+function planeTree(seed) {
+  const r = rng(seed);
+  const t = new THREE.Group();
+  const trunk = mesh(
+    new THREE.CylinderGeometry(0.14, 0.2, 3.4, 8),
+    mat('#8a7a5c', { roughness: 1 }),
+  );
+  trunk.position.y = 1.7;
+  t.add(trunk);
+  const leaves = mat('#3f5f2a', { roughness: 1 });
+  for (let i = 0; i < 6; i++) {
+    const b = mesh(new THREE.SphereGeometry(0.9 + r() * 0.5, 12, 10), leaves);
+    b.position.set((r() - 0.5) * 1.6, 3.6 + r() * 1.2, (r() - 0.5) * 1.6);
+    t.add(b);
+  }
+  return t;
+}
+
+export function makeParis() {
+  const world = new THREE.Group();
+  // street and near sidewalk
+  const street = mesh(new THREE.PlaneGeometry(160, 6), mat('#353a45', { roughness: 0.85 }), false);
+  street.rotation.x = -Math.PI / 2;
+  street.position.set(0, 0, -0.6);
+  world.add(street);
+  const cobbleTex = canvasTexture(256, 256, (g, w, h) => {
+    g.fillStyle = '#7d766c';
+    g.fillRect(0, 0, w, h);
+    const r = rng(5);
+    for (let y = 0; y < h; y += 16)
+      for (let x = (y / 16) % 2 ? -8 : 0; x < w; x += 16) {
+        const v = 100 + Math.floor(r() * 40);
+        g.fillStyle = `rgb(${v + 10},${v + 4},${v - 6})`;
+        g.fillRect(x + 1, y + 1, 14, 14);
+      }
+  });
+  cobbleTex.wrapS = cobbleTex.wrapT = THREE.RepeatWrapping;
+  cobbleTex.repeat.set(60, 3);
+  const walk = mesh(
+    new THREE.BoxGeometry(160, 0.14, 6),
+    mat('#ffffff', { map: cobbleTex, roughness: 0.9 }),
+    false,
+  );
+  walk.position.set(0, 0.07, 5.0);
+  world.add(walk);
+  const kerb = mesh(new THREE.BoxGeometry(160, 0.16, 0.25), mat('#b8b2a6'), false);
+  kerb.position.set(0, 0.08, 2.0);
+  world.add(kerb);
+  // quai: parapet behind the parked car, the river below it
+  const stone = mat('#cbbd9c', { roughness: 0.95 });
+  const parapet = mesh(new THREE.BoxGeometry(160, 0.95, 0.5), stone);
+  parapet.position.set(0, 0.47, -3.0);
+  world.add(parapet);
+  const capStone = mesh(new THREE.BoxGeometry(160, 0.1, 0.62), mat('#ddd0b2'));
+  capStone.position.set(0, 0.99, -3.0);
+  world.add(capStone);
+  const river = mesh(
+    new THREE.PlaneGeometry(400, 70),
+    new THREE.MeshStandardMaterial({ color: '#0f1d3d', roughness: 0.18, metalness: 0.7 }),
+    false,
+  );
+  river.rotation.x = -Math.PI / 2;
+  river.position.set(0, -3, -38);
+  world.add(river);
+  // shimmering reflections of the far bank's lights on the water
+  const reflections = [];
+  const rr = rng(13);
+  for (let i = 0; i < 26; i++) {
+    const m = new THREE.MeshBasicMaterial({
+      color: rr() < 0.5 ? '#ffcf7a' : '#ffb45e',
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(0.5 + rr() * 0.8, 10 + rr() * 14), m);
+    q.rotation.x = -Math.PI / 2;
+    q.position.set(-70 + rr() * 140, -2.97, -45 + rr() * 8);
+    world.add(q);
+    reflections.push({ q, ph: rr() * 6 });
+  }
+  // the tower's reflection
+  const towerRefl = new THREE.Mesh(
+    new THREE.PlaneGeometry(3, 34),
+    new THREE.MeshBasicMaterial({
+      color: '#ffad4a',
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  towerRefl.rotation.x = -Math.PI / 2;
+  towerRefl.position.set(-12, -2.96, -40);
+  world.add(towerRefl);
+  // far bank: a row of Haussmann buildings
+  const fb = rng(31);
+  for (let x = -90; x < 90; ) {
+    const w = 7 + fb() * 5;
+    const h = 11 + fb() * 6;
+    const b = haussmann(w, h, 9, 0.55, Math.floor(fb() * 1000));
+    b.position.set(x + w / 2, -3, -64 - fb() * 3);
+    world.add(b);
+    x += w + 0.4;
+  }
+  // a pleasure boat with lit windows gliding along the river
+  const boat = new THREE.Group();
+  const hull = mesh(new THREE.BoxGeometry(14, 1.0, 3), mat('#1e293b'));
+  boat.add(hull);
+  const cabin = mesh(
+    new THREE.BoxGeometry(11, 1.1, 2.6),
+    mat('#0f172a', { roughness: 0.2, metalness: 0.4 }),
+  );
+  cabin.position.y = 1.05;
+  boat.add(cabin);
+  for (let i = 0; i < 9; i++) {
+    const wnd = mesh(new THREE.PlaneGeometry(0.8, 0.55), glow('#ffe1a0', 1.6), false);
+    wnd.position.set(-4.6 + i * 1.15, 1.1, 1.31);
+    boat.add(wnd);
+  }
+  const deckLights = mesh(new THREE.BoxGeometry(11.2, 0.06, 2.7), glow('#fff1c2', 2), false);
+  deckLights.position.y = 1.62;
+  boat.add(deckLights);
+  boat.position.set(20, -2.4, -24);
+  world.add(boat);
+  // the Eiffel Tower across the river
+  const tower = eiffelTower(45);
+  tower.group.position.set(-14, -3, -112);
+  world.add(tower.group);
+  // lamps and plane trees along the quai
+  for (const x of [-16, -8, 8, 16]) {
+    const l = parisLamp(Math.abs(x) <= 8);
+    l.position.set(x, 0, -2.4);
+    world.add(l);
+  }
+  for (const [x, s] of [
+    [-22, 1],
+    [-12, 2],
+    [12, 3],
+    [21, 4],
+  ]) {
+    const t = planeTree(s);
+    t.position.set(x, 0, -2.2);
+    world.add(t);
+  }
+  // café on the near side (Clara's table)
+  const cafe = new THREE.Group();
+  const bld = haussmann(9, 16, 7, 0.6, 99);
+  bld.rotation.y = Math.PI;
+  bld.position.set(0, 0, 3.5);
+  cafe.add(bld);
+  const awningTex = canvasTexture(512, 128, (g, w, h) => {
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = i % 2 ? '#f8fafc' : '#b91c1c';
+      g.fillRect((i * w) / 16, 0, w / 16 + 1, h);
+    }
+    g.fillStyle = '#7f1d1d';
+    g.fillRect(0, h - 46, w, 46);
+    g.fillStyle = '#fde68a';
+    g.font = '800 34px Jakarta, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('CAFÉ LUMIÈRE', w / 2, h - 22);
+  });
+  const awning = mesh(new THREE.BoxGeometry(8.6, 0.06, 1.8), [
+    mat('#b91c1c'),
+    mat('#b91c1c'),
+    mat('#ffffff', { map: awningTex }),
+    mat('#7f1d1d'),
+    mat('#b91c1c'),
+    mat('#b91c1c'),
+  ]);
+  awning.rotation.x = -0.35;
+  awning.position.set(0, 3.0, -0.25);
+  cafe.add(awning);
+  const valance = mesh(
+    new THREE.PlaneGeometry(8.6, 0.55),
+    new THREE.MeshStandardMaterial({
+      map: awningTex,
+      emissive: '#ffffff',
+      emissiveMap: awningTex,
+      emissiveIntensity: 0.3,
+    }),
+    false,
+  );
+  valance.rotation.y = Math.PI;
+  valance.position.set(0, 2.45, -1.1);
+  cafe.add(valance);
+  const glowIn = new THREE.PointLight('#ffb866', 4, 8, 2);
+  glowIn.position.set(0, 2.2, -0.6);
+  cafe.add(glowIn);
+  // bistro tables
+  const tables = [];
+  for (const x of [-2.4, 0.2, 2.6]) {
+    const t = new THREE.Group();
+    const top = mesh(
+      new THREE.CylinderGeometry(0.36, 0.36, 0.03, 20),
+      mat('#d1d5db', { metalness: 0.6, roughness: 0.3 }),
+    );
+    top.position.y = 1.05;
+    t.add(top);
+    const leg = mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 1.05, 8),
+      mat('#111827', { metalness: 0.6 }),
+    );
+    leg.position.y = 0.52;
+    t.add(leg);
+    const foot = mesh(
+      new THREE.CylinderGeometry(0.22, 0.24, 0.03, 16),
+      mat('#111827', { metalness: 0.6 }),
+    );
+    foot.position.y = 0.02;
+    t.add(foot);
+    t.position.set(x, 0.14, -1.4);
+    cafe.add(t);
+    tables.push(t);
+  }
+  // string lights under the awning
+  for (let i = 0; i < 18; i++) {
+    const k = i / 17;
+    const b = new THREE.Mesh(
+      new THREE.SphereGeometry(0.04, 8, 6),
+      glow(['#fde68a', '#fca5a5', '#86efac', '#93c5fd'][i % 4], 4),
+    );
+    b.position.set(-4.1 + k * 8.2, 2.25 - Math.sin(k * Math.PI * 2) ** 2 * 0.12, -1.18);
+    cafe.add(b);
+  }
+  cafe.position.set(-12, 0, 6.2);
+  world.add(cafe);
+
+  function update(t) {
+    tower.update(t);
+    boat.position.x = 22 - t * 1.1;
+    for (const { q, ph } of reflections) q.material.opacity = 0.22 + 0.16 * Math.sin(t * 2.2 + ph);
+    towerRefl.material.opacity = 0.35 + 0.1 * Math.sin(t * 1.7);
+  }
+  update(0);
+  return { world, update, cafe, tables, tower };
 }

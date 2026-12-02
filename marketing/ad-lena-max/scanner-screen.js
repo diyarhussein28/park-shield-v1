@@ -49,7 +49,8 @@
     ['bell', ['Alarmanlage', 'ausgelöst'], false],
     ['tow', ['Abschleppen droht'], true],
   ];
-  function chooseView(pressCustom) {
+  // opt: { vehicle, selected (tile index), send: 'show' | 'press' (the „Warnung senden“ button) }
+  function chooseView(pressCustom, opt = {}) {
     let s = header();
     s += txt(20, 170, 'Was ist los?', 36, { w: 800 });
     [
@@ -58,14 +59,17 @@
       'seine Nummer.',
     ].forEach((l, i) => (s += txt(20, 206 + i * 25, l, 18, { c: MUTED })));
     s += `<rect x="20" y="276" width="496" height="54" rx="14" fill="#fff" stroke="#e2e8f0" stroke-width="2"/><g transform="translate(52 302)">${icon.car(BLUE)}</g>`;
-    s += txt(82, 310, '„Kombi“', 20, { w: 800 });
+    s += txt(82, 310, `„${opt.vehicle || 'Kombi'}“`, 20, { w: 800 });
     s += txt(20, 362, 'Kurze Notiz (freiwillig)', 17, { w: 700 });
     s += `<rect x="20" y="374" width="496" height="52" rx="14" fill="#fff" stroke="#64748b" stroke-width="2"/>`;
     s += txt(52, 407, 'z. B. „Blauer Golf, Parkplatz A“', 18, { c: '#64748b' });
     TILES.forEach(([ic, lines, urgent], i) => {
       const x = 20 + (i % 2) * 256;
       const y = 444 + Math.floor(i / 2) * 156;
-      s += `<rect x="${x}" y="${y}" width="240" height="144" rx="18" fill="${urgent ? '#fbf1f1' : '#fff'}" stroke="${urgent ? '#f2a7a7' : '#e2e8f0'}" stroke-width="2.5"/>`;
+      const sel = opt.selected === i;
+      s += `<rect x="${x}" y="${y}" width="240" height="144" rx="18" fill="${sel ? '#eef2ff' : urgent ? '#fbf1f1' : '#fff'}" stroke="${sel ? BLUE : urgent ? '#f2a7a7' : '#e2e8f0'}" stroke-width="${sel ? 5 : 2.5}"/>`;
+      if (sel)
+        s += `<circle cx="${x + 214}" cy="${y + 26}" r="14" fill="${BLUE}"/><path d="M${x + 207} ${y + 26} l5 5 l9 -9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
       s += `<circle cx="${x + 120}" cy="${y + 42}" r="25" fill="${urgent ? '#f9dede' : '#eef2fb'}"/><g transform="translate(${x + 120} ${y + 42})">${icon[ic](urgent ? '#b91c1c' : BLUE)}</g>`;
       lines.forEach(
         (l, k) =>
@@ -76,6 +80,12 @@
       );
     });
     const by = 920;
+    if (opt.send) {
+      const pr = opt.send === 'press';
+      s += `<g transform="translate(0 ${pr ? 3 : 0})"><rect x="20" y="${by}" width="496" height="76" rx="18" fill="${pr ? '#1e3a8a' : BLUE}"/>`;
+      s += txt(268, by + 48, 'Warnung senden', 24, { w: 800, c: '#fff', a: 'middle' }) + '</g>';
+      return s;
+    }
     s += `<g transform="translate(0 ${pressCustom ? 3 : 0})"><rect x="20" y="${by}" width="496" height="116" rx="20" fill="${pressCustom ? '#1e3a8a' : BLUE}"/>`;
     s += `<rect x="40" y="${by + 26}" width="64" height="64" rx="16" fill="#ffffff" opacity="0.18"/><g transform="translate(72 ${by + 58})" fill="none" stroke="#fff" stroke-width="3"><path d="M-14 -11 h28 v18 h-18 l-7 6 v-6 h-3z"/><path d="M-8 -4 h16 M-8 2 h10"/></g><circle cx="88" cy="${by + 42}" r="5" fill="${C.yellow}"/>`;
     s += txt(124, by + 50, 'Eigene Nachricht', 24, { w: 800, c: '#fff' });
@@ -260,6 +270,74 @@
       o.cap,
       extra,
     );
+  };
+
+  /**
+   * Scan with a preset problem: the page, scroll, tap a tile, „Warnung senden“, then the status.
+   * o: { tile, vehicle, tapTile, tapSend, sub, cap }   (times in the insert's local time)
+   */
+  window.scanTileInsert = (t, o) => {
+    let screen;
+    let extra = '';
+    const scroll = 300 * ease((t - 0.25) / Math.max(0.2, o.tapTile - 0.45));
+    const tx = 20 + (o.tile % 2) * 256 + 120;
+    const ty = 444 + Math.floor(o.tile / 2) * 156 + 72;
+    if (t < o.tapSend + 0.25) {
+      const picked = t > o.tapTile + 0.12;
+      screen = chooseView(false, {
+        vehicle: o.vehicle,
+        selected: picked ? o.tile : -1,
+        send: picked ? (t > o.tapSend && t < o.tapSend + 0.2 ? 'press' : 'show') : null,
+      });
+      extra =
+        tapAt(tx, ty - scroll, (t - o.tapTile) / 0.5) +
+        tapAt(268, 958 - scroll, (t - o.tapSend) / 0.5);
+      return frame(t, screen, o.sub, o.cap, extra, scroll);
+    }
+    const delivered = t > o.tapSend + 0.7;
+    screen = statusView(
+      delivered ? 2 : 1,
+      delivered ? 'Fahrzeughalter wurde benachrichtigt.' : 'Ihre Warnung wurde gesendet.',
+      '',
+    );
+    return frame(t, screen, o.sub, o.cap);
+  };
+
+  // ---------- the owner's alert in the app (apps/mobile alert detail, German texts)
+  function alertView(o, pressed, done) {
+    let s = `<rect x="20" y="60" width="160" height="50" rx="25" fill="#fff" stroke="#eef2f7" stroke-width="2"/>`;
+    s +=
+      `<path d="M46 75 l-10 10 l10 10" fill="none" stroke="${TXT}" stroke-width="3.5" stroke-linecap="round"/>` +
+      txt(62, 93, 'Warnungen', 20, { w: 500 });
+    s += txt(20, 170, 'Warnung', 34, { w: 800 });
+    s += `<rect x="20" y="196" width="496" height="190" rx="22" fill="#fff" stroke="#e2e8f0" stroke-width="2"/>`;
+    s += `<circle cx="78" cy="262" r="34" fill="#eef2fb"/><g transform="translate(78 262) scale(1.4)">${icon[o.icon || 'light'](BLUE)}</g>`;
+    s += txt(130, 254, o.title, 26, { w: 800 });
+    s += txt(130, 286, `„${o.vehicle}“ · ${o.time} Uhr`, 18, { c: MUTED });
+    s += txt(44, 350, 'Eine Person an Ihrem Fahrzeug meldet das.', 17, { c: MUTED });
+    if (!done) {
+      const pr = pressed;
+      s += `<g transform="translate(0 ${pr ? 3 : 0})"><rect x="20" y="414" width="496" height="84" rx="20" fill="${pr ? '#1e3a8a' : BLUE}"/>`;
+      s += txt(268, 466, 'Ich komme', 26, { w: 800, c: '#fff', a: 'middle' }) + '</g>';
+      for (const [i, l] of ['In ca. 30 Min', 'Bin nicht in der Nähe'].entries()) {
+        s += `<rect x="20" y="${516 + i * 76}" width="496" height="62" rx="16" fill="#fff" stroke="${BLUE}" stroke-width="2.5"/>`;
+        s += txt(268, 556 + i * 76, l, 20, { w: 700, c: BLUE, a: 'middle' });
+      }
+    } else {
+      s += `<rect x="20" y="414" width="496" height="130" rx="20" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="2"/>`;
+      s += `<circle cx="64" cy="458" r="18" fill="#16a34a"/><path d="M55 458 l6 6 l12 -12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      s += txt(96, 465, 'Sie haben „Ich komme“ gesendet.', 20, { w: 800, c: '#065f46' });
+      s += txt(96, 498, 'Die Person am Fahrzeug sieht das.', 18, { c: '#065f46' });
+    }
+    s += `<rect x="20" y="680" width="496" height="62" rx="16" fill="#fff" stroke="#e2e8f0" stroke-width="2"/>`;
+    s += txt(268, 720, 'Rückfrage stellen / Chat öffnen', 19, { w: 700, c: TXT, a: 'middle' });
+    return s;
+  }
+  /** The owner taps „Ich komme“ at o.tap (local time). o: { title, vehicle, time, tap, sub, cap } */
+  window.alertReplyInsert = (t, o) => {
+    const pressed = t > o.tap && t < o.tap + 0.2;
+    const extra = tapAt(268, 456, (t - o.tap) / 0.5);
+    return frame(t, alertView(o, pressed, t > o.tap + 0.25), o.sub, o.cap, extra);
   };
   /** The status after the owner tapped „Ich komme“. */
   window.scanReplyInsert = (t, o) =>
