@@ -121,6 +121,74 @@ describe('decal layout (US-10)', () => {
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   });
 
+  it('in-house NFC stock sticker 80 × 50 mm: same content, QR quiet zone, inside the safe area', async () => {
+    for (const host of ['https://park-shield.de', 'https://test.park-shield.de']) {
+      const spec = layoutStockSticker({
+        code: 'K7QX4M2R9T',
+        scannerBaseUrl: host,
+        serial: 'PS-000042',
+        format: '80x50',
+      });
+      expect(spec).toMatchObject({ width: 80, height: 50 });
+      const q = spec.primitives.find((p) => p.kind === 'qr') as Extract<Primitive, { kind: 'qr' }>;
+      expect(decode(q)).toBe(`${host}/s/K7QX4M2R9T`);
+      // At least 4 modules of white to the frame (2.6 mm) and to the divider.
+      const quiet = (4 * q.size) / q.modules.length;
+      expect(q.x - 2.6).toBeGreaterThanOrEqual(quiet);
+      expect(q.y - 2.6).toBeGreaterThanOrEqual(quiet);
+      const dividerX = Math.min(
+        ...spec.primitives
+          .filter((p) => p.kind === 'rect' && p.x > q.x + q.size)
+          .map((p) => (p as { x: number }).x),
+      );
+      expect(dividerX - (q.x + q.size)).toBeGreaterThanOrEqual(quiet);
+      // The footer's curved top edge stays at least 4 modules below the QR code.
+      const footer = spec.primitives.find(
+        (p) => p.kind === 'path' && p.fill?.rgb === '#3b82f6',
+      ) as Extract<Primitive, { kind: 'path' }>;
+      const [x0, y0, x1, y1, x2, y2, x3, y3] = footer.d.match(/-?[\d.]+/g)!.map(Number);
+      for (let t = 0; t <= 1; t += 0.01) {
+        const u = 1 - t;
+        const x = u ** 3 * x0! + 3 * u * u * t * x1! + 3 * u * t * t * x2! + t ** 3 * x3!;
+        const y = u ** 3 * y0! + 3 * u * u * t * y1! + 3 * u * t * t * y2! + t ** 3 * y3!;
+        if (x >= q.x && x <= q.x + q.size) expect(y - (q.y + q.size)).toBeGreaterThanOrEqual(quiet);
+      }
+      const texts = spec.primitives.filter((p) => p.kind === 'text');
+      for (const t of [
+        'PS-000042',
+        'FAHRER KONTAKTIEREN',
+        'NFC',
+        'Handy anhalten',
+        'Ohne App · anonym',
+        new URL(host).host, // SC-15: the domain on the decal
+        FIXED_SENTENCE,
+      ])
+        expect(texts.map((p) => p.text)).toContain(t);
+      for (const p of texts) {
+        expect(p.x).toBeGreaterThanOrEqual(3);
+        expect(p.x + p.width).toBeLessThanOrEqual(77);
+        expect(p.y).toBeLessThanOrEqual(47);
+        // Nothing written over the QR code.
+        expect(
+          p.x >= q.x + q.size || p.x + p.width <= q.x || p.y <= q.y || p.y >= q.y + q.size,
+        ).toBe(true);
+      }
+    }
+    const pdf = await renderPrintPdf(
+      layoutStockSticker({
+        code: 'K7QX4M2R9T',
+        scannerBaseUrl: 'https://park-shield.de',
+        serial: 'PS-000042',
+        format: '80x50',
+      }),
+      'test',
+    );
+    // 80 × 50 mm plus 3 mm bleed on every side.
+    const pt = (mm: number) => Math.round(((mm + 2 * BLEED_MM) * 72) / 25.4);
+    const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(pdf.toString('latin1'))!;
+    expect([Math.round(Number(box[1])), Math.round(Number(box[2]))]).toEqual([pt(80), pt(50)]);
+  });
+
   it('sizes the vinyl sticker at 8 × 8 cm and the dashboard card at A6', () => {
     expect(
       layoutDecal({ ...base, template: 'classic', product: 'uv_vinyl_sticker' }),

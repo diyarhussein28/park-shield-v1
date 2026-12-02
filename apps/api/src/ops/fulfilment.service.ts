@@ -14,7 +14,7 @@ import { CRYPTO, DB, ENV } from '../core/tokens';
 import type { OrderStatus, PartnerKind } from '../db/types.generated';
 import { layoutDecal } from '../decal/layout';
 import { renderPrintBatchPdf } from '../decal/pdf';
-import { layoutStockSticker } from '../decal/stock-sticker';
+import { layoutStockSticker, type StockStickerFormat } from '../decal/stock-sticker';
 import { qrPng, qrSvg } from '../letters/qr';
 import { zip } from '../letters/zip';
 import { MailService } from '../mail/mail.service';
@@ -623,8 +623,16 @@ export class FulfilmentService {
     return zip(files);
   }
 
-  /** The print file holds every code of the batch, so producing it is logged like a decryption. */
-  async batchPrintFile(by: StaffContext, batchId: string): Promise<Buffer> {
+  /**
+   * The print file holds every code of the batch, so producing it is logged like a decryption.
+   * `format` sizes the in-house stickers (80 × 80 mm, or 80 × 50 mm for print partners without the
+   * square die-cut); partner batches always get the one decal design.
+   */
+  async batchPrintFile(
+    by: StaffContext,
+    batchId: string,
+    format: StockStickerFormat = '80x80',
+  ): Promise<Buffer> {
     const tokens = await this.db
       .selectFrom('qr_tokens')
       .select(['code_enc', 'serial_no'])
@@ -643,6 +651,7 @@ export class FulfilmentService {
             code: this.tokens.decrypt(t.code_enc),
             scannerBaseUrl: this.env.SCANNER_BASE_URL,
             serial: serialLabel(t.serial_no),
+            format,
           })
         : layoutDecal({
             code: this.tokens.decrypt(t.code_enc),
@@ -652,6 +661,7 @@ export class FulfilmentService {
     );
     await this.staff.auditRead(by.userId, 'batch.print_file', 'token_batches', batchId, {
       codes: tokens.length,
+      format,
     });
     return renderPrintBatchPdf(specs, `ParkShield batch ${batchId}`);
   }

@@ -14,7 +14,15 @@ export interface StockStickerInput {
   scannerBaseUrl: string;
   /** `PS-000001`, printed under the QR code. */
   serial: string;
+  /**
+   * Trim size (2026-12-02): `80x80` is the owner design, `80x50` the landscape variant for print
+   * partners whose die-cut tools have no 80 × 80 mm shape. Same content, same rules.
+   */
+  format?: StockStickerFormat;
 }
+
+export const STOCK_STICKER_FORMATS = ['80x80', '80x50'] as const;
+export type StockStickerFormat = (typeof STOCK_STICKER_FORMATS)[number];
 
 const W = 80;
 const H = 80;
@@ -81,19 +89,24 @@ const GLOBE =
   'M12 3C9.6 5.6 8.6 8.6 8.6 12C8.6 15.4 9.6 18.4 12 21' +
   'M12 3C14.4 5.6 15.4 8.6 15.4 12C15.4 15.4 14.4 18.4 12 21';
 
-/** The footer: a curved top edge (shifted down by `dy`), the panel's rounded bottom corners. */
-function footerPath(dy: number): string {
-  const a = H - IN; // bottom of the white panel
+/**
+ * The footer: a curved top edge starting at `top` on the left (shifted down by `dy`), the panel's
+ * rounded bottom corners on a sticker `height` mm high.
+ */
+function footerPath(dy: number, top = 69, height = H): string {
+  const a = height - IN; // bottom of the white panel
   const c = a - R; // where the corners start
   const h = R * K;
+  const y = (v: number) => Number((v + dy).toFixed(3));
   return (
-    `M${IN} ${69 + dy}C28 ${66.4 + dy} 52 ${66.2 + dy} ${W - IN} ${67.6 + dy}` +
+    `M${IN} ${y(top)}C28 ${y(top - 2.6)} 52 ${y(top - 2.8)} ${W - IN} ${y(top - 1.4)}` +
     `L${W - IN} ${c}C${W - IN} ${c + h} ${W - IN - R + h} ${a} ${W - IN - R} ${a}` +
     `L${IN + R} ${a}C${IN + R - h} ${a} ${IN} ${c + h} ${IN} ${c}Z`
   );
 }
 
 export function layoutStockSticker(input: StockStickerInput): DecalSpec {
+  if (input.format === '80x50') return layoutWide(input);
   const url = `${input.scannerBaseUrl.replace(/\/$/, '')}/s/${input.code}`;
   const domain = new URL(url).host;
   const p: Primitive[] = [];
@@ -284,4 +297,186 @@ export function layoutStockSticker(input: StockStickerInput): DecalSpec {
   });
 
   return { width: W, height: H, background: blue, primitives: p };
+}
+
+/** Height of the landscape variant (80 × 50 mm). */
+const H_WIDE = 50;
+
+/**
+ * The landscape variant, 80 × 50 mm (2026-12-02): the same elements as the square sticker, the QR
+ * code on the left over the full height (≥ 4 modules of white to the frame, the divider and the
+ * footer), the mark, „FAHRER KONTAKTIEREN“ and the NFC hint in the right column (the chip's
+ * antenna goes behind it), the serial number at the foot of that column and a lower footer.
+ */
+function layoutWide(input: StockStickerInput): DecalSpec {
+  const url = `${input.scannerBaseUrl.replace(/\/$/, '')}/s/${input.code}`;
+  const domain = new URL(url).host;
+  const H2 = H_WIDE;
+  const p: Primitive[] = [];
+
+  p.push({ kind: 'rect', x: IN, y: IN, w: W - 2 * IN, h: H2 - 2 * IN, fill: white, radius: R });
+
+  // QR code: the module grid decides the quiet zone (4 modules to the frame on top and left).
+  const modules = qrModules(url);
+  const qs = 29.6;
+  const quiet = (4 * qs) / modules.length;
+  const qx = IN + quiet + 0.1;
+  const qy = IN + quiet + 0.1;
+  p.push({ kind: 'qr', x: qx, y: qy, size: qs, modules, fill: qrDark, roundFinders: true });
+
+  // Divider, then the right column.
+  const divX = qx + qs + quiet + 0.1;
+  p.push({ kind: 'rect', x: divX, y: 7, w: 0.35, h: 29, fill: divider });
+  const colX = divX + 1.4;
+  const colW = W - IN - 1.4 - colX;
+  const cx = colX + colW / 2;
+
+  // Mark and name, centred in the column.
+  const mark = 6;
+  const size = 4.8;
+  const parkW = EM.Park * size;
+  const shieldW = EM.Shield * size;
+  const left = cx - (mark + 1.2 + parkW + shieldW) / 2;
+  p.push(...logoPrimitives(left, 5, mark, blue, white));
+  const base = 5 + mark / 2 + size * 0.359;
+  const tx = left + mark + 1.2;
+  p.push({
+    kind: 'text',
+    x: tx,
+    y: base,
+    size,
+    text: 'Park',
+    fill: navy,
+    bold: true,
+    width: parkW + 0.5,
+    align: 'left',
+  });
+  p.push({
+    kind: 'text',
+    x: tx + parkW,
+    y: base,
+    size,
+    text: 'Shield',
+    fill: blue,
+    bold: true,
+    width: shieldW + 0.5,
+    align: 'left',
+  });
+  p.push({
+    kind: 'text',
+    x: colX,
+    y: 14.6,
+    size: 2.3,
+    text: 'FAHRER KONTAKTIEREN',
+    fill: navy,
+    bold: true,
+    width: colW,
+  });
+
+  // NFC: tap waves, „NFC“, the „Handy anhalten“ pill, „Ohne App · anonym“.
+  p.push({
+    kind: 'path',
+    x: cx - 3.5,
+    y: 14.4,
+    size: 7,
+    box: 24,
+    d: waves(),
+    fill: null,
+    stroke: blue,
+    strokeWidth: 2.4,
+  });
+  p.push({
+    kind: 'text',
+    x: colX,
+    y: 25.8,
+    size: 5.2,
+    text: 'NFC',
+    fill: navy,
+    bold: true,
+    width: colW,
+  });
+  const pillW = 22;
+  p.push({ kind: 'rect', x: cx - pillW / 2, y: 27.3, w: pillW, h: 4.4, fill: blue, radius: 2.2 });
+  p.push({
+    kind: 'text',
+    x: cx - pillW / 2,
+    y: 27.3 + 2.2 + 2.4 * 0.359,
+    size: 2.4,
+    text: 'Handy anhalten',
+    fill: white,
+    bold: true,
+    width: pillW,
+  });
+  p.push({
+    kind: 'text',
+    x: colX,
+    y: 34.7,
+    size: 2.1,
+    text: 'Ohne App · anonym',
+    fill: blue,
+    bold: true,
+    width: colW,
+  });
+  p.push({
+    kind: 'text',
+    x: colX,
+    y: 37.6,
+    size: 2.1,
+    text: input.serial,
+    fill: navy,
+    bold: false,
+    width: colW,
+  });
+
+  // Footer: light stripe, dark band, globe + domain, the fixed trust sentence.
+  const top = 41.8;
+  p.push({ kind: 'path', x: 0, y: 0, size: W, box: W, d: footerPath(0, top, H2), fill: lightBlue });
+  p.push({
+    kind: 'path',
+    x: 0,
+    y: 0,
+    size: W,
+    box: W,
+    d: footerPath(1.2, top, H2),
+    fill: footerNavy,
+  });
+  const globe = 3.4;
+  const dSize = Math.min(3.2, (W - 2 * IN - 8 - globe - 1.2) / boldEm(domain));
+  const dW = boldEm(domain) * dSize;
+  const gx = (W - (globe + 1.2 + dW)) / 2;
+  const dBase = 44.3;
+  p.push({
+    kind: 'path',
+    x: gx,
+    y: dBase - dSize * 0.359 - globe / 2,
+    size: globe,
+    box: 24,
+    d: GLOBE,
+    fill: null,
+    stroke: white,
+    strokeWidth: 1.7,
+  });
+  p.push({
+    kind: 'text',
+    x: gx + globe + 1.2,
+    y: dBase,
+    size: dSize,
+    text: domain,
+    fill: white,
+    bold: true,
+    width: dW + 0.5,
+    align: 'left',
+  });
+  p.push({
+    kind: 'text',
+    x: IN + 3,
+    y: 46.5,
+    size: 1.6,
+    text: FIXED_SENTENCE,
+    fill: paleText,
+    bold: false,
+    width: W - 2 * IN - 6,
+  });
+
+  return { width: W, height: H2, background: blue, primitives: p };
 }

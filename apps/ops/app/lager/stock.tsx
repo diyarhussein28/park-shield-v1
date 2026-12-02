@@ -223,6 +223,13 @@ export function StockView({
                         {t('opsStock.printFile')}
                         <span className="sr-only"> ({range})</span>
                       </a>
+                      <a
+                        href={`/ops/v1/batches/${b.id}/print.pdf?format=80x50`}
+                        className="text-primary underline"
+                      >
+                        {t('opsStock.printFileWide')}
+                        <span className="sr-only"> ({range})</span>
+                      </a>
                       {canExport && (
                         <a
                           href={`/ops/v1/batches/${b.id}/export.csv`}

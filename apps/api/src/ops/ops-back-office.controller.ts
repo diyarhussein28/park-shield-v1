@@ -16,6 +16,7 @@ import {
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { RefundsService } from '../billing/refunds.service';
+import { STOCK_STICKER_FORMATS } from '../decal/stock-sticker';
 import { ZodPipe } from '../core/zod.pipe';
 import { Address } from '../orders/orders.controller';
 import { RequirePermission, StaffOnly } from './access';
@@ -161,6 +162,8 @@ const download = (reply: FastifyReply, file: Buffer, type: string, name: string)
     .header('cache-control', 'no-store')
     .send(file);
 
+/** Trim size of the in-house stickers in a batch print file (2026-12-02). */
+const PrintFileQuery = z.object({ format: z.enum(STOCK_STICKER_FORMATS).default('80x80') });
 const StickerQuery = z.object({ q: z.string().trim().min(1).max(200) });
 const NfcWritten = z.object({ method: z.enum(['web_nfc', 'nfc_tools']) });
 const NfcVerify = z.object({
@@ -351,12 +354,14 @@ export class OpsPartnersController {
   async printFile(
     @CurrentStaff() me: StaffContext,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query(new ZodPipe(PrintFileQuery)) query: z.infer<typeof PrintFileQuery>,
     @Res() reply: FastifyReply,
   ) {
+    const suffix = query.format === '80x80' ? '' : `-${query.format}`;
     return pdf(
       reply,
-      await this.f.batchPrintFile(me, id),
-      `parkshield-batch-${id.slice(0, 8)}.pdf`,
+      await this.f.batchPrintFile(me, id, query.format),
+      `parkshield-batch-${id.slice(0, 8)}${suffix}.pdf`,
     );
   }
 

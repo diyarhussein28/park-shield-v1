@@ -591,6 +591,17 @@ describe('in-house NFC stock (2026-11-27, docs/nfc-sticker-plan.md)', () => {
     expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
     // One page per sticker, in the owner's design (layoutStockSticker, decal.test.ts).
     expect(pdf.rawPayload.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(3);
+    // The landscape variant for print partners (80 × 50 mm + 3 mm bleed = 243.78 × 158.74 pt).
+    const wide = await get(lager, `/ops/v1/batches/${batchId}/print.pdf?format=80x50`);
+    expect(wide.statusCode).toBe(200);
+    expect(wide.headers['content-disposition']).toContain('-80x50.pdf');
+    const wideBox = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(
+      wide.rawPayload.toString('latin1'),
+    )!;
+    expect([Math.round(Number(wideBox[1])), Math.round(Number(wideBox[2]))]).toEqual([244, 159]);
+    expect((await get(lager, `/ops/v1/batches/${batchId}/print.pdf?format=60x60`)).statusCode).toBe(
+      400,
+    );
 
     // The production export holds every code: admin only (tokens.export), an audited read.
     expect((await get(lager, `/ops/v1/batches/${batchId}/export.csv`)).statusCode).toBe(403);

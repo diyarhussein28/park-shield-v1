@@ -2050,3 +2050,24 @@ the App Store. §49 section 7, step 20:
   then cancel in iOS Settings → Apple ID → Abonnements (refund via reportaproblem.apple.com if wanted).
 - Android: unchanged, release 10 (1.0.0) in Google's review with managed publishing (§48); its store products were
   active on Google Play already, so the iOS problem of §59 does not apply there.
+
+## 62. Stock sticker 80 × 50 mm for the print partner (2026-12-02)
+
+The owner ordered 10 sample QR + NFC stickers from a print partner whose die-cut tools have no 80 × 80 mm shape, only
+80 × 50 mm. New **landscape variant of the in-house stock sticker** (`layoutStockSticker(..., format: '80x50')` in
+`apps/api/src/decal/stock-sticker.ts`): the same elements as the owner design, the QR code on the left (29.6 mm,
+33 modules at ECL H = about 0.9 mm per module, ≥ 4 modules of white to the frame, the divider and the curved footer,
+checked by `decal.test.ts`), the mark, „FAHRER KONTAKTIEREN“, the NFC hint, „Ohne App · anonym“ and the serial number
+in the right column (the NFC inlay goes behind it), a lower footer with the domain and the trust sentence. 80 × 80 is
+unchanged and stays the default.
+
+- **Ops:** Aufkleber-Lager → each batch has „Druckdatei 80 × 80 mm (PDF)“ and „Druckdatei 80 × 50 mm (PDF)“
+  (`GET /ops/v1/batches/:id/print.pdf?format=80x50`, file `parkshield-batch-<id>-80x50.pdf`, 86 × 56 mm pages with
+  3 mm bleed; the audit entry `batch.print_file` records the format). The CSV and the ZIP are the same for both sizes.
+- **NFC with a print partner (owner decision 2026-12-02 for the samples):** the partner writes one NDEF URI record
+  per sticker from the CSV column `ndef_uri`, matched by serial number, and **does not lock** the chip. On arrival,
+  per sticker in ops: „geschrieben (NFC Tools)“, „Chip prüfen“ (read-back must equal the QR URL), then lock it
+  ourselves; failures „Beschädigt“. If partner writing becomes the normal route, add a method `partner` to
+  `NfcMethod` (now recorded as `nfc_tools`).
+- **Deploy:** needs the test server and then a production tag (`v1.0.8`) so the owner can download the 80 × 50 file
+  for the batch PS-000001 … PS-000010 that already exists in production.
