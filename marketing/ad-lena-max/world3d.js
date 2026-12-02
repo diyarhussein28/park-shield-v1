@@ -83,10 +83,10 @@ export const LOOKS = {
     hair: '#d1a64e',
     iris: '#6c8796',
     top: '#1d4ed8',
-    sleeve: '#d6c3a0',
-    coat: '#d6c3a0',
-    pants: '#d8c4a0',
-    shoes: '#e5e7eb',
+    sleeve: '#8a5a2e',
+    coat: '#8a5a2e',
+    pants: '#2b3a55',
+    shoes: '#3b2a1e',
     scarf: '#dc2626',
     female: false,
   },
@@ -153,7 +153,7 @@ export function makePerson(o) {
     }
   }
   if (look.coat && o.winter) {
-    // open beige coat over the blue hoodie: two front panels and the back
+    // open camel coat over the blue hoodie: two front panels and the back
     const mCoat = mat(look.coat, { roughness: 0.85 });
     const back = mesh(new RoundedBoxGeometry(0.4, 0.62, 0.1, 3, 0.04), mCoat);
     back.position.set(0, 1.08, -0.1);
@@ -162,7 +162,7 @@ export function makePerson(o) {
       const panel = mesh(new RoundedBoxGeometry(0.13, 0.62, 0.26, 3, 0.04), mCoat);
       panel.position.set(0.15 * sx, 1.08, 0.02);
       body.add(panel);
-      const lapel = mesh(new RoundedBoxGeometry(0.06, 0.2, 0.03, 2, 0.01), mat('#bfa77f'));
+      const lapel = mesh(new RoundedBoxGeometry(0.06, 0.2, 0.03, 2, 0.01), mat('#6b4422'));
       lapel.position.set(0.1 * sx, 1.3, 0.14);
       lapel.rotation.z = -0.35 * sx;
       body.add(lapel);
