@@ -490,8 +490,9 @@ export function walk(phase, run = false, base = POSE.stand) {
   const p = {
     aL: base === POSE.stand ? [-s * A * 0.8, 0.12, run ? 1.2 : 0.3] : base.aL,
     aR: [s * A * 0.8, 0.12, run ? 1.2 : 0.3],
-    lL: [s * A, Math.max(0, -Math.cos(phase)) * (run ? 1.2 : 0.6)],
-    lR: [-s * A, Math.max(0, Math.cos(phase)) * (run ? 1.2 : 0.6)],
+    // the knee bends while the leg swings forward (cos > 0 for the left leg) and is almost straight on the ground
+    lL: [s * A, 0.08 + Math.max(0, Math.cos(phase)) * (run ? 1.3 : 0.75)],
+    lR: [-s * A, 0.08 + Math.max(0, -Math.cos(phase)) * (run ? 1.3 : 0.75)],
     bob: Math.abs(Math.cos(phase)) * (run ? 0.06 : 0.03),
     lean: run ? 0.15 : 0.03,
   };
@@ -1230,6 +1231,65 @@ export function makeMarket({ sticker } = {}) {
   stall('lebkuchen', -5.6, -6, 'Lebkuchen');
   stall('gluehwein', 4.2, -5.2, 'Glühwein');
   stall('crepes', -10.5, -7.5, 'Crêpes');
+  stall('bratwurst', 9.8, -8.5, 'Bratwurst');
+  stall('maronen', -15, -10, 'Maronen');
+  stall('kerzen', 3.5, -13, 'Kerzen');
+
+  // the entrance arch with the big „Weihnachtsmarkt“ sign
+  const arch = new THREE.Group();
+  const post = mat('#5b2a0e', { roughness: 0.9 });
+  const fir = mat('#14532d', { roughness: 1 });
+  for (const sx of [-1, 1]) {
+    const p = mesh(new THREE.BoxGeometry(0.3, 4.6, 0.3), post);
+    p.position.set(sx * 3.6, 2.3, 0);
+    arch.add(p);
+    const g = mesh(new THREE.CylinderGeometry(0.28, 0.28, 4.4, 10), fir);
+    g.position.set(sx * 3.6, 2.2, 0.05);
+    arch.add(g);
+  }
+  const plank = canvasTexture(1024, 200, (g, w, h) => {
+    g.fillStyle = '#7f1d1d';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#facc15';
+    g.lineWidth = 10;
+    g.strokeRect(10, 10, w - 20, h - 20);
+    g.fillStyle = '#fde68a';
+    g.font = '800 120px Jakarta, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('Weihnachtsmarkt', w / 2, h / 2 + 6);
+  });
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(7.6, 1.5, 0.12),
+    new THREE.MeshStandardMaterial({
+      map: plank,
+      emissive: '#ffffff',
+      emissiveMap: plank,
+      emissiveIntensity: 0.55,
+      roughness: 0.7,
+    }),
+  );
+  board.position.set(0, 4.9, 0);
+  arch.add(board);
+  const garland = mesh(new THREE.CylinderGeometry(0.16, 0.16, 7.9, 10), fir);
+  garland.rotation.z = Math.PI / 2;
+  garland.position.set(0, 5.72, 0.02);
+  arch.add(garland);
+  for (let i = 0; i < 30; i++) {
+    const b = new THREE.Mesh(
+      new THREE.SphereGeometry(0.06, 8, 6),
+      glow(['#fde68a', '#fca5a5', '#86efac', '#93c5fd'][i % 4], 5),
+    );
+    b.position.set(-3.85 + (i / 29) * 7.7, 5.8, 0.18);
+    arch.add(b);
+  }
+  const archStar = mesh(new THREE.OctahedronGeometry(0.35, 0), glow('#fde047', 3), false);
+  archStar.position.set(0, 6.25, 0);
+  archStar.scale.set(1, 1.3, 0.3);
+  arch.add(archStar);
+  arch.position.set(-8.2, 0, -11.5);
+  arch.rotation.y = 0.45;
+  world.add(arch);
 
   // string lights across the square
   const bulbGeo = new THREE.SphereGeometry(0.06, 8, 6);

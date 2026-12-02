@@ -310,18 +310,18 @@
             t < 3.5 ? -1.25 : lp(-1.25, -4.2, m),
             t < 3.5 ? Math.PI / 2 : Math.PI,
           );
-          R.max.setPose(t < 3.5 ? W.POSE.lid : W.walk(t * 9));
+          R.max.setPose(t < 3.5 ? W.POSE.lid : W.walk(t * 13));
           R.max.setFace({ expr: 'smile', blink: bl(t, 0.7), time: t });
         }
         if (t > EV.lenaIn) {
           const w = cl((t - EV.lenaIn) / 0.9);
           place(
             R.lena,
-            lp(-3.2, 1.7, ez(w)),
+            lp(-0.4, 1.7, ez(w)),
             2.1,
             w < 1 ? Math.PI / 2 : lp(Math.PI / 2, 0.85, (t - EV.lenaStop) / 0.4),
           );
-          R.lena.setPose(w < 1 ? W.walk(t * 9, false, W.POSE.cup) : W.POSE.cup);
+          R.lena.setPose(w < 1 ? W.walk(t * 11, false, W.POSE.cup) : W.POSE.cup);
           R.lena.setFace({
             expr: t > 4.5 ? 'surprised' : 'smile',
             talk: lv('lena', t),
@@ -483,7 +483,7 @@
         if (T >= 25.4) rot = lp(-Math.PI / 2, -1.15, (T - 25.4) / 0.3);
         place(R.max, x, z, rot);
         let pose;
-        if (run < 1) pose = W.walk(T * 12, true);
+        if (run < 1) pose = W.walk(T * 14, true);
         else if (T < EV.trunkClose + 0.3) pose = W.POSE.lid;
         else if (T < 27.0) pose = W.POSE.stand;
         else pose = W.POSE.give;
