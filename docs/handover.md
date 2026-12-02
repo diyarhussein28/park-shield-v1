@@ -2095,4 +2095,7 @@ AI video service. `marketing/ad-lena-max/ep5-3d/`:
 - `mix.py` reuses the voices, timeline and sound of `ep5/mix.py` (`voice` is a symlink to `../ep5/voice`).
 - Build: `python3 ep5-3d/mix.py`, then `node render-episode.mjs ep5-3d` (Chromium uses SwiftShader for
   WebGL; about 10 minutes for 34 s). Output `ep5-3d/out/folge5-kofferraum-offen-3d.mp4`.
-- Known look: Max's jacket reads as beige in the wide shots; adjust `LOOKS.max` in `world3d.js` if wanted.
+- The car is a Mercedes-style estate without any badge or star (`makeCar` in `world3d.js`): it drives in and
+  parks at the start (nose dips while braking, body rocks, brake lights, headlights, exhaust), the tailgate
+  opens, and at the end the tailgate slams and the indicators flash twice when Max locks it. Extra sounds
+  (engine, door, lock) are added in `ep5-3d/mix.py`. Max wears a camel coat and dark jeans.
