@@ -257,6 +257,7 @@
         R.car.setTrunk(1);
         R.car.car.position.set(-1.2, 0, -0.2);
         R.car.setDrive(0);
+        R.car.setMotion();
       }
       // the stall owner always stands behind the Glühwein counter with a mug
       function ownerAt(t, blinkFast = false) {
@@ -287,6 +288,19 @@
         const x = lp(11, -1.2, 1 - Math.pow(1 - u, 3));
         R.car.car.position.x = x;
         R.car.setDrive(11 - x);
+        // nose dips while braking, then the body rocks on its springs; brake lights, headlights, exhaust
+        const stop = 2.8;
+        const pitch =
+          t < stop
+            ? 0.03 * ez((u - 0.45) / 0.55)
+            : 0.03 * Math.exp(-(t - stop) * 4.5) * Math.cos((t - stop) * 13);
+        R.car.setMotion({
+          pitch,
+          lights: t < 3.1 ? 1 : 1 - cl((t - 3.1) / 0.3),
+          brake: u > 0.45 && t < stop + 0.5 ? 1 : 0,
+          running: t < 3.1 ? 1 : 0,
+          time: t,
+        });
         R.car.setTrunk(ez((t - 3.0) / 0.5));
         if (t > 2.9 && t < 4.8) {
           const m = cl((t - 3.5) / 1.3);
@@ -444,6 +458,13 @@
         const drift = (T - 23.8) / 7.3;
         look(V(lp(6.6, 6.0, drift), 1.8, lp(6.8, 6.2, drift)), V(2.2, 1.05, 0.7), 46);
         R.car.setTrunk(1 - ez((T - EV.trunkClose) / 0.35));
+        // the tailgate slams: the car bounces; then Max locks it (indicators flash twice)
+        const slam = T - (EV.trunkClose + 0.35);
+        const lock = T - (EV.trunkClose + 0.8);
+        R.car.setMotion({
+          pitch: slam > 0 ? -0.018 * Math.exp(-slam * 5) * Math.cos(slam * 15) : 0,
+          blink: (lock > 0 && lock < 0.16) || (lock > 0.3 && lock < 0.46) ? 1 : 0,
+        });
         R.cocoa.visible = true;
         place(R.lena, 1.5, 2.1, 1.25);
         R.lena.setPose(T >= 29.5 ? W.POSE.thumb : W.POSE.cup);
