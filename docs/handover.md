@@ -2121,3 +2121,22 @@ lights off (double flash), thanks Noah („Merci!“ – „De rien!“). No bra
 - Build: `python3 ep6-paris/mix.py`, `npx prettier --write ep6-paris/out/timeline.json`, then
   `node render-episode.mjs ep6-paris` (about 10 minutes). Output `ep6-paris/out/folge6-paris-licht-an.mp4`.
 - Note: the launch market is Germany; the Paris setting is only the ad's scenery.
+
+## 65. Episode 7 „Zugeparkt“ – realistic AI video (2026-12-02)
+
+Owner request: a new ad with the scenes and characters of the owner's photorealistic storyboard (Jonas in a
+navy jacket, Sophie in a beige trench coat), as real video at no extra cost. Higgsfield has no credits (free
+plan), so the six shots were made with **Kling 2.5 Turbo through ElevenLabs** from the plan's monthly
+credits (≈ 2,125 credits per 5 s shot, ≈ 12,750 in total; voices ≈ 340). `marketing/ad-lena-max/ep7-real/`:
+
+- `ref/p1…p6.png`: start frames cropped from the storyboard (panel numbers painted out, the made-up
+  notification text left out). They are in the public repository because the video tool needs a URL.
+- `clips/` (git-ignored) holds the six generated clips; `out/frames/` (git-ignored) their frames, made with
+  ffmpeg (`fps=30`, 1080 × 1080; c6 16:9 cropped to hide a badge remnant).
+- `scene.html` draws each clip over a blurred copy of itself with our real logo (app icon) and a caption, and
+  shows the real scan page (`scanTileInsert`, „Fahrzeug versperrt Ausfahrt“) and the app's alert screen
+  (`alertReplyInsert`, „Ich komme“) between the shots; end card `sEnd`. „KI-generiert“ on every frame.
+- Voices: narrator „Lukas German“, Jonas „Daniel – Conversational“, Sophie „Emily – Natürlich &
+  Sympathisch“; speakers `jonas`, `sophie` in `mixlib.py`.
+- Build: `python3 ep7-real/mix.py`, the frame extraction, then `node render-episode.mjs ep7-real` (~3 min).
+- Known: the sticker in shot 2 is the storyboard's design, not the printed sticker.
