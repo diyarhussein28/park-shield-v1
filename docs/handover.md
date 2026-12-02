@@ -2047,7 +2047,11 @@ step 20:
 - **`main` opened 1.2.0:** `version` in `apps/mobile/app.config.ts` is `1.2.0`, so nothing built or published from
   `main` reaches the 1.1.0 (or 1.0.0) store installs. Test builds from `main` are 1.2.0 (12), (13) …
 - **1.0.0 installs** cannot buy in the store (§59); the fix is native, so only the store update to 1.1.0 helps.
-- **Still open (owner):** the smoke test from the App Store against `park-shield.de` (§49 step 2) and one real
+- **Real purchase done (owner report, 2026-12-02):** the owner bought the yearly subscription with real money in the
+  App Store version; the payment succeeded and was charged through Apple Pay. Still to confirm in passing: the
+  subscription shows as active in the app, in RevenueCat and in ops (source App Store); cancel or keep it as the owner
+  decides.
+- **Originally open (owner):** the smoke test from the App Store against `park-shield.de` (§49 step 2) and one real
   purchase: the paywall shows 19,99 € / Jahr and „29,99 € einmalig“ (no „Der Store ist gerade nicht erreichbar“),
   the subscription is active in the app, in RevenueCat and in ops (source App Store), a test alert arrives as push;
   then cancel in iOS Settings → Apple ID → Abonnements (refund via reportaproblem.apple.com if wanted).
