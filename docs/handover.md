@@ -2082,3 +2082,17 @@ unchanged and stays the default.
 - **Deployed 2026-12-02:** CI green on `192678c`, test server deployed and checked (`/v1/ready` 200, the new layout in
   the `ops-api` container); then tag **`v1.0.8`** on production, the same checks plus the public pages, no errors in
   the API, worker and ops API logs. The owner downloads the 80 × 50 file for the batch PS-000001 … PS-000010 in ops.
+
+## 63. Episode 5 „Kofferraum offen“ in 3D (2026-12-02)
+
+Owner request: the Christmas-market episode once more in 3D, made in the repository without an external
+AI video service. `marketing/ad-lena-max/ep5-3d/`:
+
+- `scene.html` renders the 3D shots with three.js r170 (vendored under `marketing/ad-lena-max/vendor/three`,
+  MIT, ignored by Prettier) through `world3d.js` (low-poly characters, the car with the real sticker
+  artwork, the market, snow, bloom). The phone shots, the end card and all subtitles are the 2D overlay of
+  `episode.js`; phone screens stay „ECHTE AUFNAHME“ placeholders, „KI-generiert“ on every frame.
+- `mix.py` reuses the voices, timeline and sound of `ep5/mix.py` (`voice` is a symlink to `../ep5/voice`).
+- Build: `python3 ep5-3d/mix.py`, then `node render-episode.mjs ep5-3d` (Chromium uses SwiftShader for
+  WebGL; about 10 minutes for 34 s). Output `ep5-3d/out/folge5-kofferraum-offen-3d.mp4`.
+- Known look: Max's jacket reads as beige in the wide shots; adjust `LOOKS.max` in `world3d.js` if wanted.
