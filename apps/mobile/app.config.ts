@@ -159,7 +159,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
     ...(hasFirebase ? ['@react-native-firebase/app', '@react-native-firebase/messaging'] : []),
   ],
-  // iOS languages of the bundle (App Store „Sprachen“) and the permission texts per language.
+  // iOS languages of the bundle (App Store „Sprachen“) and the permission texts per language. The keys
+  // sit under `ios` in the JSON files: at the top level Expo also wrote them into Android strings.xml,
+  // and lintVitalRelease failed on them (ExtraTranslation; Android build 1.2.0, 2026-12-04).
   locales: { de: './locales/de.json', en: './locales/en.json' },
   experiments: { typedRoutes: true },
   extra: {
