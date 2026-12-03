@@ -2120,7 +2120,7 @@ instead of the ParkShield mark, and tapping it opened nothing.
   `sms-templates.test.ts`. **Deployed 2026-12-03:** test server `da71180` (22:46), CI green, production tag
   **`v1.0.10`** (`/v1/ready` 200, no errors). The owner's friend tested on a Xiaomi HyperOS tablet against
   production (still the old code at the time). **Verified the same evening:** after `v1.0.10` a tap on a new test
-  alert opens the app on that tablet (HyperOS, app closed), no extra Xiaomi settings needed. If a tap ever still
+  alert opens the app on that tablet (HyperOS), no extra Xiaomi settings needed. If a tap ever still
   opens nothing there, look at HyperOS Autostart / background pop-up permissions next.
 - **Icon (native, next Android build):** `expo-notifications` had no `icon`, so Android drew the full-bleed app
   icon's alpha. New `apps/mobile/assets/notification-icon.png` (96 × 96, white shield on transparent, cut from
