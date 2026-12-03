@@ -2117,7 +2117,10 @@ instead of the ParkShield mark, and tapping it opened nothing.
   app handles it, so the system had nothing to start. It is no longer sent on Android
   (`apps/api/src/providers/fcm.ts`); the tap starts the app and expo-notifications hands `{ alertId, kind }` to
   `handleResponse` (`apps/mobile/src/lib/push.ts`). iOS keeps the category (the „Ich komme“ action). Test in
-  `sms-templates.test.ts`. Needs a server deploy (test server, then a production tag).
+  `sms-templates.test.ts`. **Deployed 2026-12-03:** test server `da71180` (22:46), CI green, production tag
+  **`v1.0.10`** (`/v1/ready` 200, no errors). The owner's friend tested on a Xiaomi HyperOS tablet against
+  production (still the old code at the time), so his re-test after `v1.0.10` is the real check; if a tap still
+  opens nothing there, look at HyperOS Autostart / background pop-up permissions next.
 - **Icon (native, next Android build):** `expo-notifications` had no `icon`, so Android drew the full-bleed app
   icon's alpha. New `apps/mobile/assets/notification-icon.png` (96 × 96, white shield on transparent, cut from
   `android-icon-monochrome.png`) set as the plugin's `icon` (manifest
