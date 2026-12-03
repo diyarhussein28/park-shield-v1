@@ -18,11 +18,13 @@ import garageBlocked from '@/assets/photos/garage-blocked.jpg';
 import streetParking from '@/assets/photos/street-parking.jpg';
 import windscreenWeather from '@/assets/photos/windscreen-weather.jpg';
 import { cx } from '@/lib/cx';
+import type { StoreLinks } from '@/lib/store-links';
 import { LogoMark } from './brand/logo';
 import { Icon, type IconName } from './icons';
 import { LandingDemo } from './landing-demo';
 import { useReveal } from './reveal';
 import { PageShell, Wave, WIDE } from './site-chrome';
+import { StoreBadges } from './store-badges';
 
 /*
  * The home page in the dark navy design (owner mockups 2026-11-27): one dark page (`ps-dark` tokens),
@@ -180,7 +182,7 @@ function HeroLifetime({ className }: { className?: string }) {
   );
 }
 
-function Hero() {
+function Hero({ stores }: { stores: StoreLinks }) {
   const { t } = useI18n();
   const title = t('landing.heroTitle');
   const highlight = t('landing.heroTitleHighlight');
@@ -247,6 +249,10 @@ function Hero() {
               {t('landing.heroSecondary')}
             </Link>
           </div>
+          <StoreBadges
+            {...stores}
+            className="animate-fade-up justify-center [animation-delay:290ms] lg:justify-start"
+          />
           <ul className="animate-fade-up flex flex-wrap justify-center gap-x-5 gap-y-2 text-slate-100 [animation-delay:320ms] lg:justify-start">
             {keys('landing.heroPoint', 3).map((k) => (
               <li key={k} className="flex items-center gap-2">
@@ -918,7 +924,7 @@ function Faq() {
 }
 
 /** „Erreichbar bleiben. Privat bleiben.“ with the price, the yellow button and the sticker. */
-function ClosingCta() {
+function ClosingCta({ stores }: { stores: StoreLinks }) {
   const { t } = useI18n();
   const title = t('landing.ctaTitle');
   const highlight = t('landing.heroTitleHighlight');
@@ -957,6 +963,7 @@ function ClosingCta() {
             {t('landing.heroCta')}
             <Icon name="arrowRight" className="size-5 transition group-hover:translate-x-1" />
           </Link>
+          <StoreBadges {...stores} className="justify-center lg:justify-start" />
         </Reveal>
         <Reveal delay={150} className="mx-auto w-full max-w-[18rem]">
           <img
@@ -972,13 +979,19 @@ function ClosingCta() {
   );
 }
 
-export function Landing({ beRightBack = false }: { beRightBack?: boolean }) {
+export function Landing({
+  beRightBack = false,
+  stores = { appStoreUrl: null, playStoreUrl: null },
+}: {
+  beRightBack?: boolean;
+  stores?: StoreLinks;
+}) {
   const root = useRef<HTMLDivElement>(null);
   useReveal(root);
   return (
     <PageShell sticky dark>
       <div ref={root} className="ps-dark">
-        <Hero />
+        <Hero stores={stores} />
         <Situations />
         <HowItWorks />
         <NfcSticker />
@@ -986,7 +999,7 @@ export function Landing({ beRightBack = false }: { beRightBack?: boolean }) {
         <OwnerApp beRightBack={beRightBack} />
         <Pricing />
         <Faq />
-        <ClosingCta />
+        <ClosingCta stores={stores} />
       </div>
     </PageShell>
   );

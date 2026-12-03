@@ -49,7 +49,7 @@ function AppStoreBadge({ href, highlight }: { href: string; highlight: boolean }
   return (
     <a
       href={href}
-      className={cx(badge, highlight && 'ring-2 ring-accent ring-offset-2 ring-offset-surface')}
+      className={cx(badge, highlight && 'ring-2 ring-accent')}
       aria-label={t('appPage.appStore')}
       data-store="app-store"
     >
@@ -69,7 +69,7 @@ function PlayStoreBadge({ href, highlight }: { href: string; highlight: boolean 
   return (
     <a
       href={href}
-      className={cx(badge, highlight && 'ring-2 ring-accent ring-offset-2 ring-offset-surface')}
+      className={cx(badge, highlight && 'ring-2 ring-accent')}
       aria-label={t('appPage.playStore')}
       data-store="google-play"
     >
@@ -110,6 +110,7 @@ export function StoreBadges({
   const play = playStoreUrl && (
     <PlayStoreBadge key="android" href={playStoreUrl} highlight={platform === 'android'} />
   );
+  if (!apple && !play) return null;
   return (
     <div className={cx('flex flex-wrap gap-3', className)} data-platform={platform}>
       {platform === 'android' ? [play, apple] : [apple, play]}

@@ -1,5 +1,6 @@
 import { AppAccount } from './app-account';
 import { pageMetadata } from '@/lib/meta';
+import { storeLinks } from '@/lib/store-links';
 
 export const generateMetadata = () => pageMetadata('meta.app');
 // The store links are runtime settings of the server (APP_STORE_URL, PLAY_STORE_URL), not build-time.
@@ -12,23 +13,5 @@ export const dynamic = 'force-dynamic';
  * stay possible on the website without signing in (§ 312k / § 356a BGB).
  */
 export default function AppPage() {
-  return (
-    <AppAccount
-      appStoreUrl={storeUrl(process.env.APP_STORE_URL)}
-      playStoreUrl={storeUrl(process.env.PLAY_STORE_URL)}
-    />
-  );
-}
-
-/** Only https links to the two stores are shown; anything else (or nothing) means "coming soon". */
-function storeUrl(value: string | undefined): string | null {
-  try {
-    const url = new URL(value ?? '');
-    return url.protocol === 'https:' &&
-      (url.hostname === 'apps.apple.com' || url.hostname === 'play.google.com')
-      ? url.toString()
-      : null;
-  } catch {
-    return null;
-  }
+  return <AppAccount {...storeLinks()} />;
 }

@@ -1777,6 +1777,9 @@ the Play Store app, directly on ParkShield. The visitor's own platform (user age
 first with a yellow ring; on a computer both are equal. Server values (`.env` of `infra/single`):
 `APP_STORE_URL=https://apps.apple.com/de/app/parkshield/id6838108115` and
 `PLAY_STORE_URL=https://play.google.com/store/apps/details?id=de.parkshield.app`.
+The same badges sit on the home page under the hero buttons and under the closing „Jetzt ParkShield sichern“
+(`landing.tsx`); `app/page.tsx` and `app/app/page.tsx` read both URLs at request time through `lib/store-links.ts`.
+Without the two values no badge is shown (home) or „Die App erscheint in Kürze“ (`/app`).
 
 **App Store: Guideline 2.1 Information Needed (2026-11-30):** Apple wants a screen recording on a device and notes
 2–6. Draft and recording script: `docs/store-listing.md`, „App Review reply“. Done the same day: the App Review Notes
