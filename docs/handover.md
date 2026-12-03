@@ -1770,6 +1770,13 @@ with the `production` profile, same flow as iOS (§49).
 Store page live (checked 2026-12-03): https://play.google.com/store/apps/details?id=de.parkshield.app (developer
 „Diyar Hussein“, USK ab 0, In-App-Käufe). Still open: `PLAY_STORE_URL` on the production server, so `/app` shows the
 Google Play button (`park-shield.de/app` had no Play link on 2026-12-03).
+**Store badges on `/app` (2026-12-03):** `apps/web/components/store-badges.tsx` draws black App Store / Google Play
+badges (Apple logo, four-colour Play logo, German „Laden im“ / „Jetzt bei“, English „Download on the“ / „Get it on“).
+Plain https links on purpose: on an iPhone `apps.apple.com` opens the App Store app, on Android `play.google.com` opens
+the Play Store app, directly on ParkShield. The visitor's own platform (user agent, iPadOS = Mac with touch) comes
+first with a yellow ring; on a computer both are equal. Server values (`.env` of `infra/single`):
+`APP_STORE_URL=https://apps.apple.com/de/app/parkshield/id6838108115` and
+`PLAY_STORE_URL=https://play.google.com/store/apps/details?id=de.parkshield.app`.
 
 **App Store: Guideline 2.1 Information Needed (2026-11-30):** Apple wants a screen recording on a device and notes
 2–6. Draft and recording script: `docs/store-listing.md`, „App Review reply“. Done the same day: the App Review Notes

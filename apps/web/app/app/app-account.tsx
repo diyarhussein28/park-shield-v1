@@ -4,9 +4,7 @@ import { Card, Container, Heading, Stack, Text, useI18n } from '@parkshield/ui';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { PageShell } from '@/components/site-chrome';
-
-const storeButton =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-fg transition hover:bg-primary-hover';
+import { StoreBadges } from '@/components/store-badges';
 
 export function AppAccount({
   appStoreUrl,
@@ -40,18 +38,7 @@ export function AppAccount({
                 ))}
               </ul>
               {appStoreUrl || playStoreUrl ? (
-                <div className="flex flex-wrap gap-3">
-                  {appStoreUrl && (
-                    <a href={appStoreUrl} className={storeButton}>
-                      {t('appPage.appStore')}
-                    </a>
-                  )}
-                  {playStoreUrl && (
-                    <a href={playStoreUrl} className={storeButton}>
-                      {t('appPage.playStore')}
-                    </a>
-                  )}
-                </div>
+                <StoreBadges appStoreUrl={appStoreUrl} playStoreUrl={playStoreUrl} />
               ) : (
                 <Text muted>{t('appPage.soon')}</Text>
               )}

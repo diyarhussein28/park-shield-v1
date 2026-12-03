@@ -2624,6 +2624,8 @@ const de = {
     item4: 'Tarif, Rechnungen und Ihre Daten',
     appStore: 'Im App Store laden',
     playStore: 'Bei Google Play laden',
+    appStoreTop: 'Laden im',
+    playStoreTop: 'Jetzt bei',
     soon: 'Die App erscheint in Kürze im App Store und bei Google Play.',
     withoutLogin: 'Ohne Anmeldung möglich',
     nav: 'Zur App',
