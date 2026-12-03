@@ -24,6 +24,13 @@ SPEAKER_NAME = {
     "sophie": "Sophie",
     "ben": "Ben",
     "mia": "Mia",
+    "alex": "Alex",
+    "thomas": "Thomas",
+    "sara": "Sara",
+    "karim": "Karim",
+    "julia": "Julia",
+    "daniel": "Daniel",
+    "claudia": "Claudia",
     "sprecher": "Sprecher",
 }
 

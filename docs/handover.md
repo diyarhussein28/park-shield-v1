@@ -2161,3 +2161,33 @@ comes back) and the characters should **speak on screen**. `marketing/ad-lena-ma
 - Build: `python3 ep8-regen/mix.py`, the frame extraction, then `node render-episode.mjs ep8-regen`.
   Output `ep8-regen/out/folge8-fenster-offen-regen.mp4` (30.6 s).
 - Known: the sticker in shot c3 is the storyboard's design, not exactly the printed sticker.
+
+## 67. Ad series episodes 2–5 from the owner's storyboards – realistic AI videos with talking characters (2026-12-03)
+
+The owner's brief „ParkShield Advertising Episodes“ (five storyboards: Zugeparkt, Stadion, Batterie,
+Abschleppen, Kratzer). Episode 1 „Zugeparkt“ is the existing `ep7-real` (same storyboard, §65). The owner chose
+„all five, lower quality“ for a budget of about 50k ElevenLabs credits, so each episode has three Kling 2.5 Turbo
+shots and one OmniHuman 1.5 lip-sync shot (about 37k credits for episodes 2–5).
+
+| Episode | Folder | Output (`out/`, committed with `git add -f`) | Alert tile |
+| ------- | ------ | -------------------------------------------- | ---------- |
+| 2 Stadion | `ep9-stadion` | `folge2-stadion-fenster.mp4` | „Fenster / Schiebedach offen“ |
+| 3 Batterie | `ep10-batterie` | `folge3-batterie-licht.mp4` | „Licht brennt noch“ (NFC tap shown) |
+| 4 Abschleppen | `ep11-abschleppen` | `folge4-abschleppen.mp4` | „Abschleppen droht“ |
+| 5 Kratzer | `ep12-kratzer` | `folge5-kratzer.mp4` | „Beschädigung / Parkschaden entdeckt“ |
+
+- **One config:** `make-series.py` writes `mix.py`, `scene.html` (from `ep8-regen/scene.html`) and `.gitignore` of
+  all four episodes; edit timings, subtitles, captions and insert texts there, not in the generated files.
+- **Build:** `./extract-frames.sh <ep>` (clips → padded frames), `python3 make-series.py`, `cd <ep> && python3
+  mix.py`, then from `marketing/ad-lena-max`: `FFMPEG=/usr/bin/ffmpeg node render-episode.mjs <ep>` (stills with
+  `--still t1,t2`; `python3 sheet.py <ep> <out.jpg>` makes a contact sheet). The clips themselves are not in git
+  (ElevenLabs flows `RM1WSfyclrwY7yfyI9vF`, `NOvm8MSa92B5tEjQgbgM`, `2InKvKvYFTGNs7kgGISa`,
+  `RtTYqgt5yT9ffZZj3hNQ`).
+- **Start frames:** storyboard panels cropped by `crop-storyboard.py` into `<ep>/ref/`, third-party logos blurred.
+- **Brief rules kept:** our logo pill on every shot, the real German scan page and app screen, no test banner,
+  no phone numbers, no club or supermarket branding, the towing episode only says Julia was informed in time
+  (it never claims ParkShield stops a tow), end card with park-shield.de, „KI-generiert“ badge.
+- **Known limits:** the sticker in the AI shots is the storyboard's design (English „Scan or Tap“), not the
+  printed one; the AI phone in the NFC shot shows invented English text; small blurred patches where logos were;
+  the stadium shot uses yellow/black fan colours without any emblem. Emma (episode 5) does not speak (no child
+  voice in the library).
