@@ -11,9 +11,10 @@ type Platform = 'ios' | 'android' | 'other';
  * points counts as iOS. Used only to put the matching store first; both stores always stay visible.
  */
 export function detectPlatform(userAgent: string, maxTouchPoints = 0): Platform {
-  if (/android/i.test(userAgent)) return 'android';
-  if (/iphone|ipad|ipod/i.test(userAgent)) return 'ios';
-  if (/macintosh/i.test(userAgent) && maxTouchPoints > 1) return 'ios';
+  const ua = userAgent.toLowerCase();
+  if (ua.includes('android')) return 'android';
+  if (['iphone', 'ipad', 'ipod'].some((d) => ua.includes(d))) return 'ios';
+  if (ua.includes('macintosh') && maxTouchPoints > 1) return 'ios';
   return 'other';
 }
 
