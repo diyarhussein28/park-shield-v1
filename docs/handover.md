@@ -1759,6 +1759,10 @@ longer required (the closed test itself was approved too). Production track: Ger
 sent for review by the owner. **Managed publishing is on**: after approval the owner presses „Publish“ in Publishing
 overview, planned together with the iOS release. Before that: „Sperren“ the „Mein Auto“ code shown in the store
 screenshots and clean the production test data.
+**Approved (checked 2026-12-03):** Publishing overview shows „Changes ready to publish“ with 2 changes: Production
+10 (1.0.0) „Start full rollout“ and Countries / regions „Add 1 country / region: Germany“. Nothing is live on Google
+Play until the owner presses „Publish 2 changes“ (managed publishing). The app sits in the **organisation** developer
+account „Diyar Hussein“ (the second Google account in Chrome), not the personal one.
 
 **App Store: Guideline 2.1 Information Needed (2026-11-30):** Apple wants a screen recording on a device and notes
 2–6. Draft and recording script: `docs/store-listing.md`, „App Review reply“. Done the same day: the App Review Notes
