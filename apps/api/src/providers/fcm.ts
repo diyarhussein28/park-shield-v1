@@ -54,7 +54,9 @@ export function fcmBody(msg: AppPushMessage) {
         notification: {
           channel_id: 'alerts',
           ...(msg.collapseKey ? { tag: msg.collapseKey } : {}),
-          ...(msg.category ? { click_action: msg.category } : {}),
+          // Never `click_action` (the category is iOS only): on Android it is the intent action of the
+          // tap, and no activity of the app handles „PS_ALERT“, so a tap opened nothing (2026-12-03).
+          // Without it the tap starts the app, and expo-notifications hands it the data.
           ...(msg.badge !== undefined ? { notification_count: msg.badge } : {}),
         },
       },

@@ -104,6 +104,9 @@ describe('app push payload (FCM is a Google service)', () => {
     expect(body.message.apns.headers['apns-priority']).toBe('10');
     expect(body.message.apns.payload.aps['interruption-level']).toBe('time-sensitive');
     expect(body.message.apns.payload.aps.category).toBe('PS_ALERT');
+    // Android: no click_action, or a tap would look for an activity handling „PS_ALERT“ and open nothing.
+    expect(body.message.android.notification).not.toHaveProperty('click_action');
+    expect(body.message.android.notification.channel_id).toBe('alerts');
     // iOS: expo-notifications reads a remote notification's data from `body` only (tap, „Ich komme").
     expect(body.message.apns.payload.body).toEqual(body.message.data);
     // Critical alerts need an Apple entitlement and are never requested.
