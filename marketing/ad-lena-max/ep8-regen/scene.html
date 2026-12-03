@@ -57,6 +57,8 @@
       // Episode 7 „Zugeparkt“ (realistic). The AI video clips c1 … c6 (out/frames/cN/*.jpg, 30 fps, made by
       // build.sh from clips/*.mp4) fill the frame: the clip in the middle, a blurred copy of it behind.
       // Between them the real scan page and app screens (scanner-screen.js), captions and the end card.
+      // frames per clip folder (clips padded by 2 s with their last frame, see docs/handover.md §66)
+      const FRAMES = { c1: 211, c2: 176, c3: 211, c5: 148, c6: 124, c7: 143 };
       const CLIP = {
         // scene id: [frames folder, shown aspect (w / h, cropped from the source), crop centre (0…1), caption]
         c1: ['c1', 4 / 5, 0.32, 'Kurz shoppen …'],
@@ -82,7 +84,7 @@
       }
       async function drawClip(id, local) {
         const [dir, aspect, cx] = CLIP[id];
-        const n = Math.min(150, 1 + Math.floor(local * 30));
+        const n = Math.min(FRAMES[id], 1 + Math.floor(local * 30));
         const img = await frameImage(dir, n);
         const g = document.getElementById('bg').getContext('2d');
         // blurred, darkened fill behind
@@ -151,7 +153,7 @@
         let s = DEFS;
         if (CLIP[sc.id]) {
           await drawClip(sc.id, sc.local);
-          s += caption(CLIP[sc.id][2], ease((sc.local - 0.2) / 0.3)) + brand;
+          s += caption(CLIP[sc.id][3], ease((sc.local - 0.2) / 0.3)) + brand;
         } else {
           clearBg();
           s += SCENES2D[sc.id](sc.local);

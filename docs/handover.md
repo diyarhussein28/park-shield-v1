@@ -2140,3 +2140,24 @@ credits (≈ 2,125 credits per 5 s shot, ≈ 12,750 in total; voices ≈ 340). `
   Sympathisch“; speakers `jonas`, `sophie` in `mixlib.py`.
 - Build: `python3 ep7-real/mix.py`, the frame extraction, then `node render-episode.mjs ep7-real` (~3 min).
 - Known: the sticker in shot 2 is the storyboard's design, not the printed sticker.
+
+## 66. Episode 8 „Fenster offen – Regen“ – realistic AI video with talking characters (2026-12-03)
+
+Owner request: a new scene from the owner's storyboard „Rette dein Auto, bevor es zu spät ist“ (Ben leaves
+his car with the window open, it starts to rain, Mia scans the sticker, Ben gets the alert in the mall and
+comes back) and the characters should **speak on screen**. `marketing/ad-lena-max/ep8-regen/`:
+
+- `ref/*.png`: start frames from the storyboard (public, the video tool needs a URL).
+- Talking shots (c2 Mia, c5 Ben, c6 Ben, c7 Mia) are **OmniHuman 1.5 lip-sync** (image + our own TTS line),
+  ≈ 2,100–3,700 credits each; c1 (Ben walks away) and c3 (scan in the rain) are Kling 2.5 Turbo (≈ 2,125
+  each). In total ≈ 15,600 credits for video, plus keyframes and voices. The mix plays the same voice files at
+  the clip starts, so lips and audio stay in sync.
+- `clips/` and `out/frames/` are git-ignored. Frames: `ffmpeg -vf "tpad=stop_mode=clone:stop_duration=2,
+  fps=30,scale=-2:1080"`; the lip-sync clips are shorter than their scenes, so `FRAMES` in `scene.html`
+  holds the last frame. `CLIP` entries also carry a shown aspect and a crop centre (16:9 sources cropped to 4:5).
+- Real scan page (`scanTileInsert`, „Fenster offen“) and app alert (`alertReplyInsert`, „Ich komme“) in
+  between, our logo on every shot, „KI-generiert“ on every frame, end card `sEnd`.
+- Voices: narrator „Lukas German“, Ben „Kevin“, Mia „Simona“ (speakers `ben`, `mia` in `mixlib.py`).
+- Build: `python3 ep8-regen/mix.py`, the frame extraction, then `node render-episode.mjs ep8-regen`.
+  Output `ep8-regen/out/folge8-fenster-offen-regen.mp4` (30.6 s).
+- Known: the sticker in shot c3 is the storyboard's design, not exactly the printed sticker.
