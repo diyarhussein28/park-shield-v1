@@ -1763,6 +1763,10 @@ screenshots and clean the production test data.
 10 (1.0.0) „Start full rollout“ and Countries / regions „Add 1 country / region: Germany“. Nothing is live on Google
 Play until the owner presses „Publish 2 changes“ (managed publishing). The app sits in the **organisation** developer
 account „Diyar Hussein“ (the second Google account in Chrome), not the personal one.
+**Published 2026-12-03:** „Publish 2 changes“ pressed on the owner's go-ahead; Publishing overview shows „Last
+published on December 3, 2026“ and no pending changes. **Android 1.0.0 (10) is in production on Google Play, Germany
+only, full rollout** (it can take up to an hour to show in the store). Next Android release: build from `main` (1.2.0)
+with the `production` profile, same flow as iOS (§49).
 
 **App Store: Guideline 2.1 Information Needed (2026-11-30):** Apple wants a screen recording on a device and notes
 2–6. Draft and recording script: `docs/store-listing.md`, „App Review reply“. Done the same day: the App Review Notes
