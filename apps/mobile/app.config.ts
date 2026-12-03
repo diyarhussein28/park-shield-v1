@@ -124,7 +124,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-local-authentication', { faceIDPermission: FACE_ID_TEXT }],
     [
       'expo-notifications',
-      { color: '#1D4ED8', defaultChannel: 'alerts', enableBackgroundRemoteNotifications: false },
+      {
+        // Android's small status-bar icon: only the alpha counts, so a white shield on transparent
+        // (96 × 96, cut from android-icon-monochrome.png). Without it Android drew the full-bleed app
+        // icon as a plain blue ring (2026-12-03). Becomes FCM's default_notification_icon.
+        icon: './assets/notification-icon.png',
+        color: '#1D4ED8',
+        defaultChannel: 'alerts',
+        enableBackgroundRemoteNotifications: false,
+      },
     ],
     [
       'expo-media-library',

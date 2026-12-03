@@ -2537,6 +2537,8 @@ const en: typeof de = {
     item4: 'Plan, invoices and your data',
     appStore: 'Download on the App Store',
     playStore: 'Get it on Google Play',
+    appStoreTop: 'Download on the',
+    playStoreTop: 'Get it on',
     soon: 'The app will be available on the App Store and Google Play soon.',
     withoutLogin: 'No sign-in needed',
     nav: 'Get the app',
