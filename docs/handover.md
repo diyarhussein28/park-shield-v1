@@ -1780,6 +1780,9 @@ first with a yellow ring; on a computer both are equal. Server values (`.env` of
 The same badges sit on the home page under the hero buttons and under the closing „Jetzt ParkShield sichern“
 (`landing.tsx`); `app/page.tsx` and `app/app/page.tsx` read both URLs at request time through `lib/store-links.ts`.
 Without the two values no badge is shown (home) or „Die App erscheint in Kürze“ (`/app`).
+Both URLs set in `server.env` on the test server and production (2026-12-03); live in production with tag
+**`v1.0.9`** (`0d583a7`, checked: two badges of each store on `/`, one each on `/app`, `/v1/ready` 200). Semgrep's
+`regex_dos` rule flags regexes on the user agent, so `detectPlatform` uses `includes()`.
 
 **App Store: Guideline 2.1 Information Needed (2026-11-30):** Apple wants a screen recording on a device and notes
 2–6. Draft and recording script: `docs/store-listing.md`, „App Review reply“. Done the same day: the App Review Notes
