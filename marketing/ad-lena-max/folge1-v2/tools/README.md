@@ -6,7 +6,7 @@
   `github.com/justinjohn0306/Wav2Lip/releases/download/models/`), run on our own tracked face boxes and blended
   back on the mouth only, gated to each character's speech;
 - blinks, brows (frustrated, worried, surprised), a smile, nods and head tilts;
-- breathing, a fast push-in with zoom blur on running Jonas (the still has no legs to animate; real running needs a video model, see animation-plan.md), breath clouds in the cold, and the phone buzzing next to sleeping Jonas.
+- breathing, a 2D puppet leg cycle for running Jonas (`legs.py` cuts the legs and builds the snow plate, `legs2.py` swings each leg between straight and bent, its opposite pose being the mirrored other leg), torso bob and fist pump, a slight push-in with zoom blur, breath clouds in the cold, and the phone buzzing next to sleeping Jonas.
 
 Each shot is a still with a camera move. The face landmarks come from MediaPipe Face Landmarker
 (`findface*.py`, stored in `faces.npz`), the camera move from optical-flow tracking. The warp

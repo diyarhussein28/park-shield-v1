@@ -308,27 +308,36 @@ def jonas_sleep(rig, img, M, t, i):
             blend_poly(im, [cv2.ellipse2Poly((int(c[0]), int(c[1])), (150, 70), -12, 0, 360, 10).astype(np.float32)], (255, 235, 200), 30, 0.18*g)
     return ov
 
-# F: Jonas rushes towards the camera. The still has no legs to animate, so the shot is a smooth
-# accelerating push-in on him with a radial zoom blur on the background (he stays sharp).
+# F: Jonas runs towards the camera. The legs are a 2D puppet cycle (legs2.py): each leg is cut out,
+# its opposite pose is the mirrored other leg, and it swings between straight and bent. A slight
+# push-in with zoom blur on the background adds speed.
+import legs2
 @shot(fi(21.28), fi(23.48), fi(21.4), None)
 def jonas_run(rig, img, M, t, i):
     P = faces["jonasF"]; fw = np.ptp(P[:, 0])
     face_rig(rig, P, t, brow=0.45, worry=0.3)
+    ph = 2*math.pi*1.35*(t - 21.28)
+    bob = -4.0*abs(math.sin(ph))                                   # up in the flight phase
+    rig.add((372, 620), 260, (1.5*math.sin(ph), bob))               # torso rides on the stride
+    rig.add((300, 640), 60, (0, -6*math.sin(ph)))                   # fists pump against the legs
+    rig.add((515, 700), 60, (0, 6*math.sin(ph)))
     def ov(im):
+        C = legs2.legs_at(t - 21.28)
+        Cw = cv2.warpAffine(C, M, (720, 1280), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        Rw = cv2.warpAffine(legs2.REGION, M, (720, 1280))[..., None]
+        im[:] = (im*(1 - Rw) + Cw*Rw).clip(0, 255).astype(np.uint8)
         s = math.hypot(M[0, 0], M[0, 1])
         vapor(im, to_frame(M, P[[14]], rig)[0], t, 0.55, s, (0.5, -1))
         k = (t - 21.28) / 2.2
-        zoom = 1.0 + 0.16 * k**1.6                                   # accelerating rush-in
-        c = to_frame(M, [P.mean(0) + [0, 0.8*fw]], rig)[0]           # centre on his chest
+        zoom = 1.0 + 0.08 * k**1.4
+        c = to_frame(M, [P.mean(0) + [0, 0.8*fw]], rig)[0]
         T = cv2.getRotationMatrix2D((float(c[0]), float(c[1])), 0, zoom)
         base = cv2.warpAffine(im, T, (720, 1280), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
-        # radial blur: blend slightly larger copies, strength grows with speed
         acc = base.astype(np.float32); n = 1
-        for d in (0.006, 0.012, 0.018, 0.024):
+        for d in (0.006, 0.012, 0.018):
             T2 = cv2.getRotationMatrix2D((float(c[0]), float(c[1])), 0, zoom*(1 + d*(0.4 + k)))
             acc += cv2.warpAffine(im, T2, (720, 1280), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); n += 1
         blur = acc / n
-        # keep Jonas sharp: soft body mask in output coords
         body = to_frame(M, [P.mean(0) + [0.2*fw, 2.6*fw]], rig)[0]
         bc = T @ np.array([body[0], body[1], 1.0]); sc = s*zoom
         mk = np.zeros((1280, 720), np.float32)
