@@ -2224,7 +2224,8 @@ ElevenLabs credits left, Higgsfield 0. Plan with shots, German lines, tools and 
 `marketing/ad-lena-max/folge1-v2/animation-plan.md` (source video next to it). Start after the reset on
 2026-12-18 21:40 UTC, when the owner says go. Meanwhile (owner: „do it now, your own way, even with 0 credits“) a
 local version exists: `folge1-v2/out/folge1-v2-animiert.mp4`, made by `folge1-v2/tools/anim.py` (MediaPipe face
-landmarks, optical-flow tracking, warps driven by the original voices; no credits).
+landmarks, optical-flow tracking, Wav2Lip lip-sync on the original voices after the owner found the first
+hand-made mouth warp poor; no credits).
 
 ## 69. Ad series episode 6 „Alarmanlage“ – new characters, realistic AI video (2026-12-04)
 

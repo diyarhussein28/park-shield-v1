@@ -8,10 +8,10 @@ The real app screens (8–30 s) stay unchanged.
 ## Done locally on 2026-12-04 (no credits)
 
 The owner asked to go ahead at once with zero credits. `out/folge1-v2-animiert.mp4` keeps the original
-audio and voices and animates the characters locally (`tools/`, see its README): mouths synced to the
+audio and voices and animates the characters locally (`tools/`, see its README): Wav2Lip mouths synced to the
 existing German voices (Lena „Na super.“ and „Schon gut. Danke fürs Beeilen.“, Jonas „Entschuldigung! …“,
 the old man „Hm. Gar nicht dumm.“), blinks, brows for each emotion, smiles, nods, breathing, Jonas'
-running bounce, breath clouds and the phone buzzing next to sleeping Jonas. It is a 2.5D warp of the
+camera running with him, breath clouds and the phone buzzing next to sleeping Jonas. It is a 2.5D warp of the
 stills, not new footage; the AI video plan below stays for a fuller version after 2026-12-18.
 
 ## Budget

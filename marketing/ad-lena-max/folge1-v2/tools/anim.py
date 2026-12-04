@@ -9,6 +9,15 @@ os.makedirs(OUT, exist_ok=True)
 N = len(os.listdir(FR))
 faces = dict(np.load(os.path.join(os.path.dirname(__file__), "faces.npz")))
 vdb = np.load("vdb.npy")
+from lipsync import LipSync
+LS = LipSync("up1/audio.wav", "w2l/checkpoints/wav2lip_gan.pth")
+
+def gate(windows, i, ramp=0.12):
+    t = i / FPS
+    return max([float(np.clip(min((t-s)/ramp + 1, (e-t)/ramp + 1), 0, 1)) for s, e in windows] + [0.0])
+
+def mesh(P, M, rig):
+    return to_frame(M, P, rig)
 
 def frame(i):  # 0-based
     return cv2.imread(f"{FR}/{i+1:04d}.jpg")
@@ -50,17 +59,19 @@ def track(f0, f1, base, box):
 class Rig:
     def __init__(self):
         self.h = []  # (cx, cy, r, dx, dy)
-    def add(self, c, r, d, side=None):
+    def add(self, c, r, d, side=None, mask=None):
         """side=(origin, normal): weight only on the side the normal points to (soft edge)."""
-        if abs(d[0]) + abs(d[1]) > 1e-3: self.h.append((c[0], c[1], r, d[0], d[1], side))
+        if abs(d[0]) + abs(d[1]) > 1e-3: self.h.append((c[0], c[1], r, d[0], d[1], side, mask))
     def disp(self, q):  # q: (...,2) base coords
         D = np.zeros_like(q, dtype=np.float32)
-        for cx, cy, r, dx, dy, side in self.h:
+        for cx, cy, r, dx, dy, side, mask in self.h:
             w = np.exp(-((q[..., 0]-cx)**2 + (q[..., 1]-cy)**2) / (2*r*r))
             if side is not None:
                 (ox, oy), (nx, ny) = side
                 sd = (q[..., 0]-ox)*nx + (q[..., 1]-oy)*ny
-                w = w / (1 + np.exp(-(sd - 0.6) / 0.7))
+                w = w / (1 + np.exp(-np.clip((sd - 0.6) / 0.7, -50, 50)))
+            if mask is not None:
+                w = w * cv2.remap(mask, q[..., 0].astype(np.float32), q[..., 1].astype(np.float32), cv2.INTER_LINEAR, borderValue=0).reshape(w.shape)
             D[..., 0] += w*dx; D[..., 1] += w*dy
         return D
 
@@ -188,6 +199,47 @@ def vapor(img, origin, t, period, s, direction=(-0.4, -1)):
         m = cv2.GaussianBlur(m, (0, 0), r*0.5)[..., None] * alpha
         img[y0:y1, x0:x1] = (img[y0:y1, x0:x1]*(1-m) + o*m).astype(np.uint8)
 
+# ---------- explicit lip line (for closed stylised mouths) ----------
+def face_mask(P, shrink=2.0, blur=3.0):
+    m = np.zeros((1280, 720), np.float32)
+    cv2.fillConvexPoly(m, cv2.convexHull(P.astype(np.int32)), 1.0)
+    m = cv2.erode(m, np.ones((int(2*shrink)+1,)*2, np.uint8))
+    return cv2.GaussianBlur(m, (0, 0), blur)
+
+def lip_line(left, mid, right, n=17):
+    u = np.linspace(0, 1, n)[:, None]
+    ctrl = 2*np.array(mid) - (np.array(left)+np.array(right))/2  # bezier through mid
+    return (1-u)**2*np.array(left) + 2*u*(1-u)*ctrl + u**2*np.array(right), u[:, 0]
+
+class LipMouth:
+    def __init__(self, P, left, mid, right, open_=0.06, up=0.012):
+        self.P = P; self.fw = np.ptp(P[:, 0]); self.line, self.u = lip_line(left, mid, right)
+        d = np.array(right) - np.array(left); n = np.array([-d[1], d[0]]); n /= np.linalg.norm(n)
+        if n[1] < 0: n = -n
+        self.n = n; self.mid = np.array(mid, float); self.mask = face_mask(P)
+        self.open = open_; self.up = up; self.prof = np.sin(np.pi*self.u)**0.85
+    def rig(self, rig, m):
+        if m <= 0.01: return
+        fw, n = self.fw, self.n; low = self.open*fw*m
+        for k in range(2, len(self.line)-2, 2):
+            rig.add(self.line[k] + n*2, 0.06*fw, n*low*self.prof[k], (self.mid, n), self.mask)
+        rig.add(self.mid + n*0.12*fw, 0.16*fw, n*low*0.55, (self.mid, n), self.mask)
+        rig.add(self.mid + n*0.32*fw, 0.22*fw, n*low*0.35, (self.mid, n), self.mask)
+        rig.add(self.mid - n*2, 0.05*fw, -n*self.up*fw*m, (self.mid, -n), self.mask)
+    def draw(self, img, M, m):
+        if m <= 0.06: return
+        fw, n = self.fw, self.n; low = self.open*fw*m
+        upper = self.line - n[None]*(self.up*fw*m*self.prof)[:, None]
+        lower = self.line + n[None]*(low*0.92*self.prof)[:, None]
+        poly = np.concatenate([upper, lower[::-1]]).reshape(-1, 1, 2).astype(np.float32)
+        poly = cv2.transform(poly, M).reshape(-1, 2)
+        s = math.hypot(M[0, 0], M[0, 1])
+        blend_poly(img, [poly], (42, 30, 78), 0.45*s, min(1, m/0.25)*0.95)
+        if m > 0.4:  # a hint of the tongue in the lower part
+            t2 = self.line + n[None]*(low*0.55*self.prof)[:, None]
+            tp = cv2.transform(np.concatenate([t2[3:-3], lower[3:-3][::-1]]).reshape(-1, 1, 2).astype(np.float32), M).reshape(-1, 2)
+            blend_poly(img, [tp], (80, 70, 150), 0.6*s, 0.5*min(1, (m-0.4)/0.3))
+
 # ---------- mouth signal from the voice band ----------
 def mouth_curve(windows):
     m = np.zeros(N, np.float32)
@@ -226,14 +278,19 @@ def lena_back(rig, img, M, t, i):
     return img
 
 MB = mouth_curve([(2.72, 4.1)])
+LIP_B = LipMouth(faces["lenaB"], (360.5, 551.8), (375.5, 553.8), (388.5, 554.5), open_=0.055)
 @shot(fi(2.4), fi(4.88), fi(2.5), None)
 def lena_frustrated(rig, img, M, t, i):
     P = faces["lenaB"]; m = MB[i]
     shake = 2.5*math.sin(2*math.pi*2.4*(t-2.7)) * env(t, 2.75, 3.4, 0.15)
     sigh = -3.0*env(t, 3.9, 4.88, 0.4)
-    face_rig(rig, P, t, mouth=m, frown=0.7, worry=0.25, head=(shake, 1.5*m + sigh), tilt=0.015*math.sin(t*1.3))
+    face_rig(rig, P, t, frown=0.7, worry=0.25, head=(shake, 1.0*m + sigh), tilt=0.015*math.sin(t*1.3))
+
     rig.add(P[152] + [0, 0.9*np.ptp(P[:, 0])], 90, (0, -1.5*math.sin(2*math.pi*t/2.4)))
-    return lambda im: face_overlays(im, P, rig, M, m, blink_at(t, [2.55, 4.35]))
+    def ov(im):
+        face_overlays(im, P, rig, M, 0, blink_at(t, [2.55, 4.35]))
+        LS.apply(im, mesh(P, M, rig), i, gate([(2.72, 4.1)], i))
+    return ov
 
 # E: Jonas asleep, the phone buzzes on the table (buzz in the audio at 12.1 s)
 @shot(fi(11.68), fi(13.88), fi(12.8), (60, 300, 720, 1100))
@@ -251,19 +308,26 @@ def jonas_sleep(rig, img, M, t, i):
             blend_poly(im, [cv2.ellipse2Poly((int(c[0]), int(c[1])), (150, 70), -12, 0, 360, 10).astype(np.float32)], (255, 235, 200), 30, 0.18*g)
     return ov
 
-# F: Jonas runs through the snow: bounce, sway, shocked brows, panting, breath clouds
+# F: Jonas runs towards the camera: a camera that runs with him (step bob, roll, push-in),
+# shocked brows, breath clouds. The still has no legs to animate, so the motion is the camera's.
 @shot(fi(21.28), fi(23.48), fi(21.4), None)
 def jonas_run(rig, img, M, t, i):
-    P = faces["jonasF"]; fw = np.ptp(P[:, 0])
-    step = math.sin(2*math.pi*2.3*t)
-    body = P.mean(0) + [0, 2.2*fw]
-    rig.add(body, 2.4*fw, (2.5*math.sin(2*math.pi*1.15*t), -5.0*abs(step) + 2.5))
-    pant = 0.25 + 0.25*math.sin(2*math.pi*3.0*t)
-    face_rig(rig, P, t, mouth=pant*0.7, brow=0.5, worry=0.3, head=(1.5*step, -2*abs(step)), tilt=0.02*math.sin(2*math.pi*1.15*t))
+    P = faces["jonasF"]
+    face_rig(rig, P, t, brow=0.45, worry=0.3)
     def ov(im):
-        face_overlays(im, P, rig, M, pant, 0, fill=False)
         s = math.hypot(M[0, 0], M[0, 1])
-        vapor(im, to_frame(M, P[[14]], rig)[0], t, 0.85, s, (0.5, -1))
+        vapor(im, to_frame(M, P[[14]], rig)[0], t, 0.55, s, (0.5, -1))
+        ph = 2*math.pi*2.2*(t - 21.28)            # 2.2 steps per second
+        dy = -7*abs(math.sin(ph)) + 3.5            # bounce on every step
+        dx = 4*math.sin(ph/2)                      # left/right foot sway
+        rot = 0.9*math.sin(ph/2)                   # slight roll
+        zoom = 1.045 + 0.02*(t - 21.28)/2.2        # runs towards us
+        T = cv2.getRotationMatrix2D((360, 640), rot, zoom); T[0, 2] += dx; T[1, 2] += dy
+        im[:] = cv2.warpAffine(im, T, (720, 1280), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+        # motion blur on the bounce
+        if abs(math.cos(ph)) > 0.6:
+            k = np.zeros((5, 5), np.float32); k[:, 2] = 1/5
+            im[:] = cv2.addWeighted(im, 0.6, cv2.filter2D(im, -1, k), 0.4, 0)
     return ov
 
 MG = mouth_curve([(23.6, 27.7)])
@@ -271,29 +335,30 @@ MG = mouth_curve([(23.6, 27.7)])
 def jonas_sorry(rig, img, M, t, i):
     P = faces["jonasG"]; m = MG[i]; fw = np.ptp(P[:, 0])
     nod = 2.2*math.sin(2*math.pi*1.6*t) * env(t, 23.6, 27.7)
-    face_rig(rig, P, t, mouth=m, worry=0.85, brow=0.2, head=(1.2*math.sin(t*1.1), nod), tilt=0.03*math.sin(t*0.9))
+    face_rig(rig, P, t, worry=0.85, brow=0.2, head=(1.2*math.sin(t*1.1), nod), tilt=0.03*math.sin(t*0.9))
     rig.add(P.mean(0) + [0, 2.0*fw], 1.6*fw, (0, -2.0*math.sin(2*math.pi*t/2.2)))  # still out of breath
     sm = 0.35*env(t, 26.9, 27.88, 0.4)
     if sm: face_rig(rig, P, t, smile=sm)
     def ov(im):
-        face_overlays(im, P, rig, M, m, blink_at(t, [25.15, 27.0]), fill=False)
+        face_overlays(im, P, rig, M, 0, blink_at(t, [25.15, 27.0]), fill=False)
+        LS.apply(im, mesh(P, M, rig), i, gate([(23.6, 27.7)], i))
         s = math.hypot(M[0, 0], M[0, 1])
         if t < 25.1 or t > 27.6: vapor(im, to_frame(M, P[[14]], rig)[0], t, 1.3, s, (-0.6, -1))
     return ov
 
 MH = mouth_curve([(28.1, 29.2), (29.65, 30.65)])
+LIP_H = LipMouth(faces["lenaH"], (281.5, 537.3), (301.0, 539.6), (320.8, 538.0), open_=0.06)
 @shot(fi(27.88), fi(30.68), fi(28.0), None)
 def lena_reply(rig, img, M, t, i):
     P = faces["lenaH"]; m = MH[i]; fw = np.ptp(P[:, 0])
     smile = 0.25 + 0.75*env(t, 29.3, 30.68, 0.5)
     nod = -3.0*env(t, 29.25, 29.75, 0.22)
-    face_rig(rig, P, t, mouth=m, smile=smile, brow=0.25*env(t, 29.3, 30.6), frown=0.3*env(t, 27.88, 28.6, 0.2),
+    face_rig(rig, P, t, smile=smile, brow=0.25*env(t, 29.3, 30.6), frown=0.3*env(t, 27.88, 28.6, 0.2),
              head=(0.8*math.sin(t*1.2), nod), tilt=-0.025*env(t, 29.2, 30.68, 0.5))
     rig.add(P.mean(0) + [0, 2.0*fw], 1.4*fw, (0, -1.2*math.sin(2*math.pi*t/2.8)))
     def ov(im):
-        face_overlays(im, P, rig, M, m, blink_at(t, [28.95, 30.45]))
-        s = math.hypot(M[0, 0], M[0, 1])
-        if 29.15 < t < 29.65: vapor(im, to_frame(M, P[[14]], rig)[0], t - 29.15, 1.0, s, (0.5, -1))
+        face_overlays(im, P, rig, M, 0, blink_at(t, [28.95, 30.45]))
+        LS.apply(im, mesh(P, M, rig), i, gate([(28.1, 29.2), (29.65, 30.65)], i))
     return ov
 
 MJ = mouth_curve([(43.65, 45.95)])
@@ -301,9 +366,12 @@ MJ = mouth_curve([(43.65, 45.95)])
 def old_man(rig, img, M, t, i):
     P = faces["oldJ"]; m = MJ[i]
     raise_ = env(t, 43.5, 46.48, 0.35)
-    face_rig(rig, P, t, mouth=m, brow=0.6*raise_, smile=0.55*env(t, 45.0, 46.48, 0.4),
+    face_rig(rig, P, t, brow=0.6*raise_, smile=0.55*env(t, 45.0, 46.48, 0.4),
              head=(0.6*math.sin(t*1.4), -1.2*env(t, 44.2, 44.6, 0.15)), tilt=0.03*raise_)
-    return lambda im: face_overlays(im, P, rig, M, m*0.8, blink_at(t, [44.25, 46.0]))
+    def ov(im):
+        face_overlays(im, P, rig, M, 0, blink_at(t, [44.25, 46.0]))
+        LS.apply(im, mesh(P, M, rig), i, gate([(43.65, 45.95)], i))
+    return ov
 
 # ---------- run ----------
 def main(only=None):
