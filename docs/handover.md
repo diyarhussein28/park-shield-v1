@@ -2222,7 +2222,9 @@ The owner sent `Folge1_Version2` (stylised 3D stills of Lena, Jonas and an old m
 wants the characters to move and speak with emotions, **dialogue in German**. Not possible on 2026-12-04: 618
 ElevenLabs credits left, Higgsfield 0. Plan with shots, German lines, tools and a 25–30k credit estimate:
 `marketing/ad-lena-max/folge1-v2/animation-plan.md` (source video next to it). Start after the reset on
-2026-12-18 21:40 UTC, when the owner says go.
+2026-12-18 21:40 UTC, when the owner says go. Meanwhile (owner: „do it now, your own way, even with 0 credits“) a
+local version exists: `folge1-v2/out/folge1-v2-animiert.mp4`, made by `folge1-v2/tools/anim.py` (MediaPipe face
+landmarks, optical-flow tracking, warps driven by the original voices; no credits).
 
 ## 69. Ad series episode 6 „Alarmanlage“ – new characters, realistic AI video (2026-12-04)
 

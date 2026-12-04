@@ -5,6 +5,15 @@ Source: `source.mp4` (46.5 s, 720 × 1280, 25 fps), made outside this repo. The 
 2026-12-04): the characters move and speak with emotions that fit the story. **Dialogue in German.**
 The real app screens (8–30 s) stay unchanged.
 
+## Done locally on 2026-12-04 (no credits)
+
+The owner asked to go ahead at once with zero credits. `out/folge1-v2-animiert.mp4` keeps the original
+audio and voices and animates the characters locally (`tools/`, see its README): mouths synced to the
+existing German voices (Lena „Na super.“ and „Schon gut. Danke fürs Beeilen.“, Jonas „Entschuldigung! …“,
+the old man „Hm. Gar nicht dumm.“), blinks, brows for each emotion, smiles, nods, breathing, Jonas'
+running bounce, breath clouds and the phone buzzing next to sleeping Jonas. It is a 2.5D warp of the
+stills, not new footage; the AI video plan below stays for a fuller version after 2026-12-18.
+
 ## Budget
 
 On 2026-12-04 ElevenLabs had 618 credits left (Higgsfield 0), which is not enough for one clip. The
