@@ -2216,6 +2216,33 @@ shots and one OmniHuman 1.5 lip-sync shot (about 37k credits for episodes 2–5)
   the stadium shot uses yellow/black fan colours without any emblem. Emma (episode 5) does not speak (no child
   voice in the library).
 
+## 69. Ad series episode 6 „Alarmanlage“ – new characters, realistic AI video (2026-12-04)
+
+Owner request: ten more realistic episodes with new people and scenarios. ElevenLabs had about 13.6k credits left
+(Starter plan, 90k credits per month, reset on **2026-12-18**), so the owner chose: **one episode now**, the next
+ones after the reset. Episode 6 used about 12.5k credits (no storyboard this time, so four Gemini 3.1 Flash start
+images, three Kling 2.5 Turbo shots, one OmniHuman 1.5 lip-sync shot, six voice lines).
+
+| Episode | Folder | Output | Alert tile |
+| ------- | ------ | ------ | ---------- |
+| 6 Alarmanlage | `ep13-alarm` | `out/folge6-alarmanlage.mp4` (28.8 s) | „Alarmanlage ausgelöst“ |
+
+- **Story:** Jonas (navy bomber jacket, voice „Felix“) parks in an old-town street and goes to dinner; his car alarm
+  goes off; Leonie (red hair, olive parka, bicycle, voice „Paula“) scans the sticker and sends the alert; Jonas gets
+  the push in the restaurant and thanks her at the car. Narrator „Lukas German“.
+- **Real sticker:** the NFC sticker (`apps/web/public/images/sticker-nfc.svg`) is a reference image for the first
+  frame, and the scan close-up's start frame has the real sticker composited onto the windshield
+  (`ref/p3fix.png`), so the scan shot shows our design with `park-shield.de` (Kling softens the small print).
+- **Generator:** `make-series.py` now takes episode names (`python3 make-series.py ep13-alarm`) and an `alarm`
+  list per episode; `mixlib.car_alarm()` is the siren. The clips are 16:9, shown as a square crop (`aspect` 1).
+  Flow `V1zZvFtpT3ZC9tYCpBqu`.
+- **Cleaned:** the car's brand logo in shot 2 is tracked and blurred frame by frame (out/frames only, not in the
+  clip); the plate shown is invented.
+- **Next episodes (after 2026-12-18, about 9k credits each):** proposed to the owner: trunk open (Jonas/Leonie are
+  taken, use new names), blocked car with an urgent appointment, flat tyre noticed by an older neighbour, „Bin
+  gleich zurück“ status with „Ich warte“. Avoid alert types that are not tiles (there is no „Kofferraum offen“ tile:
+  use the note field or „Fenster / Schiebedach offen“ only if it fits honestly).
+
 ## 68. Android notifications: no icon, tap opened nothing (2026-12-03)
 
 Owner report from Android (Play Store build): the push („Testwarnung angekommen …“) showed a plain blue ring
