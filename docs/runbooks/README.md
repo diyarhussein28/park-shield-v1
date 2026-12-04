@@ -12,3 +12,4 @@
 | Quarterly chaos drill | [chaos-drills](chaos-drills.md) |
 | Monthly restore drill | [restore-drill](restore-drill.md) |
 | Metabase, audit stream, Zammad, kill switches | [back-office](back-office.md) |
+| Making our own QR + NFC stickers (A4 print, cutting, chip, packing) | [sticker-production](sticker-production.md) |

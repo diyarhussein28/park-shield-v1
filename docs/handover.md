@@ -2320,3 +2320,11 @@ paper label's back adhesive is no problem). Owner decision: **four stickers per 
 
 Deployed to the test server (`56b0a9f`, CI green) and to production as tag **`v1.0.12`** (2026-12-04): `/v1/ready`
 200, the new code in the `ops-api` container, no errors in the logs.
+
+## 72. Runbook: making our own QR + NFC stickers (2026-12-04)
+
+The chain after §71 as one checklist for whoever produces stickers: [`runbooks/sticker-production.md`](runbooks/sticker-production.md)
+(batch → A4 print at 100 % with the 50 mm check → cutting on the trimmer in the order inner edges, outer edge, last edge by
+measuring → NFC tag on the back → write, check, lock → `fulfillment.mode = from_stock` and the low-stock warning → pack by
+scanning the QR code → „Als versendet markieren“). Owner state the same day: the first A4 sheet with four 80 × 80 stickers
+printed on the label paper; size and look approved. Next: cut, NFC tags, programme and lock the chips in ops. No code change.
