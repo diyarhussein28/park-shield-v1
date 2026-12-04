@@ -21,6 +21,7 @@ SPEAKER_NAME = {
     "noah": "Noah",
     "clara": "Clara",
     "jonas": "Jonas",
+    "leonie": "Leonie",
     "sophie": "Sophie",
     "ben": "Ben",
     "mia": "Mia",
@@ -289,3 +290,14 @@ def build(here, lines_cfg, cuts, events, duration, output, sfx):
     for ln in lines:
         print(f"  {ln['t0']:5.2f}-{ln['t1']:5.2f} {ln['name']:8} {ln['text']}")
 
+
+def car_alarm(dur):
+    """Car alarm: a siren sweeping 700–1400 Hz twice a second, pulsed like a horn, fading out at the end."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 1050 + 350 * np.sin(2 * np.pi * 2.0 * t)
+    s = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.5 + np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.5
+    gate = (np.sin(2 * np.pi * 1.0 * t) > -0.3).astype(float)
+    gate = np.convolve(gate, np.ones(200) / 200, mode="same")
+    fade = np.clip(t / 0.05, 0, 1) * np.clip((dur - t) / 0.3, 0, 1)
+    return np.convolve(s, np.ones(6) / 6, mode="same") * gate * fade * 0.12
