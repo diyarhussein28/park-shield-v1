@@ -7,7 +7,7 @@ import cv2, numpy as np
 FR = "fr"; OUT = "fo"; FPS = 25
 os.makedirs(OUT, exist_ok=True)
 N = len(os.listdir(FR))
-faces = dict(np.load(os.path.join(os.path.dirname(__file__), "faces.npz")))
+faces = {k: np.array(v) for k, v in json.load(open("faces.json")).items()}
 vdb = np.load("vdb.npy")
 from lipsync import LipSync
 LS = LipSync("up1/audio.wav", "w2l/checkpoints/wav2lip_gan.pth")
@@ -308,26 +308,33 @@ def jonas_sleep(rig, img, M, t, i):
             blend_poly(im, [cv2.ellipse2Poly((int(c[0]), int(c[1])), (150, 70), -12, 0, 360, 10).astype(np.float32)], (255, 235, 200), 30, 0.18*g)
     return ov
 
-# F: Jonas runs towards the camera: a camera that runs with him (step bob, roll, push-in),
-# shocked brows, breath clouds. The still has no legs to animate, so the motion is the camera's.
+# F: Jonas rushes towards the camera. The still has no legs to animate, so the shot is a smooth
+# accelerating push-in on him with a radial zoom blur on the background (he stays sharp).
 @shot(fi(21.28), fi(23.48), fi(21.4), None)
 def jonas_run(rig, img, M, t, i):
-    P = faces["jonasF"]
+    P = faces["jonasF"]; fw = np.ptp(P[:, 0])
     face_rig(rig, P, t, brow=0.45, worry=0.3)
     def ov(im):
         s = math.hypot(M[0, 0], M[0, 1])
         vapor(im, to_frame(M, P[[14]], rig)[0], t, 0.55, s, (0.5, -1))
-        ph = 2*math.pi*2.2*(t - 21.28)            # 2.2 steps per second
-        dy = -7*abs(math.sin(ph)) + 3.5            # bounce on every step
-        dx = 4*math.sin(ph/2)                      # left/right foot sway
-        rot = 0.9*math.sin(ph/2)                   # slight roll
-        zoom = 1.045 + 0.02*(t - 21.28)/2.2        # runs towards us
-        T = cv2.getRotationMatrix2D((360, 640), rot, zoom); T[0, 2] += dx; T[1, 2] += dy
-        im[:] = cv2.warpAffine(im, T, (720, 1280), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
-        # motion blur on the bounce
-        if abs(math.cos(ph)) > 0.6:
-            k = np.zeros((5, 5), np.float32); k[:, 2] = 1/5
-            im[:] = cv2.addWeighted(im, 0.6, cv2.filter2D(im, -1, k), 0.4, 0)
+        k = (t - 21.28) / 2.2
+        zoom = 1.0 + 0.16 * k**1.6                                   # accelerating rush-in
+        c = to_frame(M, [P.mean(0) + [0, 0.8*fw]], rig)[0]           # centre on his chest
+        T = cv2.getRotationMatrix2D((float(c[0]), float(c[1])), 0, zoom)
+        base = cv2.warpAffine(im, T, (720, 1280), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+        # radial blur: blend slightly larger copies, strength grows with speed
+        acc = base.astype(np.float32); n = 1
+        for d in (0.006, 0.012, 0.018, 0.024):
+            T2 = cv2.getRotationMatrix2D((float(c[0]), float(c[1])), 0, zoom*(1 + d*(0.4 + k)))
+            acc += cv2.warpAffine(im, T2, (720, 1280), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT); n += 1
+        blur = acc / n
+        # keep Jonas sharp: soft body mask in output coords
+        body = to_frame(M, [P.mean(0) + [0.2*fw, 2.6*fw]], rig)[0]
+        bc = T @ np.array([body[0], body[1], 1.0]); sc = s*zoom
+        mk = np.zeros((1280, 720), np.float32)
+        cv2.ellipse(mk, (int(bc[0]), int(bc[1])), (int(1.55*fw*sc), int(3.6*fw*sc)), 0, 0, 360, 1.0, -1)
+        mk = cv2.GaussianBlur(mk, (0, 0), 25)[..., None]
+        im[:] = (base*mk + blur*(1-mk)).clip(0, 255).astype(np.uint8)
     return ov
 
 MG = mouth_curve([(23.6, 27.7)])

@@ -2225,7 +2225,9 @@ ElevenLabs credits left, Higgsfield 0. Plan with shots, German lines, tools and 
 2026-12-18 21:40 UTC, when the owner says go. Meanwhile (owner: „do it now, your own way, even with 0 credits“) a
 local version exists: `folge1-v2/out/folge1-v2-animiert.mp4`, made by `folge1-v2/tools/anim.py` (MediaPipe face
 landmarks, optical-flow tracking, Wav2Lip lip-sync on the original voices after the owner found the first
-hand-made mouth warp poor; no credits).
+hand-made mouth warp poor; no credits). The running shot (21.28–23.48 s) is a fast push-in with zoom blur: the still
+has no legs to animate and a fake body bounce looked wrong to the owner; real running needs a video model
+(cheapest ~1,457 credits, only 618 left until 2026-12-18).
 
 ## 69. Ad series episode 6 „Alarmanlage“ – new characters, realistic AI video (2026-12-04)
 
