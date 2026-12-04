@@ -42,6 +42,19 @@ export const COMPANY = {
   vatId: 'DE454570643',
 } as const;
 
+/**
+ * ParkShield's own social media pages (owner, 2026-12-04), linked in the website footer. Plain links
+ * only: no embeds, widgets, pixels or share buttons, so no data reaches these networks until a visitor
+ * clicks. Facebook is the page's fixed address (the share link redirects to it).
+ */
+export const SOCIAL_LINKS = [
+  { network: 'Instagram', url: 'https://www.instagram.com/parkshield.de/' },
+  { network: 'TikTok', url: 'https://www.tiktok.com/@parkshield' },
+  { network: 'Facebook', url: 'https://www.facebook.com/profile.php?id=61596720374201' },
+] as const;
+
+export type SocialNetwork = (typeof SOCIAL_LINKS)[number]['network'];
+
 const CONTACT = COMPANY.email;
 const OPERATOR = `${COMPANY.name}, Inhaber ${COMPANY.owner}`;
 const ADDRESS = `${COMPANY.street}, ${COMPANY.postalCode} ${COMPANY.city}`;

@@ -8,6 +8,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { cx } from '@/lib/cx';
 import { Logo } from './brand/logo';
 import { Icon } from './icons';
+import { SocialLinks } from './social-links';
 
 /** Width of header, footer and the landing page sections (content pages keep their narrow column). */
 export const WIDE = 'mx-auto w-full max-w-6xl px-4 sm:px-6';
@@ -109,7 +110,8 @@ export function SiteHeader({ sticky = false }: { sticky?: boolean }) {
  * The site footer (design 2026-11-22, „exactly like the image“): very dark navy, the ParkShield logo
  * (the same mark as the header, `components/brand/logo.tsx`), the tagline, then the link groups in a 2 × 2 grid on phones (Produkt · Support /
  * Rechtliches · Vertrag) and one row of four columns from 768 px, then „© 2026 ParkShield“ and
- * „Hosted in Germany“. Above that line, the company block (2026-11-26): name, owner, address, e-mail and
+ * „Hosted in Germany“. Next to the logo „Folgen Sie uns“ with Instagram, TikTok, Facebook (2026-12-04,
+ * `social-links.tsx`; below the tagline on phones). Above that line, the company block (2026-11-26): name, owner, address, e-mail and
  * VAT ID from `COMPANY` (packages/shared, the same data as the Impressum). „Verträge hier kündigen“ (§ 312k BGB) and „Vertrag widerrufen“ (§ 356a BGB)
  * are always visible, also without login. No tracking scripts.
  */
@@ -151,8 +153,15 @@ export function SiteFooter({ flush = false }: { flush?: boolean }) {
   return (
     <footer className={cx('on-dark bg-[#050b1a] text-slate-300', !flush && 'mt-16')}>
       <div className={`${WIDE} py-12 sm:py-14 md:py-16`}>
-        <Brand variant="onDark" />
-        <p className="mt-3 max-w-2xl text-lg leading-relaxed">{t('common.siteFooter.tagline')}</p>
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0">
+            <Brand variant="onDark" />
+            <p className="mt-3 max-w-2xl text-lg leading-relaxed">
+              {t('common.siteFooter.tagline')}
+            </p>
+          </div>
+          <SocialLinks className="md:shrink-0" />
+        </div>
         <hr className="my-10 border-slate-700" />
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4">
           {columns.map(([title, links]) => (

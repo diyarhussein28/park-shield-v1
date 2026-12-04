@@ -53,6 +53,9 @@ const de = {
       cancel: 'Verträge hier kündigen',
       withdraw: 'Vertrag widerrufen',
       hosted: 'Hosted in Germany',
+      // Social media pages (2026-12-04), plain links in the footer.
+      followUs: 'Folgen Sie uns',
+      socialLink: 'ParkShield auf {network}',
       // Company block (2026-11-26); the data comes from COMPANY in packages/shared (as the Impressum).
       operatorIntro: 'ParkShield ist ein Angebot von',
       owner: 'Inhaber: {owner}',

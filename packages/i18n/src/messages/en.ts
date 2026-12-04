@@ -54,6 +54,8 @@ const en: typeof de = {
       cancel: 'Cancel contract',
       withdraw: 'Withdraw from contract',
       hosted: 'Hosted in Germany',
+      followUs: 'Follow us',
+      socialLink: 'ParkShield on {network}',
       operatorIntro: 'ParkShield is offered by',
       owner: 'Owner: {owner}',
       country: 'Germany',
