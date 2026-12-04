@@ -163,7 +163,10 @@ const download = (reply: FastifyReply, file: Buffer, type: string, name: string)
     .send(file);
 
 /** Trim size of the in-house stickers in a batch print file (2026-12-02). */
-const PrintFileQuery = z.object({ format: z.enum(STOCK_STICKER_FORMATS).default('80x80') });
+const PrintFileQuery = z.object({
+  format: z.enum(STOCK_STICKER_FORMATS).default('80x80'),
+  sheet: z.enum(['a4']).optional(),
+});
 const StickerQuery = z.object({ q: z.string().trim().min(1).max(200) });
 const NfcWritten = z.object({ method: z.enum(['web_nfc', 'nfc_tools']) });
 const NfcVerify = z.object({
@@ -357,10 +360,11 @@ export class OpsPartnersController {
     @Query(new ZodPipe(PrintFileQuery)) query: z.infer<typeof PrintFileQuery>,
     @Res() reply: FastifyReply,
   ) {
-    const suffix = query.format === '80x80' ? '' : `-${query.format}`;
+    const suffix =
+      (query.format === '80x80' ? '' : `-${query.format}`) + (query.sheet ? `-${query.sheet}` : '');
     return pdf(
       reply,
-      await this.f.batchPrintFile(me, id, query.format),
+      await this.f.batchPrintFile(me, id, query.format, query.sheet),
       `parkshield-batch-${id.slice(0, 8)}${suffix}.pdf`,
     );
   }

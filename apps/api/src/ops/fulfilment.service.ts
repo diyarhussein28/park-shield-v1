@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -13,7 +14,7 @@ import { sha256 } from '../core/crypto';
 import { CRYPTO, DB, ENV } from '../core/tokens';
 import type { OrderStatus, PartnerKind } from '../db/types.generated';
 import { layoutDecal } from '../decal/layout';
-import { renderPrintBatchPdf } from '../decal/pdf';
+import { renderPrintBatchPdf, renderSheetPdf } from '../decal/pdf';
 import { layoutStockSticker, type StockStickerFormat } from '../decal/stock-sticker';
 import { qrPng, qrSvg } from '../letters/qr';
 import { zip } from '../letters/zip';
@@ -632,6 +633,7 @@ export class FulfilmentService {
     by: StaffContext,
     batchId: string,
     format: StockStickerFormat = '80x80',
+    sheet?: 'a4',
   ): Promise<Buffer> {
     const tokens = await this.db
       .selectFrom('qr_tokens')
@@ -643,6 +645,9 @@ export class FulfilmentService {
       .orderBy('created_at')
       .execute();
     if (!tokens.length) throw new NotFoundException({ error: 'batch_empty' });
+    // The A4 print-at-home sheet (4 per sheet, owner decision 2026-12-04) is for our own stock only.
+    if (sheet && tokens.some((t) => t.serial_no === null))
+      throw new BadRequestException({ error: 'sheet_inhouse_only' });
     // In-house NFC stickers get the owner's generic design with their serial (2026-11-27); partner
     // batches the one decal design (2026-11-29).
     const specs = tokens.map((t) =>
@@ -662,7 +667,13 @@ export class FulfilmentService {
     await this.staff.auditRead(by.userId, 'batch.print_file', 'token_batches', batchId, {
       codes: tokens.length,
       format,
+      ...(sheet ? { sheet } : {}),
     });
+    if (sheet)
+      return renderSheetPdf(
+        specs.map((spec, i) => ({ spec, serial: serialLabel(tokens[i]!.serial_no!) })),
+        `ParkShield batch ${batchId}`,
+      );
     return renderPrintBatchPdf(specs, `ParkShield batch ${batchId}`);
   }
 

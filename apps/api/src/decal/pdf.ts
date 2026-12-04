@@ -144,6 +144,143 @@ export function renderPrintBatchPdf(specs: DecalSpec[], title: string): Promise<
   return toBuffer(doc);
 }
 
+/** One sticker on an A4 sheet and the serial number it carries. */
+export interface SheetItem {
+  spec: DecalSpec;
+  serial: string;
+}
+
+/** Stickers per A4 sheet (owner decision 2026-12-04): 2 columns × 2 rows. */
+export const SHEET_COLS = 2;
+export const SHEET_ROWS = 2;
+
+/**
+ * Where the stickers sit on an A4 sheet (mm): every cell is the sticker plus 3 mm bleed on each
+ * side, the cells touch, so one straight cut through the whole sheet along each trim line frees
+ * every sticker (a paper trimmer cuts edge to edge). Centred, never above `minTop`.
+ */
+export function sheetGrid(width: number, height: number, minTop = 40) {
+  const cellW = width + 2 * BLEED_MM;
+  const cellH = height + 2 * BLEED_MM;
+  const x0 = (210 - SHEET_COLS * cellW) / 2;
+  const y0 = Math.max(minTop, (297 - SHEET_ROWS * cellH) / 2);
+  return { cellW, cellH, x0, y0 };
+}
+
+/**
+ * Print-at-home sheets for our own stock stickers (owner decision 2026-12-04): A4, four stickers
+ * per sheet at true size with their bleed, cut marks in the margins on every trim line, RGB for
+ * office printers, a 50 mm scale check and the serial numbers of the sheet in the header.
+ */
+export function renderSheetPdf(items: SheetItem[], title: string): Promise<Buffer> {
+  if (!items.length) throw new Error('empty batch');
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin: 0,
+    autoFirstPage: false,
+    info: { Title: title, Creator: 'ParkShield' },
+  });
+  const perSheet = SHEET_COLS * SHEET_ROWS;
+  const sheets = Math.ceil(items.length / perSheet);
+  for (let s = 0; s < sheets; s++) {
+    doc.addPage({ size: 'A4', margin: 0 });
+    const part = items.slice(s * perSheet, (s + 1) * perSheet);
+    const first = part[0]!;
+    const { width, height } = first.spec;
+    const { cellW, cellH, x0, y0 } = sheetGrid(width, height);
+
+    const range =
+      part.length > 1 ? `${first.serial} – ${part[part.length - 1]!.serial}` : first.serial;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(13)
+      .fillColor('#0f172a')
+      .text(`ParkShield · Aufkleber ${range} · Blatt ${s + 1} von ${sheets}`, 15 * PT, 10 * PT, {
+        width: 180 * PT,
+        align: 'left',
+      });
+    doc
+      .font('Helvetica')
+      .fontSize(8.5)
+      .text(
+        `Größe ${width} × ${height} mm. In Originalgröße drucken (100 % bzw. „Tatsächliche Größe“, nicht „An Seite anpassen“). ` +
+          'Die Linie rechts muss genau 50 mm lang sein. Mit dem Schneidegerät entlang jeder Schnittmarke einmal durch das ganze Blatt schneiden.',
+        15 * PT,
+        17 * PT,
+        { width: 120 * PT, align: 'left', lineGap: 1.5 },
+      );
+    // Scale check: exactly 50 mm.
+    doc.save().lineWidth(0.8).strokeColor('#0f172a');
+    doc
+      .moveTo(145 * PT, 22 * PT)
+      .lineTo(195 * PT, 22 * PT)
+      .stroke();
+    for (const x of [145, 195])
+      doc
+        .moveTo(x * PT, 20 * PT)
+        .lineTo(x * PT, 24 * PT)
+        .stroke();
+    doc.restore();
+    doc
+      .font('Helvetica')
+      .fontSize(8)
+      .fillColor('#0f172a')
+      .text('50 mm', 145 * PT, 26 * PT, { width: 50 * PT, align: 'center' });
+
+    const cols = new Set<number>();
+    const rows = new Set<number>();
+    part.forEach((item, i) => {
+      const col = i % SHEET_COLS;
+      const row = Math.floor(i / SHEET_COLS);
+      cols.add(col);
+      rows.add(row);
+      const cx = x0 + col * cellW;
+      const cy = y0 + row * cellH;
+      doc.rect(cx * PT, cy * PT, cellW * PT, cellH * PT).fill(item.spec.background.rgb);
+      drawDecal(doc, item.spec, cx + BLEED_MM, cy + BLEED_MM, 'rgb');
+    });
+
+    // Cut marks in the margins, outside every cell, on each trim line of the used cells.
+    const left = x0;
+    const right = x0 + (Math.max(...cols) + 1) * cellW;
+    const top = y0;
+    const bottom = y0 + (Math.max(...rows) + 1) * cellH;
+    const xs = [...cols].flatMap((c) => [
+      x0 + c * cellW + BLEED_MM,
+      x0 + c * cellW + BLEED_MM + width,
+    ]);
+    const ys = [...rows].flatMap((r) => [
+      y0 + r * cellH + BLEED_MM,
+      y0 + r * cellH + BLEED_MM + height,
+    ]);
+    const gap = 2;
+    const len = 8;
+    doc.save().lineWidth(0.5).strokeColor('#0f172a');
+    for (const x of xs) {
+      doc
+        .moveTo(x * PT, (top - gap) * PT)
+        .lineTo(x * PT, (top - gap - len) * PT)
+        .stroke();
+      doc
+        .moveTo(x * PT, (bottom + gap) * PT)
+        .lineTo(x * PT, (bottom + gap + len) * PT)
+        .stroke();
+    }
+    for (const y of ys) {
+      doc
+        .moveTo((left - gap) * PT, y * PT)
+        .lineTo((left - gap - len) * PT, y * PT)
+        .stroke();
+      doc
+        .moveTo((right + gap) * PT, y * PT)
+        .lineTo((right + gap + len) * PT, y * PT)
+        .stroke();
+    }
+    doc.restore();
+  }
+  return toBuffer(doc);
+}
+
 /** Crop marks: 5 mm lines, 2 mm away from each corner of the trim box (outside the decal). */
 function cropMarks(doc: PDFKit.PDFDocument, x: number, y: number, w: number, h: number) {
   const gap = 2;

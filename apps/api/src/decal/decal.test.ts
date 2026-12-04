@@ -3,7 +3,7 @@ import { DECAL_PRODUCTS, DECAL_TEMPLATES } from '@parkshield/shared';
 import jsQR from 'jsqr';
 import { describe, expect, it } from 'vitest';
 import { FIXED_SENTENCE, headline, layoutDecal, type Primitive } from './layout';
-import { BLEED_MM, renderHomePdf, renderPrintPdf } from './pdf';
+import { BLEED_MM, renderHomePdf, renderPrintPdf, sheetGrid, SHEET_COLS, SHEET_ROWS } from './pdf';
 import { renderSvg } from './svg';
 import { layoutStockSticker } from './stock-sticker';
 
@@ -274,6 +274,22 @@ describe('renderers', () => {
     expect(content).toContain('/DeviceCMYK cs');
     expect(content).toContain('0.87 0.64 0 0.15 scn'); // classic blue header
     expect(content).not.toMatch(/DeviceRGB|\brg\b/); // no RGB anywhere in the print file
+  });
+
+  it('A4 sheet: four stickers with bleed fit, with room for the cut marks and the header', () => {
+    for (const [w, h] of [
+      [80, 80],
+      [80, 50],
+    ] as const) {
+      const g = sheetGrid(w, h);
+      expect(SHEET_COLS * SHEET_ROWS).toBe(4);
+      expect(g.cellW).toBe(w + 2 * BLEED_MM);
+      // 2 mm gap + 8 mm mark + ≥ 5 mm a printer cannot reach, on every side.
+      expect(g.x0).toBeGreaterThanOrEqual(15);
+      expect(210 - g.x0 - SHEET_COLS * g.cellW).toBeGreaterThanOrEqual(15);
+      expect(g.y0).toBeGreaterThanOrEqual(40);
+      expect(297 - g.y0 - SHEET_ROWS * g.cellH).toBeGreaterThanOrEqual(15);
+    }
   });
 
   it('home-print PDF is A4', async () => {

@@ -602,6 +602,22 @@ describe('in-house NFC stock (2026-11-27, docs/nfc-sticker-plan.md)', () => {
     expect((await get(lager, `/ops/v1/batches/${batchId}/print.pdf?format=60x60`)).statusCode).toBe(
       400,
     );
+    // The A4 print-at-home sheet: four stickers per sheet (owner decision 2026-12-04), 3 → 1 page.
+    for (const [query, name] of [
+      ['sheet=a4', '-a4.pdf'],
+      ['format=80x50&sheet=a4', '-80x50-a4.pdf'],
+    ] as const) {
+      const sheet = await get(lager, `/ops/v1/batches/${batchId}/print.pdf?${query}`);
+      expect(sheet.statusCode).toBe(200);
+      expect(sheet.headers['content-disposition']).toContain(name);
+      const raw = sheet.rawPayload.toString('latin1');
+      expect(raw.match(/\/Type \/Page\b/g)).toHaveLength(1);
+      const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(raw)!;
+      expect([Math.round(Number(box[1])), Math.round(Number(box[2]))]).toEqual([595, 842]);
+    }
+    expect((await get(lager, `/ops/v1/batches/${batchId}/print.pdf?sheet=a3`)).statusCode).toBe(
+      400,
+    );
 
     // The production export holds every code: admin only (tokens.export), an audited read.
     expect((await get(lager, `/ops/v1/batches/${batchId}/export.csv`)).statusCode).toBe(403);

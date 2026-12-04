@@ -2002,6 +2002,8 @@ const de = {
     batchLine: '{quantity} Aufkleber · {assigned} zugeordnet',
     printFile: 'Druckdatei 80 × 80 mm (PDF)',
     printFileWide: 'Druckdatei 80 × 50 mm (PDF)',
+    printSheet: 'A4-Bogen 80 × 80 mm, 4 pro Blatt (PDF)',
+    printSheetWide: 'A4-Bogen 80 × 50 mm, 4 pro Blatt (PDF)',
     exportCsv: 'Produktionsliste (CSV)',
     exportZip: 'QR-Bilder (ZIP)',
     zipTooLarge: 'QR-Bilder nur für Chargen bis {max} Aufkleber',

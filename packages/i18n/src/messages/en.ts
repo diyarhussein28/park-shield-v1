@@ -1925,6 +1925,8 @@ const en: typeof de = {
     batchLine: '{quantity} stickers · {assigned} linked',
     printFile: 'Print file 80 × 80 mm (PDF)',
     printFileWide: 'Print file 80 × 50 mm (PDF)',
+    printSheet: 'A4 sheet 80 × 80 mm, 4 per sheet (PDF)',
+    printSheetWide: 'A4 sheet 80 × 50 mm, 4 per sheet (PDF)',
     exportCsv: 'Production list (CSV)',
     exportZip: 'QR images (ZIP)',
     zipTooLarge: 'QR images only for batches of up to {max} stickers',
