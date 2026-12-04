@@ -88,4 +88,5 @@ def sfx(put, ev):
     put(sleigh_bells(3.0), 31.1, 1.2)
 
 
-build(HERE, LINES, CUTS, EVENTS, DURATION, "folge5-kofferraum-offen.mp4", sfx)
+if __name__ == "__main__":
+    build(HERE, LINES, CUTS, EVENTS, DURATION, "folge5-kofferraum-offen.mp4", sfx)

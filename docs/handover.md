@@ -2107,7 +2107,116 @@ unchanged and stays the default.
   the `ops-api` container); then tag **`v1.0.8`** on production, the same checks plus the public pages, no errors in
   the API, worker and ops API logs. The owner downloads the 80 × 50 file for the batch PS-000001 … PS-000010 in ops.
 
-## 63. Android notifications: no icon, tap opened nothing (2026-12-03)
+## 63. Episode 5 „Kofferraum offen“ in 3D (2026-12-02)
+
+Owner request: the Christmas-market episode once more in 3D, made in the repository without an external
+AI video service. `marketing/ad-lena-max/ep5-3d/`:
+
+- `scene.html` renders the 3D shots with three.js r170 (vendored under `marketing/ad-lena-max/vendor/three`,
+  MIT, ignored by Prettier) through `world3d.js` (low-poly characters, the car with the real sticker
+  artwork, the market, snow, bloom). The phone shots, the end card and all subtitles are the 2D overlay of
+  `episode.js`; phone screens stay „ECHTE AUFNAHME“ placeholders, „KI-generiert“ on every frame.
+- Phone inserts (2026-12-02): `marketing/ad-lena-max/scanner-screen.js` redraws the scan page (problem tiles,
+  „Eigene Nachricht“, message form, status steps) and the owner's chat in the app (quick replies from the
+  setting `chat.quick_replies`) in German from the real texts, with a made-up vehicle („Kombi“), instead of
+  the „ECHTE AUFNAHME“ placeholders. Other episodes can use `scanCustomInsert`, `chatReplyInsert` and
+  `scanReplyInsert`.
+- `mix.py` reuses the voices, timeline and sound of `ep5/mix.py` (`voice` is a symlink to `../ep5/voice`).
+- Build: `python3 ep5-3d/mix.py`, then `node render-episode.mjs ep5-3d` (Chromium uses SwiftShader for
+  WebGL; about 10 minutes for 34 s). Output `ep5-3d/out/folge5-kofferraum-offen-3d.mp4`.
+- The car is a Mercedes-style estate without any badge or star (`makeCar` in `world3d.js`): it drives in and
+  parks at the start (nose dips while braking, body rocks, brake lights, headlights, exhaust), the tailgate
+  opens, and at the end the tailgate slams and the indicators flash twice when Max locks it. Extra sounds
+  (engine, door, lock) are added in `ep5-3d/mix.py`. Max wears a camel coat and dark jeans.
+
+## 64. Episode 6 „Licht an in Paris“ in 3D (2026-12-02)
+
+Owner request: the same kind of ad with other characters, a different idea and Paris or Tokyo as the
+background. `marketing/ad-lena-max/ep6-paris/` (33 s, 1080 × 1920): a Seine quai at dusk with the Eiffel
+Tower across the river (`makeParis` in `world3d.js`: Haussmann buildings, river with light reflections, a
+pleasure boat, Paris lamps, plane trees, the café „Café Lumière“; the tower sparkles). New cast: **Noah**
+(passer-by with a baguette) and **Clara** (the owner, beret, at the café). Clara's car still has its
+headlights on; Noah scans the sticker and taps „Licht brennt noch“ → „Warnung senden“ (`scanTileInsert`),
+Clara answers „Ich komme“ in the app's alert screen (`alertReplyInsert`), walks over and switches the
+lights off (double flash), thanks Noah („Merci!“ – „De rien!“). No brand badge on the car, no plate.
+
+- Voices (ElevenLabs flow „ParkShield Paris – Licht an“): narrator „Lukas German“, Noah „Luca – Funny &
+  Warm“, Clara „Merle – Fresh and Natural“; `voice/*.mp3`. Speakers `noah`, `clara` added to `mixlib.py`.
+- Build: `python3 ep6-paris/mix.py`, `npx prettier --write ep6-paris/out/timeline.json`, then
+  `node render-episode.mjs ep6-paris` (about 10 minutes). Output `ep6-paris/out/folge6-paris-licht-an.mp4`.
+- Note: the launch market is Germany; the Paris setting is only the ad's scenery.
+
+## 65. Episode 7 „Zugeparkt“ – realistic AI video (2026-12-02)
+
+Owner request: a new ad with the scenes and characters of the owner's photorealistic storyboard (Jonas in a
+navy jacket, Sophie in a beige trench coat), as real video at no extra cost. Higgsfield has no credits (free
+plan), so the six shots were made with **Kling 2.5 Turbo through ElevenLabs** from the plan's monthly
+credits (≈ 2,125 credits per 5 s shot, ≈ 12,750 in total; voices ≈ 340). `marketing/ad-lena-max/ep7-real/`:
+
+- `ref/p1…p6.png`: start frames cropped from the storyboard (panel numbers painted out, the made-up
+  notification text left out). They are in the public repository because the video tool needs a URL.
+- `clips/` (git-ignored) holds the six generated clips; `out/frames/` (git-ignored) their frames, made with
+  ffmpeg (`fps=30`, 1080 × 1080; c6 16:9 cropped to hide a badge remnant).
+- `scene.html` draws each clip over a blurred copy of itself with our real logo (app icon) and a caption, and
+  shows the real scan page (`scanTileInsert`, „Fahrzeug versperrt Ausfahrt“) and the app's alert screen
+  (`alertReplyInsert`, „Ich komme“) between the shots; end card `sEnd`. „KI-generiert“ on every frame.
+- Voices: narrator „Lukas German“, Jonas „Daniel – Conversational“, Sophie „Emily – Natürlich &
+  Sympathisch“; speakers `jonas`, `sophie` in `mixlib.py`.
+- Build: `python3 ep7-real/mix.py`, the frame extraction, then `node render-episode.mjs ep7-real` (~3 min).
+- Known: the sticker in shot 2 is the storyboard's design, not the printed sticker.
+
+## 66. Episode 8 „Fenster offen – Regen“ – realistic AI video with talking characters (2026-12-03)
+
+Owner request: a new scene from the owner's storyboard „Rette dein Auto, bevor es zu spät ist“ (Ben leaves
+his car with the window open, it starts to rain, Mia scans the sticker, Ben gets the alert in the mall and
+comes back) and the characters should **speak on screen**. `marketing/ad-lena-max/ep8-regen/`:
+
+- `ref/*.png`: start frames from the storyboard (public, the video tool needs a URL).
+- Talking shots (c2 Mia, c5 Ben, c6 Ben, c7 Mia) are **OmniHuman 1.5 lip-sync** (image + our own TTS line),
+  ≈ 2,100–3,700 credits each; c1 (Ben walks away) and c3 (scan in the rain) are Kling 2.5 Turbo (≈ 2,125
+  each). In total ≈ 15,600 credits for video, plus keyframes and voices. The mix plays the same voice files at
+  the clip starts, so lips and audio stay in sync.
+- `clips/` and `out/frames/` are git-ignored. Frames: `ffmpeg -vf "tpad=stop_mode=clone:stop_duration=2,
+  fps=30,scale=-2:1080"`; the lip-sync clips are shorter than their scenes, so `FRAMES` in `scene.html`
+  holds the last frame. `CLIP` entries also carry a shown aspect and a crop centre (16:9 sources cropped to 4:5).
+- Real scan page (`scanTileInsert`, „Fenster offen“) and app alert (`alertReplyInsert`, „Ich komme“) in
+  between, our logo on every shot, „KI-generiert“ on every frame, end card `sEnd`.
+- Voices: narrator „Lukas German“, Ben „Kevin“, Mia „Simona“ (speakers `ben`, `mia` in `mixlib.py`).
+- Build: `python3 ep8-regen/mix.py`, the frame extraction, then `node render-episode.mjs ep8-regen`.
+  Output `ep8-regen/out/folge8-fenster-offen-regen.mp4` (30.6 s).
+- Known: the sticker in shot c3 is the storyboard's design, not exactly the printed sticker.
+
+## 67. Ad series episodes 2–5 from the owner's storyboards – realistic AI videos with talking characters (2026-12-03)
+
+The owner's brief „ParkShield Advertising Episodes“ (five storyboards: Zugeparkt, Stadion, Batterie,
+Abschleppen, Kratzer). Episode 1 „Zugeparkt“ is the existing `ep7-real` (same storyboard, §65). The owner chose
+„all five, lower quality“ for a budget of about 50k ElevenLabs credits, so each episode has three Kling 2.5 Turbo
+shots and one OmniHuman 1.5 lip-sync shot (about 37k credits for episodes 2–5).
+
+| Episode | Folder | Output (`out/`, committed with `git add -f`) | Alert tile |
+| ------- | ------ | -------------------------------------------- | ---------- |
+| 2 Stadion | `ep9-stadion` | `folge2-stadion-fenster.mp4` | „Fenster / Schiebedach offen“ |
+| 3 Batterie | `ep10-batterie` | `folge3-batterie-licht.mp4` | „Licht brennt noch“ (NFC tap shown) |
+| 4 Abschleppen | `ep11-abschleppen` | `folge4-abschleppen.mp4` | „Abschleppen droht“ |
+| 5 Kratzer | `ep12-kratzer` | `folge5-kratzer.mp4` | „Beschädigung / Parkschaden entdeckt“ |
+
+- **One config:** `make-series.py` writes `mix.py`, `scene.html` (from `ep8-regen/scene.html`) and `.gitignore` of
+  all four episodes; edit timings, subtitles, captions and insert texts there, not in the generated files.
+- **Build:** `./extract-frames.sh <ep>` (clips → padded frames), `python3 make-series.py`, `cd <ep> && python3
+  mix.py`, then from `marketing/ad-lena-max`: `FFMPEG=/usr/bin/ffmpeg node render-episode.mjs <ep>` (stills with
+  `--still t1,t2`; `python3 sheet.py <ep> <out.jpg>` makes a contact sheet). The clips themselves are not in git
+  (ElevenLabs flows `RM1WSfyclrwY7yfyI9vF`, `NOvm8MSa92B5tEjQgbgM`, `2InKvKvYFTGNs7kgGISa`,
+  `RtTYqgt5yT9ffZZj3hNQ`).
+- **Start frames:** storyboard panels cropped by `crop-storyboard.py` into `<ep>/ref/`, third-party logos blurred.
+- **Brief rules kept:** our logo pill on every shot, the real German scan page and app screen, no test banner,
+  no phone numbers, no club or supermarket branding, the towing episode only says Julia was informed in time
+  (it never claims ParkShield stops a tow), end card with park-shield.de, „KI-generiert“ badge.
+- **Known limits:** the sticker in the AI shots is the storyboard's design (English „Scan or Tap“), not the
+  printed one; the AI phone in the NFC shot shows invented English text; small blurred patches where logos were;
+  the stadium shot uses yellow/black fan colours without any emblem. Emma (episode 5) does not speak (no child
+  voice in the library).
+
+## 68. Android notifications: no icon, tap opened nothing (2026-12-03)
 
 Owner report from Android (Play Store build): the push („Testwarnung angekommen …“) showed a plain blue ring
 instead of the ParkShield mark, and tapping it opened nothing.

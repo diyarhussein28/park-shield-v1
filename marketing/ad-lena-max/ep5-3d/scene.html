@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Folge 5 – Kofferraum offen (3D)</title>
+    <style>
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 700;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_700Bold.ttf');
+      }
+      @font-face {
+        font-family: 'Jakarta';
+        font-weight: 800;
+        src: url('../../../apps/api/assets/fonts/PlusJakartaSans_800ExtraBold.ttf');
+      }
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+      #stage {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+      }
+      #gl,
+      #overlay {
+        position: absolute;
+        inset: 0;
+        display: block;
+      }
+      svg {
+        font-family: 'Jakarta', sans-serif;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "../vendor/three/three.module.min.js",
+          "three/addons/": "../vendor/three/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="gl" width="1080" height="1920"></canvas>
+      <svg
+        id="overlay"
+        xmlns="http://www.w3.org/2000/svg"
+        width="1080"
+        height="1920"
+        viewBox="0 0 1080 1920"
+      ></svg>
+    </div>
+    <script>
+      window.STICKER_URL = '../../../apps/web/public/images/sticker-nfc.svg';
+    </script>
+    <script src="../art.js"></script>
+    <script src="../episode.js"></script>
+    <script src="../scanner-screen.js"></script>
+    <script type="module">
+      // Episode 5 „Kofferraum offen“ in 3D (three.js). Same timeline, voices and sounds as ../ep5.
+      // Phone screens are placeholders (2D overlay): the real screen recordings replace them in the edit.
+      import * as THREE from 'three';
+      import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+      import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+      import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+      import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+      import * as W from '../world3d.js';
+
+      const { clamp: cl, ease: ez, lerp: lp } = W;
+      const V = (x, y, z) => new THREE.Vector3(x, y, z);
+      let renderer, composer, scene, camera, R;
+
+      async function setup() {
+        await document.fonts.load('800 64px Jakarta');
+        renderer = new THREE.WebGLRenderer({
+          canvas: document.getElementById('gl'),
+          antialias: true,
+          preserveDrawingBuffer: true,
+        });
+        renderer.setPixelRatio(1);
+        renderer.setSize(1080, 1920, false);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        scene = new THREE.Scene();
+        const sky = document.createElement('canvas');
+        sky.width = 4;
+        sky.height = 512;
+        const g = sky.getContext('2d');
+        const grd = g.createLinearGradient(0, 0, 0, 512);
+        grd.addColorStop(0, '#0b1640');
+        grd.addColorStop(0.55, '#24398f');
+        grd.addColorStop(1, '#6d5fb5');
+        g.fillStyle = grd;
+        g.fillRect(0, 0, 4, 512);
+        const skyTex = new THREE.CanvasTexture(sky);
+        skyTex.colorSpace = THREE.SRGBColorSpace;
+        scene.background = skyTex;
+        scene.fog = new THREE.Fog('#26357a', 18, 70);
+        camera = new THREE.PerspectiveCamera(38, 1080 / 1920, 0.05, 200);
+
+        scene.add(new THREE.HemisphereLight('#8ea0ff', '#2a2440', 1.1));
+        const moon = new THREE.DirectionalLight('#b8c6ff', 1.3);
+        moon.position.set(-8, 14, 10);
+        moon.castShadow = true;
+        moon.shadow.mapSize.set(2048, 2048);
+        Object.assign(moon.shadow.camera, {
+          left: -12,
+          right: 12,
+          top: 12,
+          bottom: -12,
+          near: 1,
+          far: 50,
+        });
+        moon.shadow.bias = -0.0005;
+        scene.add(moon);
+        // warm key light from the camera side (the market's lamps), so skin stays warm under the blue sky
+        const key = new THREE.DirectionalLight('#ffd2a6', 1.1);
+        key.position.set(6, 5, 12);
+        scene.add(key);
+
+        const sticker = await W.loadImageTexture(window.STICKER_URL, 1024);
+        const market = W.makeMarket();
+        scene.add(market.world);
+        const car = W.makeCar({ sticker });
+        car.car.position.set(-1.2, 0, -0.2);
+        scene.add(car.car);
+        const snow = W.makeSnow(2600, [40, 12, 34], [2, 0, -4]);
+        scene.add(snow.points);
+
+        const lena = W.makePerson({ look: W.LOOKS.lena, winter: true });
+        const max = W.makePerson({ look: W.LOOKS.max, winter: true });
+        const owner = W.makePerson({
+          look: {
+            ...W.LOOKS.max,
+            hair: '#6b7280',
+            iris: '#3f3f46',
+            top: '#7c2d12',
+            sleeve: '#7c2d12',
+            pants: '#3f3f46',
+            scarf: '#166534',
+            female: false,
+          },
+          logo: false,
+          hat: true,
+          beard: '#d1d5db',
+        });
+        const friendA = W.makePerson({
+          look: {
+            ...W.LOOKS.lena,
+            top: '#be123c',
+            sleeve: '#be123c',
+            hair: '#3b2416',
+            iris: '#4b5563',
+            scarf: '#fde68a',
+          },
+          logo: false,
+          winter: false,
+        });
+        const friendB = W.makePerson({
+          look: {
+            ...W.LOOKS.max,
+            top: '#15803d',
+            sleeve: '#15803d',
+            coat: null,
+            hair: '#1f2937',
+            iris: '#4b5563',
+            scarf: '#1e3a8a',
+          },
+          logo: false,
+        });
+        for (const p of [lena, max, owner, friendA, friendB]) scene.add(p.root);
+        // props
+        const cocoa = W.cup();
+        lena.hand.L.add(cocoa);
+        const note = W.paper();
+        lena.hand.R.add(note);
+        note.position.set(0, -0.02, 0.06);
+        const noteOnCar = W.paper();
+        noteOnCar.scale.setScalar(0.9);
+        scene.add(noteOnCar);
+        const flyingNote = W.paper();
+        scene.add(flyingNote);
+        const mugO = W.mug('#b91c1c');
+        scene.add(mugO);
+        const mugA = W.mug('#15803d');
+        friendA.hand.L.add(mugA);
+        const mugB = W.mug('#1d4ed8');
+        friendB.hand.R.add(mugB);
+        const phone = W.phone();
+        max.hand.R.add(phone);
+        const heart = W.heart();
+        max.hand.R.add(heart);
+        heart.position.set(0, -0.02, 0.08);
+        // windshield close-up set
+        const shield = W.makeWindshield(sticker);
+        shield.group.position.set(100, 1.2, 0);
+        scene.add(shield.group);
+
+        composer = new EffectComposer(renderer);
+        composer.setPixelRatio(1);
+        composer.setSize(1080, 1920);
+        composer.addPass(new RenderPass(scene, camera));
+        composer.addPass(new UnrealBloomPass(new THREE.Vector2(1080, 1920), 0.45, 0.5, 0.9));
+        composer.addPass(new OutputPass());
+        R = {
+          market,
+          car,
+          snow,
+          lena,
+          max,
+          owner,
+          friendA,
+          friendB,
+          cocoa,
+          note,
+          noteOnCar,
+          flyingNote,
+          mugO,
+          phone,
+          heart,
+          shield,
+        };
+      }
+
+      // ---------- helpers
+      const lv = (who, t) => level(who, t);
+      const bl = (t, s) => blinkAt(t, s);
+      function look(from, to, fov = 46) {
+        if (camera.fov !== fov) {
+          camera.fov = fov;
+          camera.updateProjectionMatrix();
+        }
+        camera.position.copy(from);
+        camera.lookAt(to);
+      }
+      function project(v) {
+        const p = v.clone().project(camera);
+        return [(p.x * 0.5 + 0.5) * 1080, (-p.y * 0.5 + 0.5) * 1920];
+      }
+      function place(p, x, z, rotY) {
+        p.root.position.set(x, 0, z);
+        p.root.rotation.y = rotY;
+        p.root.visible = true;
+      }
+      function hideAll() {
+        for (const k of ['lena', 'max', 'owner', 'friendA', 'friendB']) R[k].root.visible = false;
+        R.noteOnCar.visible = R.flyingNote.visible = false;
+        R.note.visible = false;
+        R.heart.visible = false;
+        R.phone.visible = false;
+        R.car.setTrunk(1);
+        R.car.car.position.set(-1.2, 0, -0.2);
+        R.car.setDrive(0);
+        R.car.setMotion();
+      }
+      // the stall owner always stands behind the Glühwein counter with a mug
+      function ownerAt(t, blinkFast = false) {
+        const st = R.market.stalls.gluehwein.position;
+        place(R.owner, st.x + 0.35, st.z + 0.15, 0.1);
+        R.owner.setPose({ aL: [0.05, 0.12, 0.15], aR: [0.65, 0.05, 1.1] });
+        R.owner.setFace({
+          expr: blinkFast ? 'surprised' : 'smile',
+          blink: blinkFast ? (t * 4) % 1 < 0.25 : bl(t, 0.9),
+          headTilt: blinkFast ? -0.1 : 0,
+        });
+        R.mugO.position.set(st.x + 0.55, 1.16, st.z + 0.78);
+      }
+      const wiperWorld = () => R.car.car.localToWorld(R.car.wiperPos.clone());
+
+      // ---------- 3D scenes (local time t, absolute time T)
+      function sMarket(t) {
+        hideAll();
+        const k = ez(t / 3.6);
+        look(
+          V(lp(2, 6.4, k), lp(7.5, 1.8, k), lp(18, 6.6, k)),
+          V(lp(0, 2.0, k), lp(3, 1.05, k), lp(-8, 0.4, k)),
+          lp(50, 46, k),
+        );
+        ownerAt(t);
+        // Max drives in, parks, opens the tailgate and walks off to the market
+        const u = cl((t - 0.2) / 2.6);
+        const x = lp(11, -1.2, 1 - Math.pow(1 - u, 3));
+        R.car.car.position.x = x;
+        R.car.setDrive(11 - x);
+        // nose dips while braking, then the body rocks on its springs; brake lights, headlights, exhaust
+        const stop = 2.8;
+        const pitch =
+          t < stop
+            ? 0.03 * ez((u - 0.45) / 0.55)
+            : 0.03 * Math.exp(-(t - stop) * 4.5) * Math.cos((t - stop) * 13);
+        R.car.setMotion({
+          pitch,
+          lights: t < 3.1 ? 1 : 1 - cl((t - 3.1) / 0.3),
+          brake: u > 0.45 && t < stop + 0.5 ? 1 : 0,
+          running: t < 3.1 ? 1 : 0,
+          time: t,
+        });
+        R.car.setTrunk(ez((t - 3.0) / 0.5));
+        if (t > 2.9 && t < 4.8) {
+          const m = cl((t - 3.5) / 1.3);
+          place(
+            R.max,
+            t < 3.5 ? 2.6 : lp(2.6, 1.0, m),
+            t < 3.5 ? -1.25 : lp(-1.25, -4.2, m),
+            t < 3.5 ? Math.PI / 2 : Math.PI,
+          );
+          R.max.setPose(t < 3.5 ? W.POSE.lid : W.walk(t * 13));
+          R.max.setFace({ expr: 'smile', blink: bl(t, 0.7), time: t });
+        }
+        if (t > EV.lenaIn) {
+          const w = cl((t - EV.lenaIn) / 0.9);
+          place(
+            R.lena,
+            lp(-0.4, 1.7, ez(w)),
+            2.1,
+            w < 1 ? Math.PI / 2 : lp(Math.PI / 2, 0.85, (t - EV.lenaStop) / 0.4),
+          );
+          R.lena.setPose(w < 1 ? W.walk(t * 11, false, W.POSE.cup) : W.POSE.cup);
+          R.lena.setFace({
+            expr: t > 4.5 ? 'surprised' : 'smile',
+            talk: lv('lena', t),
+            blink: bl(t, 0.4),
+            time: t,
+          });
+        }
+        R.snow.update(t);
+      }
+      function sNote(T) {
+        hideAll();
+        look(
+          V(lp(2.9, 2.6, (T - 7.4) / 2.6), 1.7, lp(4.8, 4.4, (T - 7.4) / 2.6)),
+          V(0.3, 1.2, 0.6),
+          44,
+        );
+        place(R.lena, 0.35, 1.3, 1.9);
+        const writing = T < 8.9;
+        R.lena.setPose(
+          writing
+            ? W.POSE.write
+            : T < EV.noteTucked + 0.25
+              ? { ...W.POSE.reach, aL: W.POSE.cup.aL }
+              : W.POSE.cup,
+        );
+        R.cocoa.visible = !writing;
+        R.note.visible = T < EV.noteTucked;
+        R.lena.setFace({
+          expr: 'smile',
+          talk: lv('lena', T),
+          blink: bl(T, 0.4),
+          time: T,
+          headTilt: writing ? 0.25 : 0,
+        });
+        if (T >= EV.noteTucked) showNoteOnCar();
+        R.snow.update(T);
+      }
+      function showNoteOnCar() {
+        const p = wiperWorld();
+        R.noteOnCar.visible = true;
+        R.noteOnCar.position.set(p.x + 0.02, p.y + 0.06, p.z + 0.15);
+        R.noteOnCar.rotation.set(-Math.PI / 2 + 0.5, 0, Math.PI / 2, 'YXZ');
+        R.noteOnCar.rotation.set(0, Math.PI / 2, 0);
+        R.noteOnCar.rotateX(-0.95);
+      }
+      let questionAt = null;
+      function sWind(T) {
+        hideAll();
+        R.cocoa.visible = true;
+        look(V(1.2, 2.2, 7.6), V(2.6, 1.8, -3.0), 50);
+        place(R.lena, 0.2, 1.6, 2.2);
+        R.lena.setPose(W.POSE.cup);
+        R.lena.setFace({
+          expr: T > EV.gust + 0.3 ? 'surprised' : 'smile',
+          blink: bl(T, 0.4),
+          time: T,
+          headTurn: T > EV.gust + 0.3 ? 0.4 : 0,
+        });
+        const landed = T >= EV.noteLands;
+        ownerAt(T, landed);
+        questionAt = null;
+        if (T < EV.gust) showNoteOnCar();
+        else if (!landed) {
+          const k = (T - EV.gust) / (EV.noteLands - EV.gust);
+          const a = wiperWorld();
+          const b = R.mugO.position.clone().add(V(0, 0.08, 0));
+          const mid = V((a.x + b.x) / 2 + 0.5, 4.2, (a.z + b.z) / 2);
+          const p = a
+            .clone()
+            .multiplyScalar((1 - k) ** 2)
+            .add(mid.clone().multiplyScalar(2 * k * (1 - k)))
+            .add(b.clone().multiplyScalar(k * k));
+          R.flyingNote.visible = true;
+          R.flyingNote.position.copy(p);
+          R.flyingNote.rotation.set(k * 9, k * 6, k * 4);
+        } else {
+          R.flyingNote.visible = true;
+          R.flyingNote.position.copy(R.mugO.position).add(V(0, 0.09, 0));
+          R.flyingNote.rotation.set(-Math.PI / 2 + 0.6, 0.3, 0);
+          questionAt = project(R.owner.root.position.clone().add(V(0, 2.05, 0)));
+        }
+        R.snow.update(T, T > EV.gust && T < EV.gust + 1.2 ? (T - EV.gust) * 3 : 0);
+      }
+      function sSticker(t) {
+        hideAll();
+        const k = ez(t / 2.2);
+        look(V(100.05, 1.25, lp(2.4, 1.8, k)), V(100.05, 1.25, 0), 40);
+        const g = (t - 0.25) / 0.7;
+        R.shield.glint.material.opacity = g > 0 && g < 1 ? 0.35 : 0;
+        R.shield.glint.position.x = -1.2 + 2.4 * cl(g);
+        R.snow.update(t + 12);
+      }
+      function sGluehwein(T) {
+        hideAll();
+        const st = R.market.stalls.gluehwein.position;
+        ownerAt(T);
+        look(V(st.x - 0.5, 1.62, st.z + 4.0), V(st.x - 0.5, 1.45, st.z + 1.4));
+        const buzzing = T >= EV.buzz && T < EV.buzz + 1.3;
+        const lifted = T >= EV.buzz + 0.35;
+        const shake = buzzing ? Math.sin(T * 70) * 0.012 : 0;
+        place(R.max, st.x - 0.5 + shake, st.z + 1.55, 0.05);
+        R.phone.visible = true;
+        R.max.setPose(lifted ? W.POSE.phone : { aL: [0.05, 0.12, 0.15], aR: [0.35, 0.1, 0.9] });
+        R.max.setFace({
+          expr: T < EV.buzz ? 'laugh' : 'surprised',
+          talk: lv('max', T),
+          blink: !buzzing && bl(T, 1.1),
+          time: T,
+          headTilt: lifted ? 0.15 : -0.05,
+        });
+        R.phone.userData.screen.material.emissiveIntensity = buzzing ? 2 + Math.sin(T * 30) : 1.2;
+        place(R.friendA, st.x - 1.35, st.z + 1.75, 0.55);
+        R.friendA.setPose({ aL: [0.55, 0.15, 1.3], aR: [0.05, 0.12, 0.15] });
+        R.friendA.setFace({
+          expr: T < EV.buzz ? 'laugh' : 'smile',
+          blink: bl(T, 0.2),
+          time: T,
+          headTurn: 0.3,
+        });
+        place(R.friendB, st.x + 0.45, st.z + 1.8, -0.5);
+        R.friendB.setPose({ aR: [0.55, 0.15, 1.3], aL: [0.05, 0.12, 0.15] });
+        R.friendB.setFace({
+          expr: T < EV.buzz ? 'laugh' : 'surprised',
+          blink: bl(T, 1.6),
+          time: T,
+          headTurn: -0.3,
+        });
+        R.snow.update(T);
+      }
+      let sparkleAt = null;
+      function sBack(T) {
+        hideAll();
+        ownerAt(T);
+        const drift = (T - 23.8) / 7.3;
+        look(V(lp(6.6, 6.0, drift), 1.8, lp(6.8, 6.2, drift)), V(2.2, 1.05, 0.7), 46);
+        R.car.setTrunk(1 - ez((T - EV.trunkClose) / 0.35));
+        // the tailgate slams: the car bounces; then Max locks it (indicators flash twice)
+        const slam = T - (EV.trunkClose + 0.35);
+        const lock = T - (EV.trunkClose + 0.8);
+        R.car.setMotion({
+          pitch: slam > 0 ? -0.018 * Math.exp(-slam * 5) * Math.cos(slam * 15) : 0,
+          blink: (lock > 0 && lock < 0.16) || (lock > 0.3 && lock < 0.46) ? 1 : 0,
+        });
+        R.cocoa.visible = true;
+        place(R.lena, 1.5, 2.1, 1.25);
+        R.lena.setPose(T >= 29.5 ? W.POSE.thumb : W.POSE.cup);
+        R.lena.setFace({
+          expr: T >= 29.5 ? 'wink' : T > 25.6 ? 'smile' : 'surprised',
+          talk: lv('lena', T),
+          blink: bl(T, 2),
+          time: T,
+        });
+        // Max runs in, closes the tailgate, then thanks Lena with a gingerbread heart
+        const run = cl((T - 23.8) / 1.2);
+        const give = ez((T - 27.0) / 0.6);
+        const x = lp(9.5, 3.55, ez(run)) - 1.1 * give;
+        const z = lp(1.6, 0.55, ez(run)) + 1.0 * give;
+        let rot = -Math.PI / 2;
+        if (T >= 25.4) rot = lp(-Math.PI / 2, -1.15, (T - 25.4) / 0.3);
+        place(R.max, x, z, rot);
+        let pose;
+        if (run < 1) pose = W.walk(T * 14, true);
+        else if (T < EV.trunkClose + 0.3) pose = W.POSE.lid;
+        else if (T < 27.0) pose = W.POSE.stand;
+        else pose = W.POSE.give;
+        R.max.setPose(pose);
+        R.heart.visible = T >= 27.0;
+        R.max.setFace({
+          expr: T < 25.4 ? 'worried' : 'laugh',
+          talk: lv('max', T),
+          blink: bl(T, 0.7),
+          time: T,
+        });
+        sparkleAt =
+          T >= 29.5 && T < 30.35
+            ? project(R.lena.root.position.clone().add(V(0.25, 1.9, 0)))
+            : null;
+        R.snow.update(T);
+      }
+
+      // ---------- 2D overlay (subtitles, inserts, captions, end card)
+      function snow2d(t, amount = 0.7) {
+        const n = Math.round(110 * amount);
+        let s = '<g fill="#fff" opacity="0.9">';
+        for (let i = 0; i < n; i++) {
+          const sp = 80 + (i % 7) * 18;
+          const y = ((i * 263) % 1980) + ((t * sp) % 1980);
+          const x = ((i * 157) % 1140) + Math.sin(t * 1.3 + i) * 18;
+          s += `<circle cx="${(x % 1140) - 30}" cy="${(y % 1980) - 30}" r="${2.5 + (i % 4) * 1.6}"/>`;
+        }
+        return s + '</g>';
+      }
+      function narratorSub(text, a) {
+        if (a <= 0) return '';
+        const lines = wrap(text, 26);
+        const h = lines.length * 66 + 98;
+        const y0 = 1600 - h;
+        return `<g opacity="${a}"><rect x="80" y="${y0}" width="920" height="${h}" rx="28" fill="#0b1020" opacity="0.82"/><text x="540" y="${y0 + 52}" text-anchor="middle" font-size="32" font-weight="800" fill="${C.yellow}">Sprecher</text>${lines
+          .map(
+            (l, i) =>
+              `<text x="540" y="${y0 + 118 + i * 66}" text-anchor="middle" font-size="54" font-weight="800" fill="#fff">${esc(l)}</text>`,
+          )
+          .join('')}</g>`;
+      }
+      const SCENES3D = {
+        market: sMarket,
+        note: (t) => sNote(t + 7.4),
+        wind: (t) => sWind(t + 10.0),
+        sticker: sSticker,
+        gluehwein: (t) => sGluehwein(t + 18.4),
+        back: (t) => sBack(t + 23.8),
+      };
+      const SCENES2D = {
+        scanInsert: (t) =>
+          scanCustomInsert(t, {
+            message: 'Kofferraum offen – alle Geschenke sichtbar!',
+            tapCustom: 0.9,
+            typeFrom: 1.3,
+            typeTo: 2.45,
+            tapSend: EV.tapSend - 14.6,
+            sub: 'Lenas Handy · Demo-Fahrzeug',
+            cap: 'Ohne App. Ohne Nummer.',
+          }),
+        appInsert: (t) =>
+          chatReplyInsert(t, {
+            message: 'Kofferraum offen – alle Geschenke sichtbar!',
+            tap: EV.tapCome - 21.4,
+            sub: 'Max’ Handy · Demo-Konto',
+            cap: 'Antwort mit einem Tipp.',
+          }),
+        webInsert: (t) => scanReplyInsert(t, { sub: 'Lenas Handy', cap: 'Antwort in Sekunden.' }),
+        end: (t) => sEnd(t) + snow2d(t + 31, 0.7),
+      };
+
+      const baseInit = window.init;
+      window.init = async () => {
+        baseInit();
+        await setup();
+        return true;
+      };
+      window.render = (t) => {
+        const sc = sceneAt(t);
+        let s = DEFS;
+        const gl = document.getElementById('gl');
+        if (SCENES3D[sc.id]) {
+          gl.style.visibility = 'visible';
+          questionAt = sparkleAt = null;
+          SCENES3D[sc.id](sc.local);
+          composer.render();
+          if (questionAt) {
+            const k = (t - EV.noteLands) / 1.2;
+            if (k < 1)
+              s += `<text x="${questionAt[0]}" y="${questionAt[1] - 40 * k}" text-anchor="middle" font-size="110" font-weight="800" fill="${C.yellow}" stroke="${INK}" stroke-width="5" opacity="${1 - k}">?</text>`;
+          }
+          if (sparkleAt) {
+            const k = (t - 29.5) / 0.85;
+            s += `<g transform="translate(${sparkleAt[0]} ${sparkleAt[1] - 40 * k})" opacity="${1 - k}"><path d="M0 -36 L10 -10 L36 0 L10 10 L0 36 L-10 10 L-36 0 L-10 -10Z" fill="${C.yellow}"/></g>`;
+          }
+          if (sc.id === 'wind' && t > EV.gust - 0.1 && t < EV.gust + 0.8) {
+            const k = (t - EV.gust + 0.1) / 0.9;
+            s += `<g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity="${0.7 * (1 - k)}">${[
+              1100, 1220, 1360,
+            ]
+              .map((y, i) => `<path d="M${-200 + 1300 * k + i * 60} ${y} q120 -60 240 0 t240 0"/>`)
+              .join('')}</g>`;
+          }
+          if (sc.id === 'gluehwein' && t >= EV.buzz && t < EV.buzz + 1.3 && t >= EV.buzz + 0.35) {
+            const [px, py] = project(R.phone.getWorldPosition(new THREE.Vector3()));
+            const k = (t * 4) % 1;
+            s += `<g stroke="${C.yellow}" stroke-width="8" stroke-linecap="round" opacity="${1 - k}"><path d="M${px + 70 + 20 * k} ${py - 50} l30 -20 M${px + 80 + 20 * k} ${py} l40 0 M${px + 70 + 20 * k} ${py + 50} l30 20"/></g>`;
+          }
+          if (sc.id === 'wind') s += caption('Klassisch … klappt nicht.', ease((t - 11.5) / 0.3));
+          if (sc.id === 'market')
+            s += narratorSub(
+              'Weihnachtsmarkt. Kofferraum offen. Fahrer: weg.',
+              ease((t - 0.3) / 0.15) * (1 - ease((t - 4.3) / 0.2)),
+            );
+        } else {
+          gl.style.visibility = 'hidden';
+          s += SCENES2D[sc.id](sc.local);
+        }
+        const k = sc.local < 0.12 && sc.t0 > 0 ? 1 - sc.local / 0.12 : 0;
+        if (k > 0) s += `<rect width="1080" height="1920" fill="#fff" opacity="${0.35 * k}"/>`;
+        s += subtitle(t) + badge;
+        document.getElementById('overlay').innerHTML = s;
+      };
+      window.ready3d = true;
+    </script>
+  </body>
+</html>

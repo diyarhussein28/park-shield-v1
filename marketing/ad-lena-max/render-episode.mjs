@@ -15,13 +15,25 @@ const out = join(here, 'out');
 const tl = JSON.parse(readFileSync(join(out, 'timeline.json'), 'utf8'));
 const args = process.argv.slice(3);
 
-const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
+const browser = await chromium.launch({
+  args: [
+    '--allow-file-access-from-files',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+  ],
+});
 const page = await browser.newPage({
   viewport: { width: 1080, height: 1920 },
   deviceScaleFactor: 1,
 });
 page.on('pageerror', (e) => console.error('page error:', e.message));
 await page.goto(pathToFileURL(join(here, 'scene.html')).href);
+// module scripts (the 3D episode) define init/render a moment after load
+await page.waitForFunction(
+  () =>
+    typeof window.init === 'function' &&
+    (!document.querySelector('script[type=module]') || window.ready3d),
+);
 await page.evaluate((t) => (window.TL = t), tl);
 await page.evaluate(() => document.fonts.ready);
 await page.evaluate(() => window.init());

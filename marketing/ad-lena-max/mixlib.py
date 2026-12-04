@@ -14,7 +14,25 @@ import numpy as np
 SR = 48000
 FPS = 30
 rng = np.random.default_rng(7)
-SPEAKER_NAME = {"lena": "Lena", "max": "Max", "nachbar": "Nachbar", "sprecher": "Sprecher"}
+SPEAKER_NAME = {
+    "lena": "Lena",
+    "max": "Max",
+    "nachbar": "Nachbar",
+    "noah": "Noah",
+    "clara": "Clara",
+    "jonas": "Jonas",
+    "sophie": "Sophie",
+    "ben": "Ben",
+    "mia": "Mia",
+    "alex": "Alex",
+    "thomas": "Thomas",
+    "sara": "Sara",
+    "karim": "Karim",
+    "julia": "Julia",
+    "daniel": "Daniel",
+    "claudia": "Claudia",
+    "sprecher": "Sprecher",
+}
 
 
 def decode(p: Path) -> np.ndarray:
