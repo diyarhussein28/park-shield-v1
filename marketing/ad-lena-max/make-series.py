@@ -1,4 +1,4 @@
-"""Writes mix.py, scene.html and .gitignore of the series episodes 2–5 (ep9 … ep12) from one config.
+"""Writes mix.py, scene.html and .gitignore of the series episodes 2–6 (ep9 … ep13) from one config.
 
 The owner's storyboards „ParkShield Advertising Episodes“ (Stadion, Batterie, Abschleppen, Kratzer). Each
 episode: three Kling 2.5 Turbo shots started from the storyboard panels (ref/), the real scan page and app
@@ -9,6 +9,7 @@ node ../render-episode.mjs in each episode folder.
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -118,6 +119,32 @@ EPISODES = {
         "app": {"title": "Parkschaden entdeckt", "icon": "car", "time": "11:38", "sub": "Claudias Handy · Demo-Konto"},
         "rain": None,
     },
+    "ep13-alarm": {
+        "title": "Folge 6 – Alarmanlage in der Altstadt",
+        "output": "folge6-alarmanlage.mp4",
+        "duration": 28.8,
+        "voices": "narrator „Lukas German“, Jonas „Felix“, Leonie „Paula“",
+        "lines": [
+            ("s01", "sprecher", 0.4, "Jonas trifft Freunde zum Abendessen. Sein Auto parkt direkt vor der Tür."),
+            ("l02", "leonie", 5.6, "Die Alarmanlage geht schon ewig – und keiner kommt?"),
+            ("s03", "sprecher", 9.0, "Aufkleber scannen, „Alarmanlage ausgelöst“ antippen, senden. Ohne App, ohne Nummer."),
+            ("s04", "sprecher", 16.6, "Jonas bekommt die Warnung sofort – mitten im Restaurant."),
+            ("j05", "jonas", 20.4, "Danke dir! Da drinnen hätte ich das nie gehört."),
+            ("s06", "sprecher", 24.2, "ParkShield. Wenn dein Auto Alarm schlägt, weißt du es sofort."),
+        ],
+        "cuts": [(0.0, "c1"), (5.0, "c2"), (8.6, "c3"), (10.8, "scanInsert"), (16.4, "appInsert"), (20.4, "c4"), (23.8, "end")],
+        "events": {"tapTile": 12.2, "tapSend": 13.1, "buzz": 16.4, "tapCome": 19.0},
+        "clips": {
+            "c1": (4 / 5, 0.5, "Abendessen mit Freunden."),
+            "c2": (4 / 5, 0.5, "Die Alarmanlage geht los."),
+            "c3": (4 / 5, 0.5, "Leonie gibt Bescheid."),
+            "c4": (1, 0.5, "Gerade noch rechtzeitig."),
+        },
+        "scan": {"tile": 4, "sub": "Leonies Handy · Demo-Fahrzeug"},
+        "app": {"title": "Alarmanlage ausgelöst", "icon": "bell", "time": "20:14", "sub": "Jonas' Handy · Demo-Konto"},
+        "rain": None,
+        "alarm": [(5.0, 3.9, 0.8), (8.7, 8.0, 0.3)],
+    },
 }
 
 MIX = '''"""{title} (series episode, realistic, talking): timeline, voices, music and sound effects.
@@ -130,7 +157,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from mixlib import build, buzz, ding, rain, tap, tone  # noqa: E402
+from mixlib import build, buzz, car_alarm, ding, rain, tap, tone  # noqa: E402
 
 DURATION = {duration}
 
@@ -159,12 +186,16 @@ def pylist(items):
     return "[\n" + "".join(f"    {json.dumps(list(x), ensure_ascii=False)[1:-1].join('()')},\n" for x in items) + "]"
 
 
-def main():
+def main(names):
     template = (HERE / "ep8-regen" / "scene.html").read_text(encoding="utf-8")
     for name, c in EPISODES.items():
+        if names and name not in names:
+            continue
         d = HERE / name
         frames = {k: len(list((d / "out" / "frames" / k).glob("*.jpg"))) for k in c["clips"]}
         rain = f"    put(rain({c['rain'][1]}) * 0.5, {c['rain'][0]}, 1.0)\n" if c["rain"] else ""
+        for start, dur, vol in c.get("alarm", []):
+            rain += f"    put(car_alarm({dur}) * {vol}, {start}, 1.0)\n"
         (d / "mix.py").write_text(
             MIX.format(
                 title=c["title"],
@@ -218,8 +249,8 @@ def main():
         (d / ".gitignore").write_text("out/stills/\nout/final.wav\nout/frames/\nclips/\n__pycache__/\n", encoding="utf-8")
         print(name, frames)
     # the repository's formatter (CI checks it)
-    subprocess.run(["npx", "-y", "prettier@3.9.10", "--write", *[f"{n}/scene.html" for n in EPISODES]], cwd=HERE, check=True)
+    subprocess.run(["npx", "-y", "prettier@3.9.10", "--write", *[f"{n}/scene.html" for n in (names or EPISODES)]], cwd=HERE, check=True)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
