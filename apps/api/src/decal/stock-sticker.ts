@@ -1,8 +1,9 @@
 import type { DecalSpec, Ink, Primitive } from './layout';
-import { FIXED_SENTENCE, logoPrimitives, qrModules } from './layout';
+import { FIXED_SENTENCE, logoPrimitives, qrModules, yellow } from './layout';
 
 /**
- * The in-house NFC stock sticker (owner design 2026-11-27, docs/nfc-sticker-plan.md): 80 × 80 mm,
+ * The in-house NFC stock sticker (owner design 2026-11-27, new 80 × 80 look 2026-12-07,
+ * docs/nfc-sticker-plan.md): 80 × 80 mm,
  * generic (no vehicle label, no design choice), the same for every sticker except its QR code and
  * serial number. Blue frame running into the bleed, the ParkShield mark and name, „FAHRER
  * KONTAKTIEREN“, the QR code on the left (black, no logo over it, wide quiet zone), the NFC tap
@@ -75,13 +76,6 @@ function waves(): string {
     .join('');
 }
 
-/** A phone with tap waves, on a 24-unit grid (stroke). */
-const PHONE =
-  'M8 3H14C15.1 3 16 3.9 16 5V19C16 20.1 15.1 21 14 21H8C6.9 21 6 20.1 6 19V5C6 3.9 6.9 3 8 3Z' +
-  'M10 18H12' +
-  'M18.5 7C19.6 8.1 19.6 9.9 18.5 11' +
-  'M20.8 5C23 7.2 23 10.8 20.8 13';
-
 /** A globe on a 24-unit grid (stroke). */
 const GLOBE =
   'M3 12C3 7 7 3 12 3C17 3 21 7 21 12C21 17 17 21 12 21C7 21 3 17 3 12Z' +
@@ -105,24 +99,105 @@ function footerPath(dy: number, top = 69, height = H): string {
   );
 }
 
+/**
+ * The footer of the 2026-12-07 design: like `footerPath`, inside a panel from `x0` to `x1` whose
+ * bottom is `bottom` with corner radius `r`; the curved top edge starts at `top` on the left.
+ */
+function panelFooterPath(
+  x0: number,
+  x1: number,
+  top: number,
+  bottom: number,
+  r: number,
+  dy: number,
+) {
+  const c = bottom - r;
+  const h = r * K;
+  const f = (v: number) => Number(v.toFixed(3));
+  const y = (v: number) => f(v + dy);
+  const span = x1 - x0;
+  return (
+    `M${f(x0)} ${y(top)}C${f(x0 + span * 0.33)} ${y(top - 2.4)} ${f(x0 + span * 0.67)} ${y(top - 2.6)} ${f(x1)} ${y(top - 1.3)}` +
+    `L${f(x1)} ${f(c)}C${f(x1)} ${f(c + h)} ${f(x1 - r + h)} ${f(bottom)} ${f(x1 - r)} ${f(bottom)}` +
+    `L${f(x0 + r)} ${f(bottom)}C${f(x0 + r - h)} ${f(bottom)} ${f(x0)} ${f(c + h)} ${f(x0)} ${f(c)}Z`
+  );
+}
+
+/**
+ * 80 × 80 mm, owner design of 2026-12-07 (the print partners get the same file): a white band on
+ * top with a tall „FAHRER KONTAKTIEREN“, then a white panel inside the blue frame with the QR code
+ * on the left and, right of a thin divider, the mark and name over a yellow bar, the NFC tap hint
+ * (the chip's antenna sits behind this column), the „Handy anhalten“ pill, „Ohne App · anonym“ and
+ * the serial number; the dark footer carries the domain and, small, the fixed trust sentence (SC-15).
+ */
 export function layoutStockSticker(input: StockStickerInput): DecalSpec {
   if (input.format === '80x50') return layoutWide(input);
   const url = `${input.scannerBaseUrl.replace(/\/$/, '')}/s/${input.code}`;
   const domain = new URL(url).host;
   const p: Primitive[] = [];
 
-  // 1. White panel inside the blue frame (the frame is the page background, into the bleed).
-  p.push({ kind: 'rect', x: IN, y: IN, w: W - 2 * IN, h: H - 2 * IN, fill: white, radius: R });
+  // 1. Top band with the headline: Helvetica-Bold stretched upwards reads like a condensed face.
+  const bandTop = IN;
+  const bandH = 15.2;
+  p.push({ kind: 'rect', x: IN, y: bandTop, w: W - 2 * IN, h: bandH, fill: white, radius: 1.2 });
+  const tagW = W - 2 * IN - 4;
+  const tag = tagW / EM.tagline;
+  const stretch = 1.75;
+  const capH = tag * 0.718 * stretch;
+  p.push({
+    kind: 'text',
+    x: IN + 2,
+    y: bandTop + bandH / 2 + capH / 2,
+    size: tag,
+    text: 'FAHRER KONTAKTIEREN',
+    fill: qrDark,
+    bold: true,
+    width: tagW,
+    stretch,
+  });
 
-  // 2. Mark and name, centred as a group.
-  const mark = 11;
-  const size = 8.6;
+  // 2. The white panel below a strip of the blue frame.
+  const px0 = 4.4;
+  const px1 = W - 4.4;
+  const pTop = bandTop + bandH + 2.6;
+  const pBottom = H - 3.2;
+  const pr = 5;
+  p.push({
+    kind: 'rect',
+    x: px0,
+    y: pTop,
+    w: px1 - px0,
+    h: pBottom - pTop,
+    fill: white,
+    radius: pr,
+  });
+
+  // 3. QR code: black on white, no logo over it, ≥ 4 modules of white to the panel edge and divider.
+  const modules = qrModules(url);
+  const qs = 30;
+  const quiet = (4 * qs) / modules.length;
+  const footerTop = 67;
+  const qx = px0 + quiet + 0.1;
+  const qy = pTop + (footerTop - 2.6 - pTop - qs) / 2;
+  p.push({ kind: 'qr', x: qx, y: qy, size: qs, modules, fill: qrDark, roundFinders: true });
+
+  // 4. Divider and the right column.
+  const divX = qx + qs + quiet + 0.1;
+  p.push({ kind: 'rect', x: divX, y: qy - 1, w: 0.35, h: qs + 2, fill: divider });
+  const colX = divX + 1.4;
+  const colW = px1 - 1.4 - colX;
+  const cx = colX + colW / 2;
+
+  // Mark and name, centred in the column, over the yellow bar.
+  const mark = 6;
+  const size = 4.3;
   const parkW = EM.Park * size;
   const shieldW = EM.Shield * size;
-  const left = (W - (mark + 1.8 + parkW + shieldW)) / 2;
-  p.push(...logoPrimitives(left, 5.2, mark, blue, white));
-  const base = 5.2 + mark / 2 + size * 0.359;
-  const tx = left + mark + 1.8;
+  const left = cx - (mark + 1 + parkW + shieldW) / 2;
+  const markY = pTop + 3;
+  p.push(...logoPrimitives(left, markY, mark, blue, white));
+  const base = markY + mark / 2 + size * 0.359;
+  const tx = left + mark + 1;
   p.push({
     kind: 'text',
     x: tx,
@@ -145,124 +220,85 @@ export function layoutStockSticker(input: StockStickerInput): DecalSpec {
     width: shieldW + 0.5,
     align: 'left',
   });
-
-  // 3. „FAHRER KONTAKTIEREN“ between two short lines.
-  const tag = 3.5;
-  const tagBase = 22.2;
-  const tagHalf = (EM.tagline * tag) / 2;
-  p.push({
-    kind: 'text',
-    x: IN + 2,
-    y: tagBase,
-    size: tag,
-    text: 'FAHRER KONTAKTIEREN',
-    fill: navy,
-    bold: true,
-    width: W - 2 * IN - 4,
-  });
-  const lineY = tagBase - tag * 0.36 - 0.3;
-  p.push({ kind: 'rect', x: 7.5, y: lineY, w: W / 2 - tagHalf - 2 - 7.5, h: 0.6, fill: blue });
+  const barY = markY + mark + 1.3;
   p.push({
     kind: 'rect',
-    x: W / 2 + tagHalf + 2,
-    y: lineY,
-    w: W / 2 - tagHalf - 2 - 7.5,
-    h: 0.6,
-    fill: blue,
+    x: colX + 0.6,
+    y: barY,
+    w: colW - 1.2,
+    h: 1.6,
+    fill: yellow,
+    radius: 0.8,
   });
 
-  // 4. QR code: black on white, no logo over it, ≥ 4 modules of white to the frame and the divider.
-  const qx = 7;
-  const qy = 26;
-  const qs = 34.5;
-  p.push({
-    kind: 'qr',
-    x: qx,
-    y: qy,
-    size: qs,
-    modules: qrModules(url),
-    fill: qrDark,
-    roundFinders: true,
-  });
-  p.push({
-    kind: 'text',
-    x: qx,
-    y: 64.6,
-    size: 2.4,
-    text: input.serial,
-    fill: navy,
-    bold: false,
-    width: qs,
-  });
-
-  // 5. Divider and the NFC column (the chip's antenna goes behind it).
-  p.push({ kind: 'rect', x: 45, y: 27, w: 0.35, h: 33, fill: divider });
-  const colX = 46.5;
-  const colW = W - IN - 1.5 - colX;
-  const cx = colX + colW / 2;
+  // NFC tap waves, „NFC“, the pill, „Ohne App · anonym“ and the serial number.
+  const wv = 9;
   p.push({
     kind: 'path',
-    x: cx - 6,
-    y: 24.5,
-    size: 12,
+    x: cx - wv / 2,
+    y: barY + 0.6,
+    size: wv,
     box: 24,
     d: waves(),
     fill: null,
     stroke: blue,
-    strokeWidth: 2.4,
+    strokeWidth: 2.6,
   });
+  const nfcBase = barY + 0.6 + wv + 5.2;
   p.push({
     kind: 'text',
     x: colX,
-    y: 42,
-    size: 8.5,
+    y: nfcBase,
+    size: 7.2,
     text: 'NFC',
-    fill: navy,
+    fill: qrDark,
     bold: true,
     width: colW,
   });
-  p.push({ kind: 'rect', x: cx - 13.2, y: 44.5, w: 26.4, h: 5.8, fill: blue, radius: 2.9 });
+  const pillY = nfcBase + 1.6;
+  const pillW = Math.min(colW - 1, 28);
+  p.push({ kind: 'rect', x: cx - pillW / 2, y: pillY, w: pillW, h: 5, fill: blue, radius: 2.5 });
   p.push({
     kind: 'text',
-    x: cx - 13.2,
-    y: 44.5 + 2.9 + 3 * 0.359,
-    size: 3,
+    x: cx - pillW / 2,
+    y: pillY + 2.5 + 2.8 * 0.359,
+    size: 2.8,
     text: 'Handy anhalten',
     fill: white,
     bold: true,
-    width: 26.4,
+    width: pillW,
   });
-  p.push({
-    kind: 'path',
-    x: cx - 4.75,
-    y: 51.5,
-    size: 9.5,
-    box: 24,
-    d: PHONE,
-    fill: null,
-    stroke: navy,
-    strokeWidth: 1.6,
-  });
+  const ohneBase = pillY + 5 + 3.4;
   p.push({
     kind: 'text',
     x: colX,
-    y: 64.6,
-    size: 2.4,
+    y: ohneBase,
+    size: 2.6,
     text: 'Ohne App · anonym',
     fill: blue,
     bold: true,
     width: colW,
   });
+  p.push({
+    kind: 'text',
+    x: colX,
+    y: ohneBase + 3.1,
+    size: 2.5,
+    text: input.serial,
+    fill: qrDark,
+    bold: false,
+    width: colW,
+  });
 
-  // 6. Footer: light stripe, dark band, globe + domain, the fixed trust sentence.
-  p.push({ kind: 'path', x: 0, y: 0, size: W, box: W, d: footerPath(0), fill: lightBlue });
-  p.push({ kind: 'path', x: 0, y: 0, size: W, box: W, d: footerPath(1.4), fill: footerNavy });
-  const globe = 4.6;
-  // park-shield.de at 4.4 mm; a longer host (the test server) shrinks to fit.
-  const dSize = Math.min(4.4, (W - 2 * IN - 8 - globe - 1.5) / boldEm(domain));
+  // 5. Footer: light stripe, dark band, globe + domain, the fixed trust sentence (small).
+  const fp = (dy: number) => panelFooterPath(px0, px1, footerTop, pBottom, pr, dy);
+  p.push({ kind: 'path', x: 0, y: 0, size: W, box: W, d: fp(0), fill: lightBlue });
+  p.push({ kind: 'path', x: 0, y: 0, size: W, box: W, d: fp(1.3), fill: footerNavy });
+  const globe = 4.4;
+  const dSize = Math.min(4.3, (px1 - px0 - 8 - globe - 1.5) / boldEm(domain));
   const dW = boldEm(domain) * dSize;
   const gx = (W - (globe + 1.5 + dW)) / 2;
-  const dBase = 73.4;
+  const dBase = 72.3;
   p.push({
     kind: 'path',
     x: gx,
@@ -287,13 +323,13 @@ export function layoutStockSticker(input: StockStickerInput): DecalSpec {
   });
   p.push({
     kind: 'text',
-    x: IN + 3,
-    y: 76.3,
-    size: 1.7,
+    x: px0 + 3,
+    y: 75.2,
+    size: 1.5,
     text: FIXED_SENTENCE,
     fill: paleText,
     bold: false,
-    width: W - 2 * IN - 6,
+    width: px1 - px0 - 6,
   });
 
   return { width: W, height: H, background: blue, primitives: p };

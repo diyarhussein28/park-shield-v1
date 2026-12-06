@@ -36,16 +36,21 @@ export function drawDecal(
       else if (p.stroke) doc.lineWidth(0.6 * PT).stroke(color(p.stroke, mode));
       else if (p.fill) doc.fill(color(p.fill, mode));
     } else if (p.kind === 'text') {
+      const stretch = p.stretch ?? 1;
+      doc.save();
+      // Stretch around the baseline: move the origin there, scale, draw at (0, 0).
+      doc.translate((ox + p.x) * PT, (oy + p.y) * PT).scale(1, stretch);
       doc
         .font(p.bold ? 'Helvetica-Bold' : 'Helvetica')
         .fontSize(p.size * PT)
         .fillColor(color(p.fill, mode))
-        .text(p.text, (ox + p.x) * PT, (oy + p.y) * PT, {
+        .text(p.text, 0, 0, {
           width: p.width * PT,
           align: p.align ?? 'center',
           baseline: 'alphabetic',
           lineBreak: false,
         });
+      doc.restore();
     } else if (p.kind === 'path') {
       doc.save();
       doc.translate((ox + p.x) * PT, (oy + p.y) * PT).scale((p.size / p.box) * PT);

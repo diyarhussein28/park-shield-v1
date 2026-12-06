@@ -78,7 +78,9 @@ export function renderSvg(spec: DecalSpec, title: string): string {
       const x = align === 'left' ? p.x : align === 'right' ? p.x + p.width : p.x + p.width / 2;
       const anchor = align === 'left' ? 'start' : align === 'right' ? 'end' : 'middle';
       parts.push(
-        `<text x="${n3(x)}" y="${n3(p.y)}" font-size="${p.size.toFixed(2)}" font-family="Helvetica, Arial, sans-serif" font-weight="${p.bold ? 700 : 400}" text-anchor="${anchor}" fill="${p.fill.rgb}">${esc(p.text)}</text>`,
+        p.stretch && p.stretch !== 1
+          ? `<text transform="translate(${n3(x)} ${n3(p.y)}) scale(1 ${n3(p.stretch)})" x="0" y="0" font-size="${p.size.toFixed(2)}" font-family="Helvetica, Arial, sans-serif" font-weight="${p.bold ? 700 : 400}" text-anchor="${anchor}" fill="${p.fill.rgb}">${esc(p.text)}</text>`
+          : `<text x="${n3(x)}" y="${n3(p.y)}" font-size="${p.size.toFixed(2)}" font-family="Helvetica, Arial, sans-serif" font-weight="${p.bold ? 700 : 400}" text-anchor="${anchor}" fill="${p.fill.rgb}">${esc(p.text)}</text>`,
       );
     } else if (p.kind === 'path') {
       const stroke = p.stroke

@@ -41,7 +41,7 @@ const ink: Ink = { rgb: '#0f172a', cmyk: [0, 0, 0, 95] };
 const qrDark: Ink = { rgb: '#000000', cmyk: [0, 0, 0, 100] };
 const blue: Ink = { rgb: '#1d4ed8', cmyk: [87, 64, 0, 15] };
 const red: Ink = { rgb: '#b91c1c', cmyk: [0, 85, 85, 27] };
-const yellow: Ink = { rgb: '#facc15', cmyk: [0, 20, 90, 2] };
+export const yellow: Ink = { rgb: '#facc15', cmyk: [0, 20, 90, 2] };
 const green: Ink = { rgb: '#15803d', cmyk: [85, 10, 100, 10] };
 
 export const TEMPLATES: Record<DecalTemplate, Palette> = {
@@ -137,6 +137,8 @@ export type Primitive =
       width: number;
       /** Within [x, x + width]; default centre. */
       align?: 'left' | 'center' | 'right';
+      /** Vertical stretch around the baseline (1 = none), for a condensed, tall headline. */
+      stretch?: number;
     }
   | {
       kind: 'qr';
