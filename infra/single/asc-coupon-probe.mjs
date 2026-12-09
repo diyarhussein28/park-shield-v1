@@ -73,7 +73,11 @@ async function probe(offer, codeType, offerType) {
   const created = await call('POST', `/v1/${codeType}`, {
     data: {
       type: codeType,
-      attributes: { customCode: code, numberOfCodes: 500 },
+      attributes: {
+        customCode: code,
+        numberOfCodes: 500,
+        expirationDate: new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10),
+      },
       relationships: { offerCode: { data: { type: offerType, id: offer.id } } },
     },
   });
