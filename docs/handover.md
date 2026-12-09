@@ -2740,3 +2740,12 @@ time (a lapsed customer's refund processed before the RENEWAL match can flag the
 redemptions from before the fix wave use `sub:<id>` keys (clean them before testing replays), plus review Minors 1,
 7 (part), 8, 11 (part), 12, 13. Nothing deployed to production; the test server still runs the PoC state until the
 next deploy.
+
+**Test server (2026-12-09, owner: „انشر“):** deployed `d1696c2` (migrations `20261218000000`, `…0100`, `…0200`
+applied), `promo.store_enabled` = true there (SQL with an audit row `settings.update`, reason „Owner request
+2026-12-09“), api + worker restarted. Smoke test: endpoints mapped, `GET /v1/promo/public/NOPE` 404, check without
+session 401, test coupon **`PSTEST25`** (25 %, year + lifetime, limit 5, campaign „agent smoke test“, audited
+`promo.create`) → public lookup 200, `/g/PSTEST25` renders („25 % Rabatt auf ParkShield“, `noindex`), clicks counted.
+The test server has no `ASC_*`: the sweep uses the fake adapter, so iOS tests need Apple **sandbox** codes entered
+per tier in Ops („Sandbox-Code eintragen“, test environments only). Device tests need the 1.3.0 test builds
+(`play-internal`, `testflight`). Production: not deployed, switch stays off.
