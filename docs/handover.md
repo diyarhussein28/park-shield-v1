@@ -2730,3 +2730,13 @@ to end (§75c); one sandbox resubscribe of a lapsed Apple subscriber with an off
 visible in ops, welcome letter without renewal line, ASC batch edge cases, dates not re-checked at match);
 local E2E note: with a real `STRIPE_SECRET_KEY` but no `STRIPE_PRICE_YEARLY` in `.env`, the sprint2 / sprint10
 checkout tests fail with 500 — that is the environment, not the code (AGENTS.md „Local E2E with real keys“).
+
+**Final review and fix wave (2026-12-09):** one whole-branch review (2 Critical, 5 Important, 15 Minor), one fix
+wave (`c8096a2`, `ea19d51`, `dbee2d8`, `6dbb1c0`, `b976900`), one scoped re-review: all Critical and Important fixed,
+no new Critical/Important. Open before switching `promo.store_enabled` on for real users: (1) sandbox check that a
+lapsed Apple subscriber who redeems a coupon arrives as RevenueCat `RENEWAL` (I4 is built on that); (2) parked
+Minors: no app text for `promo_busy` (503 shows the generic error), `refund()` marks the newest redemption by match
+time (a lapsed customer's refund processed before the RENEWAL match can flag the older row), test-server
+redemptions from before the fix wave use `sub:<id>` keys (clean them before testing replays), plus review Minors 1,
+7 (part), 8, 11 (part), 12, 13. Nothing deployed to production; the test server still runs the PoC state until the
+next deploy.
