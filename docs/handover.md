@@ -2437,3 +2437,7 @@ code (RevenueCat event logging, ASC custom-code script, hidden dev screen in `pr
 - **Final (owner, 2026-12-09): keep the team key** „ParkShield Coupons Prod“ (App Manager). The owner puts it on
   production with `set-asc-key.sh`; the invited „ParkShield API“ user is not needed; its pending invitation was
   deleted the same day (Users and Access lists the three earlier users only).
+- **Key on production (2026-12-09):** `set-asc-key.sh` run on the owner's instruction: `ASC_*` (4 variables) in
+  production `server.env` (mode 600), check `HTTP 200 bundleId=de.parkshield.app`, the server copy shredded,
+  `server.env.bak-asc` removed, the local `.p8` deleted with `rm -P`. No service restarted (no code reads `ASC_*`
+  yet). The test server has no ASC key (by design).
