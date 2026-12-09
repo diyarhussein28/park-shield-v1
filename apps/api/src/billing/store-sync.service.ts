@@ -44,6 +44,36 @@ export interface RcEvent {
   transaction_id?: string | null;
   original_transaction_id?: string | null;
   product_id?: string;
+  // Store coupons PoC (docs/superpowers/specs/2026-12-09-store-coupons-design.md §13 P2): read only by
+  // couponProbe() below, logged in test environments to learn how a coupon purchase can be matched.
+  offer_code?: string | null;
+  presented_offering_id?: string | null;
+  period_type?: string;
+  price?: number | null;
+  price_in_purchased_currency?: number | null;
+  currency?: string | null;
+  environment?: string;
+  entitlement_ids?: string[] | null;
+}
+
+/**
+ * The coupon-relevant fields of a RevenueCat event (PoC P2). No user id, no transaction id: nothing that
+ * identifies a person, so it may go to the logs (hard rule 4).
+ */
+export function couponProbe(e: RcEvent): Record<string, unknown> {
+  return {
+    eventType: e.type,
+    store: e.store ?? null,
+    environment: e.environment ?? null,
+    productId: e.product_id ?? null,
+    offerCode: e.offer_code ?? null,
+    presentedOfferingId: e.presented_offering_id ?? null,
+    periodType: e.period_type ?? null,
+    price: e.price ?? null,
+    priceInPurchasedCurrency: e.price_in_purchased_currency ?? null,
+    currency: e.currency ?? null,
+    entitlementIds: e.entitlement_ids ?? null,
+  };
 }
 
 export interface SyncHint {
@@ -134,6 +164,7 @@ export class StoreSyncService {
       .returning('event_id')
       .executeTakeFirst();
     if (!fresh) return; // replayed event: already stored and queued once
+    if (isTestEnvironment(this.env)) this.logger.info(couponProbe(e), 'revenuecat coupon probe');
     if (e.type === 'TEST' || !users.length) {
       await this.markProcessed(e.id);
       return;

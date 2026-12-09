@@ -2441,3 +2441,33 @@ code (RevenueCat event logging, ASC custom-code script, hidden dev screen in `pr
   production `server.env` (mode 600), check `HTTP 200 bundleId=de.parkshield.app`, the server copy shredded,
   `server.env.bak-asc` removed, the local `.p8` deleted with `rm -P`. No service restarted (no code reads `ASC_*`
   yet). The test server has no ASC key (by design).
+
+### 75a. PoC step P2: test-only code and the ASC API check (2026-12-09)
+
+Owner decisions: the 3.1.1 explanation goes into the **App Review notes** of the first build with the coupon field
+(no separate question); the Small Business Program enrolment is **Andrew's team**, i.e. the team that owns
+ParkShield, so the app is covered and nothing moves (15 % takes effect 15 days after the fiscal month of approval).
+
+- **ASC API works end to end** (`infra/single/asc-coupon-probe.sh list|probe root@<production>`, runs
+  `asc-coupon-probe.mjs` in the production `api` container): lists both offers (`GET
+  /v1/subscriptions/<id>/offerCodes`, `GET /v2/inAppPurchases/<id>/offerCodes`), created one custom code per
+  offer (`POST /v1/subscriptionOfferCodeCustomCodes` and `/v1/inAppPurchaseOfferCodeCustomCodes`, HTTP 201) and
+  deactivated it at once (`PATCH …`, HTTP 200). **Finding:** `numberOfCodes` of a custom code must be one of
+  **500, 1000, 1500, 2000, 2500, 5000, 7500, 10000, 15000, 20000, 25000** — Apple's limit is coarse; our server's
+  `max_redemptions` is the real limit and the Apple batch is the next allowed size above it. The probe used two
+  batches of 500 (deactivated, codes start with `PSPOC`).
+- **RevenueCat probe log** (`couponProbe()` in `billing/store-sync.service.ts`, test environments only): every
+  new webhook event logs `revenuecat coupon probe` with event type, store, environment, product id,
+  `offer_code`, `presented_offering_id`, period type, price and currency — no user or transaction id. Read it on
+  the test server with `docker compose logs api | grep "coupon probe"`.
+- **Hidden app screen** `apps/mobile/src/app/coupon-poc.tsx` (+ `src/lib/coupon-poc.ts`), opened with
+  `parkshield://coupon-poc`, shown only when the app talks to `test.park-shield.de` or in development. Android:
+  lists all options of `parkshield_yearly` (expect the base plan and `coupon-25` with its tags), buys `coupon-25`
+  (`purchaseSubscriptionOption`) and `parkshield_lifetime_c25` (`purchaseStoreProduct`). iOS: Apple's offer-code
+  sheet (`presentCodeRedemptionSheet`, takes the sandbox codes) and Apple's redemption URL. Each purchase stores
+  the consent proof first (`/v1/billing/store/prepare`, current text versions), then `/v1/billing/store/sync` and
+  shows the server status and the store entitlements.
+
+Next (P3, owner on devices): deploy the API change to the test server, publish the app part as EAS Update to
+`preview`, then buy on Android as license tester and redeem a sandbox code on the TestFlight build; read the probe
+log; check that the store app 1.2.0 still shows 19,99 € / 29,99 €.

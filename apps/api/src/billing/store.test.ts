@@ -17,6 +17,7 @@ import {
 import { BillingService } from './billing.service';
 import { RefundsService } from './refunds.service';
 import {
+  couponProbe,
   DEV_WEBHOOK_AUTH,
   STORE_SYNC_TOPIC,
   StoreSyncService,
@@ -562,6 +563,31 @@ describe('RevenueCat adapter', () => {
       { status: 'expired', refunded: true, pausedUntil: null },
     );
     expect(storeStatus(s, undefined, new Date('2028-02-01T00:00:00Z')).status).toBe('expired');
+  });
+
+  it('coupon probe (PoC): coupon fields only, never a user or transaction id', () => {
+    const probe = couponProbe({
+      id: 'ev1',
+      type: 'INITIAL_PURCHASE',
+      app_user_id: '11111111-1111-4111-8111-111111111111',
+      transaction_id: 'GPA.1',
+      original_transaction_id: 'GPA.1',
+      store: 'PLAY_STORE',
+      environment: 'SANDBOX',
+      product_id: 'parkshield_yearly:yearly',
+      offer_code: null,
+      presented_offering_id: 'default',
+      period_type: 'NORMAL',
+      price: 14.99,
+      price_in_purchased_currency: 14.99,
+      currency: 'EUR',
+    });
+    expect(probe).toMatchObject({
+      productId: 'parkshield_yearly:yearly',
+      price: 14.99,
+      store: 'PLAY_STORE',
+    });
+    expect(JSON.stringify(probe)).not.toMatch(/1111|GPA/);
   });
 });
 
