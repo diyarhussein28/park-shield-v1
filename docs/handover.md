@@ -2429,8 +2429,11 @@ code (RevenueCat event logging, ASC custom-code script, hidden dev screen in `pr
 - **ParkShield-only API access:** replace the team key with a separate App Store Connect user that sees only
   ParkShield (role App Manager) and an individual key of that user; then revoke the team key. Blocked: App Store
   Connect asks to sign in again before „Users and Access“ opens (owner, 2FA), and the new user needs an e-mail
-  address that becomes its Apple Account. **Do not run `set-asc-key.sh` with the team key meanwhile.**
+  address that becomes its Apple Account.
 - **ParkShield-only user invited (2026-12-09):** App Store Connect user „ParkShield API“, role App Manager, app
   access **ParkShield only**, „Generate Individual API Keys“ on. The invitation is pending; the owner accepts it
   (creates or signs in to that Apple Account with 2FA), then the individual key is generated while signed in as
   that user and goes to production with `set-asc-key.sh`; after the check passes, the team key is revoked.
+- **Final (owner, 2026-12-09): keep the team key** „ParkShield Coupons Prod“ (App Manager). The owner puts it on
+  production with `set-asc-key.sh`; the invited „ParkShield API“ user is not needed (its pending invitation can be
+  cancelled in Users and Access).
