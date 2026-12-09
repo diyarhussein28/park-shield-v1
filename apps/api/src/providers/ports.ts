@@ -365,3 +365,23 @@ export interface StoreBilling {
   /** null: the subscriber has never had the ParkShield entitlement. */
   getSubscriber(appUserId: string): Promise<StoreSubscriber | null>;
 }
+
+export const APP_STORE_CODES = Symbol('APP_STORE_CODES');
+
+export type AppleOfferType = 'subscription' | 'iap';
+
+/** App Store Connect offer-code custom codes (store coupons). */
+export interface AppStoreCodes {
+  /** false: not configured (production without ASC_* keys). */
+  readonly available: boolean;
+  findOfferId(type: AppleOfferType, name: string): Promise<string | null>;
+  createCustomCode(i: {
+    type: AppleOfferType;
+    offerId: string;
+    code: string;
+    numberOfCodes: number;
+    /** YYYY-MM-DD */
+    expiresOn: string;
+  }): Promise<{ id: string }>;
+  deactivateCustomCode(type: AppleOfferType, id: string): Promise<void>;
+}

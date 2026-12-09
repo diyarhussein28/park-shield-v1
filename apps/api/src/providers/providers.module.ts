@@ -9,8 +9,10 @@ import { FakePayments } from './fake-payments';
 import { FakePrintPartner } from './fake-print';
 import { BrevoMailer, DevMailer, MailjetMailer, SendGridMailer } from './mailer';
 import { LocalAuditBucket, S3AuditBucket } from './audit-bucket';
+import { AscCodes, DisabledAppStoreCodes, FakeAppStoreCodes } from './app-store-connect';
 import {
   APP_PUSH,
+  APP_STORE_CODES,
   AUDIT_BUCKET,
   CAPTCHA,
   MAILER,
@@ -165,6 +167,22 @@ export class ProvidersModule {
                 }),
         },
         {
+          // Store coupons: real App Store Connect with keys; a fake in test environments; otherwise off.
+          provide: APP_STORE_CODES,
+          useFactory: () =>
+            !fakes.asc
+              ? new AscCodes({
+                  keyId: env.ASC_KEY_ID,
+                  issuerId: env.ASC_ISSUER_ID,
+                  privateKey: env.ASC_PRIVATE_KEY,
+                  subscriptionId: env.ASC_SUBSCRIPTION_ID,
+                  iapId: env.ASC_IAP_ID,
+                })
+              : isTestEnvironment(env)
+                ? new FakeAppStoreCodes()
+                : new DisabledAppStoreCodes(),
+        },
+        {
           provide: SUPPORT_DESK,
           inject: [VALKEY, LOGGER, MAILER],
           useFactory: (valkey: Redis, logger: Logger, mailer: Mailer) =>
@@ -186,6 +204,7 @@ export class ProvidersModule {
         SMS,
         PHONE_VERIFIER,
         AUDIT_BUCKET,
+        APP_STORE_CODES,
         SUPPORT_DESK,
       ],
     };

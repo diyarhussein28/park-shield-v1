@@ -2591,3 +2591,8 @@ environments only). Waiting for the owner's review of the plan and the choice of
   helpers, Apple batch sizes and top-up, `quarterOf` in UTC, `tierOfPurchase`, `pickReservation`) with unit tests
   (`rules.test.ts`, no database). `validUntil` is exclusive, `validFrom` inclusive; disabled tiers still match a
   purchase.
+- Task 3 done: App Store Connect custom-code adapter `apps/api/src/providers/app-store-connect.ts` (`AscCodes`,
+  `FakeAppStoreCodes`, `DisabledAppStoreCodes`) behind the port `APP_STORE_CODES` (`ports.ts`, wired in
+  `providers.module.ts`). New optional env `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (one line, `\n`
+  escapes), `ASC_APP_ID`, `ASC_SUBSCRIPTION_ID`, `ASC_IAP_ID`. Production without `ASC_KEY_ID` starts and gets the
+  disabled adapter (`fakeProviders().asc` is excluded from the „missing provider keys“ check in `loadEnv`).

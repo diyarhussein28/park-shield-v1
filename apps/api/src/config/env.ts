@@ -117,6 +117,14 @@ export const envSchema = z.object({
   S3_REGION: z.string().default('fsn1'),
   S3_ACCESS_KEY: z.string().default(''),
   S3_SECRET_KEY: z.string().default(''),
+  // App Store Connect API (store coupons, Apple custom codes). Optional: without ASC_KEY_ID production gets
+  // DisabledAppStoreCodes. ASC_PRIVATE_KEY is one line with literal \n escapes.
+  ASC_KEY_ID: z.string().default(''),
+  ASC_ISSUER_ID: z.string().default(''),
+  ASC_PRIVATE_KEY: z.string().default(''),
+  ASC_APP_ID: z.string().default(''),
+  ASC_SUBSCRIPTION_ID: z.string().default('6838108569'),
+  ASC_IAP_ID: z.string().default('6839814481'),
   // AD-20: Zammad (empty token: tickets go to the dev inbox).
   ZAMMAD_URL: z.string().default(''),
   ZAMMAD_TOKEN: z.string().default(''),
@@ -173,6 +181,8 @@ export function fakeProviders(env: Env) {
     // No real print partner adapter yet: it is built once the partner is chosen in Phase 0.
     print: !env.PRINT_PARTNER,
     auditBucket: !env.AUDIT_BUCKET,
+    // Optional in production (not in the "refuses fakes" list, see loadEnv).
+    asc: !env.ASC_KEY_ID,
     support: env.SUPPORT_PROVIDER === 'email' ? !env.SUPPORT_EMAIL : !env.ZAMMAD_TOKEN,
   };
 }
@@ -213,7 +223,9 @@ export function loadEnv(overrides: Partial<Record<keyof Env, string>> = {}): Env
     const issues = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment:\n${issues}`);
   }
-  const fakes = Object.entries(fakeProviders(parsed.data)).filter(([, isFake]) => isFake);
+  const fakes = Object.entries(fakeProviders(parsed.data)).filter(
+    ([name, isFake]) => isFake && name !== 'asc',
+  );
   const realProduction = parsed.data.NODE_ENV === 'production' && parsed.data.APP_ENV !== 'ci';
   if (realProduction && fakes.length) {
     throw new Error(`Missing provider keys in production: ${fakes.map(([p]) => p).join(', ')}`);
