@@ -2362,3 +2362,48 @@ proof of concept (§13 there: P0 App Review question, P1 tier-25 store set-up, P
 P4 report). **Next: the PoC; it needs the owner's App Store Connect API key and the store set-up first. No code
 changed.** Trap noted there: every Play coupon offer needs the tag `rc-ignore-offer` before activation, or
 RevenueCat's SDK applies it to everyone.
+
+## 75. Store coupons — PoC step P1: tier 25 set up in the stores (2026-12-09)
+
+Done from the owner's Mac (Chrome) with the owner's authorization. Nothing is live for customers: no coupon code
+exists, the Play items are drafts, the RevenueCat offering `default` is unchanged, no app build, no price change.
+
+| Where | What | State |
+| --- | --- | --- |
+| App Store Connect, `parkshield_yearly` | Offer code offer „Coupon 25 Annual“: pay up front, 1 year, **14,99 €**, Germany only, eligibility new + expired subscribers, „only this offer code“ (no stacking with an intro offer), auto-renew at 19,99 € | created, 0 codes; 10 sandbox codes (expire 2026-12-31) |
+| App Store Connect, `parkshield_lifetime` | IAP offer code offer „Coupon 25 Lifetime“: paid **22,49 €**, Germany only, eligibility never purchased + purchased more than 30 days ago | created, 0 codes; 10 sandbox codes (expire 2026-12-31) |
+| App Store Connect, API | Team key „ParkShield Coupons Prod“, role **App Manager** (lowest role that manages offer codes; a team key reaches every app of the team) | key created and downloaded once; **not yet on the server** (below) |
+| Play, `parkshield_yearly` › `yearly` | Offer `coupon-25`: developer-determined, single payment 1 year **14,99 €**, tags `rc-ignore-offer` + `ps-coupon-25` | **Draft** (not activated) |
+| Play, one-time products | `parkshield_lifetime_c25` (purchase option `lifetime`, backwards compatible), tag `ps-coupon-25`, Germany only (new countries off) | **Draft**, price **21,99 €** (see findings) |
+| RevenueCat | Product `parkshield_lifetime_c25` (Play, non-consumable) attached to entitlement `parkshield_pro`; in no offering | created |
+
+Findings for P4 (design §13):
+
+1. **Apple has real sandbox codes** per offer („Sandbox Codes“, one-time use, up to 1,000 per batch): staging tests
+   need no production custom code. They **count against the app's offer-code quota**, which App Store Connect shows
+   as **10,000 codes per quarter** for this app (not the 1 million assumed in the design) — the „unlimited“ coupon
+   with 25,000-code batches (§6) does not fit; batch size and quota handling must be redesigned.
+2. **Pay up front for 1 year** exists for subscription offer codes (no fallback needed). 14,99 € and 22,49 € are
+   Apple price points.
+3. **Google Play charms one-time product prices to ,99 in Germany and takes prices net of VAT** (19 % is added):
+   22,49 € is impossible, the console made 21,99 € (≈ 26,7 % off); 22,99 € (≈ 23,3 %) is the other neighbour.
+   Subscription offers accepted 14,99 € (net 12,60). **Owner decision needed:** Android Lifetime 25 % = 21,99 €
+   or 22,99 € (Apple: 22,49 €; the Apple offer cannot be edited, only replaced).
+4. **Google 15 % on one-time products:** subscriptions are 15 % anyway; the Play Console of the organisation account
+   shows no „account group / service fee“ page, so the 15 % enrolment for Lifetime could not be confirmed there.
+   **Apple Small Business Program:** the developer page still shows the enrolment form for the account holder
+   (Andrew Bekhiet), so the account is most likely **not enrolled** (30 % instead of 15 %). Enrolment is the account
+   holder's own submission.
+5. The App Store Connect team also holds two other apps (FPL Copilot, Defaeyat): an App Manager team key can touch
+   them too. Stricter option: a separate App Store Connect user with access to ParkShield only and an individual key.
+
+**Server set-up still open:** the SSH call to production was refused by the agent's safety check, so the owner runs
+`infra/single/set-asc-key.sh` (new): it copies the `.p8` to production only (refuses the test server and any
+`server.env` without `APP_ENV=production`), writes `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_APP_ID`, `ASC_PRIVATE_KEY`
+(one line, `\n`-escaped), shreds the copy, keeps `server.env.bak-asc`, restarts nothing (no code reads `ASC_*` yet)
+and checks the key with one signed read-only `GET /v1/apps/<id>` (prints HTTP status and bundle id only). Then
+delete the local `.p8` (`rm -P`) and `server.env.bak-asc` on the server.
+
+**Still open in the PoC:** P0 App Review question (draft in design §13; sending it is the owner's call); activating
+the Play offer and product for license testers (customer-visible in principle — the owner's approval); P2 test-only
+code (RevenueCat event logging, ASC custom-code script, hidden dev screen in `preview` builds); P3 device runs.

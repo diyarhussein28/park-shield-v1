@@ -1,6 +1,6 @@
 # Store coupons (App First) — design
 
-_Status: **approach 1 approved by the owner on 2026-12-09; next step is the staging proof of concept (§13).**
+_Status: **approach 1 approved by the owner on 2026-12-09; PoC step P1 (tier-25 store set-up) done the same day, findings in `docs/handover.md` §75 (offer-code quota 10,000 per quarter, Play price charming, enrolment status).**
 No production code is built yet._
 _Input: owner PDF „Coupon & Promotion Management“ (December 2026) and the owner's briefs of 2026-12-09._
 
