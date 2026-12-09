@@ -189,6 +189,21 @@ export const SETTINGS: Record<string, Def> = {
   // Complimentary access (docs/complimentary-access.md): off = no new grants and no claims; access
   // already granted stays valid.
   'complimentary.enabled': { group: 'general', schema: bool, default: false },
+  // Store coupons (docs/superpowers/specs/2026-12-09-store-coupons-design.md): off = no new checks or
+  // reservations; purchases already made stay valid.
+  'promo.store_enabled': { group: 'general', schema: bool, default: false, killSwitch: true },
+  'promo.reservation_minutes': { group: 'limits', schema: int(5, 1440), default: 30 },
+  'promo.match_grace_minutes': { group: 'limits', schema: int(30, 10080), default: 1440 },
+  'promo.apple_quota_per_quarter': {
+    group: 'limits',
+    schema: int(0, 1_000_000),
+    default: 1_000_000,
+  },
+  'promo.apple_batch_size': { group: 'limits', schema: int(500, 25000), default: 1000 },
+  'promo.apple_topup_ratio_pct': { group: 'limits', schema: int(10, 100), default: 80 },
+  'promo.leak_alert_count': { group: 'limits', schema: int(1, 10000), default: 10 },
+  'promo.store_fee_pct': { group: 'limits', schema: int(0, 50), default: 15 },
+  'promo.vat_pct': { group: 'limits', schema: int(0, 30), default: 19 },
   // Short URL as text under downloaded QR codes (SVG and PDF).
   'qr.caption': { group: 'general', schema: bool, default: true },
   // App lock (Face ID / fingerprint): asked again after this many seconds in the background.

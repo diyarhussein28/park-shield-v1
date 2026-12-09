@@ -94,6 +94,9 @@ export const RATE_LIMITS = {
   'scan.upload_ip': { max: 30, windowSeconds: 600 },
   // „Bin gleich zurück“: status changes (set, replace, +5 Min, Beenden) per vehicle (owner spec).
   'vehicle_status.change': { max: 30, windowSeconds: 3600 },
+  // Store coupons: code checks per signed-in user, public landing/check calls per network.
+  'promo.check_user': { max: 10, windowSeconds: 3600 },
+  'promo.public_ip': { max: 60, windowSeconds: 3600 },
 } as const;
 export type RateLimitName = keyof typeof RATE_LIMITS;
 

@@ -706,24 +706,93 @@ export interface Plans {
 
 export interface PromoCodes {
   applies_to: ArrayType<PlanCode> | null;
+  campaign: string | null;
+  channel: Generated<string>;
   code: string;
   created_at: Generated<Timestamp>;
   created_by: string | null;
+  deactivated_at: Timestamp | null;
   id: Generated<string>;
   is_active: Generated<boolean>;
   kind: PromoKind;
   max_redemptions: number | null;
+  new_customers_only: Generated<boolean>;
+  one_per_customer: Generated<boolean>;
   partner_id: string | null;
   price_lock_months: number | null;
   stripe_coupon_id: string | null;
+  terms: string[] | null;
+  tier_pct: number | null;
+  updated_at: Generated<Timestamp>;
+  valid_from: Timestamp | null;
   valid_until: Timestamp | null;
   value: number;
 }
 
-export interface PromoRedemptions {
+export interface PromoLinkClicks {
+  clicks: Generated<number>;
+  day: Timestamp;
   promo_code_id: string;
+}
+
+export interface PromoRedemptions {
+  amount_cents: number | null;
+  commission_cents: number | null;
+  currency: string | null;
+  id: Generated<string>;
+  match: Generated<string>;
+  platform: string | null;
+  proceeds_cents: number | null;
+  promo_code_id: string | null;
+  provider: string | null;
   redeemed_at: Generated<Timestamp>;
+  refunded_at: Timestamp | null;
   subscription_id: string;
+  term: string | null;
+  tier_pct: number | null;
+  user_id: string | null;
+}
+
+export interface PromoReservations {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  platform: string;
+  promo_code_id: string;
+  status: Generated<string>;
+  term: string;
+  user_id: string;
+}
+
+export interface PromoStoreCodes {
+  active: Generated<boolean>;
+  apple_code_id: string;
+  code_enc: Buffer;
+  code_hash: Buffer;
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  number_of_codes: number;
+  pct: number;
+  quarter: string;
+  replaced_at: Timestamp | null;
+  term: string;
+}
+
+export interface PromoTiers {
+  apple_offer_id: string | null;
+  apple_offer_name: string;
+  apple_offer_type: string;
+  enabled: Generated<boolean>;
+  pct: number;
+  play_offer_id: string | null;
+  play_option_tag: string | null;
+  play_product_id: string | null;
+  price_cents: number;
+  renewal_cents: number | null;
+  term: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
 }
 
 export interface ProviderHealthAlerts {
@@ -1135,7 +1204,11 @@ export interface DB {
   phone_bans: PhoneBans;
   plans: Plans;
   promo_codes: PromoCodes;
+  promo_link_clicks: PromoLinkClicks;
   promo_redemptions: PromoRedemptions;
+  promo_reservations: PromoReservations;
+  promo_store_codes: PromoStoreCodes;
+  promo_tiers: PromoTiers;
   provider_health_alerts: ProviderHealthAlerts;
   provider_status_events: ProviderStatusEvents;
   push_subscriptions: PushSubscriptions;

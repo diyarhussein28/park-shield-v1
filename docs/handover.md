@@ -2579,3 +2579,11 @@ UI, app flow in **1.3.0** (`expo-clipboard` is a native module), campaign page, 
 behind `promo.store_enabled` (off). On the test server iOS uses Apple sandbox codes entered in Ops (test
 environments only). Waiting for the owner's review of the plan and the choice of execution method.
 
+
+### 76. Store coupons build (2026-12-09)
+
+- Task 1 done: migration `20261218000000_store_coupons.sql` (tables `promo_tiers`, `promo_store_codes`,
+  `promo_reservations`, `promo_link_clicks`; new columns on `promo_codes` and `promo_redemptions`, whose primary
+  key moved from `(promo_code_id, subscription_id)` to a new `id`), regenerated Kysely types, nine `promo.*`
+  settings (`promo.store_enabled` off) and the rate limits `promo.check_user` and `promo.public_ip`. Tiers 25 and
+  50 are enabled for both terms, 75 stays off. The Apple quota default is 1,000,000 per quarter.
