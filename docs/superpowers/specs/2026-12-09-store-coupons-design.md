@@ -1,6 +1,6 @@
 # Store coupons (App First) — design
 
-_Status: **approach 1 approved by the owner on 2026-12-09; PoC step P1 (tier-25 store set-up) done the same day, findings in `docs/handover.md` §75 (offer-code quota 10,000 per quarter, Play price charming, enrolment status).**
+_Status: **approach 1 approved by the owner on 2026-12-09; PoC P1–P4 done the same day; report and go recommendation in §14.**
 No production code is built yet._
 _Input: owner PDF „Coupon & Promotion Management“ (December 2026) and the owner's briefs of 2026-12-09._
 
@@ -71,14 +71,15 @@ with `id`, `tags`, `fullPricePhase`, `introPhase`; `purchaseStoreProduct`, `getP
   (discounted) or free offer; eligibility `NON_SPENDER` / `ACTIVE_SPENDER` / `CHURNED_SPENDER`; up to 10
   active IAP offers per app. Subscriptions: `PAY_AS_YOU_GO` / `PAY_UP_FRONT` / `FREE_TRIAL`, eligibility
   `NEW` / `EXISTING` / `EXPIRED`, durations up to `ONE_YEAR`, renews at the standard price; up to 10 active
-  offers per subscription. One code per offer per Apple ID. 1 million codes per app per quarter.
+  offers per subscription. One code per offer per Apple ID. Quota: App Store Connect shows **10,000 codes per
+  quarter** for this app (sandbox codes count; PoC, §14).
 - **Custom codes:** up to 64 characters, no special characters; a batch has `numberOfCodes` (redemption
-  limit, up to 25,000) and an optional `expirationDate` (up to 6 months, or no end); one custom code string
+  limit, only 500, 1000, 1500, 2000, 2500, 5000, 7500, 10000, 15000, 20000 or 25000) and an optional `expirationDate` (up to 6 months, or no end); one custom code string
   belongs to one offer only; deactivation is immediate.
 - **App Store Connect API:** `POST /v1/subscriptionOfferCodeCustomCodes` and
   `POST /v1/inAppPurchaseOfferCodeCustomCodes` (`customCode`, `numberOfCodes`, `expirationDate`, relationship
   `offerCode`); `PATCH …/{id}` with `active: false`. The API reports **no redemption counts** and has **no
-  sandbox flag** (to check in the PoC whether sandbox codes are UI-only).
+  sandbox flag**; sandbox codes are made in App Store Connect and work in TestFlight (PoC, §14).
 - Promotional offers are for existing and lapsed subscribers only → not for acquisition.
 - **Guideline 3.1.1:** forum reports show rejections for own codes that unlock cheaper hidden products; our
   flow sends the customer to Apple's own offer-code redemption instead. Not confirmed by Apple → §13 P0.
@@ -93,8 +94,9 @@ with `id`, `tags`, `fullPricePhase`, `introPhase`; `purchaseStoreProduct`, `getP
   get the discount.
 
 **RevenueCat**: webhook events carry `offer_code`, `price`, `price_in_purchased_currency`,
-`presented_offering_id`, `product_id`, `environment`. To verify (PoC): `offer_code` for Play offers, its
-presence on renewals, and the v1 subscriber fields for a redeemed Apple code.
+`presented_offering_id`, `product_id`, `environment`. PoC (§14): `offer_code` is the **offer** id (Play
+`coupon-25`) or the Apple offer's **reference name** („Coupon 25 Annual“), never our coupon code; `price` is
+USD.
 
 ## 4. Chosen approach (1) and the alternatives
 
@@ -124,10 +126,11 @@ App: „Gutscheincode“  ALEX25 ──► POST /v1/billing/promo/check {code, p
 RevenueCat webhook ─► store.sync (unchanged) ─► outbox promo.match ─► promo_redemptions
 ```
 
-Matching a purchase to a coupon, in this order: Apple `offer_code` → our Apple code row; Android lifetime
-product id → tier; Android annual: offer tag/id from the event if RevenueCat sends it, else the newest open
-reservation of this user for Annual on Android plus a paid price below the standard price. A discounted
-purchase without a match is stored as `unattributed` and shown in Ops. **Matching runs after the
+Matching a purchase to a coupon (revised after the PoC, §14 finding 1): the event's offer (`offer_code`) or
+discounted product id gives the **tier**; the coupon comes from the newest live or recently expired
+**reservation** of this user for that term, platform and tier. Only `INITIAL_PURCHASE` and
+`NON_RENEWING_PURCHASE` events are matched (never `TRANSFER` or renewals). A discounted purchase without a
+reservation is stored as `unattributed` (no commission) and shown in Ops. **Matching runs after the
 subscription is committed, in its own outbox job: a coupon error can never block or undo a purchase.**
 
 ## 6. Rules, limits and edge cases
@@ -293,3 +296,71 @@ Goal: prove the risky parts with the 25 % tier only, without touching existing c
   `default` offering purchase unchanged; app 1.2.0 still shows 19,99 €.
 - **P4 Report:** pay-up-front availability, price points, attribution per platform, sandbox code behaviour,
   EAS Update vs. build, App Review answer → go / no-go for the full build.
+
+## 14. PoC report (P4, 2026-12-09) — go for the full build, with four changes
+
+Runs: Play license tester on the owner's Galaxy S25 (internal testing 1.2.0 (15)), TestFlight 1.2.0 (12) on the
+owner's iPhone, both against the test server with the hidden PoC screen; ASC API probe on production. Details
+and raw events: `docs/handover.md` §75, §75a, §75b, §75c.
+
+**Proven**
+
+| Question (§13) | Answer |
+| --- | --- |
+| Existing customers unaffected? | **Yes.** The `default` offering still sells 19,99 € / 29,99 € on Android although `coupon-25` is active (`rc-ignore-offer` works); the Lifetime coupon products are in no offering; Apple offer codes need a code. |
+| Android Annual offer | `purchaseSubscriptionOption(coupon-25)`: 14,99 € first year, then 19,99 €; entitlement `parkshield_pro`; server row `year`, 1499. |
+| Android Lifetime product | `purchaseStoreProduct(parkshield_lifetime_c25)`: 21,99 €; server row `lifetime`, 2199. Play shows its own withdrawal-consent dialog first. |
+| iOS Annual offer code | Apple's offer-code sheet in TestFlight accepts **sandbox codes**; 14,99 € pay up front for one year; webhook received. |
+| Pay up front 1 year (Apple) | Exists for offer codes; no pay-as-you-go fallback needed. |
+| Price points (tier 25) | Apple 14,99 € / 22,49 €; Play subscription 14,99 €; Play one-time **21,99 €** (charmed, owner decision). |
+| ASC API automation | Works from production: list offers, create a custom code per offer (HTTP 201), deactivate (HTTP 200). |
+| Staging isolation | RevenueCat Sandbox → test server, Production → production; ASC key on production only; Apple sandbox codes are made in App Store Connect (UI) and need no API. |
+| EAS Update vs. build | The PoC screen reached the 1.2.0 test builds as an EAS Update (all needed SDK calls are already in the binary). |
+
+**Findings that change the design**
+
+1. **The webhook names the offer, not the code.** Apple: `offer_code = "Coupon 25 Annual"` (the offer's
+   reference name; the typed code is not sent, at least for one-time sandbox codes). Play: `offer_code =
+   "coupon-25"`. Both identify the **tier only**. → The **reservation** (§5) becomes the primary match on both
+   platforms: user + term + platform + tier offer + time window, accepting only `INITIAL_PURCHASE` /
+   `NON_RENEWING_PURCHASE` (never `TRANSFER` or renewals). The event's offer/product only confirms the tier.
+   Apple offers get stable machine names (`ps-coupon-25-annual`, `ps-coupon-25-lifetime`, …) because that
+   string is what arrives. To check on the first production custom code: whether Apple then sends the custom
+   code string instead (it would allow a direct match; the design must not depend on it).
+2. **Apple codes per coupon are coarse.** `numberOfCodes` only accepts 500, 1000, 1500, 2000, 2500, 5000,
+   7500, 10000, 15000, 20000, 25000 and the app's quota is **10,000 codes per quarter** (sandbox codes
+   included). → The server's `max_redemptions` is the limit; the Apple batch is the next allowed size above it;
+   Ops reserves that size against `promo.apple_quota_per_quarter` and refuses a coupon that does not fit.
+   Consider one shared Apple custom code per tier and term (rotated each quarter) instead of one per coupon —
+   attribution is by reservation anyway (finding 1), and it saves quota. **My recommendation: one Apple code
+   per tier and term**, plus our server checks; owner to decide.
+3. **A leaked Apple code bypasses our rules.** The code travels in the redemption URL, so a customer can pass it
+   on; Apple then only enforces one redemption per Apple Account per offer and the batch size. Such purchases
+   arrive without a reservation and are stored as `unattributed` (no commission). Accepted risk; shown in Ops.
+4. **Prepare gate and upgrades.** `/v1/billing/store/prepare` refused (`already_subscribed`) a Lifetime coupon
+   purchase while an Annual subscription was active. The real flow keeps the gate; an „Annual → Lifetime with
+   coupon“ upgrade is out of scope unless the owner wants it.
+
+**Other notes**: RevenueCat `price` is USD — revenue and commission use `price_in_purchased_currency` +
+`currency`. `periodType` differs (Play `INTRO`, Apple `NORMAL`); not used. Play one-time prices are entered
+net of VAT and charmed to ,99: `_c50` 14,99 € works, **`_c75` 7,49 € is impossible** (6,99 € or 7,99 €) —
+decide when tier 75 is switched on.
+
+**Not verified (and why)**
+
+- **iOS Lifetime offer code:** the owner's Apple Account already owns `parkshield_lifetime` from earlier tests,
+  so Apple refused it („already bought“, correct behaviour). Needs a tester Apple Account without that purchase.
+- **Apple's redemption URL with a custom code** (the planned iOS flow): sandbox codes work only in the sheet,
+  custom codes only in production. First check after release with a real custom code and a real purchase
+  (refund afterwards), or ship the iOS flow with the in-app sheet (`presentCodeRedemptionSheet`) and the code
+  shown to copy — **recommended for the first release**, it is the path the PoC proved.
+- **Renewal at 19,99 €** after the discounted period: sandbox renewals of the PoC purchases are pending at the
+  time of writing (handover §75c).
+- **App Review (3.1.1):** no answer possible before a build; the explanation goes into the review notes of the
+  first build with the coupon field (owner decision).
+
+**Go / no-go: go**, with the changes above. Proposed order: (1) owner decisions on finding 2 (one Apple code per
+tier vs. per coupon) and the iOS flow (sheet vs. URL); (2) migration + Ops + `promo/check` + `promo.match`
+behind `promo.store_enabled` (off); (3) app field; (4) tiers 50 % in the stores; (5) a reviewed store build
+(1.3.0) with the review notes — although an EAS Update could deliver the field, a purchase-flow change goes
+through App Review once; (6) switch on in production.
