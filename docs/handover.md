@@ -2629,3 +2629,15 @@ environments only). Waiting for the owner's review of the plan and the choice of
   PDF) of a store Annual below `prices.store_year_cents`: „14,99 € im ersten Jahr inkl. MwSt., danach 19,99 € pro
   Jahr“ / „€14.99 for the first year incl. VAT, then €19.99 per year“ (`firstYearLine`, mail value `firstYear`);
   full-price confirmations are unchanged.
+- **Task 7, ops API:** `OpsPromoController` / new `OpsPromoTiersController` (`ops/ops-back-office.controller.ts`),
+  logic in `ops/promo.service.ts`, all `promo.manage`. Store coupons: `POST /ops/v1/promo-codes/store` (random
+  8-character Crockford code when `code` is missing; errors `promo_exists`, `code_format`, `partner_not_found`,
+  `dates_order`), `PATCH /ops/v1/promo-codes/:id` (`limit_below_used`, `not_store_coupon`), `POST …/:id/activate`,
+  `…/deactivate` (store coupons also set `deactivated_at` and release live reservations), `GET …/:id/stats`
+  (refunded rows count as `refunded` and are left out of the money sums; `redemptions`, `byTerm`, `byPlatform` count
+  all rows), `GET …/:id/redemptions.csv` (semicolon, no user column, amounts in euros with a decimal comma, UTC
+  days). List rows gain `channel, tierPct, terms, validFrom, campaign, onePerCustomer, newCustomersOnly, reserved`.
+  Tiers: `GET /ops/v1/promo-tiers`, `PATCH …/:term/:pct` (`{enabled}`), `POST …/replace-code`, and in test
+  environments only `POST …/manual-code` (404 in production; code stored encrypted, never audited). Audit actions:
+  `promo.create/update/activate/deactivate/read/export/tier/apple_code_manual` (+ the existing
+  `promo.apple_code_replace`). Tests: `ops/promo-store.test.ts`.

@@ -471,6 +471,26 @@ const Promo = z.object({
   partnerId: z.uuid().nullish(),
 });
 
+const StoreFields = {
+  maxRedemptions: z.number().int().min(1).max(1_000_000),
+  validFrom: z.coerce.date().nullish(),
+  validUntil: z.coerce.date().nullish(),
+  onePerCustomer: z.boolean().optional(),
+  newCustomersOnly: z.boolean().optional(),
+  partnerId: z.uuid().nullish(),
+  campaign: z.string().trim().max(80).nullish(),
+};
+const StorePromo = z.object({
+  code: z.string().trim().max(80).optional(),
+  tierPct: z.union([z.literal(25), z.literal(50), z.literal(75)]),
+  terms: z
+    .array(z.enum(['year', 'lifetime']))
+    .min(1)
+    .max(2),
+  ...StoreFields,
+});
+const StorePromoPatch = z.object(StoreFields).partial();
+
 /** US-40 / AD-13: promo codes (promo.manage); fulfilment sees the list to link a batch. */
 @Controller('ops/v1/promo-codes')
 export class OpsPromoController {
@@ -490,11 +510,113 @@ export class OpsPromoController {
     return this.promos.create(me, body);
   }
 
+  @Post('store')
+  @HttpCode(201)
+  @RequirePermission('promo.manage')
+  createStore(
+    @CurrentStaff() me: StaffContext,
+    @Body(new ZodPipe(StorePromo)) body: z.infer<typeof StorePromo>,
+  ) {
+    return this.promos.createStore(me, body);
+  }
+
+  @Patch(':id')
+  @RequirePermission('promo.manage')
+  async updateStore(
+    @CurrentStaff() me: StaffContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(StorePromoPatch)) body: z.infer<typeof StorePromoPatch>,
+  ) {
+    await this.promos.updateStore(me, id, body);
+    return { ok: true };
+  }
+
+  @Post(':id/activate')
+  @HttpCode(200)
+  @RequirePermission('promo.manage')
+  async activate(@CurrentStaff() me: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
+    await this.promos.activate(me, id);
+    return { ok: true };
+  }
+
   @Post(':id/deactivate')
   @HttpCode(200)
   @RequirePermission('promo.manage')
   async deactivate(@CurrentStaff() me: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
     await this.promos.deactivate(me, id);
+    return { ok: true };
+  }
+
+  @Get(':id/stats')
+  @RequirePermission('promo.manage')
+  stats(@CurrentStaff() me: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.promos.stats(me, id);
+  }
+
+  @Get(':id/redemptions.csv')
+  @RequirePermission('promo.manage')
+  async redemptions(
+    @CurrentStaff() me: StaffContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() reply: FastifyReply,
+  ) {
+    const { csv, name } = await this.promos.redemptionsCsv(me, id);
+    return reply
+      .header('content-type', 'text/csv; charset=utf-8')
+      .header('content-disposition', `attachment; filename="${name}"`)
+      .header('cache-control', 'no-store')
+      .send(csv);
+  }
+}
+
+const TierTerm = z.enum(['year', 'lifetime']);
+const TierPct = z.coerce.number().pipe(z.union([z.literal(25), z.literal(50), z.literal(75)]));
+
+/** Store coupon discount tiers: switches, Apple codes (promo.manage). */
+@Controller('ops/v1/promo-tiers')
+export class OpsPromoTiersController {
+  constructor(@Inject(PromoService) private readonly promos: PromoService) {}
+
+  @Get()
+  @RequirePermission('promo.manage')
+  tiers(@CurrentStaff() me: StaffContext) {
+    return this.promos.tiers(me);
+  }
+
+  @Patch(':term/:pct')
+  @RequirePermission('promo.manage')
+  async setTier(
+    @CurrentStaff() me: StaffContext,
+    @Param('term', new ZodPipe(TierTerm)) term: z.infer<typeof TierTerm>,
+    @Param('pct', new ZodPipe(TierPct)) pct: z.infer<typeof TierPct>,
+    @Body(new ZodPipe(z.object({ enabled: z.boolean() }))) body: { enabled: boolean },
+  ) {
+    await this.promos.setTier(me, term, pct, body.enabled);
+    return { ok: true };
+  }
+
+  @Post(':term/:pct/replace-code')
+  @HttpCode(200)
+  @RequirePermission('promo.manage')
+  async replace(
+    @CurrentStaff() me: StaffContext,
+    @Param('term', new ZodPipe(TierTerm)) term: z.infer<typeof TierTerm>,
+    @Param('pct', new ZodPipe(TierPct)) pct: z.infer<typeof TierPct>,
+  ) {
+    await this.promos.replaceAppleCode(me, term, pct);
+    return { ok: true };
+  }
+
+  @Post(':term/:pct/manual-code')
+  @HttpCode(200)
+  @RequirePermission('promo.manage')
+  async manual(
+    @CurrentStaff() me: StaffContext,
+    @Param('term', new ZodPipe(TierTerm)) term: z.infer<typeof TierTerm>,
+    @Param('pct', new ZodPipe(TierPct)) pct: z.infer<typeof TierPct>,
+    @Body(new ZodPipe(z.object({ code: z.string().trim().min(3).max(64) }))) body: { code: string },
+  ) {
+    await this.promos.addManualAppleCode(me, term, pct, body.code);
     return { ok: true };
   }
 }
