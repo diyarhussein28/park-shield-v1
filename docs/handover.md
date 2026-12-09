@@ -2381,7 +2381,7 @@ Findings for P4 (design §13):
 
 1. **Apple has real sandbox codes** per offer („Sandbox Codes“, one-time use, up to 1,000 per batch): staging tests
    need no production custom code. They **count against the app's offer-code quota**, which App Store Connect shows
-   as **10,000 codes per quarter** for this app (not the 1 million assumed in the design) — the „unlimited“ coupon
+   as **10,000 codes per quarter** for this app (corrected 2026-12-09: that was only the sandbox-code quota; the production quota is 1,000,000 per quarter, so the design's assumption holds) — the „unlimited“ coupon
    with 25,000-code batches (§6) does not fit; batch size and quota handling must be redesigned.
 2. **Pay up front for 1 year** exists for subscription offer codes (no fallback needed). 14,99 € and 22,49 € are
    Apple price points.
@@ -2557,7 +2557,7 @@ Findings for P4:
 Report in the design doc §14 (`docs/superpowers/specs/2026-12-09-store-coupons-design.md`); §3 and §5 updated.
 Main change: the webhook's `offer_code` names the **tier offer** on both platforms (never our coupon code), so the
 server-side **reservation** is the primary match. Owner decisions needed before the full build: one Apple custom
-code per tier and term (recommended, saves the 10,000-per-quarter quota) or per coupon; iOS flow with Apple's
+code per tier and term (recommended, saves quota; corrected 2026-12-09: production quota is 1,000,000 per quarter) or per coupon; iOS flow with Apple's
 in-app sheet and a code to copy (recommended for the first release, proven in the PoC) or the redemption URL
 (unproven until production). Not verified: iOS Lifetime offer code (tester's Apple Account already owns
 Lifetime), the iOS renewal, App Review answer. **Play renewal verified the same evening:** the first sandbox
@@ -2671,3 +2671,47 @@ environments only). Waiting for the owner's review of the plan and the choice of
   host keeps it behind basic auth; `Caddyfile.production` proxies everything to the web app, no change). E2E uses its
   own code `E2EC25` (the ops tests use `E2E25` in parallel) and switches `promo.store_enabled` on through the ops API,
   restoring it afterwards; the AASA check only asserts the path when `APP_IOS_TEAM_ID` is set (empty file in dev).
+- **Task 11 (release preparation, no code):** App Review notes for 1.3.0 (`docs/store-listing.md`), the lawyer
+  section `LEGAL_REVIEW.md` §19, the coupon test cases `docs/test-guide.md` §12b, the Apple quota correction in the
+  design and in §75 (production offer-code quota is **1,000,000 per quarter**; the 10,000 was only the sandbox-code
+  quota).
+
+#### 76a. Summary, rulings, store set-up, deploy order and open items
+
+**What was built (11 tasks, all behind `promo.store_enabled`, off by default on both servers; nothing is deployed to
+production yet):** migration `20261218000000_store_coupons` and settings (T1); pure rules `promo/rules.ts` (T2);
+App Store Connect custom-code adapter (T3); per-tier Apple codes with sweep (T4); customer check / release /
+public campaign API (T5); matching of store purchases, refunds, leak alert, first-year line in the contract
+confirmation (T6); ops API (T7); ops UI `/gutscheine` (T8); app flow in **1.3.0** (T9); campaign page `/g/<CODE>`
+(T10); this documentation (T11). Details per task are the bullets above.
+
+**Rulings (ledger):** (1) tiers 25 and 50 enabled for Annual and Lifetime, tier 75 seeded off; enabling a tier is one
+toggle in Ops. (2) Play charms one-time prices to ,99: Lifetime 75 on Android is 6,99 € (Apple 7,49 €), Lifetime 50
+14,99 €, Lifetime 25 21,99 € (Apple 22,49 €); Annual 50 = 9,99 €, Annual 75 = 4,99 € on both stores. (3)
+`promo.apple_quota_per_quarter` default 1,000,000 (corrected 2026-12-09: the 10,000 seen in the PoC is only the
+sandbox-code quota). Apple custom codes accept `expirationDate` (proven on production) and only the batch sizes 500
+… 25000 listed in `rules.ts`.
+
+**Store set-up (done 2026-12-09 by the agent on the owner's instruction „add all other coupons“):**
+App Store Connect: „Coupon 50 Annual“ 9,99 € and „Coupon 75 Annual“ 4,99 € (pay up front, 1 year, Germany, new +
+expired subscribers), „Coupon 50 Lifetime“ 14,99 € and „Coupon 75 Lifetime“ 7,49 € (never purchased + purchased
+more than 30 days ago). Google Play: offers `coupon-50` (9,99 €) and `coupon-75` (4,99 €) Active with tags
+`rc-ignore-offer` + `ps-coupon-50` / `ps-coupon-75`, developer-determined; products `parkshield_lifetime_c50`
+(14,99 €) and `parkshield_lifetime_c75` (6,99 €) Active, Germany only. RevenueCat: products for both on the
+entitlement `parkshield_pro`, in no offering. So the owner checklist of the plan is already done; what is left is
+enabling a tier in Ops.
+
+**Deploy order:** (1) deploy the API with the migration to the test server; (2) switch `promo.store_enabled` on there
+and enter Apple sandbox codes in Ops; (3) run `docs/test-guide.md` §12b with an Android license tester and TestFlight;
+(4) deploy to production with the switch **off** (migration applied, tiers seeded); (5) build the 1.3.0 apps with the
+`production` profile (version 1.3.0 because of `expo-clipboard`: a native change, so nothing of the coupon UI reaches
+1.2.0 installs, EAS Update cannot deliver it); (6) submit with the review notes and a limit-5 test coupon
+(`docs/store-listing.md`), wait for review, release; (7) switch the feature on in production; (8) one real iOS purchase
+with a tier code, refunded afterwards (design §14 open check).
+
+**Open items:** App Review answer for 3.1.1; the iOS Lifetime offer code and the iOS renewal were never verified end
+to end (§75c); lawyer questions `LEGAL_REVIEW.md` §19; the final-review findings in the ledger
+(`.superpowers/sdd/2026-12-09-store-coupons/progress.md`: Android Lifetime price line, unaudited ops list read, refunded
+rows in `limit_below_used`, welcome letter without renewal line, purchase skipped when the contract product differs);
+local E2E note: with a real `STRIPE_SECRET_KEY` but no `STRIPE_PRICE_YEARLY` in `.env`, the sprint2 / sprint10
+checkout tests fail with 500 — that is the environment, not the code (AGENTS.md „Local E2E with real keys“).

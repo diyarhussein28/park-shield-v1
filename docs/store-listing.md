@@ -121,6 +121,23 @@ the app – without anyone seeing your number.
 
 - Contact: owner's name, phone and `contact@park-shield.de`.
 
+### Notes addition for version 1.3.0 (store coupons, Guideline 3.1.1)
+
+Add this paragraph to the notes above when 1.3.0 is submitted:
+
+> Coupons (new in 1.3.0): customers may enter a partner coupon. Our server checks it and shows an App Store offer
+> code, which the customer redeems in Apple's own offer-code sheet (presentCodeRedemptionSheet). Price, payment and
+> confirmation are Apple's. No hidden or cheaper in-app products are sold on iOS. To try it: sign in, open the
+> plan screen, tap „Gutscheincode?“ and enter the test coupon below; the app shows the discounted price, copies the
+> offer code and opens Apple's redemption sheet.
+> Test coupon for the review: (the code created in production Ops for this review, limit 5; see below).
+
+How the reviewer gets a test coupon: at submission time (not before) create a store coupon in production Ops →
+Gutscheine → „Neuer Store-Gutschein“ (tier 25 or 50, limit **5**, no partner, valid until a few weeks after the
+review), make sure `promo.store_enabled` is on in production only if the owner decided to switch the feature on for
+the review (otherwise leave it off and say in the notes that coupons are not active yet), paste the code into the
+notes, and deactivate the coupon after the review. The coupon code never goes into git.
+
 ## App Privacy (App Store) — to be confirmed by the lawyer (`LEGAL_REVIEW.md` §7, §8)
 
 Tracking: **No**. Data used to track you: none. Every type below is **linked to the user**, purpose **App

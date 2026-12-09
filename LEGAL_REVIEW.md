@@ -644,3 +644,34 @@ charged, nothing renews, the first printed decal is free and further decals cost
    person has an account (legitimate interest / consent), deleted after 12 months if unclaimed.
 5. **App stores:** access granted by staff without any in-app code or purchase; physical decals paid through
    Stripe. Confirm this matches App Store 3.1.1 / 3.1.3(e) and Google Play's payments policy.
+
+## 19. Store coupons (2026-12-09, behind `promo.store_enabled`, app 1.3.0)
+
+Partner coupons give 25, 50 or 75 % off the first year (Annual, 19,99 €) or the one-time price (Lifetime, 29,99 €).
+The customer enters the coupon in the app; our server checks it; the purchase itself is made in the App Store (Apple
+offer code, redeemed in Apple's own sheet) or Google Play (a developer-determined offer or a separate one-time
+product). Annual renews at the normal price after the first year; Lifetime has no renewal. Questions:
+
+1. **Price information (PAngV) and button solution (§ 312j Abs. 2 BGB):** the app shows the discounted first-year
+   price and the renewal price („… im ersten Jahr inkl. MwSt., danach 19,99 € pro Jahr“) before the customer buys.
+   On iOS the final price and the confirmation are Apple's. Is this enough, and is the wording clear enough about the
+   renewal at the normal price?
+2. **Contract confirmation:** for a store Annual below the normal price the mail and the PDF name the first-year
+   price and the renewal price (`firstYearLine`); full-price confirmations are unchanged. Does the confirmation need
+   anything more (for example the coupon code or the percentage)?
+3. **Reference price:** the strikethrough or „statt 19,99 €“ comparison must be the real normal price (Prior-price
+   rule, § 11 PAngV applies to price reductions announced with a percentage). Partner coupons are not time-limited
+   price cuts of the shop price: is the comparison with the list price allowed?
+4. **Withdrawal:** Annual and Lifetime bought in the stores follow the store's own withdrawal rules. For one-time
+   products Google Play shows its own withdrawal-consent dialog; the lawyer to confirm that no extra consent text of
+   ours is needed and that the AGB wording on withdrawal covers coupon purchases.
+5. **Coupon terms:** one redemption per customer by default, optional new-customers-only, validity dates, no cash
+   value, refunded purchases free the redemption count only in the statistics. Should the terms be written in the
+   AGB or on the campaign page `/g/<CODE>`?
+6. **Partner commission and tax:** commission is computed from net proceeds in EUR only; booking and VAT treatment
+   with the tax adviser.
+7. **Data:** a coupon redemption stores the customer, the coupon, the store, the price and the date; the Ops CSV
+   export has no customer column. Does the Datenschutzerklärung need a line, and the store privacy labels?
+8. **Apple rule 3.1.1:** the app does not sell hidden or cheaper in-app products on iOS; it only shows an offer code
+   for Apple's own redemption sheet. Confirm against the App Review answer after the 1.3.0 submission
+   (`docs/store-listing.md`).

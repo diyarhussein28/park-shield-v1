@@ -237,6 +237,47 @@ first and set it back to `on_demand` afterwards if no programmed stock is left).
 - [ ] „Als zurückgekommen markieren“ after shipping → the old code keeps working without a deadline.
 - [ ] „Sperren“ during the change-over → both codes stop; a new code is free at once (no 10-day wait).
 
+## 12b. Store coupons (since 2026-12-09, app 1.3.0)
+
+Background: `docs/superpowers/specs/2026-12-09-store-coupons-design.md`. Everything runs behind the setting
+`promo.store_enabled` (off by default). Switch it on in ops → Einstellungen on the test server for these tests and
+set it back when you are done. You need the app 1.3.0 test build, a second test account, and in ops → Gutscheine a
+store coupon (e.g. `TESTC25`, tier 25, limit 5). Old 1.2.0 installs do not show any coupon UI.
+
+**Android (license tester account)**
+
+- [ ] Plan screen → „Gutscheincode?“ → enter the coupon: the app shows the store price of the `coupon-25` offer
+      (14,99 €) and the first-year and renewal lines; „Entfernen“ removes the coupon again.
+- [ ] Buy Annual with the coupon: the purchase succeeds, the account becomes active, ops → Gutscheine → the coupon
+      shows one redemption (store `play_store`, Annual, matched `reservation`).
+- [ ] Lifetime with a tier 25 coupon (product `parkshield_lifetime_c25`, 21,99 €) and with tier 50
+      (`parkshield_lifetime_c50`, 14,99 €); Annual with tier 50 (`coupon-50`, 9,99 €). Tier 75 is off: its coupon
+      answers „not available“ until the tier is enabled in ops.
+- [ ] A term the coupon does not offer is bought at the normal price.
+
+**iOS (TestFlight, sandbox)**
+
+- [ ] The test server cannot use real Apple custom codes: in ops → Gutscheine → Tiers → „Sandbox-Code eintragen“
+      enter an Apple sandbox code of the tier's offer (one-time use; shown only in test environments).
+- [ ] Plan screen → coupon: the app shows the discounted price, copies the code and offers „Weiter zu Apple“; Apple's
+      redemption sheet opens; after the purchase the plan is active and the redemption appears in ops.
+- [ ] Lifetime on iOS only works for an Apple Account that never bought Lifetime (eligibility), see
+      `docs/handover.md` §75c.
+
+**Other cases**
+
+- [ ] Kill switch: set `promo.store_enabled` off → the coupon link disappears from the plan screen and
+      `POST /v1/billing/promo/check` answers „not available“; existing contracts are unaffected.
+- [ ] Refund: refund the test purchase in the store (or mark it in RevenueCat) → the redemption shows as refunded in
+      ops and is left out of the money sums.
+- [ ] One redemption per customer: the same account cannot redeem the same coupon a second time; a second account
+      can until the limit (5) is used up. Expired and deactivated coupons are refused.
+- [ ] Campaign page: open `https://test.park-shield.de/g/TESTC25` (basic auth on the test host) → code with copy
+      button, „25 % Rabatt auf ParkShield“, the store badges and „In der App öffnen“; an unknown code shows
+      „Diesen Gutschein gibt es nicht.“; ops shows one click for the day.
+- [ ] App link: `https://park-shield.de/app/gutschein/TESTC25` opens the app on the plan screen with the code
+      kept in memory.
+
 ## 13. Reporting a problem
 
 For each problem note: page (URL **without** codes or `#t=` links), what you did, what you

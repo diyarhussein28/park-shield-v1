@@ -22,7 +22,7 @@ Owner decisions (2026-12-09, binding):
 - **Tiers:** Annual 25 % and 50 % (first year only, then the standard price); Annual 75 % exists but is
   **off by default**; Lifetime 25 %, 50 %, 75 %. Every tier can be switched on and off in Ops.
 - **Coupon features:** random or custom code; start and end date; **maximum redemptions, always set** (owner
-  decision 2026-12-09: no unlimited coupons; Apple quota 10,000 codes per quarter, §6); one redemption per customer by default; optional new-customers-only; Annual, Lifetime or
+  decision 2026-12-09: no unlimited coupons; Apple quota 1,000,000 codes per quarter (corrected 2026-12-09, was 10,000, §6)); one redemption per customer by default; optional new-customers-only; Annual, Lifetime or
   both; influencer/partner; campaign links and attribution; revenue and commission; activate/deactivate;
   audit log.
 - **New customer** = has never completed a paid ParkShield purchase, however old the account is. The
@@ -71,8 +71,8 @@ with `id`, `tags`, `fullPricePhase`, `introPhase`; `purchaseStoreProduct`, `getP
   (discounted) or free offer; eligibility `NON_SPENDER` / `ACTIVE_SPENDER` / `CHURNED_SPENDER`; up to 10
   active IAP offers per app. Subscriptions: `PAY_AS_YOU_GO` / `PAY_UP_FRONT` / `FREE_TRIAL`, eligibility
   `NEW` / `EXISTING` / `EXPIRED`, durations up to `ONE_YEAR`, renews at the standard price; up to 10 active
-  offers per subscription. One code per offer per Apple ID. Quota: App Store Connect shows **10,000 codes per
-  quarter** for this app (sandbox codes count; PoC, §14).
+  offers per subscription. One code per offer per Apple ID. Quota: App Store Connect shows **1,000,000 codes per
+  quarter** for this app (corrected 2026-12-09: the 10,000 seen in the PoC was only the sandbox-code quota; sandbox codes count against it; PoC, §14).
 - **Custom codes:** up to 64 characters, no special characters; a batch has `numberOfCodes` (redemption
   limit, only 500, 1000, 1500, 2000, 2500, 5000, 7500, 10000, 15000, 20000 or 25000) and an optional `expirationDate` (up to 6 months, or no end); one custom code string
   belongs to one offer only; deactivation is immediate.
@@ -150,7 +150,7 @@ subscription is committed, in its own outbox job: a coupon error can never block
   per-coupon limit.** Each tier code is a batch of `promo.apple_batch_size` (1000; Apple allows only 500,
   1000, 1500, …, 25000); when its iOS redemptions reach `promo.apple_topup_ratio` (80 %) the worker adds a
   new batch (a new code string; the old one stays valid until used up or expired) while the quarter's
-  remaining quota (`promo.apple_quota_per_quarter`, 10,000, sandbox codes included) allows it. When the quota
+  remaining quota (`promo.apple_quota_per_quarter`, 1,000,000 (corrected 2026-12-09, was 10,000), sandbox codes included) allows it. When the quota
   is used up, iOS answers `promo_unavailable` until the next quarter and Ops shows it.
 - **Dates:** checked at `check` and again at `match` (for the record only, never to refuse). Tier codes
   expire after at most 6 months (Apple) and are rotated before that; a coupon's dates are our server's only.
@@ -235,7 +235,7 @@ limited campaigns. Prices are targets; the exact store price points are checked 
   unique `subscription_id`.
 - `promo_link_clicks` (promo, day, count) — anonymous, no IP, no cookie.
 - `app_settings`: `promo.store_enabled` (kill switch, default off), `promo.reservation_minutes` (30),
-  `promo.apple_quota_per_quarter` (10000), `promo.apple_batch_size` (1000), `promo.apple_topup_ratio` (0.8),
+  `promo.apple_quota_per_quarter` (1000000; corrected 2026-12-09, was 10000), `promo.apple_batch_size` (1000), `promo.apple_topup_ratio` (0.8),
   `promo.leak_alert_count` (10).
 
 ## 10. Backend
@@ -341,8 +341,7 @@ and raw events: `docs/handover.md` §75, §75a, §75b, §75c.
    string is what arrives. To check on the first production custom code: whether Apple then sends the custom
    code string instead (it would allow a direct match; the design must not depend on it).
 2. **Apple codes per coupon are coarse.** `numberOfCodes` only accepts 500, 1000, 1500, 2000, 2500, 5000,
-   7500, 10000, 15000, 20000, 25000 and the app's quota is **10,000 codes per quarter** (sandbox codes
-   included). → The server's `max_redemptions` is the limit; the Apple batch is the next allowed size above it;
+   7500, 10000, 15000, 20000, 25000 and the sandbox-code quota is 10,000 (corrected 2026-12-09: the production offer-code quota is **1,000,000 per quarter**). → The server's `max_redemptions` is the limit; the Apple batch is the next allowed size above it;
    Ops reserves that size against `promo.apple_quota_per_quarter` and refuses a coupon that does not fit.
    Consider one shared Apple custom code per tier and term (rotated each quarter) instead of one per coupon —
    attribution is by reservation anyway (finding 1), and it saves quota. **My recommendation: one Apple code
