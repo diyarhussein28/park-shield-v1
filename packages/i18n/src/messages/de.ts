@@ -2728,6 +2728,23 @@ const de = {
     lead: 'Öffnen Sie diesen Link auf dem Smartphone, auf dem die ParkShield-App installiert ist. Dort richten Sie den Aufkleber für Ihr Fahrzeug ein.',
     invalid: 'Dieser Link ist unvollständig. Bitte scannen Sie den Aufkleber noch einmal.',
   },
+  // Campaign page of a store coupon (/g/<CODE>, 2026-12-09).
+  campaign: {
+    title: 'Ihr ParkShield-Gutschein',
+    codeLabel: 'Ihr Gutscheincode',
+    discount: '{pct} % Rabatt auf ParkShield',
+    terms: 'Gilt für: {terms}',
+    termYear: 'Jahresabo',
+    termLifetime: 'Lifetime',
+    howTo:
+      'So lösen Sie den Gutschein ein: Laden Sie die App und geben Sie den Code unter „Gutscheincode?“ ein.',
+    copy: 'Code kopieren',
+    copied: 'Code kopiert',
+    openInApp: 'In der App öffnen',
+    notFound: 'Diesen Gutschein gibt es nicht.',
+    notFoundHint:
+      'Der Gutschein ist abgelaufen oder der Link ist nicht korrekt. ParkShield gibt es trotzdem in den Stores.',
+  },
   appPage: {
     title: 'Ihr ParkShield-Konto ist in der App',
     lead: 'Anmeldung, Fahrzeug und QR-Code, Warnungen, Tarif und Rechnungen: Das alles verwalten Sie in der ParkShield-App für iPhone und Android.',
@@ -2749,6 +2766,7 @@ const de = {
     app: 'ParkShield-App',
     appSignIn: 'Anmeldung in der ParkShield-App',
     appClaim: 'Aufkleber in der ParkShield-App einrichten',
+    campaign: 'ParkShield-Gutschein',
     agb: 'AGB',
     impressum: 'Impressum',
     datenschutz: 'Datenschutz',

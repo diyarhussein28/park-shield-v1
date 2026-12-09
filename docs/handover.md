@@ -2662,3 +2662,12 @@ environments only). Waiting for the owner's review of the plan and the choice of
   `/app/gutschein/<CODE>` (`src/app/app/gutschein/[code].tsx`) keeps the code in memory and opens `/tarif`; the AASA
   file has the new path (Android's `/app` prefix already covers it). App texts are `coupon*` and `promo_*` in
   `src/lib/i18n.ts` (both languages). The PoC screen and helper (`coupon-poc`) are deleted. Needs a new EAS build.
+- **Task 10 (campaign page):** `/g/<CODE>` (`apps/web/app/g/[code]`, server-rendered, `force-dynamic`, `noindex`, no
+  cookies) calls `GET /v1/promo/public/:code` through `publicCoupon()` (`lib/api-server.ts`, no cookies forwarded, no
+  cache: one anonymous click per visit). Shows the code with a copy button, „{pct} % Rabatt auf ParkShield“, the terms,
+  the store badges and „In der App öffnen“ (`https://park-shield.de/app/gutschein/<CODE>`); unknown, inactive or
+  kill-switch-off coupons show „Diesen Gutschein gibt es nicht.“ with the badges. Texts `campaign.*`, `meta.campaign`.
+  Caddy: `/g/*` added to the `@website` list of the public `park-shield.de` block in `infra/single/Caddyfile` (the test
+  host keeps it behind basic auth; `Caddyfile.production` proxies everything to the web app, no change). E2E uses its
+  own code `E2EC25` (the ops tests use `E2E25` in parallel) and switches `promo.store_enabled` on through the ops API,
+  restoring it afterwards; the AASA check only asserts the path when `APP_IOS_TEAM_ID` is set (empty file in dev).

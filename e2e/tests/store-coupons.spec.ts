@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible, sql, staffBrowser } from './helpers';
 
 // Store coupons, ops pages (2026-12-09, docs/superpowers/specs/2026-12-09-store-coupons-design.md §11).
@@ -141,5 +141,90 @@ test.describe('Gutscheine in Ops', () => {
           t.enabled,
         ]);
     }
+  });
+});
+
+/** The kill switch through the ops API (as „Einstellungen“ does), so every API process reloads at once. */
+async function setStoreEnabled(page: Page, value: boolean) {
+  const csrf = (await page.context().cookies()).find((c) => c.name.endsWith('ps_ops_csrf'))!.value;
+  const list = (await (await page.request.get('/ops/v1/settings')).json()) as {
+    settings: { key: string; value: unknown; version: number }[];
+  };
+  const s = list.settings.find((x) => x.key === 'promo.store_enabled');
+  if (s?.value === value) return;
+  const res = await page.request.put('/ops/v1/settings/promo.store_enabled', {
+    headers: { 'x-csrf-token': csrf },
+    data: { value, version: s?.version ?? 0, reason: 'E2E Gutschein-Kampagnenseite' },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+}
+
+// Campaign page /g/<CODE> and the universal link (spec §10). The kill switch is global: desktop only,
+// serial, restored afterwards. Own code (E2EC25): the ops tests above use E2E25 in parallel.
+test.describe('Kampagnenseite', () => {
+  test.skip(({ isMobile }) => isMobile, 'global kill switch: desktop only');
+  test.describe.configure({ mode: 'serial' });
+
+  test('the page shows the code and discount, counts a click, and handles unknown codes', async ({
+    browser,
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await sql(`DELETE FROM promo_codes WHERE code = 'E2EC25' AND channel = 'store'`);
+    const admin = await staffBrowser(browser, 'kampagne', ['admin', 'superadmin']);
+    const [before] = await sql(`SELECT value FROM app_settings WHERE key = 'promo.store_enabled'`);
+    try {
+      await setStoreEnabled(admin, true);
+      await sql(
+        `INSERT INTO promo_codes (code, kind, value, channel, tier_pct, terms, max_redemptions)
+         VALUES ('E2EC25', 'percent_off', 25, 'store', 25, ARRAY['year','lifetime'], 50)`,
+      );
+
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto('/g/e2ec25');
+      await page.waitForLoadState('networkidle');
+      await expect(page.getByText('E2EC25', { exact: true })).toBeVisible();
+      await expect(page.getByText('25 % Rabatt auf ParkShield')).toBeVisible();
+      await expect(page.getByText('Jahresabo + Lifetime')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'In der App öffnen' })).toHaveAttribute(
+        'href',
+        'https://park-shield.de/app/gutschein/E2EC25',
+      );
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.getByRole('button', { name: 'Code kopieren' }).click();
+      await expect(page.getByText('Code kopiert')).toBeVisible();
+      await expectAccessible(page);
+
+      // Every visit is one anonymous click (two page loads so far).
+      const [clicks] = await sql(
+        `SELECT COALESCE(sum(c.clicks), 0)::int AS n FROM promo_link_clicks c
+           JOIN promo_codes p ON p.id = c.promo_code_id WHERE p.code = 'E2EC25'`,
+      );
+      expect(clicks.n).toBeGreaterThanOrEqual(1);
+      expect((await page.context().cookies()).length).toBe(0);
+
+      await page.goto('/g/NOPE');
+      await expect(
+        page.getByRole('heading', { name: 'Diesen Gutschein gibt es nicht.' }),
+      ).toBeVisible();
+      await expectAccessible(page);
+    } finally {
+      await sql(`DELETE FROM promo_codes WHERE code = 'E2EC25' AND channel = 'store'`);
+      await setStoreEnabled(admin, before?.value === true);
+    }
+  });
+
+  test('the universal-link file lists the coupon path when the app id is configured', async ({
+    request,
+  }) => {
+    const res = await request.get('/.well-known/apple-app-site-association');
+    expect(res.status()).toBe(200);
+    const json = (await res.json()) as {
+      applinks: { details: { components: { '/': string }[] }[] };
+    };
+    // Empty until APP_IOS_TEAM_ID is set (local dev); then the coupon path must be there.
+    for (const d of json.applinks.details)
+      expect(d.components.map((c) => c['/'])).toContain('/app/gutschein/*');
   });
 });

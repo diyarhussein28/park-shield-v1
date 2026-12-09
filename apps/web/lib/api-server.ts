@@ -270,3 +270,25 @@ export interface CreditNote {
   amountCents: number;
   createdAt: string;
 }
+
+export interface PublicCoupon {
+  code: string;
+  pct: number;
+  terms: ('year' | 'lifetime')[];
+}
+
+/**
+ * Campaign page of a store coupon: the public lookup, which counts one anonymous click per call. No
+ * cookies are forwarded and nothing is cached, so every visit is counted (and a coupon switched off is
+ * gone at once). `null` = unknown, inactive or the store-coupon kill switch is off.
+ */
+export async function publicCoupon(code: string): Promise<PublicCoupon | null> {
+  try {
+    const res = await fetch(`${API}/v1/promo/public/${encodeURIComponent(code)}`, {
+      cache: 'no-store',
+    });
+    return res.ok ? ((await res.json()) as PublicCoupon) : null;
+  } catch {
+    return null;
+  }
+}

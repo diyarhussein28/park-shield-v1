@@ -2640,6 +2640,22 @@ const en: typeof de = {
     lead: 'Open this link on the smartphone that has the ParkShield app installed. There you set up the decal for your vehicle.',
     invalid: 'This link is incomplete. Please scan the decal again.',
   },
+  // Campaign page of a store coupon (/g/<CODE>, 2026-12-09).
+  campaign: {
+    title: 'Your ParkShield coupon',
+    codeLabel: 'Your coupon code',
+    discount: '{pct} % off ParkShield',
+    terms: 'Valid for: {terms}',
+    termYear: 'yearly plan',
+    termLifetime: 'Lifetime',
+    howTo: 'To redeem it, get the app and enter the code under "Coupon code?".',
+    copy: 'Copy code',
+    copied: 'Code copied',
+    openInApp: 'Open in the app',
+    notFound: 'This coupon does not exist.',
+    notFoundHint:
+      'The coupon has expired or the link is not correct. ParkShield is still available in the stores.',
+  },
   appPage: {
     title: 'Your ParkShield account is in the app',
     lead: 'Sign-in, vehicle and QR code, alerts, plan and invoices: you manage all of it in the ParkShield app for iPhone and Android.',
@@ -2661,6 +2677,7 @@ const en: typeof de = {
     app: 'ParkShield app',
     appSignIn: 'Sign in to the ParkShield app',
     appClaim: 'Set up your decal in the ParkShield app',
+    campaign: 'ParkShield coupon',
     agb: 'Terms and conditions',
     impressum: 'Legal notice',
     datenschutz: 'Privacy',
