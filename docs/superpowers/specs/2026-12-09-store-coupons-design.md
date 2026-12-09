@@ -315,6 +315,7 @@ and raw events: `docs/handover.md` §75, §75a, §75b, §75c.
 | Price points (tier 25) | Apple 14,99 € / 22,49 €; Play subscription 14,99 €; Play one-time **21,99 €** (charmed, owner decision). |
 | ASC API automation | Works from production: list offers, create a custom code per offer (HTTP 201), deactivate (HTTP 200). |
 | Staging isolation | RevenueCat Sandbox → test server, Production → production; ASC key on production only; Apple sandbox codes are made in App Store Connect (UI) and need no API. |
+| Renewal after the discount (Play) | First sandbox renewal at **19,99 €** (`RENEWAL`, `offer_code` empty, `periodType: NORMAL`): the coupon ends after the first period as intended. |
 | EAS Update vs. build | The PoC screen reached the 1.2.0 test builds as an EAS Update (all needed SDK calls are already in the binary). |
 
 **Findings that change the design**
@@ -354,8 +355,7 @@ decide when tier 75 is switched on.
   custom codes only in production. First check after release with a real custom code and a real purchase
   (refund afterwards), or ship the iOS flow with the in-app sheet (`presentCodeRedemptionSheet`) and the code
   shown to copy — **recommended for the first release**, it is the path the PoC proved.
-- **Renewal at 19,99 €** after the discounted period: sandbox renewals of the PoC purchases are pending at the
-  time of writing (handover §75c).
+- **Renewal at 19,99 € on iOS:** the Apple sandbox renewal was not observed (the account's Lifetime wins).
 - **App Review (3.1.1):** no answer possible before a build; the explanation goes into the review notes of the
   first build with the coupon field (owner decision).
 

@@ -2560,4 +2560,5 @@ server-side **reservation** is the primary match. Owner decisions needed before 
 code per tier and term (recommended, saves the 10,000-per-quarter quota) or per coupon; iOS flow with Apple's
 in-app sheet and a code to copy (recommended for the first release, proven in the PoC) or the redemption URL
 (unproven until production). Not verified: iOS Lifetime offer code (tester's Apple Account already owns
-Lifetime), renewal at 19,99 € after the sandbox period, App Review answer.
+Lifetime), the iOS renewal, App Review answer. **Play renewal verified the same evening:** the first sandbox
+`RENEWAL` of the coupon purchase came at 19,99 € with an empty `offer_code`.
