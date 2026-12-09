@@ -2562,3 +2562,7 @@ in-app sheet and a code to copy (recommended for the first release, proven in th
 (unproven until production). Not verified: iOS Lifetime offer code (tester's Apple Account already owns
 Lifetime), the iOS renewal, App Review answer. **Play renewal verified the same evening:** the first sandbox
 `RENEWAL` of the coupon purchase came at 19,99 € with an empty `offer_code`.
+
+Owner decision (2026-12-09, after the report): **one Apple custom code per tier and term**, shared by all coupons
+of the tier (design §5, §6, §9, §10 updated: batches of 1000 topped up at 80 %, quarterly quota, „Code ersetzen“
+and a leak alert). Next decision: iOS flow (Apple's in-app sheet with the code to copy, or the redemption URL).

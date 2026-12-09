@@ -102,7 +102,7 @@ USD.
 
 | | Annual (first year discounted, then 19,99 €) | Lifetime (29,99 €) |
 | --- | --- | --- |
-| **iOS** | Apple subscription offer code: one offer per tier, one custom code per coupon (ASC API) | Apple IAP offer code: one offer per tier, one custom code per coupon (ASC API) |
+| **iOS** | Apple subscription offer code: one offer per tier, **one custom code per tier** shared by all coupons of that tier (ASC API, rotated) | Apple IAP offer code: one offer per tier, **one custom code per tier** (ASC API, rotated) |
 | **Android** | Developer-determined offer per tier on `parkshield_yearly:yearly`, tag `rc-ignore-offer` | One-time product per tier `parkshield_lifetime_c25/_c50/_c75` on `parkshield_pro` |
 
 Rejected: Apple-only redemption without our field (no server check before purchase on iOS); hidden
@@ -110,17 +110,18 @@ discounted products everywhere (3.1.1 risk, owner: never on iOS).
 
 ## 5. One coupon for both plans on both platforms
 
-Ops creates `ALEX25` (tier 25 %, plans both). The server stores one `promo_codes` row and, through the ASC
-API, two Apple custom codes with an internal random name (e.g. `PSA7K3Q9X2M4` for Annual, `PSL…` for
-Lifetime) under the global tier offers. Android needs nothing per coupon. The customer only ever sees
-`ALEX25`.
+Ops creates `ALEX25` (tier 25 %, plans both). The server stores one `promo_codes` row; nothing is created in
+the stores per coupon. **One Apple custom code per tier and term** (owner decision 2026-12-09, §14 finding 2),
+with an internal random name (e.g. `PSA7K3Q9X2M4` for Annual 25 %, `PSL…` for Lifetime 25 %), is kept by the
+server through the ASC API and shared by every coupon of that tier. Android needs nothing per coupon. The
+customer types `ALEX25`; the Apple code is handed out only after our check passed.
 
 ```
 App: „Gutscheincode“  ALEX25 ──► POST /v1/billing/promo/check {code, platform}
    server: rules → reservation per plan → answer per enabled plan
      android annual:   { optionTag: "ps-coupon-25" }      → purchaseSubscriptionOption
      android lifetime: { productId: "parkshield_lifetime_c25" } → purchaseStoreProduct
-     ios annual/lifetime: { redeemUrl: "https://apps.apple.com/redeem?ctx=offercodes&id=…&code=PSA…" }
+     ios annual/lifetime: { appleCode: "PSA…" }  → Apple's sheet (or redemption URL, §14)
    app: shows the store's localized prices (Android: option/product price; iOS: discounted price
         from the server's tier table, final price shown by Apple's sheet)
 RevenueCat webhook ─► store.sync (unchanged) ─► outbox promo.match ─► promo_redemptions
@@ -145,13 +146,19 @@ subscription is committed, in its own outbox job: a coupon error can never block
   adds: one redemption per Apple ID per offer — an Apple ID that used any 25 % Annual coupon cannot use
   another 25 % Annual coupon.
 - **Limits:** `max_redemptions` counts redemptions + live reservations, checked under a row lock on the
-  promo. Every coupon has a limit (owner decision 2026-12-09, no „unlimited“). The Apple custom code gets
-  `numberOfCodes` = the coupon's limit; Ops refuses a limit that would exceed the app's remaining offer-code
-  quota for the quarter (App Store Connect shows 10,000 per quarter; sandbox codes count too). Apple's
-  `numberOfCodes` is a second guard, never the only one.
-- **Dates:** checked at `check` and again at `match` (for the record only, never to refuse). Apple codes get
-  our end date if within 6 months, else no end date; the worker deactivates them at our end date and on
-  deactivation.
+  promo. Every coupon has a limit (owner decision 2026-12-09, no „unlimited“); **our server is the only
+  per-coupon limit.** Each tier code is a batch of `promo.apple_batch_size` (1000; Apple allows only 500,
+  1000, 1500, …, 25000); when its iOS redemptions reach `promo.apple_topup_ratio` (80 %) the worker adds a
+  new batch (a new code string; the old one stays valid until used up or expired) while the quarter's
+  remaining quota (`promo.apple_quota_per_quarter`, 10,000, sandbox codes included) allows it. When the quota
+  is used up, iOS answers `promo_unavailable` until the next quarter and Ops shows it.
+- **Dates:** checked at `check` and again at `match` (for the record only, never to refuse). Tier codes
+  expire after at most 6 months (Apple) and are rotated before that; a coupon's dates are our server's only.
+- **Leaked tier code:** a shared Apple code passed on outside our app skips our rules (new customer, one per
+  customer, the coupon's limit); Apple still allows one redemption per Apple Account per offer. Such purchases
+  have no reservation → `unattributed`. Ops alerts when `unattributed` iOS purchases of a tier exceed a
+  threshold (`promo.leak_alert_count`, 10 per day) and offers „Code ersetzen“: deactivate the tier code at
+  once and create a new one (customers in the middle of a purchase retry with the new code).
 - **Reservations:** 30 minutes (`promo.reservation_minutes`). Cancel in the store sheet → the app releases
   it (best effort), else it expires. **Pending** payments (Play pending, Ask to Buy) and **interrupted**
   purchases (app closed after payment) arrive later through the webhook or „Käufe wiederherstellen“ and are
@@ -219,8 +226,8 @@ limited campaigns. Prices are targets; the exact store price points are checked 
   `campaign text`, `deactivated_at`, `updated_at`.
 - `promo_tiers` (term, pct, enabled, Apple offer id, Play offer id + tag, Play product id, target price
   cents, updated_by/at) — the tier switches in Ops (hard rule 6: no hard-coded limits).
-- `promo_store_codes` (promo, platform, term, Apple custom code id, code hash + encrypted copy like decal
-  codes, `number_of_codes`, `expires_at`, `active`, sync state).
+- `promo_store_codes` (tier, term, Apple custom code id, code encrypted + hash like decal codes,
+  `number_of_codes`, `quarter`, `expires_at`, `active`, `replaced_at`, sync state) — per tier, not per coupon.
 - `promo_reservations` (promo, user, term, platform, status `reserved` / `released` / `expired` /
   `purchased`, `expires_at`; unique live `(promo, user, term)`).
 - `promo_redemptions` + `id`, `user_id`, `term`, `provider`, `amount_cents`, `proceeds_cents`,
@@ -228,15 +235,16 @@ limited campaigns. Prices are targets; the exact store price points are checked 
   unique `subscription_id`.
 - `promo_link_clicks` (promo, day, count) — anonymous, no IP, no cookie.
 - `app_settings`: `promo.store_enabled` (kill switch, default off), `promo.reservation_minutes` (30),
-  `promo.apple_quota_per_quarter` (10000).
+  `promo.apple_quota_per_quarter` (10000), `promo.apple_batch_size` (1000), `promo.apple_topup_ratio` (0.8),
+  `promo.leak_alert_count` (10).
 
 ## 10. Backend
 
 - **Ops** (`PromoService`, permission `promo.manage`, every action audited `promo.*`): create (random
   `randomCrockford` or custom, normalised to `A–Z0–9`, unique), edit dates/limit/partner/campaign,
   activate/deactivate, tier switches, stats (redemptions, revenue, proceeds, commission, plan split,
-  link clicks), CSV export. Apple codes are created/deactivated through the outbox (`promo.apple_sync`,
-  retries, idempotent by our row id).
+  link clicks), CSV export. Apple tier codes are created, topped up, rotated and deactivated through the outbox
+  (`promo.apple_sync`, retries, idempotent by our row id); „Code ersetzen“ per tier in the tier panel.
 - **`providers/app-store-connect.ts`**: JWT ES256, custom code create/deactivate; fake adapter for tests
   and for every environment without the key.
 - **`POST /v1/billing/promo/check`** (session, rate limit per user and IP, registered in
@@ -334,7 +342,7 @@ and raw events: `docs/handover.md` §75, §75a, §75b, §75c.
    Ops reserves that size against `promo.apple_quota_per_quarter` and refuses a coupon that does not fit.
    Consider one shared Apple custom code per tier and term (rotated each quarter) instead of one per coupon —
    attribution is by reservation anyway (finding 1), and it saves quota. **My recommendation: one Apple code
-   per tier and term**, plus our server checks; owner to decide.
+   per tier and term**, plus our server checks. **Owner decision 2026-12-09: per tier** (§5, §6, §9).
 3. **A leaked Apple code bypasses our rules.** The code travels in the redemption URL, so a customer can pass it
    on; Apple then only enforces one redemption per Apple Account per offer and the batch size. Such purchases
    arrive without a reservation and are stored as `unattributed` (no commission). Accepted risk; shown in Ops.
