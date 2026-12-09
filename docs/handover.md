@@ -2587,3 +2587,7 @@ environments only). Waiting for the owner's review of the plan and the choice of
   key moved from `(promo_code_id, subscription_id)` to a new `id`), regenerated Kysely types, nine `promo.*`
   settings (`promo.store_enabled` off) and the rate limits `promo.check_user` and `promo.public_ip`. Tiers 25 and
   50 are enabled for both terms, 75 stays off. The Apple quota default is 1,000,000 per quarter.
+- Task 2 done: pure coupon rules in `apps/api/src/promo/rules.ts` (`evaluateCoupon`, `normalizeCode`, money
+  helpers, Apple batch sizes and top-up, `quarterOf` in UTC, `tierOfPurchase`, `pickReservation`) with unit tests
+  (`rules.test.ts`, no database). `validUntil` is exclusive, `validFrom` inclusive; disabled tiers still match a
+  purchase.
