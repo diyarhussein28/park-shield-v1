@@ -377,6 +377,11 @@ const de = {
   couponIosCopied: 'Kopiert',
   couponIosHint: 'Im nächsten Fenster einfügen und bestätigen',
   couponIosContinue: 'Weiter zu Apple',
+  couponIosPending:
+    'Haben Sie den Code bei Apple eingelöst? Dann prüfen wir jetzt, ob Ihr Kauf bei uns angekommen ist.',
+  couponIosNotYet:
+    'Wir finden noch keinen Kauf. Wenn Sie den Code bei Apple bestätigt haben, prüfen Sie es in einem Moment noch einmal. Ohne Bestätigung wurde nichts berechnet.',
+  couponIosCheckPurchase: 'Kauf prüfen',
   promo_invalid: 'Diesen Gutschein gibt es nicht.',
   promo_expired: 'Dieser Gutschein ist abgelaufen.',
   promo_not_yet_valid: 'Dieser Gutschein gilt noch nicht.',
@@ -1066,6 +1071,11 @@ const en: Record<Key, string> = {
   couponIosCopied: 'Copied',
   couponIosHint: 'Paste it in the next window and confirm',
   couponIosContinue: 'Continue to Apple',
+  couponIosPending:
+    'Did you redeem the code with Apple? Then we will now check whether your purchase has reached us.',
+  couponIosNotYet:
+    'We cannot find a purchase yet. If you confirmed the code with Apple, check again in a moment. Without a confirmation nothing was charged.',
+  couponIosCheckPurchase: 'Check purchase',
   promo_invalid: 'This voucher does not exist.',
   promo_expired: 'This voucher has expired.',
   promo_not_yet_valid: 'This voucher is not valid yet.',

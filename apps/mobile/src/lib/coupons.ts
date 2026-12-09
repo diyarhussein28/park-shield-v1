@@ -93,20 +93,31 @@ async function lifetimeProduct(productId: string) {
 }
 
 /**
- * The store's own price string of an Android offer (Play rounds prices, so it is never calculated):
- * the first pricing phase of the option (the discounted first year), or the product's price.
+ * The store's own price of an Android offer (Play rounds prices, so it is never calculated): the first
+ * pricing phase of the option (the discounted first year), or the product's price. `cents` feeds the
+ * Lifetime comparison („nur X € mehr“), which must use what Play charges (review Minor 9).
  */
-export async function storePriceOf(offer: CouponOffer): Promise<string | null> {
+export async function storePriceInfo(
+  offer: CouponOffer,
+): Promise<{ text: string; cents: number } | null> {
   if (offer.platform !== 'android') return null;
   try {
     if (offer.android.kind === 'option') {
-      const option = await yearOption(offer.android.tag);
-      return option.pricingPhases[0]?.price.formatted ?? null;
+      const price = (await yearOption(offer.android.tag)).pricingPhases[0]?.price;
+      return price
+        ? { text: price.formatted, cents: Math.round(price.amountMicros / 10_000) }
+        : null;
     }
-    return (await lifetimeProduct(offer.android.productId)).priceString;
+    const product = await lifetimeProduct(offer.android.productId);
+    return { text: product.priceString, cents: Math.round(product.price * 100) };
   } catch {
     return null;
   }
+}
+
+/** The store's own price string of an Android offer (see `storePriceInfo`). */
+export async function storePriceOf(offer: CouponOffer): Promise<string | null> {
+  return (await storePriceInfo(offer))?.text ?? null;
 }
 
 /** iOS: Apple's offer code to the clipboard (shown and pasted by the customer in Apple's sheet). */

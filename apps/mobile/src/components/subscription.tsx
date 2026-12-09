@@ -6,9 +6,9 @@ import {
   type PlanTerm,
 } from '@parkshield/shared/plans';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import {
   STICKER_VALUE_CENTS,
   isStoreProvider,
@@ -26,9 +26,11 @@ import {
 } from '@/lib/purchases';
 import {
   buyCoupon,
+  checkCoupon,
   copyAppleCode,
+  couponErrorKey,
   releaseCoupon,
-  storePriceOf,
+  storePriceInfo,
   type CouponCheck,
   type CouponOffer,
 } from '@/lib/coupons';
@@ -215,7 +217,14 @@ interface CheckoutTexts {
   renewalRule: string;
 }
 
-export type CheckoutState = 'idle' | 'confirming' | 'failed' | 'canceled' | 'failed_store';
+export type CheckoutState =
+  | 'idle'
+  | 'confirming'
+  | 'failed'
+  | 'canceled'
+  | 'failed_store'
+  // iOS coupon: Apple's code sheet was opened; whether anything was bought is known only after a sync.
+  | 'ios_pending';
 
 /**
  * § 312j BGB checkout (P3, P7) as one plan card like the website's (owner 2026-11-28): the plan with
@@ -258,31 +267,44 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
   const [couponPrices, setCouponPrices] = useState<Partial<Record<CouponOffer['term'], string>>>(
     {},
   );
+  const [couponCents, setCouponCents] = useState<Partial<Record<CouponOffer['term'], number>>>({});
+  // iOS after Apple's sheet: a check found no purchase yet (neutral, never „bestätigt“).
+  const [iosNotYet, setIosNotYet] = useState(false);
+  const [iosChecking, setIosChecking] = useState(false);
   const [iosStep, setIosStep] = useState<{ offer: CouponOffer; appUserId: string } | null>(null);
 
-  // Leaving the screen gives the reserved coupon slot back.
+  // Leaving the screen gives the reserved coupon slot back, unless a purchase may be on its way (the store
+  // sheet completed or Apple's sheet was opened): then the reservation waits for the match (review I5).
   const couponRef = useRef<CouponCheck | null>(null);
+  const keepReservation = useRef(false);
+  // A cancelled store sheet gave the slot back: the next attempt checks the coupon again.
+  const released = useRef(false);
   useEffect(() => {
     couponRef.current = coupon;
   }, [coupon]);
   useEffect(
     () => () => {
-      if (couponRef.current) void releaseCoupon(couponRef.current.code);
+      if (couponRef.current && !keepReservation.current) void releaseCoupon(couponRef.current.code);
     },
     [],
   );
   const changeCoupon = (next: CouponCheck | null) => {
     setIosStep(null);
     setCouponPrices({});
+    setCouponCents({});
+    keepReservation.current = false;
+    released.current = false;
     setCoupon(next);
   };
   useEffect(() => {
     if (!coupon) return;
     let on = true;
     for (const o of coupon.offers)
-      void storePriceOf(o).then(
-        (p) => on && p && setCouponPrices((prev) => ({ ...prev, [o.term]: p })),
-      );
+      void storePriceInfo(o).then((p) => {
+        if (!on || !p) return;
+        setCouponPrices((prev) => ({ ...prev, [o.term]: p.text }));
+        setCouponCents((prev) => ({ ...prev, [o.term]: p.cents }));
+      });
     return () => {
       on = false;
     };
@@ -383,7 +405,15 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
   const submitStore = async (term: PlanTerm) => {
     const chosen = term === 'lifetime' ? lifePkg : pkg;
     // A term the coupon does not offer is bought at the normal price, without the coupon.
-    const offer = coupon?.offers.find((o) => o.term === term);
+    let offer = coupon?.offers.find((o) => o.term === term);
+    if (offer && coupon && released.current) {
+      // The slot was given back after a cancelled sheet: reserve it again (throws a coupon error if gone).
+      const again = await checkCoupon(coupon.code);
+      released.current = false;
+      setCoupon(again);
+      offer = again.offers.find((o) => o.term === term);
+      if (!offer) throw new ApiError(409, { error: 'promo_unavailable' });
+    }
     if (!texts || texts === 'error') return;
     if (!offer && (!chosen || chosen === 'error')) return;
     // Proof of what was agreed, stored before the store sheet opens (same as the web checkout).
@@ -409,12 +439,50 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
     else await confirm(syncStore);
   };
 
-  // The coupon purchase: Android's store sheet, or Apple's code sheet; either way the sync polling follows.
+  // The coupon purchase: Android's store sheet (then the sync polling), or Apple's code sheet (then a neutral
+  // step: only a sync that finds the purchase says so; review I2).
   const finishCoupon = async (offer: CouponOffer, id: string) => {
     const r = await buyCoupon(offer, id);
-    if (r === 'canceled') setState('canceled');
-    else await confirm(syncStore);
+    if (r === 'canceled') {
+      // Design §6: a cancelled store sheet gives the slot back at once.
+      if (coupon) void releaseCoupon(coupon.code);
+      released.current = true;
+      setState('canceled');
+      return;
+    }
+    keepReservation.current = true;
+    if (r === 'sheet_opened') {
+      setIosNotYet(false);
+      setState('ios_pending');
+      return;
+    }
+    await confirm(syncStore);
   };
+
+  // iOS: one sync after Apple's sheet (button „Kauf prüfen“, or the app coming back to the front).
+  const checkIosPurchase = async () => {
+    if (iosChecking) return;
+    setIosChecking(true);
+    try {
+      if ((await syncStore()).status === 'active') {
+        setState('idle');
+        onPaid();
+      } else setIosNotYet(true);
+    } finally {
+      setIosChecking(false);
+    }
+  };
+  const checkIosRef = useRef(checkIosPurchase);
+  useEffect(() => {
+    checkIosRef.current = checkIosPurchase;
+  });
+  useEffect(() => {
+    if (state !== 'ios_pending') return;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void checkIosRef.current();
+    });
+    return () => sub.remove();
+  }, [state]);
 
   const continueIos = async () => {
     if (!iosStep) return;
@@ -470,7 +538,8 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
     try {
       await (store ? submitStore(term) : submitStripe(term));
     } catch (err) {
-      setError(store ? storePurchaseErrorText(err) : errorText(err));
+      const couponKey = couponErrorKey(err);
+      setError(couponKey ? t(couponKey) : store ? storePurchaseErrorText(err) : errorText(err));
     } finally {
       setBusy(false);
     }
@@ -537,6 +606,19 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
     <View style={s.form}>
       {state === 'failed' && <Banner tone="warn">{pt('account.confirmFailed')}</Banner>}
       {state === 'failed_store' && <Banner tone="warn">{t('storeConfirmFailed')}</Banner>}
+      {state === 'ios_pending' && (
+        <View style={s.facts} testID="coupon-ios-pending">
+          <Banner tone="info">{iosNotYet ? t('couponIosNotYet') : t('couponIosPending')}</Banner>
+          <Button
+            variant="secondary"
+            label={t('couponIosCheckPurchase')}
+            onPress={() => void checkIosPurchase()}
+            busy={iosChecking}
+            disabled={iosChecking}
+            testID="coupon-ios-check"
+          />
+        </View>
+      )}
       {state === 'canceled' && (
         <Banner tone="info" testID="pay-canceled">
           {t('payCanceled')}
@@ -649,7 +731,7 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
           <LifetimeOffer
             price={lifePayPrice}
             yearCents={yearCents}
-            lifetimeCents={lifeOffer ? lifeOffer.priceCents : lifeCents}
+            lifetimeCents={lifeOffer ? (couponCents.lifetime ?? lifeOffer.priceCents) : lifeCents}
             onPress={() => void submit('lifetime')}
             busy={busy && busyTerm === 'lifetime'}
             disabled={busy || !immediate || Boolean(iosStep)}
