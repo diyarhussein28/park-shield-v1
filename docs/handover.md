@@ -2435,5 +2435,5 @@ code (RevenueCat event logging, ASC custom-code script, hidden dev screen in `pr
   (creates or signs in to that Apple Account with 2FA), then the individual key is generated while signed in as
   that user and goes to production with `set-asc-key.sh`; after the check passes, the team key is revoked.
 - **Final (owner, 2026-12-09): keep the team key** „ParkShield Coupons Prod“ (App Manager). The owner puts it on
-  production with `set-asc-key.sh`; the invited „ParkShield API“ user is not needed (its pending invitation can be
-  cancelled in Users and Access).
+  production with `set-asc-key.sh`; the invited „ParkShield API“ user is not needed; its pending invitation was
+  deleted the same day (Users and Access lists the three earlier users only).
