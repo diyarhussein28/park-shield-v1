@@ -2471,3 +2471,10 @@ ParkShield, so the app is covered and nothing moves (15 % takes effect 15 days a
 Next (P3, owner on devices): deploy the API change to the test server, publish the app part as EAS Update to
 `preview`, then buy on Android as license tester and redeem a sandbox code on the TestFlight build; read the probe
 log; check that the store app 1.2.0 still shows 19,99 € / 29,99 €.
+
+**Deployed 2026-12-09:** test server runs `f7e903b`; a RevenueCat „Send test event“ to the test-server webhook
+logged `revenuecat coupon probe` (`TEST`, `SANDBOX`, no user id). The app part is published as EAS Update to
+`preview` (Android `1052a677-…`, iOS `ef0f8749-…`, runtime **1.2.0**). **No test build has runtime 1.2.0 yet**
+(test builds: `preview` / `play-internal` / `testflight` are all 1.0.0; 1.2.0 exists only as store builds), so
+the screen reaches a device only after a new `play-internal` (Android, installed from Play internal testing so
+license-tester purchases work) and `testflight` (iOS) build of 1.2.0.
