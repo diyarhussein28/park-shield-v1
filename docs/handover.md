@@ -2749,3 +2749,8 @@ session 401, test coupon **`PSTEST25`** (25 %, year + lifetime, limit 5, campaig
 The test server has no `ASC_*`: the sweep uses the fake adapter, so iOS tests need Apple **sandbox** codes entered
 per tier in Ops („Sandbox-Code eintragen“, test environments only). Device tests need the 1.3.0 test builds
 (`play-internal`, `testflight`). Production: not deployed, switch stays off.
+
+**Test builds 1.3.0 (2026-12-10)** for the coupon device tests, both against the test server, channel `preview`:
+Android `play-internal` versionCode **16** (EAS `6951718c`, AAB to be uploaded by hand: Play Console → Testing →
+Internal testing → Create new release) and iOS `testflight` build **13** (EAS `3713b312`; `eas submit` queued in
+Expo's free-tier queue as submission `ff94f8e4`). Nothing of 1.3.0 reaches 1.2.0 installs (new runtime).
