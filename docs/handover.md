@@ -2602,3 +2602,12 @@ environments only). Waiting for the owner's review of the plan and the choice of
   `PS` + `A`/`L` + pct + 10 Crockford characters, 90 days, topped up at `promo.apple_topup_ratio_pct`, rotated 14 days
   before the end, quota per quarter over all tiers (log `promo apple quota exhausted`). Rows with `apple_code_id`
   `manual:…` (sandbox codes from Ops) win and are one-time use. `replace` audits `promo.apple_code_replace`.
+- **Task 5, customer check (API):** `POST /v1/billing/promo/check` (`{code, platform}`; 409 `{error}` for every
+  `PromoError` and `already_subscribed`; 429 from `promo.check_user`) and `POST /v1/billing/promo/release`
+  (idempotent) in `promo/promo.controller.ts`, logic in `promo/promo-check.service.ts` (in `promoProviders`).
+  The check runs in one transaction with `SELECT … FOR UPDATE` on the coupon row: `taken` = redemptions + live
+  reservations of other users; a pass reserves one row per offered term (`promo.reservation_minutes`), releases the
+  customer's other live reservations and upserts this coupon's. iOS offers a term only when
+  `AppleCodesService.currentCode` exists; Android reads the tier's `play_option_tag` / `play_product_id`.
+  `GET /v1/promo/public/:code` (public, `promo.public_ip`, registry entry) returns `{code, pct, terms}` or 404
+  `promo_invalid` and counts one anonymous click per UTC day. `GET /v1/app/config` now has `couponsEnabled`.

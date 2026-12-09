@@ -124,6 +124,7 @@ export class ProfileController {
         'app.lock_after_seconds',
         LOCK_AFTER_SECONDS_DEFAULT,
       ),
+      couponsEnabled: Boolean(await this.settings.get('promo.store_enabled', false)),
     };
   }
 }

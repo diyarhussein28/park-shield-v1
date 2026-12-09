@@ -115,6 +115,7 @@ import { PreferencesController } from './preferences/preferences.controller';
 import { PreferencesService } from './preferences/preferences.service';
 import { RemindersService } from './preferences/reminders.service';
 import { ScanController } from './scan/scan.controller';
+import { PromoController } from './promo/promo.controller';
 import { ScanService } from './scan/scan.service';
 import { ScannerRefService } from './scan/scanner-ref.service';
 import { PhoneBansService } from './abuse/phone-bans.service';
@@ -224,6 +225,7 @@ export class PublicAppModule {
         VehicleStatusController,
         OrdersController,
         ScanController,
+        PromoController,
         ChannelsController,
         PreferencesController,
         TwilioWebhookController,
