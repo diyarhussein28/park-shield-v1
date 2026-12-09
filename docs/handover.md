@@ -2596,3 +2596,9 @@ environments only). Waiting for the owner's review of the plan and the choice of
   `providers.module.ts`). New optional env `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY` (one line, `\n`
   escapes), `ASC_APP_ID`, `ASC_SUBSCRIPTION_ID`, `ASC_IAP_ID`. Production without `ASC_KEY_ID` starts and gets the
   disabled adapter (`fakeProviders().asc` is excluded from the „missing provider keys“ check in `loadEnv`).
+- Task 4 done: `apps/api/src/promo/apple-codes.service.ts` (`AppleCodesService`: `currentCode`, `sweep`, `replace`,
+  `status`), registered through `promoProviders` (`promo/promo.module.ts`, added to `domainProviders` because
+  `SettingsService` is per app, not global) and the worker job `promo.apple_codes` (every 10 min). One code per tier:
+  `PS` + `A`/`L` + pct + 10 Crockford characters, 90 days, topped up at `promo.apple_topup_ratio_pct`, rotated 14 days
+  before the end, quota per quarter over all tiers (log `promo apple quota exhausted`). Rows with `apple_code_id`
+  `manual:…` (sandbox codes from Ops) win and are one-time use. `replace` audits `promo.apple_code_replace`.

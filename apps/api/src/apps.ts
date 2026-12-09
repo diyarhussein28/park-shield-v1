@@ -40,6 +40,7 @@ import { AuditStreamService, AuditViewService } from './ops/audit.service';
 import { AccessReviewService } from './ops/access-review.service';
 import { FulfilmentService } from './ops/fulfilment.service';
 import { PromoService } from './ops/promo.service';
+import { promoProviders } from './promo/promo.module';
 import { ProviderHealthService } from './ops/provider-health.service';
 import { SettingsAdminService } from './ops/settings-admin.service';
 import { RefundsService } from './billing/refunds.service';
@@ -180,6 +181,7 @@ const domainProviders = [
   WelcomeLettersService,
   QrExportService,
   ComplimentaryService,
+  ...promoProviders,
 ];
 
 /** Ops back-office services (api-ops; the worker uses some of them for its jobs). */

@@ -42,6 +42,8 @@ import {
   PaymentNotifyService,
 } from '../billing/payment-notify.service';
 
+import { AppleCodesService } from '../promo/apple-codes.service';
+
 const HOUR = 3_600_000;
 
 /** Registers outbox handlers and periodic jobs, then starts processing. */
@@ -72,6 +74,7 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     @Inject(WelcomePrintReminderService) private readonly welcomePrint: WelcomePrintReminderService,
     @Inject(ChangeOverService) private readonly changeOver: ChangeOverService,
     @Inject(VehicleStatusService) private readonly vehicleStatus: VehicleStatusService,
+    @Inject(AppleCodesService) private readonly appleCodes: AppleCodesService,
   ) {}
 
   onApplicationBootstrap() {
@@ -117,6 +120,13 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
       everyMs: HOUR,
       quiet: true,
       run: () => this.welcomePrint.sweep(),
+    });
+    // Store coupons: one Apple custom code per tier, made, topped up and rotated (needs promo.store_enabled).
+    this.scheduler.every({
+      name: 'promo.apple_codes',
+      everyMs: 10 * 60_000,
+      quiet: true,
+      run: () => this.appleCodes.sweep(),
     });
     // NFC stickers (2026-11-27): an old code whose change-over deadline passed stops working.
     this.scheduler.every({
