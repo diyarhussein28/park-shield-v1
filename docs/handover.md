@@ -2641,3 +2641,12 @@ environments only). Waiting for the owner's review of the plan and the choice of
   environments only `POST …/manual-code` (404 in production; code stored encrypted, never audited). Audit actions:
   `promo.create/update/activate/deactivate/read/export/tier/apple_code_manual` (+ the existing
   `promo.apple_code_replace`). Tests: `ops/promo-store.test.ts`.
+- **Task 8, ops UI `/gutscheine`:** `apps/ops/app/gutscheine` (`promos.tsx` list with filters code / status / partner /
+  campaign / tier and the „Neuer Store-Gutschein“ form, `tiers.tsx` tier panel, `[id]/detail.tsx` detail with figures,
+  edit, activate / deactivate, CSV link, campaign link `https://park-shield.de/g/<CODE>` + QR code made in the browser
+  with `qrcode` (new dependency of `apps/ops`)). Old Stripe coupons are listed read only (the Stripe create form and the
+  „Beenden“ button are gone; `e2e/tests/sprint10.spec.ts` now creates its Stripe coupon through the ops API). Tier panel:
+  on/off switch, Apple code state, quarter quota, warning from `promo.leak_alert_count` (the tiers API now also returns
+  `leakAlertCount`), „Code ersetzen“ with a confirmation, and „Sandbox-Code eintragen“ only where `NODE_ENV !== production`
+  or `APP_ENV=ci`. Texts: `opsPromo.*` (the existing namespace), API error codes as `opsPromo.err_<code>`. `inactive` now
+  reads „inaktiv“. E2E: `e2e/tests/store-coupons.spec.ts`.

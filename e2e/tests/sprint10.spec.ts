@@ -75,12 +75,22 @@ test('promo code from ops is valid at checkout at once (US-40, AD-13)', async ({
   const finance = await staffBrowser(browser, 'finanz', ['finance']);
   await finance.goto('/gutscheine');
   await finance.waitForLoadState('networkidle');
-  await finance.getByLabel('Code').fill(code);
-  await finance.getByLabel('Rabatt in %').fill('50');
-  await finance.getByLabel(/Preisgarantie in Monaten/).fill('24');
-  await finance.getByRole('button', { name: 'Gutschein anlegen' }).click();
+  // The page lists old Stripe coupons read only (store coupons are made on this page, see
+  // store-coupons.spec.ts); the Stripe coupon itself still comes from the ops API.
+  const created = await finance.evaluate(async (c) => {
+    const csrf = /(?:^|;\s*)ps_ops_csrf=([^;]+)/.exec(document.cookie)?.[1] ?? '';
+    const res = await fetch('/ops/v1/promo-codes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
+      body: JSON.stringify({ code: c, kind: 'percent_off', value: 50, priceLockMonths: 24 }),
+    });
+    return res.status;
+  }, code);
+  expect(created).toBe(201);
+  await finance.reload();
+  await finance.waitForLoadState('networkidle');
   const row = finance
-    .getByRole('list', { name: 'Gutscheine' })
+    .getByRole('list', { name: 'Stripe-Gutscheine (nur lesen)' })
     .getByRole('listitem')
     .filter({ hasText: code });
   await expect(row).toContainText('50 % Rabatt');

@@ -25,6 +25,8 @@ export interface AppleTierStatus {
   quarterUsed: number;
   quarterQuota: number;
   unattributedToday: number;
+  /** `promo.leak_alert_count`: from this many unattributed redemptions a day the ops page warns. */
+  leakAlertCount: number;
 }
 
 interface TierKey {
@@ -179,6 +181,7 @@ export class AppleCodesService {
     const now = new Date();
     const quota = await this.settings.get('promo.apple_quota_per_quarter', 1_000_000);
     const quarter = quarterOf(now);
+    const leakAlertCount = await this.settings.get('promo.leak_alert_count', 10);
     const quarterUsed = await this.quarterIssued(quarter);
     const tiers = await this.db
       .selectFrom('promo_tiers')
@@ -221,6 +224,7 @@ export class AppleCodesService {
         quarterUsed,
         quarterQuota: quota,
         unattributedToday: Number(unattr.n),
+        leakAlertCount,
       });
     }
     return out;
