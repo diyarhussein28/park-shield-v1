@@ -43,6 +43,12 @@ import {
 } from '../billing/payment-notify.service';
 
 import { AppleCodesService } from '../promo/apple-codes.service';
+import {
+  PROMO_MATCH_TOPIC,
+  PROMO_REFUND_TOPIC,
+  PromoMatchService,
+  type PromoMatchPayload,
+} from '../promo/promo-match.service';
 
 const HOUR = 3_600_000;
 
@@ -75,6 +81,7 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     @Inject(ChangeOverService) private readonly changeOver: ChangeOverService,
     @Inject(VehicleStatusService) private readonly vehicleStatus: VehicleStatusService,
     @Inject(AppleCodesService) private readonly appleCodes: AppleCodesService,
+    @Inject(PromoMatchService) private readonly promoMatch: PromoMatchService,
   ) {}
 
   onApplicationBootstrap() {
@@ -102,6 +109,14 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     this.outbox.register(STORE_SYNC_TOPIC, async (p) => {
       await this.storeSync.sync(String(p.userId), p.hint as SyncHint | undefined);
     });
+    // Store coupons: attribution of a committed store purchase, and its refund (own jobs, idempotent): a
+    // failure here retries on its own and never touches the purchase or the entitlement.
+    this.outbox.register(PROMO_MATCH_TOPIC, async (p) => {
+      await this.promoMatch.match(p as unknown as PromoMatchPayload);
+    });
+    this.outbox.register(PROMO_REFUND_TOPIC, (p) =>
+      this.promoMatch.refund(String(p.subscriptionId)),
+    );
     // Konto → „E-Mail ändern“: the Stripe customer follows the account's e-mail (idempotent).
     this.outbox.register(CUSTOMER_EMAIL_TOPIC, (p) =>
       this.billing.syncCustomerEmail(String(p.userId)),

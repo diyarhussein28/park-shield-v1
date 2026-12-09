@@ -2,10 +2,35 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sha256, type FieldCrypto } from '../core/crypto';
 import { CRYPTO, LOGGER } from '../core/tokens';
-import { APP_STORE_CODES } from '../providers/ports';
+import { APP_STORE_CODES, STORE_BILLING, type StoreSubscriber } from '../providers/ports';
 import type { FakeAppStoreCodes } from '../providers/app-store-connect';
-import { appSignIn, createHarness, resetState, setSetting, type Harness } from '../test/harness';
+import {
+  appSignIn,
+  createHarness,
+  mailbox,
+  resetState,
+  setSetting,
+  type Harness,
+} from '../test/harness';
+import { loadEnv } from '../config/env';
+import { createLogger } from '../core/logger';
+import type { FakeStore } from '../providers/revenuecat';
+import {
+  DEV_WEBHOOK_AUTH,
+  purchaseOf,
+  STORE_SYNC_TOPIC,
+  StoreSyncService,
+  type RcEvent,
+  type SyncHint,
+} from '../billing/store-sync.service';
+import { OutboxService, type OutboxHandler } from '../worker/outbox.service';
 import { AppleCodesService } from './apple-codes.service';
+import {
+  PROMO_MATCH_TOPIC,
+  PROMO_REFUND_TOPIC,
+  PromoMatchService,
+  type PromoMatchPayload,
+} from './promo-match.service';
 
 let h: Harness;
 let apple: AppleCodesService;
@@ -468,3 +493,415 @@ async function seedTiers50() {
     })
     .execute();
 }
+
+// ---------------------------------------------------------------------------------------------- match
+const DAY = 86_400_000;
+const store = () => h.app.get<FakeStore>(STORE_BILLING);
+const matcher = () => h.app.get(PromoMatchService);
+
+/** A worker's outbox with the store and coupon topics, wired as in worker.bootstrap.ts. */
+function worker(topics: string[] = [STORE_SYNC_TOPIC, PROMO_MATCH_TOPIC, PROMO_REFUND_TOPIC]) {
+  const env = loadEnv();
+  const w = new OutboxService(h.db, createLogger(env), env);
+  const sync = h.app.get(StoreSyncService);
+  const handlers: Record<string, OutboxHandler> = {
+    [STORE_SYNC_TOPIC]: async (p) => {
+      await sync.sync(String(p.userId), p.hint as SyncHint | undefined);
+    },
+    [PROMO_MATCH_TOPIC]: async (p) => {
+      await matcher().match(p as unknown as PromoMatchPayload);
+    },
+    [PROMO_REFUND_TOPIC]: (p) => matcher().refund(String(p.subscriptionId)),
+  };
+  for (const t of topics) w.register(t, handlers[t]!);
+  // Jobs queued by a handler (promo.match after store.sync) run in the next round, as in the worker's poll.
+  return {
+    async drain() {
+      let total = 0;
+      for (let n = await w.drain(); n > 0; n = await w.drain()) total += n;
+      return total;
+    },
+  };
+}
+
+const webhook = (event: Record<string, unknown>) =>
+  h.app.inject({
+    method: 'POST',
+    url: '/v1/webhooks/revenuecat',
+    headers: { authorization: DEV_WEBHOOK_AUTH },
+    payload: { api_version: '1.0', event },
+  });
+
+// RevenueCat reports the same original purchase date for every event of one purchase.
+let start = new Date();
+const subscriber = (userId: string, over: Partial<StoreSubscriber> = {}): StoreSubscriber => {
+  return {
+    appUserId: userId,
+    store: 'play_store',
+    productId: 'parkshield_yearly',
+    transactionId: 'GPA.1234',
+    originalPurchaseAt: start,
+    periodStart: start,
+    periodEnd: new Date(start.getTime() + 365 * DAY),
+    willRenew: true,
+    billingIssueAt: null,
+    refundedAt: null,
+    managementUrl: null,
+    sandbox: true,
+    priceCents: 1499,
+    ...over,
+  };
+};
+
+let ev = 0;
+/** The real webhook fields observed in the PoC (docs/handover.md §75b/§75c). */
+const androidAnnual = (userId: string, over: Record<string, unknown> = {}) => ({
+  id: `ev-${++ev}`,
+  type: 'INITIAL_PURCHASE',
+  app_user_id: userId,
+  store: 'PLAY_STORE',
+  environment: 'SANDBOX',
+  product_id: 'parkshield_yearly:yearly',
+  offer_code: 'coupon-25',
+  period_type: 'INTRO',
+  price: 16.28,
+  price_in_purchased_currency: 14.99,
+  currency: 'EUR',
+  purchased_at_ms: Date.now(),
+  original_transaction_id: `GPA.${ev}`,
+  ...over,
+});
+
+async function partnerCoupon(pct = 20) {
+  const p = await h.db
+    .insertInto('partners')
+    .values({ name: 'Alex', kind: 'other', commission_pct: String(pct) })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const c = await coupon();
+  await h.db.updateTable('promo_codes').set({ partner_id: p.id }).where('id', '=', c.id).execute();
+  return c;
+}
+
+const redemptionRows = () =>
+  h.db.selectFrom('promo_redemptions').selectAll().orderBy('redeemed_at').execute();
+const subOf = (userId: string) =>
+  h.db
+    .selectFrom('subscriptions')
+    .selectAll()
+    .where('user_id', '=', userId)
+    .executeTakeFirstOrThrow();
+
+/** A webhook purchase with a fake subscriber, synced and matched by the worker. */
+async function buy(
+  u: { id: string },
+  event: Record<string, unknown>,
+  sub: Partial<StoreSubscriber> = {},
+) {
+  await store().set(u.id, subscriber(u.id, sub));
+  expect((await webhook(event)).statusCode).toBe(200);
+  await worker().drain();
+}
+
+describe('match', () => {
+  beforeEach(() => {
+    start = new Date(Date.now() - 1000);
+  });
+
+  it('matches an Android Annual coupon purchase to the reservation', async () => {
+    const c = await partnerCoupon(20);
+    const u = await user();
+    expect((await check(u)).statusCode).toBe(200);
+    await buy(u, androidAnnual(u.id));
+    const [r, ...more] = await redemptionRows();
+    expect(more).toHaveLength(0);
+    expect(r).toMatchObject({
+      match: 'reservation',
+      promo_code_id: c.id,
+      user_id: u.id,
+      term: 'year',
+      platform: 'android',
+      tier_pct: 25,
+      provider: 'play_store',
+      amount_cents: 1499,
+      currency: 'EUR',
+      proceeds_cents: 1071,
+      commission_cents: 214,
+      refunded_at: null,
+    });
+    expect(r!.subscription_id).toBe((await subOf(u.id)).id);
+    const rs = await reservations(u.id);
+    expect(rs.map((x) => [x.term, x.status])).toEqual([
+      ['lifetime', 'reserved'],
+      ['year', 'purchased'],
+    ]);
+    // The contract confirmation names the first-year price and the renewal price (PAngV).
+    const mail = (await mailbox(h)).find((m) => m.tag === 'contract_confirmation')!;
+    expect(mail.text).toMatch(
+      /Preis: 14,99\s€ im ersten Jahr inkl\. MwSt\., danach 19,99\s€ pro Jahr/,
+    );
+  });
+
+  it('matches an iOS purchase by the offer name', async () => {
+    await coupon();
+    await apple.sweep();
+    const u = await user();
+    expect((await check(u, 'ALEX25', 'ios')).statusCode).toBe(200);
+    await buy(
+      u,
+      androidAnnual(u.id, {
+        store: 'APP_STORE',
+        product_id: 'parkshield_yearly',
+        offer_code: 'Coupon 25 Annual',
+        period_type: 'NORMAL',
+        original_transaction_id: '2000000999',
+      }),
+      { store: 'app_store' },
+    );
+    expect(await redemptionRows()).toMatchObject([
+      { match: 'reservation', platform: 'ios', term: 'year', tier_pct: 25, commission_cents: 0 },
+    ]);
+  });
+
+  it('matches a Lifetime product purchase', async () => {
+    await coupon();
+    const u = await user();
+    expect((await check(u)).statusCode).toBe(200);
+    await buy(
+      u,
+      androidAnnual(u.id, {
+        type: 'NON_RENEWING_PURCHASE',
+        product_id: 'parkshield_lifetime_c25',
+        offer_code: null,
+        price_in_purchased_currency: 21.99,
+      }),
+      { productId: 'parkshield_lifetime_c25', lifetime: true, priceCents: 2199 },
+    );
+    expect(await redemptionRows()).toMatchObject([
+      { match: 'reservation', term: 'lifetime', platform: 'android', amount_cents: 2199 },
+    ]);
+    expect((await reservations(u.id)).find((r) => r.term === 'lifetime')!.status).toBe('purchased');
+  });
+
+  it('matches a pending purchase after the reservation expired', async () => {
+    await coupon();
+    const u = await user();
+    await check(u);
+    // Reserved 2 h ago, expired 90 min ago; Play's pending payment completed 1 h ago (grace 24 h).
+    await sql`UPDATE promo_reservations SET created_at = now() - interval '2 hours',
+      expires_at = now() - interval '90 minutes'`.execute(h.db);
+    await buy(u, androidAnnual(u.id, { purchased_at_ms: Date.now() - 3_600_000 }));
+    expect((await redemptionRows())[0]!.match).toBe('reservation');
+  });
+
+  it('does not match after the grace period', async () => {
+    await coupon();
+    const u = await user();
+    await check(u);
+    await sql`UPDATE promo_reservations SET created_at = now() - interval '3 days',
+      expires_at = now() - interval '3 days' + interval '30 minutes'`.execute(h.db);
+    await buy(u, androidAnnual(u.id));
+    expect(await redemptionRows()).toMatchObject([
+      { match: 'unattributed', promo_code_id: null, commission_cents: 0 },
+    ]);
+    expect((await reservations(u.id)).every((r) => r.status === 'reserved')).toBe(true);
+  });
+
+  it('stores a discounted purchase without reservation as unattributed', async () => {
+    const u = await user();
+    await store().set(u.id, subscriber(u.id));
+    await webhook(androidAnnual(u.id));
+    await worker([STORE_SYNC_TOPIC]).drain();
+    const before = await subOf(u.id);
+    expect(before.status).toBe('active');
+    await worker().drain();
+    expect(await redemptionRows()).toMatchObject([
+      {
+        match: 'unattributed',
+        promo_code_id: null,
+        term: 'year',
+        platform: 'android',
+        amount_cents: 1499,
+        proceeds_cents: 1071,
+        commission_cents: 0,
+      },
+    ]);
+    expect(await subOf(u.id)).toEqual(before);
+  });
+
+  it('ignores normal purchases, renewals and transfers', async () => {
+    const u = await user();
+    await buy(u, androidAnnual(u.id, { offer_code: null, price_in_purchased_currency: 19.99 }), {
+      priceCents: 1999,
+    });
+    await webhook(androidAnnual(u.id, { type: 'RENEWAL' }));
+    await webhook({ id: 'tr-1', type: 'TRANSFER', transferred_to: [u.id], store: 'PLAY_STORE' });
+    await worker().drain();
+    expect(await redemptionRows()).toHaveLength(0);
+    const queued = await h.db
+      .selectFrom('outbox_events')
+      .select('topic')
+      .where('topic', '=', PROMO_MATCH_TOPIC)
+      .execute();
+    expect(queued).toHaveLength(1); // the first purchase only; renewal and transfer queue nothing
+    // A full-price contract confirmation is unchanged.
+    const mail = (await mailbox(h)).find((m) => m.tag === 'contract_confirmation')!;
+    expect(mail.text).toMatch(/Preis: 19,99\s€ \/ Jahr \(inkl\. 19 % MwSt\.\)/);
+    expect(mail.text).not.toContain('im ersten Jahr');
+  });
+
+  it('is idempotent', async () => {
+    await coupon();
+    const u = await user();
+    await check(u);
+    const e = androidAnnual(u.id);
+    await buy(u, e);
+    await buy(u, e); // replayed webhook: stored once
+    // The same purchase synced again (the app's own sync, a retried job) queues match again.
+    await h.app.get(StoreSyncService).sync(u.id, {
+      eventId: 'again',
+      type: 'INITIAL_PURCHASE',
+      originalTransactionId: String(e.original_transaction_id),
+      purchase: purchaseOf(e as unknown as RcEvent)!,
+    });
+    await worker().drain();
+    const payload = {
+      subscriptionId: (await subOf(u.id)).id,
+      userId: u.id,
+      ...purchaseOf(e as unknown as RcEvent)!,
+    };
+    expect(await matcher().match(payload)).toBe('skipped');
+    expect(await redemptionRows()).toHaveLength(1);
+  });
+
+  it('refund marks the redemption refunded', async () => {
+    await coupon();
+    const u = await user();
+    await check(u);
+    await buy(u, androidAnnual(u.id));
+    await buy(
+      u,
+      { id: 'rf-1', type: 'CANCELLATION', cancel_reason: 'CUSTOMER_SUPPORT', app_user_id: u.id },
+      { refundedAt: new Date() },
+    );
+    const [r] = await redemptionRows();
+    expect(r!.refunded_at).not.toBeNull();
+    // A second refund event keeps the first time.
+    const first = r!.refunded_at!.getTime();
+    await matcher().refund(r!.subscription_id);
+    expect((await redemptionRows())[0]!.refunded_at!.getTime()).toBe(first);
+  });
+
+  it('refund before match marks the later redemption refunded', async () => {
+    await coupon();
+    const u = await user();
+    await check(u);
+    await store().set(u.id, subscriber(u.id));
+    await webhook(androidAnnual(u.id));
+    await worker([STORE_SYNC_TOPIC]).drain();
+    await store().set(u.id, subscriber(u.id, { refundedAt: new Date() }));
+    await webhook({
+      id: 'rf-2',
+      type: 'CANCELLATION',
+      cancel_reason: 'CUSTOMER_SUPPORT',
+      app_user_id: u.id,
+    });
+    await worker([STORE_SYNC_TOPIC, PROMO_REFUND_TOPIC]).drain();
+    expect(await redemptionRows()).toHaveLength(0);
+    await worker().drain();
+    const [r] = await redemptionRows();
+    expect(r).toMatchObject({ match: 'reservation' });
+    expect(r!.refunded_at).not.toBeNull();
+  });
+
+  it('a failing match never fails the sync', async () => {
+    await coupon();
+    const u = await user();
+    await check(u);
+    const spy = vi.spyOn(matcher(), 'match').mockRejectedValue(new Error('boom'));
+    try {
+      const e = androidAnnual(u.id);
+      await buy(u, e);
+      const hook = await h.db
+        .selectFrom('billing_webhook_events')
+        .select('processed_at')
+        .where('event_id', '=', String(e.id))
+        .executeTakeFirstOrThrow();
+      expect(hook.processed_at).not.toBeNull();
+      expect((await subOf(u.id)).status).toBe('active');
+      const rows = await h.db
+        .selectFrom('outbox_events')
+        .select(['topic', 'processed_at', 'attempts'])
+        .where('topic', 'in', [STORE_SYNC_TOPIC, PROMO_MATCH_TOPIC])
+        .orderBy('id')
+        .execute();
+      expect(rows).toMatchObject([
+        { topic: STORE_SYNC_TOPIC, attempts: 0 },
+        { topic: PROMO_MATCH_TOPIC, processed_at: null, attempts: 1 },
+      ]);
+      expect(rows[0]!.processed_at).not.toBeNull();
+      expect(spy).toHaveBeenCalledOnce();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await redemptionRows()).toHaveLength(0);
+  });
+
+  it('logs one leak alert per day', async () => {
+    await setSetting(h, 'promo.leak_alert_count', 2);
+    const warn = vi.spyOn(h.app.get(LOGGER), 'warn');
+    try {
+      for (let i = 0; i < 3; i++) {
+        const u = await h.db
+          .insertInto('users')
+          .values({ email: `leak${i}@example.test` })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        const s = await h.db
+          .insertInto('subscriptions')
+          .values({
+            user_id: u.id,
+            plan: 'standard',
+            status: 'active',
+            provider: 'app_store',
+            store_product_id: 'parkshield_yearly',
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        const r = await matcher().match({
+          subscriptionId: s.id,
+          userId: u.id,
+          store: 'app_store',
+          productId: 'parkshield_yearly',
+          offerCode: 'Coupon 25 Annual',
+          amount: 14.99,
+          currency: 'EUR',
+          purchasedAt: new Date().toISOString(),
+        });
+        expect(r).toBe('unattributed');
+      }
+      const alerts = warn.mock.calls.filter((c) => c[1] === 'promo leak alert');
+      expect(alerts).toEqual([
+        [{ term: 'year', pct: 25, platform: 'ios', count: 2 }, 'promo leak alert'],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('never books a coupon on another product of the account', async () => {
+    const u = await user();
+    // The account owns Lifetime; Apple still sold an Annual offer code and RevenueCat names Lifetime.
+    await buy(
+      u,
+      androidAnnual(u.id, {
+        store: 'APP_STORE',
+        product_id: 'parkshield_yearly',
+        offer_code: 'Coupon 25 Annual',
+      }),
+      { store: 'app_store', productId: 'parkshield_lifetime', lifetime: true, priceCents: 2999 },
+    );
+    expect(await redemptionRows()).toHaveLength(0);
+    expect((await subOf(u.id)).status).toBe('active');
+  });
+});

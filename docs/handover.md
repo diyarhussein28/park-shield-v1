@@ -2611,3 +2611,21 @@ environments only). Waiting for the owner's review of the plan and the choice of
   `AppleCodesService.currentCode` exists; Android reads the tier's `play_option_tag` / `play_product_id`.
   `GET /v1/promo/public/:code` (public, `promo.public_ip`, registry entry) returns `{code, pct, terms}` or 404
   `promo_invalid` and counts one anonymous click per UTC day. `GET /v1/app/config` now has `couponsEnabled`.
+- **Task 6, matching store purchases:** the RevenueCat webhook puts `hint.purchase` (`purchaseOf()` in
+  `billing/store-sync.service.ts`: store, product, `offer_code`, `price_in_purchased_currency`, currency,
+  `purchased_at_ms`) into the `store.sync` job, only for `INITIAL_PURCHASE` and `NON_RENEWING_PURCHASE` on
+  `APP_STORE` / `PLAY_STORE`. After the sync transaction has committed, `sync()` queues `promo.match`
+  (`{subscriptionId, userId, …purchase}`) and, on a refund, `promo.refund` (`{subscriptionId}`); a failing insert is
+  logged and swallowed, so a coupon problem never fails, delays or repeats the sync. `promo/promo-match.service.ts`
+  (`PromoMatchService`, worker topics in `worker.bootstrap.ts`): tier from `tierOfPurchase`, the newest claimable
+  reservation of that user, term, platform and tier (`pickReservation`, `promo.match_grace_minutes` after expiry),
+  one redemption per subscription (`ON CONFLICT (subscription_id) DO NOTHING`, advisory lock shared with `refund`),
+  `match` `reservation` (reservation → `purchased`, commission from the partner's `commission_pct`) or
+  `unattributed` (no coupon, commission 0); proceeds and commission only for EUR. A purchase whose product is not
+  the contract's product (e.g. the account already owns Lifetime) is skipped with a warning. `refund` sets
+  `refunded_at` once; a match after the refund copies `subscriptions.refunded_at`. Leak alert: the log line
+  `promo leak alert` `{term, pct, platform, count}` once per UTC day (Valkey `promo:leak:…` NX, 48 h) when the day's
+  unattributed redemptions of a tier and platform reach `promo.leak_alert_count`. Contract confirmation (mail and
+  PDF) of a store Annual below `prices.store_year_cents`: „14,99 € im ersten Jahr inkl. MwSt., danach 19,99 € pro
+  Jahr“ / „€14.99 for the first year incl. VAT, then €19.99 per year“ (`firstYearLine`, mail value `firstYear`);
+  full-price confirmations are unchanged.

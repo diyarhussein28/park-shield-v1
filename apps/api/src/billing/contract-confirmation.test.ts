@@ -7,6 +7,24 @@ import {
   renderContractConfirmationPdf,
   type ContractConfirmationInput,
 } from './contract-confirmation';
+import { renderMail } from '../mail/templates';
+
+const mailValues = {
+  contractNo: 'PS-7K3Q9X2M',
+  customerNo: 'PS-2027-000042',
+  sticker: 'yes',
+  stickerValue: '3,00 €',
+  startedLabel: '3. August 2027',
+  renewalLabel: '3. August 2028',
+  renews: 'yes',
+  lifetime: 'no',
+  provider: 'play_store',
+  renewalRule: 'Die erste Laufzeit beträgt 12 Monate.',
+  consent: 'no',
+  consentLabel: '',
+  consentText: '',
+  docVersion: LEGAL_DOC_VERSION,
+};
 
 const input = (locale: 'de' | 'en'): ContractConfirmationInput => ({
   locale,
@@ -163,6 +181,47 @@ describe('PDF „Vertragsbestätigung“ (§ 312f BGB)', () => {
       expect(all('muster_widerrufsformular')).toMatch(re);
     }
     expect(all('widerruf')).not.toMatch(/Hiermit widerrufe\(n\)/); // the form is its own part
+  });
+
+  it('contract confirmation of a discounted Annual names the renewal price', () => {
+    const price = (c: ReturnType<typeof contractConfirmationContent>) =>
+      c.sections.find((x) => x.part === 'contract')!.rows!.find((r) => r.icon === 'tag')!.value;
+    const de = contractConfirmationContent({
+      ...input('de'),
+      store: 'play_store',
+      price: '14,99 €',
+      renewalPrice: '19,99 €',
+    });
+    expect(price(de)).toBe('14,99 € im ersten Jahr inkl. MwSt., danach 19,99 € pro Jahr');
+    const en = contractConfirmationContent({
+      ...input('en'),
+      store: 'app_store',
+      price: '€14.99',
+      renewalPrice: '€19.99',
+    });
+    expect(price(en)).toBe('€14.99 for the first year incl. VAT, then €19.99 per year');
+    // Full price: unchanged.
+    expect(price(contractConfirmationContent(input('de')))).toBe(
+      '19,99 € / Jahr (inkl. 19 % MwSt.)',
+    );
+    expect(contractConfirmationContent({ ...input('de'), renewalPrice: null })).toEqual(
+      contractConfirmationContent(input('de')),
+    );
+    // The e-mail says the same.
+    const mail = (locale: 'de' | 'en', firstYear: 'yes' | 'no') =>
+      renderMail('contract_confirmation', locale, {
+        ...mailValues,
+        price: locale === 'de' ? '14,99 €' : '€14.99',
+        renewalPrice: locale === 'de' ? '19,99 €' : '€19.99',
+        firstYear,
+      }).text;
+    expect(mail('de', 'yes')).toContain(
+      'Preis: 14,99 € im ersten Jahr inkl. MwSt., danach 19,99 € pro Jahr',
+    );
+    expect(mail('en', 'yes')).toContain(
+      'Price: €14.99 for the first year incl. VAT, then €19.99 per year',
+    );
+    expect(mail('de', 'no')).toContain('Preis: 14,99 € / Jahr (inkl. 19 % MwSt.)');
   });
 
   it('dates: no profile, contract end instead of renewal, times for short (sandbox) periods', () => {

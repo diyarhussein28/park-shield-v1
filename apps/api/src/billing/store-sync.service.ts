@@ -20,6 +20,7 @@ import { queueWelcomeLetterCheck } from '../letters/trigger';
 import { OrdersService } from '../orders/orders.service';
 import { ProfileService } from '../profile/profile.service';
 import { STORE_BILLING, type StoreBilling, type StoreSubscriber } from '../providers/ports';
+import { PROMO_MATCH_TOPIC, PROMO_REFUND_TOPIC } from '../promo/promo-match.service';
 import { BillingService } from './billing.service';
 import { queuePaymentNotification } from './payment-notify.queue';
 
@@ -54,6 +55,8 @@ export interface RcEvent {
   currency?: string | null;
   environment?: string;
   entitlement_ids?: string[] | null;
+  /** Store coupons: when the purchase was made (pending payments arrive later). */
+  purchased_at_ms?: number | null;
 }
 
 /**
@@ -76,12 +79,50 @@ export function couponProbe(e: RcEvent): Record<string, unknown> {
   };
 }
 
+/** A new store purchase as the webhook reports it (store coupons: matched to a reservation). */
+export interface StorePurchase {
+  store: 'app_store' | 'play_store';
+  productId: string;
+  /** Play: the offer id (`coupon-25`); Apple: the offer's reference name (`Coupon 25 Annual`). */
+  offerCode: string | null;
+  /** `price_in_purchased_currency` (RevenueCat's `price` is USD). */
+  amount: number | null;
+  currency: string | null;
+  purchasedAt: string;
+}
+
 export interface SyncHint {
   eventId?: string;
   type?: string;
   cancelReason?: string | null;
   originalTransactionId?: string | null;
   transactionId?: string | null;
+  /** Only for INITIAL_PURCHASE and NON_RENEWING_PURCHASE: never renewals, transfers or other events. */
+  purchase?: StorePurchase;
+}
+
+const PURCHASE_EVENTS = ['INITIAL_PURCHASE', 'NON_RENEWING_PURCHASE'];
+const RC_STORES: Record<string, StorePurchase['store']> = {
+  APP_STORE: 'app_store',
+  MAC_APP_STORE: 'app_store',
+  PLAY_STORE: 'play_store',
+};
+
+/** The purchase part of the sync hint (pure): null for every other event or store. */
+export function purchaseOf(e: RcEvent): StorePurchase | null {
+  const store = RC_STORES[(e.store ?? '').toUpperCase()];
+  if (!PURCHASE_EVENTS.includes(e.type) || !store || !e.product_id) return null;
+  const amount = e.price_in_purchased_currency;
+  return {
+    store,
+    productId: e.product_id,
+    offerCode: e.offer_code || null,
+    amount: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
+    currency: e.currency ? e.currency.toUpperCase() : null,
+    purchasedAt: new Date(
+      typeof e.purchased_at_ms === 'number' ? e.purchased_at_ms : Date.now(),
+    ).toISOString(),
+  };
 }
 
 /** Unified status from a store subscriber (pure, unit-tested). */
@@ -176,6 +217,8 @@ export class StoreSyncService {
       originalTransactionId: e.original_transaction_id ?? null,
       transactionId: e.transaction_id ?? null,
     };
+    const purchase = purchaseOf(e);
+    if (purchase) hint.purchase = purchase;
     await this.db
       .insertInto('outbox_events')
       .values(
@@ -480,6 +523,9 @@ export class StoreSyncService {
       };
     });
 
+    // Store coupons: attribution runs in its own job, only after the contract above is committed.
+    await this.queuePromo(userId, hint, result);
+
     // A NEW subscription (any provider): welcome letter, payment@ and the contract confirmation, once.
     // Also for a live contract whose confirmation is missing (a worker stopped right after the insert).
     let fresh = result.created;
@@ -519,5 +565,34 @@ export class StoreSyncService {
     if (result.refunded) await this.orders.cancelUnpersonalized(userId);
     if (hint?.eventId) await this.markProcessed(hint.eventId);
     return result.live ? 'active' : 'pending';
+  }
+
+  /**
+   * Queues `promo.match` for a new purchase and `promo.refund` for a refund. Never throws: a coupon problem
+   * must not fail, delay or repeat the sync (the purchase and the entitlement are already committed).
+   */
+  private async queuePromo(
+    userId: string,
+    hint: SyncHint | undefined,
+    result: { created: string | null; existing: string | null; refunded: boolean },
+  ): Promise<void> {
+    const subscriptionId = result.created ?? result.existing;
+    if (!subscriptionId) return;
+    const events: { topic: string; payload: string }[] = [];
+    if (hint?.purchase) {
+      events.push({
+        topic: PROMO_MATCH_TOPIC,
+        payload: JSON.stringify({ subscriptionId, userId, ...hint.purchase }),
+      });
+    }
+    if (result.refunded) {
+      events.push({ topic: PROMO_REFUND_TOPIC, payload: JSON.stringify({ subscriptionId }) });
+    }
+    if (!events.length) return;
+    try {
+      await this.db.insertInto('outbox_events').values(events).execute();
+    } catch (err) {
+      this.logger.error({ err: String(err) }, 'promo outbox insert failed');
+    }
   }
 }

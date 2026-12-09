@@ -84,6 +84,8 @@ const values = {
   renewalLabel: '3. August 2028',
   renews: 'yes',
   lifetime: 'no',
+  firstYear: 'no',
+  renewalPrice: '19,99 €',
   consent: 'yes',
   consentLabel: '3. August 2027, 11:14 Uhr',
   breakdown:

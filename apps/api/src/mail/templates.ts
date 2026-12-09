@@ -87,7 +87,7 @@ const templates = {
               icon: 'tag',
               label: 'Preis',
               value:
-                '{lifetime, select, yes {{price} einmalig (inkl. 19 % MwSt.)} other {{price} / Jahr (inkl. 19 % MwSt.)}}',
+                '{lifetime, select, yes {{price} einmalig (inkl. 19 % MwSt.)} other {{firstYear, select, yes {{price} im ersten Jahr inkl. MwSt., danach {renewalPrice} pro Jahr} other {{price} / Jahr (inkl. 19 % MwSt.)}}}}',
             },
             {
               icon: 'gift',
@@ -649,7 +649,7 @@ const templates = {
               icon: 'tag',
               label: 'Price',
               value:
-                '{lifetime, select, yes {{price} once (incl. 19% VAT)} other {{price} / year (incl. 19% VAT)}}',
+                '{lifetime, select, yes {{price} once (incl. 19% VAT)} other {{firstYear, select, yes {{price} for the first year incl. VAT, then {renewalPrice} per year} other {{price} / year (incl. 19% VAT)}}}}',
             },
             {
               icon: 'gift',

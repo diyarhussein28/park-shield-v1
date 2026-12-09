@@ -855,6 +855,12 @@ export class BillingService {
       : null;
     const lifetime = sub.interval === 'lifetime';
     const price = await this.contractPriceCents(sub);
+    // Store coupon: a discounted first year renews at the full yearly price (PAngV, § 312j BGB).
+    const fullYear = store && !lifetime ? await this.storeYearPrice() : null;
+    const renewalPrice =
+      fullYear !== null && sub.store_price_cents !== null && sub.store_price_cents < fullYear
+        ? euro(fullYear, locale)
+        : null;
     const customerNo = sub.customer_no ?? '–';
     // Contract start = the first purchase; the renewal = the end of the current period as Stripe /
     // Apple / Google report it (never computed here). Store sandbox periods last minutes or hours,
@@ -898,6 +904,7 @@ export class BillingService {
       stickerValue: sticker,
       store,
       lifetime,
+      renewalPrice,
     });
     const pdf = await renderContractConfirmationPdf(content, {
       created: new Date(),
@@ -917,6 +924,8 @@ export class BillingService {
         renewalLabel: renewsAt ? contractDate(renewsAt, locale, withTime) : '–',
         renews: renews ? 'yes' : 'no',
         lifetime: lifetime ? 'yes' : 'no',
+        firstYear: renewalPrice ? 'yes' : 'no',
+        renewalPrice: renewalPrice ?? '',
         provider: sub.provider,
         renewalRule: renewalRule(locale, { renewalMode }),
         consent: consent && consentText ? 'yes' : 'no',

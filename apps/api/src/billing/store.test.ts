@@ -22,6 +22,7 @@ import {
   STORE_SYNC_TOPIC,
   StoreSyncService,
   storeStatus,
+  type SyncHint,
 } from './store-sync.service';
 
 let h: Harness;
@@ -413,6 +414,77 @@ describe('in-app subscription through RevenueCat (Part A)', () => {
     expect((await summary(s)).unifiedStatus).toBe('ACTIVE');
     // Still one contract confirmation: a resume is no new contract.
     expect((await mailbox(h)).filter((m) => m.tag === 'contract_confirmation')).toHaveLength(1);
+  });
+
+  it('store coupons: only a new purchase carries the purchase hint; promo jobs are queued after the contract', async () => {
+    const { userId } = await appUser('coupon@example.de');
+    const at = Date.now();
+    const base = {
+      app_user_id: userId,
+      store: 'PLAY_STORE',
+      product_id: 'parkshield_yearly:yearly',
+      offer_code: 'coupon-25',
+      price: 16.28,
+      price_in_purchased_currency: 14.99,
+      currency: 'EUR',
+      purchased_at_ms: at,
+      original_transaction_id: 'GPA.c1',
+    };
+    await webhook({ id: 'c1', type: 'INITIAL_PURCHASE', ...base });
+    await webhook({ id: 'c2', type: 'RENEWAL', ...base });
+    await webhook({ id: 'c3', type: 'TRANSFER', transferred_to: [userId], ...base });
+    const hints = (
+      await h.db
+        .selectFrom('outbox_events')
+        .select('payload')
+        .where('topic', '=', STORE_SYNC_TOPIC)
+        .orderBy('id')
+        .execute()
+    ).map((e) => (e.payload as unknown as { hint: SyncHint }).hint);
+    expect(hints[0]!.purchase).toEqual({
+      store: 'play_store',
+      productId: 'parkshield_yearly:yearly',
+      offerCode: 'coupon-25',
+      amount: 14.99,
+      currency: 'EUR',
+      purchasedAt: new Date(at).toISOString(),
+    });
+    expect(hints.slice(1).map((x) => x.purchase)).toEqual([undefined, undefined]);
+    // No job runs inside the sync: it only queues promo.match (and promo.refund on a refund).
+    await store().set(
+      userId,
+      subscriber(userId, { store: 'play_store', productId: 'parkshield_yearly', priceCents: 1499 }),
+    );
+    await sync().sync(userId, hints[0]);
+    await sync().sync(userId, { eventId: 'c2', type: 'RENEWAL', originalTransactionId: 'GPA.c1' });
+    await store().set(
+      userId,
+      subscriber(userId, {
+        store: 'play_store',
+        productId: 'parkshield_yearly',
+        refundedAt: new Date(),
+      }),
+    );
+    await sync().sync(userId, {
+      eventId: 'c4',
+      type: 'CANCELLATION',
+      cancelReason: 'CUSTOMER_SUPPORT',
+    });
+    const sub = await h.db.selectFrom('subscriptions').select('id').executeTakeFirstOrThrow();
+    const promo = await h.db
+      .selectFrom('outbox_events')
+      .select(['topic', 'payload'])
+      .where('topic', 'like', 'promo.%')
+      .orderBy('id')
+      .execute();
+    expect(promo).toEqual([
+      {
+        topic: 'promo.match',
+        payload: { subscriptionId: sub.id, userId, ...hints[0]!.purchase },
+      },
+      { topic: 'promo.refund', payload: { subscriptionId: sub.id } },
+    ]);
+    expect(await h.db.selectFrom('promo_redemptions').select('id').execute()).toHaveLength(0);
   });
 
   it('a store refund before personalisation cancels the fulfillment order', async () => {

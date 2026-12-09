@@ -61,6 +61,11 @@ export interface ContractConfirmationInput {
   store?: Store | null;
   /** Lifetime plan (2026-11-26): paid once, no renewal, nothing to cancel. */
   lifetime?: boolean;
+  /**
+   * Store coupon (2026-12-09): `price` is a discounted first year and this is the yearly price after it,
+   * e.g. „19,99 €“ (PAngV, § 312j BGB). Null/undefined: the price applies every year.
+   */
+  renewalPrice?: string | null;
 }
 
 export const STORE_NAME = { app_store: 'Apple App Store', play_store: 'Google Play' } as const;
@@ -216,6 +221,13 @@ export function lifetimeRule(locale: Locale): string {
     : 'One-time payment without a fixed term and without renewal: the contract runs for good, as long as ParkShield offers the service. No further payments fall due; no cancellation is needed.';
 }
 
+/** A discounted first year (store coupon) and the price it renews at. TODO [LEGAL REVIEW] */
+export function firstYearLine(locale: Locale, price: string, renewalPrice: string): string {
+  return locale === 'de'
+    ? `${price} im ersten Jahr inkl. MwSt., danach ${renewalPrice} pro Jahr`
+    : `${price} for the first year incl. VAT, then ${renewalPrice} per year`;
+}
+
 export function contractConfirmationContent(i: ContractConfirmationInput): PdfContent {
   const de = i.locale === 'de';
   const l = i.locale;
@@ -299,9 +311,11 @@ export function contractConfirmationContent(i: ContractConfirmationInput): PdfCo
         ? de
           ? `${i.price} einmalig (inkl. 19 % MwSt.)`
           : `${i.price} once (incl. 19% VAT)`
-        : de
-          ? `${i.price} / Jahr (inkl. 19 % MwSt.)`
-          : `${i.price} / year (incl. 19% VAT)`,
+        : i.renewalPrice
+          ? firstYearLine(l, i.price, i.renewalPrice)
+          : de
+            ? `${i.price} / Jahr (inkl. 19 % MwSt.)`
+            : `${i.price} / year (incl. 19% VAT)`,
     },
     ...(i.stickerValue
       ? [
