@@ -2478,3 +2478,9 @@ logged `revenuecat coupon probe` (`TEST`, `SANDBOX`, no user id). The app part i
 (test builds: `preview` / `play-internal` / `testflight` are all 1.0.0; 1.2.0 exists only as store builds), so
 the screen reaches a device only after a new `play-internal` (Android, installed from Play internal testing so
 license-tester purchases work) and `testflight` (iOS) build of 1.2.0.
+
+**Test builds 1.2.0 (2026-12-09)** for PoC P3, both against the test server, channel `preview`: Android
+`play-internal` versionCode **15** (EAS `ec670724`, AAB to be uploaded by hand: Play Console → Testing → Internal
+testing → Create new release) and iOS `testflight` build **12** (EAS `6d80a1fb`, built on EAS with the Firebase
+secret file, `eas submit --profile testflight` scheduled as submission `20f84e89`). They load the EAS Update with
+`parkshield://coupon-poc`.
