@@ -87,8 +87,13 @@ jest.mock('expo-font', () => ({
 // RevenueCat (App Store / Google Play subscription): no native store in tests.
 jest.mock('react-native-purchases', () => ({
   __esModule: true,
+  PRODUCT_CATEGORY: { SUBSCRIPTION: 'SUBSCRIPTION', NON_SUBSCRIPTION: 'NON_SUBSCRIPTION' },
   default: {
     PURCHASES_ERROR_CODE: { PURCHASE_CANCELLED_ERROR: '1' },
+    getProducts: jest.fn(async () => []),
+    purchaseSubscriptionOption: jest.fn(async () => ({ customerInfo: {} })),
+    purchaseStoreProduct: jest.fn(async () => ({ customerInfo: {} })),
+    presentCodeRedemptionSheet: jest.fn(async () => undefined),
     configure: jest.fn(),
     logIn: jest.fn(async () => ({ customerInfo: {}, created: false })),
     logOut: jest.fn(async () => ({})),
@@ -97,3 +102,5 @@ jest.mock('react-native-purchases', () => ({
     restorePurchases: jest.fn(async () => ({})),
   },
 }));
+
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));

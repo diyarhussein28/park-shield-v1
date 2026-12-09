@@ -31,7 +31,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: 'parkshield',
   // EAS (builds, secrets, registered devices) belongs to the team account, not a personal one.
   owner: 'and2rows-team',
-  version: '1.2.0',
+  version: '1.3.0',
   // EAS Update (2026-11-29, docs/handover.md §37): JavaScript-only changes reach installed apps
   // without a store build. A build only takes updates of its own channel (eas.json: `preview` for
   // test builds, `production` for the stores) and its own runtime version. The runtime version is

@@ -5,7 +5,7 @@ import {
   STORE_PLAN_PRICE_CENTS,
   type PlanTerm,
 } from '@parkshield/shared/plans';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { api } from '@/lib/api';
@@ -24,6 +24,14 @@ import {
   restoreStorePurchases,
   yearlyPackage,
 } from '@/lib/purchases';
+import {
+  buyCoupon,
+  copyAppleCode,
+  releaseCoupon,
+  storePriceOf,
+  type CouponCheck,
+  type CouponOffer,
+} from '@/lib/coupons';
 import { lang, t, type Key } from '@/lib/i18n';
 import {
   errorText,
@@ -38,6 +46,7 @@ import {
 } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
 import { radius, space, type as typeScale } from '@/theme/tokens';
+import { CouponField } from './coupon-field';
 import { Badge, Check, Choice, Field } from './form';
 import { Icon } from './icons';
 import { LifetimeOffer } from './lifetime-offer';
@@ -243,6 +252,44 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
   const [sticker, setSticker] = useState<'keep' | 'replace' | null>(null);
   const [stickerMissing, setStickerMissing] = useState(false);
   const [state, setState] = useState<CheckoutState>('idle');
+  // Store coupon (design §11): the checked coupon, the store's own prices of its offers (Android) and
+  // the iOS step that shows Apple's code before Apple's sheet.
+  const [coupon, setCoupon] = useState<CouponCheck | null>(null);
+  const [couponPrices, setCouponPrices] = useState<Partial<Record<CouponOffer['term'], string>>>(
+    {},
+  );
+  const [iosStep, setIosStep] = useState<{ offer: CouponOffer; appUserId: string } | null>(null);
+
+  // Leaving the screen gives the reserved coupon slot back.
+  const couponRef = useRef<CouponCheck | null>(null);
+  useEffect(() => {
+    couponRef.current = coupon;
+  }, [coupon]);
+  useEffect(
+    () => () => {
+      if (couponRef.current) void releaseCoupon(couponRef.current.code);
+    },
+    [],
+  );
+  const changeCoupon = (next: CouponCheck | null) => {
+    setIosStep(null);
+    setCouponPrices({});
+    setCoupon(next);
+  };
+  useEffect(() => {
+    if (!coupon) return;
+    let on = true;
+    for (const o of coupon.offers)
+      void storePriceOf(o).then(
+        (p) => on && p && setCouponPrices((prev) => ({ ...prev, [o.term]: p })),
+      );
+    return () => {
+      on = false;
+    };
+  }, [coupon]);
+  useEffect(() => {
+    if (iosStep?.offer.platform === 'ios') void copyAppleCode(iosStep.offer.ios.appleCode);
+  }, [iosStep]);
 
   useEffect(() => {
     let on = true;
@@ -298,7 +345,16 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
       : store
         ? STORE_LIFETIME_PRICE_CENTS
         : LIFETIME_PRICE_CENTS;
-  const lifetimeOffered = !store || Boolean(lifePkg);
+  const yearOffer = store ? coupon?.offers.find((o) => o.term === 'year') : undefined;
+  const lifeOffer = store ? coupon?.offers.find((o) => o.term === 'lifetime') : undefined;
+  // With a coupon the buttons carry the discounted price (Android: the store's own string).
+  const yearPayPrice = yearOffer
+    ? (couponPrices.year ?? euro(yearOffer.priceCents, lang()))
+    : price;
+  const lifePayPrice = lifeOffer
+    ? (couponPrices.lifetime ?? euro(lifeOffer.priceCents, lang()))
+    : lifePrice;
+  const lifetimeOffered = !store || Boolean(lifePkg) || Boolean(lifeOffer);
 
   const check = (sessionId: string | null) =>
     api<{ status: 'active' | 'pending' }>('/v1/billing/checkout/confirm', {
@@ -326,7 +382,10 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
 
   const submitStore = async (term: PlanTerm) => {
     const chosen = term === 'lifetime' ? lifePkg : pkg;
-    if (!texts || texts === 'error' || !chosen || chosen === 'error') return;
+    // A term the coupon does not offer is bought at the normal price, without the coupon.
+    const offer = coupon?.offers.find((o) => o.term === term);
+    if (!texts || texts === 'error') return;
+    if (!offer && (!chosen || chosen === 'error')) return;
     // Proof of what was agreed, stored before the store sheet opens (same as the web checkout).
     const prepared = await api<{ appUserId: string }>('/v1/billing/store/prepare', {
       body: {
@@ -337,9 +396,39 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
     });
     const id = prepared.appUserId || userId;
     if (!id) throw new Error('no_user');
-    const r = await purchaseYearly(chosen, id);
+    if (offer) {
+      if (offer.platform === 'ios') {
+        setIosStep({ offer, appUserId: id });
+        return;
+      }
+      await finishCoupon(offer, id);
+      return;
+    }
+    const r = await purchaseYearly(chosen as PurchasesPackage, id);
     if (r === 'canceled') setState('canceled');
     else await confirm(syncStore);
+  };
+
+  // The coupon purchase: Android's store sheet, or Apple's code sheet; either way the sync polling follows.
+  const finishCoupon = async (offer: CouponOffer, id: string) => {
+    const r = await buyCoupon(offer, id);
+    if (r === 'canceled') setState('canceled');
+    else await confirm(syncStore);
+  };
+
+  const continueIos = async () => {
+    if (!iosStep) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const step = iosStep;
+      setIosStep(null);
+      await finishCoupon(step.offer, step.appUserId);
+    } catch (err) {
+      setError(storePurchaseErrorText(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const submitStripe = async (term: PlanTerm) => {
@@ -491,6 +580,15 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
             {stickerMissing && <Banner tone="err">{pt('checkout.stickerRequired')}</Banner>}
           </>
         )}
+        {store && (
+          <CouponField
+            applied={coupon}
+            onChange={changeCoupon}
+            full={{ year: price, lifetime: lifePrice }}
+            storePrices={couponPrices}
+            disabled={busy}
+          />
+        )}
         {/* TODO [LEGAL REVIEW: mandatory immediate-start consent] text comes from legal_texts */}
         <Check
           label={texts.immediateStart.text}
@@ -507,22 +605,54 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
         {error && <Banner tone="err">{error}</Banner>}
         {info && <Banner tone="info">{info}</Banner>}
         {/* § 312j BGB: the button names the obligation to pay and the price. */}
+        {iosStep && iosStep.offer.platform === 'ios' && (
+          <View style={s.facts} testID="coupon-ios-step">
+            <Text style={[typeScale.label, { color: c.fg }]}>{t('couponIosCodeTitle')}</Text>
+            <Text
+              selectable
+              style={[typeScale.title, { color: c.fg, letterSpacing: 1 }]}
+              testID="coupon-ios-code"
+            >
+              {iosStep.offer.ios.appleCode}
+            </Text>
+            <Text style={[typeScale.caption, { color: c.muted }]}>
+              {t('couponIosCopied')} · {t('couponIosHint')}
+            </Text>
+            <Button
+              variant="accent"
+              label={t('couponIosContinue')}
+              onPress={() => void continueIos()}
+              busy={busy}
+              disabled={busy}
+              testID="coupon-ios-continue"
+            />
+          </View>
+        )}
         <Button
           variant="accent"
-          label={t('payButton', { price })}
+          label={
+            yearOffer?.platform === 'ios'
+              ? t('couponIosBuy')
+              : t('payButton', { price: yearPayPrice })
+          }
           onPress={() => void submit('year')}
           busy={busy && busyTerm === 'year'}
-          disabled={busy || !immediate || (store && (!pkg || pkg === 'error'))}
+          disabled={
+            busy ||
+            !immediate ||
+            Boolean(iosStep) ||
+            (store && !yearOffer && (!pkg || pkg === 'error'))
+          }
           testID="pay"
         />
         {lifetimeOffered && (
           <LifetimeOffer
-            price={lifePrice}
+            price={lifePayPrice}
             yearCents={yearCents}
-            lifetimeCents={lifeCents}
+            lifetimeCents={lifeOffer ? lifeOffer.priceCents : lifeCents}
             onPress={() => void submit('lifetime')}
             busy={busy && busyTerm === 'lifetime'}
-            disabled={busy || !immediate}
+            disabled={busy || !immediate || Boolean(iosStep)}
           />
         )}
         {/* QA 2026-11-25: the hint keeps its space once the box is ticked, so nothing below it jumps. */}

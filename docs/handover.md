@@ -2650,3 +2650,15 @@ environments only). Waiting for the owner's review of the plan and the choice of
   `leakAlertCount`), „Code ersetzen“ with a confirmation, and „Sandbox-Code eintragen“ only where `NODE_ENV !== production`
   or `APP_ENV=ci`. Texts: `opsPromo.*` (the existing namespace), API error codes as `opsPromo.err_<code>`. `inactive` now
   reads „inaktiv“. E2E: `e2e/tests/store-coupons.spec.ts`.
+- **Task 9, app coupon flow (app 1.3.0):** `apps/mobile` `version` is `1.3.0` (native module `expo-clipboard`, so the
+  runtime version changes and 1.2.0 installs never load this JavaScript). `src/lib/coupons.ts` (`checkCoupon`,
+  `releaseCoupon`, `buyCoupon`, `storePriceOf`, `copyAppleCode`, `setPendingCoupon` / `takePendingCoupon`),
+  `src/components/coupon-field.tsx` (link „Gutscheincode?“, check, applied chip with price lines, „Entfernen“; renders
+  nothing unless `GET /v1/app/config` says `couponsEnabled`) and the integration in `CheckoutForm`
+  (`components/subscription.tsx`, store builds only; the Stripe promo field is untouched). Android shows the store's
+  own price string of the coupon's option / product (Play rounds), iOS the server's `priceCents`; an iOS coupon shows
+  Apple's code (copied) and „Weiter zu Apple“ before the redemption sheet, then the usual `store/sync` polling. A term
+  the coupon does not offer is bought at the normal price. Leaving the paywall releases the reservation. Link
+  `/app/gutschein/<CODE>` (`src/app/app/gutschein/[code].tsx`) keeps the code in memory and opens `/tarif`; the AASA
+  file has the new path (Android's `/app` prefix already covers it). App texts are `coupon*` and `promo_*` in
+  `src/lib/i18n.ts` (both languages). The PoC screen and helper (`coupon-poc`) are deleted. Needs a new EAS build.

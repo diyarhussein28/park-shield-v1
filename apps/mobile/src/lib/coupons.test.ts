@@ -1,0 +1,86 @@
+import * as Clipboard from 'expo-clipboard';
+import Purchases from 'react-native-purchases';
+import { buyCoupon, setPendingCoupon, takePendingCoupon, type CouponOffer } from './coupons';
+
+const purchases = Purchases as unknown as Record<string, jest.Mock>;
+
+const yearAndroid: CouponOffer = {
+  term: 'year',
+  priceCents: 1499,
+  renewalCents: 1999,
+  platform: 'android',
+  android: { kind: 'option', tag: 'ps-coupon-25' },
+};
+const lifeAndroid: CouponOffer = {
+  term: 'lifetime',
+  priceCents: 2249,
+  renewalCents: null,
+  platform: 'android',
+  android: { kind: 'product', productId: 'parkshield_lifetime_c25' },
+};
+const yearIos: CouponOffer = {
+  term: 'year',
+  priceCents: 1499,
+  renewalCents: 1999,
+  platform: 'ios',
+  ios: { appleCode: 'PSA25ABC' },
+};
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('buyCoupon', () => {
+  it('picks the subscription option by its tag', async () => {
+    const other = { id: 'base', tags: [] };
+    const wanted = { id: 'c25', tags: ['ps-coupon-25'] };
+    purchases.getProducts.mockResolvedValueOnce([{ subscriptionOptions: [other, wanted] }]);
+    expect(await buyCoupon(yearAndroid, 'u1')).toBe('purchased');
+    expect(purchases.getProducts).toHaveBeenCalledWith(['parkshield_yearly'], 'SUBSCRIPTION');
+    expect(purchases.purchaseSubscriptionOption).toHaveBeenCalledWith(wanted);
+  });
+
+  it('buys the discounted lifetime product', async () => {
+    const product = { identifier: 'parkshield_lifetime_c25' };
+    purchases.getProducts.mockResolvedValueOnce([product]);
+    expect(await buyCoupon(lifeAndroid, 'u1')).toBe('purchased');
+    expect(purchases.getProducts).toHaveBeenCalledWith(
+      ['parkshield_lifetime_c25'],
+      'NON_SUBSCRIPTION',
+    );
+    expect(purchases.purchaseStoreProduct).toHaveBeenCalledWith(product);
+  });
+
+  it('iOS copies the Apple code, then opens the redemption sheet', async () => {
+    const order: string[] = [];
+    (Clipboard.setStringAsync as jest.Mock).mockImplementationOnce(async () => {
+      order.push('copy');
+      return true;
+    });
+    purchases.presentCodeRedemptionSheet.mockImplementationOnce(async () => {
+      order.push('sheet');
+    });
+    expect(await buyCoupon(yearIos, 'u1')).toBe('sheet_opened');
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('PSA25ABC');
+    expect(order).toEqual(['copy', 'sheet']);
+  });
+
+  it('a cancelled store sheet is "canceled", other errors are thrown', async () => {
+    purchases.getProducts.mockResolvedValue([
+      { subscriptionOptions: [{ tags: ['ps-coupon-25'] }] },
+    ]);
+    purchases.purchaseSubscriptionOption.mockRejectedValueOnce({ userCancelled: true });
+    expect(await buyCoupon(yearAndroid, 'u1')).toBe('canceled');
+    purchases.purchaseSubscriptionOption.mockRejectedValueOnce(new Error('boom'));
+    await expect(buyCoupon(yearAndroid, 'u1')).rejects.toThrow('boom');
+  });
+
+  it('fails when the store has no option with the tag', async () => {
+    purchases.getProducts.mockResolvedValueOnce([{ subscriptionOptions: [{ tags: [] }] }]);
+    await expect(buyCoupon(yearAndroid, 'u1')).rejects.toThrow('coupon_option_missing');
+  });
+});
+
+it('the pending coupon is taken once, from memory', () => {
+  setPendingCoupon(' SOMMER25 ');
+  expect(takePendingCoupon()).toBe('SOMMER25');
+  expect(takePendingCoupon()).toBeNull();
+});

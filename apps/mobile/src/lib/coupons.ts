@@ -1,0 +1,151 @@
+import * as Clipboard from 'expo-clipboard';
+import { Platform } from 'react-native';
+import Purchases, { PRODUCT_CATEGORY } from 'react-native-purchases';
+import { ApiError, api } from './api';
+import { loginPurchases } from './purchases';
+
+/**
+ * Store coupons in the app (docs/superpowers/specs/2026-12-09-store-coupons-design.md §11). The server
+ * checks the code and reserves a slot (`/v1/billing/promo/check`); the purchase itself is a normal store
+ * purchase: Android buys the coupon's Play offer / product, iOS copies Apple's offer code and opens
+ * Apple's redemption sheet. The result reaches our server through the RevenueCat sync, as before.
+ */
+export type CouponTerm = 'year' | 'lifetime';
+
+export type CouponOffer = {
+  term: CouponTerm;
+  priceCents: number;
+  renewalCents: number | null;
+} & (
+  | {
+      platform: 'android';
+      android: { kind: 'option'; tag: string } | { kind: 'product'; productId: string };
+    }
+  | { platform: 'ios'; ios: { appleCode: string } }
+);
+
+export interface CouponCheck {
+  code: string;
+  pct: number;
+  reservedUntil: string;
+  offers: CouponOffer[];
+}
+
+export const COUPON_ERRORS = [
+  'promo_invalid',
+  'promo_expired',
+  'promo_not_yet_valid',
+  'promo_inactive',
+  'promo_exhausted',
+  'promo_used',
+  'promo_not_new_customer',
+  'promo_unavailable',
+] as const;
+export type CouponErrorCode = (typeof COUPON_ERRORS)[number];
+
+/** The text key for an error of `checkCoupon`, or null when it is not a coupon error. */
+export function couponErrorKey(err: unknown): CouponErrorCode | null {
+  const code = err instanceof ApiError ? err.body?.error : undefined;
+  return (COUPON_ERRORS as readonly string[]).includes(code ?? '')
+    ? (code as CouponErrorCode)
+    : null;
+}
+
+const platform = () => (Platform.OS === 'ios' ? 'ios' : 'android');
+
+/** Checks the code and reserves a slot; throws `ApiError` (`error` = a PromoError code, `already_subscribed`). */
+export const checkCoupon = (code: string): Promise<CouponCheck> =>
+  api<CouponCheck>('/v1/billing/promo/check', {
+    body: { code: code.trim(), platform: platform() },
+  });
+
+/** Gives the reservation back (best effort: it expires after 30 minutes anyway). Never throws. */
+export async function releaseCoupon(code: string): Promise<void> {
+  try {
+    await api('/v1/billing/promo/release', { body: { code } });
+  } catch {
+    // the reservation expires on its own
+  }
+}
+
+const cancelled = (err: unknown) => {
+  const e = err as { userCancelled?: boolean | null; code?: string };
+  return Boolean(
+    e?.userCancelled || e?.code === Purchases.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR,
+  );
+};
+
+/** Android: the yearly product's subscription option carrying the coupon's tag. */
+async function yearOption(tag: string) {
+  const [product] = await Purchases.getProducts(
+    ['parkshield_yearly'],
+    PRODUCT_CATEGORY.SUBSCRIPTION,
+  );
+  const option = product?.subscriptionOptions?.find((o) => o.tags.includes(tag));
+  if (!option) throw new Error('coupon_option_missing');
+  return option;
+}
+
+async function lifetimeProduct(productId: string) {
+  const [product] = await Purchases.getProducts([productId], PRODUCT_CATEGORY.NON_SUBSCRIPTION);
+  if (!product) throw new Error('coupon_product_missing');
+  return product;
+}
+
+/**
+ * The store's own price string of an Android offer (Play rounds prices, so it is never calculated):
+ * the first pricing phase of the option (the discounted first year), or the product's price.
+ */
+export async function storePriceOf(offer: CouponOffer): Promise<string | null> {
+  if (offer.platform !== 'android') return null;
+  try {
+    if (offer.android.kind === 'option') {
+      const option = await yearOption(offer.android.tag);
+      return option.pricingPhases[0]?.price.formatted ?? null;
+    }
+    return (await lifetimeProduct(offer.android.productId)).priceString;
+  } catch {
+    return null;
+  }
+}
+
+/** iOS: Apple's offer code to the clipboard (shown and pasted by the customer in Apple's sheet). */
+export const copyAppleCode = (appleCode: string) => Clipboard.setStringAsync(appleCode);
+
+/**
+ * Buys the coupon's offer. Android opens the store sheet of the coupon's option / product; iOS copies the
+ * Apple code and opens Apple's code redemption sheet ('sheet_opened': the result arrives through the sync).
+ */
+export async function buyCoupon(
+  offer: CouponOffer,
+  appUserId: string,
+): Promise<'purchased' | 'canceled' | 'sheet_opened'> {
+  await loginPurchases(appUserId);
+  try {
+    if (offer.platform === 'ios') {
+      await Clipboard.setStringAsync(offer.ios.appleCode);
+      await Purchases.presentCodeRedemptionSheet();
+      return 'sheet_opened';
+    }
+    if (offer.android.kind === 'option') {
+      await Purchases.purchaseSubscriptionOption(await yearOption(offer.android.tag));
+    } else {
+      await Purchases.purchaseStoreProduct(await lifetimeProduct(offer.android.productId));
+    }
+    return 'purchased';
+  } catch (err) {
+    if (cancelled(err)) return 'canceled';
+    throw err;
+  }
+}
+
+/** A coupon from a link (`/app/gutschein/<code>`), kept in memory until the paywall picks it up. */
+let pending: string | null = null;
+export const setPendingCoupon = (code: string) => {
+  pending = code.trim() || null;
+};
+export const takePendingCoupon = (): string | null => {
+  const code = pending;
+  pending = null;
+  return code;
+};

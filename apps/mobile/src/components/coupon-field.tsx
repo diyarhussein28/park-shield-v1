@@ -1,0 +1,183 @@
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { api } from '@/lib/api';
+import {
+  checkCoupon,
+  couponErrorKey,
+  releaseCoupon,
+  takePendingCoupon,
+  type CouponCheck,
+  type CouponOffer,
+} from '@/lib/coupons';
+import { lang, t } from '@/lib/i18n';
+import { errorText, euro } from '@/lib/portal';
+import { space, type as typeScale } from '@/theme/tokens';
+import { Field } from './form';
+import { Banner, Button, P, useTheme } from './ui';
+
+/**
+ * One price line per offered term (design §11): „14,99 € im ersten Jahr, danach 19,99 € / Jahr“ for the
+ * year, „22,49 € statt 29,99 €“ for Lifetime. `storePrices` carries the store's own price strings (Android,
+ * where Play rounds); without one the price comes from the server's `priceCents` (iOS).
+ */
+export function couponPriceLines(
+  offers: CouponOffer[],
+  full: { year: string; lifetime: string },
+  storePrices: Partial<Record<CouponOffer['term'], string>> = {},
+): { term: CouponOffer['term']; text: string }[] {
+  return offers.map((o) => {
+    const price = storePrices[o.term] ?? euro(o.priceCents, lang());
+    return o.term === 'year'
+      ? {
+          term: o.term,
+          text: t('couponYearPrice', {
+            price,
+            renewal: o.renewalCents === null ? full.year : euro(o.renewalCents, lang()),
+          }),
+        }
+      : { term: o.term, text: t('couponLifetimePrice', { price, full: full.lifetime }) };
+  });
+}
+
+/**
+ * „Gutscheincode?“ on the store paywall: a link that opens the code input, „Prüfen“ (server check and
+ * reservation), then „CODE · 25 % Rabatt“ with the discounted prices and „Entfernen“. Shown only while the
+ * server's kill switch (`couponsEnabled` in GET /v1/app/config) is on, so with it off the paywall is
+ * exactly as before. A coupon from a link (`/app/gutschein/<code>`) is taken once and checked at once.
+ */
+export function CouponField({
+  applied,
+  onChange,
+  full,
+  storePrices,
+  disabled,
+}: {
+  applied: CouponCheck | null;
+  onChange: (check: CouponCheck | null) => void;
+  /** The prices without a coupon, formatted (the store's own where it sells the plan). */
+  full: { year: string; lifetime: string };
+  storePrices?: Partial<Record<CouponOffer['term'], string>>;
+  disabled?: boolean;
+}) {
+  const c = useTheme();
+  const [enabled, setEnabled] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const checked = useRef(false);
+
+  const run = async (raw: string) => {
+    const value = raw.trim();
+    if (!value) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await checkCoupon(value));
+    } catch (err) {
+      const key = couponErrorKey(err);
+      setError(key ? t(key) : errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    let on = true;
+    void api<{ couponsEnabled?: boolean }>('/v1/app/config')
+      .then((cfg) => {
+        if (!on || !cfg.couponsEnabled) return;
+        setEnabled(true);
+        const pending = checked.current ? null : takePendingCoupon();
+        if (pending) {
+          checked.current = true;
+          setOpen(true);
+          setCode(pending.toUpperCase());
+          void run(pending);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      on = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!enabled) return null;
+
+  if (applied) {
+    const lines = couponPriceLines(applied.offers, full, storePrices);
+    return (
+      <View style={s.box} testID="coupon-applied">
+        <View style={s.row}>
+          <Text style={[typeScale.label, { color: c.fg, flex: 1 }]}>
+            {t('couponApplied', { code: applied.code, pct: applied.pct })}
+          </Text>
+          <Button
+            variant="ghost"
+            label={t('couponRemove')}
+            disabled={disabled}
+            onPress={() => {
+              void releaseCoupon(applied.code);
+              onChange(null);
+              setCode('');
+              setOpen(false);
+            }}
+            testID="coupon-remove"
+          />
+        </View>
+        {lines.map((l) => (
+          <P key={l.term} muted>
+            {l.text}
+          </P>
+        ))}
+      </View>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Text
+        style={[typeScale.label, s.link, { color: c.fg }]}
+        accessibilityRole="link"
+        onPress={() => setOpen(true)}
+        testID="coupon-link"
+      >
+        {t('couponLink')}
+      </Text>
+    );
+  }
+
+  return (
+    <View style={s.box} testID="coupon-input">
+      <Field
+        label={t('couponLabel')}
+        value={code}
+        onChangeText={(v) => {
+          setCode(v);
+          setError(null);
+        }}
+        editable={!busy && !disabled}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        maxLength={60}
+        ltr
+      />
+      {error && <Banner tone="err">{error}</Banner>}
+      <Button
+        variant="secondary"
+        label={t('couponCheck')}
+        onPress={() => void run(code)}
+        busy={busy}
+        disabled={busy || disabled || !code.trim()}
+        testID="coupon-check"
+      />
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  box: { gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  link: { fontWeight: '700', textDecorationLine: 'underline' },
+});
