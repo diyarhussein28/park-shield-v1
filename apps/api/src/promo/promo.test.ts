@@ -430,6 +430,18 @@ describe('check', () => {
     expect((await check(users[0]!, 'ALEX25', 'ios')).statusCode).toBe(200);
   }, 30_000);
 
+  it('retention deletes reservations after 90 days', async () => {
+    await coupon();
+    const [a, b] = [await user(), await user()];
+    await check(a);
+    await check(b);
+    await sql`UPDATE promo_reservations SET created_at = now() - interval '91 days'
+      WHERE user_id = ${a.id}`.execute(h.db);
+    await sql`SELECT run_retention()`.execute(h.db);
+    expect(await reservations(a.id)).toHaveLength(0);
+    expect(await reservations(b.id)).toHaveLength(2);
+  });
+
   it('re-checking the same coupon keeps one reservation and does not count itself', async () => {
     await coupon({ max: 1 });
     const u = await user();
