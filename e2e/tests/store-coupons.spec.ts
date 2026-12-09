@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import { Redis } from 'ioredis';
 import { expectAccessible, sql, staffBrowser } from './helpers';
 
 // Store coupons, ops pages (2026-12-09, docs/superpowers/specs/2026-12-09-store-coupons-design.md §11).
@@ -209,8 +210,107 @@ test.describe('Kampagnenseite', () => {
         page.getByRole('heading', { name: 'Diesen Gutschein gibt es nicht.' }),
       ).toBeVisible();
       await expectAccessible(page);
+
+      // „In der App öffnen“ without the app (and on iOS, which never opens a Universal Link from the same
+      // domain) lands on a real page: the code, „Code kopieren“, the app's own link and the stores.
+      await page.goto('/app/gutschein/e2ec25');
+      await page.waitForLoadState('networkidle');
+      await expect(
+        page.getByRole('heading', { name: 'Gutschein in der ParkShield-App einlösen' }),
+      ).toBeVisible();
+      await expect(page.getByText('E2EC25', { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'In der App öffnen' })).toHaveAttribute(
+        'href',
+        'parkshield://app/gutschein/E2EC25',
+      );
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+      await expectAccessible(page);
+      await page.goto('/app/gutschein/%3Cx%3E');
+      await expect(
+        page.getByText('Dieser Gutscheinlink ist unvollständig.', { exact: false }),
+      ).toBeVisible();
     } finally {
       await sql(`DELETE FROM promo_codes WHERE code = 'E2EC25' AND channel = 'store'`);
+      await setStoreEnabled(admin, before?.value === true);
+    }
+  });
+
+  test('each visitor has their own rate limit; a limit says „try again“, never „does not exist“', async ({
+    browser,
+  }) => {
+    // Review C2: the page's server-side lookup forwards the visitor's X-Forwarded-For (as Caddy sets it),
+    // so the API limits every visitor's network on its own instead of all visitors in one bucket.
+    test.setTimeout(120_000);
+    await sql(`DELETE FROM promo_codes WHERE code = 'E2EC26' AND channel = 'store'`);
+    const admin = await staffBrowser(browser, 'kampagne', ['admin', 'superadmin']);
+    const [before] = await sql(`SELECT value FROM app_settings WHERE key = 'promo.store_enabled'`);
+    const [limit] = await sql(
+      `SELECT value FROM app_settings WHERE key = 'ratelimit.promo.public_ip'`,
+    );
+    const valkey = new Redis(process.env.VALKEY_URL!);
+    const visitor = async (ip: string) => {
+      const ctx = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': ip } });
+      const p = await ctx.newPage();
+      await p.goto('/g/E2EC26');
+      return { page: p, close: () => ctx.close() };
+    };
+    try {
+      await setStoreEnabled(admin, true);
+      await sql(
+        `INSERT INTO promo_codes (code, kind, value, channel, tier_pct, terms, max_redemptions)
+         VALUES ('E2EC26', 'percent_off', 25, 'store', 25, ARRAY['year'], 50)`,
+      );
+      await sql(
+        `INSERT INTO app_settings (key, value) VALUES ('ratelimit.promo.public_ip', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [JSON.stringify({ max: 1, windowSeconds: 3600 })],
+      );
+      const stale = await valkey.keys('rl:promo.public_ip:*');
+      if (stale.length) await valkey.del(...stale);
+      await valkey.publish('settings:changed', '1');
+      // The first visit of 198.51.100.x shows the coupon; once the limit of 1 is loaded (settings are
+      // reloaded through Valkey), the next visit from that network is over it.
+      const a1 = await visitor('198.51.100.7');
+      await expect(a1.page.getByText('25 % Rabatt auf ParkShield')).toBeVisible();
+      await a1.close();
+      await expect
+        .poll(
+          async () => {
+            const v = await visitor('198.51.100.8');
+            const busy = await v.page
+              .getByRole('heading', { name: 'Gerade ist hier viel los.' })
+              .count();
+            await v.close();
+            return busy;
+          },
+          { timeout: 15_000 },
+        )
+        .toBe(1);
+      const a2 = await visitor('198.51.100.9');
+      await expect(
+        a2.page.getByRole('heading', { name: 'Gerade ist hier viel los.' }),
+      ).toBeVisible();
+      await expect(a2.page.getByText('E2EC26', { exact: true })).toBeVisible();
+      await expect(a2.page.getByText('Diesen Gutschein gibt es nicht.')).toHaveCount(0);
+      await expectAccessible(a2.page);
+      await a2.close();
+      // Another network still gets the coupon.
+      const b = await visitor('203.0.113.9');
+      await expect(b.page.getByText('25 % Rabatt auf ParkShield')).toBeVisible();
+      await b.close();
+    } finally {
+      if (limit) {
+        await sql(`UPDATE app_settings SET value = $1 WHERE key = 'ratelimit.promo.public_ip'`, [
+          JSON.stringify(limit.value),
+        ]);
+      } else {
+        await sql(`DELETE FROM app_settings WHERE key = 'ratelimit.promo.public_ip'`);
+      }
+      const keys = await valkey.keys('rl:promo.public_ip:*');
+      if (keys.length) await valkey.del(...keys);
+      await valkey.publish('settings:changed', '1');
+      valkey.disconnect();
+      await sql(`DELETE FROM promo_codes WHERE code = 'E2EC26' AND channel = 'store'`);
       await setStoreEnabled(admin, before?.value === true);
     }
   });

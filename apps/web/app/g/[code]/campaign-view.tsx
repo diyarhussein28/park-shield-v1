@@ -1,41 +1,50 @@
 'use client';
 
-import { Button, Card, Container, Heading, Stack, Text, useI18n } from '@parkshield/ui';
-import { useState } from 'react';
+import { Card, Container, Heading, Stack, Text, useI18n } from '@parkshield/ui';
+import { CouponCode } from '@/components/coupon-code';
 import { PageShell } from '@/components/site-chrome';
 import { StoreBadges } from '@/components/store-badges';
-import type { PublicCoupon } from '@/lib/api-server';
+import type { CampaignLookup } from '@/lib/api-server';
 
 const APP_LINK = 'https://park-shield.de/app/gutschein/';
 
 export function CampaignView({
-  coupon,
+  lookup,
+  code,
   appStoreUrl,
   playStoreUrl,
 }: {
-  coupon: PublicCoupon | null;
+  lookup: CampaignLookup;
+  /** The code from the link (normalised), or null when it cannot be a coupon code. */
+  code: string | null;
   appStoreUrl: string | null;
   playStoreUrl: string | null;
 }) {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    if (!coupon) return;
-    try {
-      await navigator.clipboard.writeText(coupon.code);
-      setCopied(true);
-    } catch {
-      // No clipboard access: the code stays selectable on the page.
-    }
-  }
 
   const badges =
     appStoreUrl || playStoreUrl ? (
       <StoreBadges appStoreUrl={appStoreUrl} playStoreUrl={playStoreUrl} />
     ) : null;
 
-  if (!coupon) {
+  // Too many visits from the visitor's network (rate limit) or the API is away: never "does not exist".
+  if (lookup.status === 'busy') {
+    return (
+      <PageShell title={t('campaign.busy')}>
+        <Container className="max-w-2xl py-10">
+          <Card>
+            <Stack gap={4}>
+              <Text>{t('campaign.busyHint')}</Text>
+              {code && <CouponCode code={code} />}
+              {badges}
+            </Stack>
+          </Card>
+        </Container>
+      </PageShell>
+    );
+  }
+
+  if (lookup.status === 'missing') {
     return (
       <PageShell title={t('campaign.notFound')}>
         <Container className="max-w-2xl py-10">
@@ -50,6 +59,7 @@ export function CampaignView({
     );
   }
 
+  const coupon = lookup.coupon;
   const terms = coupon.terms
     .map((x) => t(x === 'year' ? 'campaign.termYear' : 'campaign.termLifetime'))
     .join(' + ');
@@ -62,20 +72,7 @@ export function CampaignView({
               {t('campaign.discount', { pct: coupon.pct })}
             </Heading>
             <Text muted>{t('campaign.terms', { terms })}</Text>
-            <div>
-              <Text muted className="text-sm">
-                {t('campaign.codeLabel')}
-              </Text>
-              <p className="wrap-anywhere rounded-xl border border-border bg-surface px-4 py-3 text-center font-mono text-3xl font-bold tracking-widest select-all">
-                {coupon.code}
-              </p>
-            </div>
-            <Button onClick={copy} variant="secondary" block>
-              {t('campaign.copy')}
-            </Button>
-            <p role="status" className="min-h-6 text-center text-sm font-semibold text-success-fg">
-              {copied ? t('campaign.copied') : ''}
-            </p>
+            <CouponCode code={coupon.code} />
             <Text>{t('campaign.howTo')}</Text>
             {badges}
             <a

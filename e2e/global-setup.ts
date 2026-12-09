@@ -32,6 +32,7 @@ export default async function globalSetup() {
     'ops_auth.ip',
     'scan.upload_ip',
     'alert_view.ip',
+    'promo.public_ip',
   ]) {
     await db.query(
       `INSERT INTO app_settings (key, value) VALUES ($1, $2)

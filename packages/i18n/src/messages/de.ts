@@ -2252,7 +2252,7 @@ const de = {
     statLifetime: 'Lifetime',
     statIos: 'iOS',
     statAndroid: 'Android',
-    statClicks: 'Klicks auf den Link',
+    statClicks: 'Aufrufe des Links (ungefähr, inkl. Linkvorschauen)',
     clicksNone: 'Noch keine Klicks.',
     editTitle: 'Bearbeiten',
     saveChanges: 'Änderungen speichern',
@@ -2744,6 +2744,13 @@ const de = {
     notFound: 'Diesen Gutschein gibt es nicht.',
     notFoundHint:
       'Der Gutschein ist abgelaufen oder der Link ist nicht korrekt. ParkShield gibt es trotzdem in den Stores.',
+    busy: 'Gerade ist hier viel los.',
+    busyHint:
+      'Bitte laden Sie die Seite in ein paar Minuten noch einmal. Den Code können Sie auch direkt in der App unter „Gutscheincode?“ eingeben.',
+    appTitle: 'Gutschein in der ParkShield-App einlösen',
+    appLead:
+      'Öffnen Sie den Gutschein in der ParkShield-App oder geben Sie den Code dort unter „Gutscheincode?“ ein.',
+    appInvalid: 'Dieser Gutscheinlink ist unvollständig. Bitte prüfen Sie den Link.',
   },
   appPage: {
     title: 'Ihr ParkShield-Konto ist in der App',
@@ -2767,6 +2774,7 @@ const de = {
     appSignIn: 'Anmeldung in der ParkShield-App',
     appClaim: 'Aufkleber in der ParkShield-App einrichten',
     campaign: 'ParkShield-Gutschein',
+    campaignApp: 'Gutschein in der ParkShield-App',
     agb: 'AGB',
     impressum: 'Impressum',
     datenschutz: 'Datenschutz',

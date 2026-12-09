@@ -1,6 +1,6 @@
 import 'server-only';
 import { DEFAULT_LEGAL_CONTEXT, type DecalTemplate, type LegalContext } from '@parkshield/shared';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 const API = process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000';
 
@@ -277,18 +277,32 @@ export interface PublicCoupon {
   terms: ('year' | 'lifetime')[];
 }
 
+/** The campaign lookup's result: the coupon, unknown / switched off, or the visitor's rate limit (429). */
+export type CampaignLookup =
+  { status: 'ok'; coupon: PublicCoupon } | { status: 'missing' } | { status: 'busy' };
+
 /**
  * Campaign page of a store coupon: the public lookup, which counts one anonymous click per call. No
  * cookies are forwarded and nothing is cached, so every visit is counted (and a coupon switched off is
- * gone at once). `null` = unknown, inactive or the store-coupon kill switch is off.
+ * gone at once). The visitor's `x-forwarded-for` (set by Caddy) is passed on like the scanner page does:
+ * the API trusts this server as a proxy and rate-limits the visitor's truncated IP, not this server's one
+ * (otherwise every visitor shared one bucket, review C2). A 429 is `busy`, never "does not exist".
  */
-export async function publicCoupon(code: string): Promise<PublicCoupon | null> {
+export async function publicCoupon(code: string): Promise<CampaignLookup> {
+  const forwarded = (await headers()).get('x-forwarded-for');
   try {
     const res = await fetch(`${API}/v1/promo/public/${encodeURIComponent(code)}`, {
+      headers: forwardedHeaders(forwarded),
       cache: 'no-store',
     });
-    return res.ok ? ((await res.json()) as PublicCoupon) : null;
+    if (res.ok) return { status: 'ok', coupon: (await res.json()) as PublicCoupon };
+    return res.status === 429 ? { status: 'busy' } : { status: 'missing' };
   } catch {
-    return null;
+    return { status: 'busy' };
   }
+}
+
+/** The headers a server-side call forwards for the visitor's rate limit (pure, exported for reuse). */
+export function forwardedHeaders(forwarded: string | null): Record<string, string> {
+  return forwarded ? { 'x-forwarded-for': forwarded } : {};
 }

@@ -2173,7 +2173,7 @@ const en: typeof de = {
     statLifetime: 'Lifetime',
     statIos: 'iOS',
     statAndroid: 'Android',
-    statClicks: 'Clicks on the link',
+    statClicks: 'Link views (approximate, incl. link previews)',
     clicksNone: 'No clicks yet.',
     editTitle: 'Edit',
     saveChanges: 'Save changes',
@@ -2655,6 +2655,12 @@ const en: typeof de = {
     notFound: 'This coupon does not exist.',
     notFoundHint:
       'The coupon has expired or the link is not correct. ParkShield is still available in the stores.',
+    busy: 'It is busy here right now.',
+    busyHint:
+      'Please reload the page in a few minutes. You can also enter the code directly in the app under "Coupon code?".',
+    appTitle: 'Redeem your coupon in the ParkShield app',
+    appLead: 'Open the coupon in the ParkShield app or enter the code there under "Coupon code?".',
+    appInvalid: 'This coupon link is incomplete. Please check the link.',
   },
   appPage: {
     title: 'Your ParkShield account is in the app',
@@ -2678,6 +2684,7 @@ const en: typeof de = {
     appSignIn: 'Sign in to the ParkShield app',
     appClaim: 'Set up your decal in the ParkShield app',
     campaign: 'ParkShield coupon',
+    campaignApp: 'Coupon in the ParkShield app',
     agb: 'Terms and conditions',
     impressum: 'Legal notice',
     datenschutz: 'Privacy',
