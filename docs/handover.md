@@ -2709,9 +2709,24 @@ and enter Apple sandbox codes in Ops; (3) run `docs/test-guide.md` §12b with an
 (`docs/store-listing.md`), wait for review, release; (7) switch the feature on in production; (8) one real iOS purchase
 with a tier code, refunded afterwards (design §14 open check).
 
+**Final review fix wave (2026-12-09, `.superpowers/sdd/2026-12-09-store-coupons/fix-wave-report.md`):** the coupon
+check reads the Apple code on its own transaction (`lock_timeout` 5 s, busy → 503 `promo_busy`) and the API pool waits
+at most 15 s for a connection (C1); the campaign page forwards the visitor's `X-Forwarded-For` and shows „Gerade ist
+hier viel los.“ on a 429, never „gibt es nicht“ (C2); `/app/gutschein/<CODE>` is a real fallback page (I1); iOS waits
+neutrally after Apple's sheet („Kauf prüfen“, a sync when the app comes back) (I2); an Apple offer code that is no
+tier name is matched by the code hash, an unknown one is stored `unattributed` (I3); a RENEWAL with an offer code (a
+lapsed customer's coupon purchase) is matched to a reservation, and redemptions are unique per store transaction —
+**new migration `20261218000100_promo_redemptions_per_transaction`** (I4, Ruling 4); a purchase keeps its reservation,
+an Android cancel releases it (I5). Minors fixed: clock skew 2 min, limit 0 = exhausted, ops reads audited as reads
+(list too), unattributed count of both platforms, `promo.apple_code_days` / `promo.apple_rotate_days` settings, ASC
+timeout 20 s and no Apple `detail` in errors, Android Lifetime comparison with Play's price, click label „ungefähr“,
+**migration `20261218000200_promo_reservations_retention`** (reservations deleted after 90 days), test-guide note on
+the fake code after a used sandbox code. Parked minors with reasons: in the report. Deploy order unchanged (all three
+migrations go together).
+
 **Open items:** App Review answer for 3.1.1; the iOS Lifetime offer code and the iOS renewal were never verified end
-to end (§75c); lawyer questions `LEGAL_REVIEW.md` §19; the final-review findings in the ledger
-(`.superpowers/sdd/2026-12-09-store-coupons/progress.md`: Android Lifetime price line, unaudited ops list read, refunded
-rows in `limit_below_used`, welcome letter without renewal line, purchase skipped when the contract product differs);
+to end (§75c); one sandbox resubscribe of a lapsed Apple subscriber with an offer code, to confirm it arrives as
+`RENEWAL` (I4); lawyer questions `LEGAL_REVIEW.md` §19; parked review minors (product-mismatch purchases not
+visible in ops, welcome letter without renewal line, ASC batch edge cases, dates not re-checked at match);
 local E2E note: with a real `STRIPE_SECRET_KEY` but no `STRIPE_PRICE_YEARLY` in `.env`, the sprint2 / sprint10
 checkout tests fail with 500 — that is the environment, not the code (AGENTS.md „Local E2E with real keys“).

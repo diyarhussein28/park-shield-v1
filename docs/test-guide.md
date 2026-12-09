@@ -260,7 +260,12 @@ store coupon (e.g. `TESTC25`, tier 25, limit 5). Old 1.2.0 installs do not show 
 - [ ] The test server cannot use real Apple custom codes: in ops → Gutscheine → Tiers → „Sandbox-Code eintragen“
       enter an Apple sandbox code of the tier's offer (one-time use; shown only in test environments).
 - [ ] Plan screen → coupon: the app shows the discounted price, copies the code and offers „Weiter zu Apple“; Apple's
-      redemption sheet opens; after the purchase the plan is active and the redemption appears in ops.
+      redemption sheet opens. Back in the app it asks „Haben Sie den Code bei Apple eingelöst?“ with „Kauf prüfen“;
+      after the purchase the plan is active and the redemption appears in ops. Cancel the sheet once: the app stays
+      on that neutral step (never „Ihr Kauf ist bestätigt“).
+- [ ] A manual sandbox code is one-time use. Once it is used, the sweep (fake App Store Connect adapter on the test
+      server) hands out a fake `PSA…` / `PSL…` code that Apple's sandbox sheet rejects: enter a new sandbox code in
+      ops before the next iOS test.
 - [ ] Lifetime on iOS only works for an Apple Account that never bought Lifetime (eligibility), see
       `docs/handover.md` §75c.
 
@@ -276,7 +281,9 @@ store coupon (e.g. `TESTC25`, tier 25, limit 5). Old 1.2.0 installs do not show 
       button, „25 % Rabatt auf ParkShield“, the store badges and „In der App öffnen“; an unknown code shows
       „Diesen Gutschein gibt es nicht.“; ops shows one click for the day.
 - [ ] App link: `https://park-shield.de/app/gutschein/TESTC25` opens the app on the plan screen with the code
-      kept in memory.
+      kept in memory. Without the app (and on an iPhone when tapped on the campaign page: iOS never opens a
+      Universal Link from the same domain) it shows a page with the code, „Code kopieren“, „In der App öffnen“
+      (`parkshield://app/gutschein/TESTC25`) and the store badges.
 
 ## 13. Reporting a problem
 
