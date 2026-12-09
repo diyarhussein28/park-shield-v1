@@ -121,7 +121,7 @@ App: „Gutscheincode“  ALEX25 ──► POST /v1/billing/promo/check {code, p
    server: rules → reservation per plan → answer per enabled plan
      android annual:   { optionTag: "ps-coupon-25" }      → purchaseSubscriptionOption
      android lifetime: { productId: "parkshield_lifetime_c25" } → purchaseStoreProduct
-     ios annual/lifetime: { appleCode: "PSA…" }  → Apple's sheet (or redemption URL, §14)
+     ios annual/lifetime: { appleCode: "PSA…" }  → copy + Apple's in-app sheet (owner decision, §11)
    app: shows the store's localized prices (Android: option/product price; iOS: discounted price
         from the server's tier table, final price shown by Apple's sheet)
 RevenueCat webhook ─► store.sync (unchanged) ─► outbox promo.match ─► promo_redemptions
@@ -267,10 +267,14 @@ limited campaigns. Prices are targets; the exact store price points are checked 
 - **App** (paywall `/tarif` in onboarding and the plan screen): „Gutscheincode?“ → field + „Prüfen“ →
   „ALEX25 · 25 % Rabatt“ with „Entfernen“ / replace; Annual „14,99 € im ersten Jahr, danach 19,99 € / Jahr“,
   Lifetime „22,49 € statt 29,99 €“ (Android: the store's localized price strings; iOS: the tier table,
-  Apple's sheet shows the final price). Android: the normal buy buttons buy the offer/product. iOS: „Mit
-  Apple-Code kaufen“ → `prepare` (consents) → Apple's redemption page → back in the app → sync. Errors per
-  code above. Texts in `packages/i18n` (de first). JS-only change → EAS Update to existing builds (to
-  confirm in the PoC).
+  Apple's sheet shows the final price). Android: the normal buy buttons buy the offer/product. iOS (owner decision 2026-12-09:
+  **Apple's in-app sheet**, not the redemption URL): „Mit Apple-Code kaufen“ → `prepare` (consents) → the app
+  shows the Apple code (`PSA…`) large with „Kopiert“ (copied to the clipboard automatically) and one line
+  „Im nächsten Fenster einfügen und bestätigen“ → `presentCodeRedemptionSheet()` (the sheet cannot be
+  pre-filled) → the customer pastes and confirms in Apple's sheet → back in the app → sync. Cancel in the
+  sheet → reservation released. Errors per code above. Texts in `packages/i18n` (de first). The PoC proved
+  that a JS-only change reaches existing builds as an EAS Update; the first release still goes through App
+  Review (§14).
 - **Ops `/gutscheine`:** list with search and filters (active, expired, partner, campaign, tier), detail with
   stats, link, QR code of the campaign link and CSV; create/edit form; tier panel with on/off switches; Apple
   code sync state and errors.
@@ -360,9 +364,9 @@ decide when tier 75 is switched on.
 - **iOS Lifetime offer code:** the owner's Apple Account already owns `parkshield_lifetime` from earlier tests,
   so Apple refused it („already bought“, correct behaviour). Needs a tester Apple Account without that purchase.
 - **Apple's redemption URL with a custom code** (the planned iOS flow): sandbox codes work only in the sheet,
-  custom codes only in production. First check after release with a real custom code and a real purchase
-  (refund afterwards), or ship the iOS flow with the in-app sheet (`presentCodeRedemptionSheet`) and the code
-  shown to copy — **recommended for the first release**, it is the path the PoC proved.
+  custom codes only in production. **Owner decision 2026-12-09: the iOS flow uses the in-app sheet**
+  (`presentCodeRedemptionSheet`) with the code shown and copied — the path the PoC proved; the URL is not used.
+  Still to check once in production: a real tier custom code in the sheet (real purchase, refunded after).
 - **Renewal at 19,99 € on iOS:** the Apple sandbox renewal was not observed (the account's Lifetime wins).
 - **App Review (3.1.1):** no answer possible before a build; the explanation goes into the review notes of the
   first build with the coupon field (owner decision).

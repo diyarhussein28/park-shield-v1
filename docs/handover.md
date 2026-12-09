@@ -2566,3 +2566,7 @@ Lifetime), the iOS renewal, App Review answer. **Play renewal verified the same 
 Owner decision (2026-12-09, after the report): **one Apple custom code per tier and term**, shared by all coupons
 of the tier (design §5, §6, §9, §10 updated: batches of 1000 topped up at 80 %, quarterly quota, „Code ersetzen“
 and a leak alert). Next decision: iOS flow (Apple's in-app sheet with the code to copy, or the redemption URL).
+
+Owner decision (2026-12-09): the iOS coupon flow uses **Apple's in-app offer-code sheet** with the tier code shown
+and copied to the clipboard (design §11), not the redemption URL. All design decisions for the full build are now
+taken; next: the implementation plan.
