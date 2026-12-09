@@ -2,6 +2,7 @@ import { createPrivateKey, randomUUID, sign } from 'node:crypto';
 import type { AppStoreCodes, AppleOfferType } from './ports';
 
 const API = 'https://api.appstoreconnect.apple.com';
+const ASC_TIMEOUT_MS = 20_000;
 
 export interface AscConfig {
   keyId: string;
@@ -70,13 +71,16 @@ export class AscCodes implements AppStoreCodes {
       method,
       headers: { authorization: `Bearer ${this.token()}`, 'content-type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
+      // A hung Apple call must not stall the sweep or an ops „Code ersetzen“.
+      signal: AbortSignal.timeout(ASC_TIMEOUT_MS),
     });
     const json = (await res.json().catch(() => ({}))) as AscJson;
     if (!res.ok) {
       const e = json?.errors?.[0];
+      // Apple's `detail` can echo the custom code: only the status and Apple's error code go into the error.
       throw new Error(
         `App Store Connect ${method} ${path.split('?')[0]} failed: HTTP ${res.status}` +
-          (e ? ` ${e.code ?? ''}${e.detail ? `: ${e.detail}` : ''}` : ''),
+          (e?.code ? ` ${e.code}` : ''),
       );
     }
     return json;

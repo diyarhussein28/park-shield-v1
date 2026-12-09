@@ -416,7 +416,7 @@ describe('in-app subscription through RevenueCat (Part A)', () => {
     expect((await mailbox(h)).filter((m) => m.tag === 'contract_confirmation')).toHaveLength(1);
   });
 
-  it('store coupons: only a new purchase carries the purchase hint; promo jobs are queued after the contract', async () => {
+  it('store coupons: only a new purchase (or a renewal with an offer code) carries the purchase hint; promo jobs are queued after the contract', async () => {
     const { userId } = await appUser('coupon@example.de');
     const at = Date.now();
     const base = {
@@ -431,8 +431,11 @@ describe('in-app subscription through RevenueCat (Part A)', () => {
       original_transaction_id: 'GPA.c1',
     };
     await webhook({ id: 'c1', type: 'INITIAL_PURCHASE', ...base });
-    await webhook({ id: 'c2', type: 'RENEWAL', ...base });
+    // A normal renewal reports no offer code (PoC §14).
+    await webhook({ id: 'c2', type: 'RENEWAL', ...base, offer_code: null });
     await webhook({ id: 'c3', type: 'TRANSFER', transferred_to: [userId], ...base });
+    // A lapsed customer's coupon purchase: RENEWAL with an offer code (Ruling 4, review I4).
+    await webhook({ id: 'c5', type: 'RENEWAL', ...base, transaction_id: 'GPA.c1..1' });
     const hints = (
       await h.db
         .selectFrom('outbox_events')
@@ -444,12 +447,14 @@ describe('in-app subscription through RevenueCat (Part A)', () => {
     expect(hints[0]!.purchase).toEqual({
       store: 'play_store',
       productId: 'parkshield_yearly:yearly',
+      transactionId: 'event:c1',
       offerCode: 'coupon-25',
       amount: 14.99,
       currency: 'EUR',
       purchasedAt: new Date(at).toISOString(),
     });
-    expect(hints.slice(1).map((x) => x.purchase)).toEqual([undefined, undefined]);
+    expect(hints.slice(1, 3).map((x) => x.purchase)).toEqual([undefined, undefined]);
+    expect(hints[3]!.purchase).toMatchObject({ renewal: true, transactionId: 'GPA.c1..1' });
     // No job runs inside the sync: it only queues promo.match (and promo.refund on a refund).
     await store().set(
       userId,

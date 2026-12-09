@@ -1,4 +1,10 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { sql } from 'kysely';
 import type { Db } from '../core/core.module';
 import { RateLimitService } from '../core/rate-limit.service';
@@ -58,136 +64,149 @@ export class PromoCheckService {
     const storeEnabled = Boolean(await this.settings.get('promo.store_enabled', false));
     const minutes = Number(await this.settings.get('promo.reservation_minutes', 30));
 
-    return this.db.transaction().execute(async (trx) => {
-      const promo = await trx
-        .selectFrom('promo_codes')
-        .selectAll()
-        .where('code', '=', code)
-        .forUpdate()
-        .executeTakeFirst();
-      if (!promo || promo.channel !== 'store' || promo.tier_pct === null) fail('promo_invalid');
+    // Every query of the check runs on the transaction's own connection (review C1): a second pool
+    // connection requested while the coupon row is locked can exhaust the pool under a burst and freeze
+    // the whole API. A short lock_timeout keeps a stuck lock from holding connections for long.
+    return this.db
+      .transaction()
+      .execute(async (trx) => {
+        await sql`SET LOCAL lock_timeout = '5s'`.execute(trx);
+        const promo = await trx
+          .selectFrom('promo_codes')
+          .selectAll()
+          .where('code', '=', code)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!promo || promo.channel !== 'store' || promo.tier_pct === null) fail('promo_invalid');
 
-      const redemptions = await trx
-        .selectFrom('promo_redemptions')
-        .select(['user_id'])
-        .where('promo_code_id', '=', promo.id)
-        .execute();
-      const others = await trx
-        .selectFrom('promo_reservations')
-        .select(sql<number>`count(DISTINCT user_id)::int`.as('n'))
-        .where('promo_code_id', '=', promo.id)
-        .where('status', '=', 'reserved')
-        .where('expires_at', '>', sql<Date>`now()`)
-        .where('user_id', '<>', userId)
-        .executeTakeFirstOrThrow();
-      const paid = await trx
-        .selectFrom('subscriptions')
-        .select('id')
-        .where('user_id', '=', userId)
-        .where('provider', 'in', ['stripe', 'app_store', 'play_store'])
-        .where('status', '<>', 'incomplete')
-        .limit(1)
-        .executeTakeFirst();
+        const redemptions = await trx
+          .selectFrom('promo_redemptions')
+          .select(['user_id'])
+          .where('promo_code_id', '=', promo.id)
+          .execute();
+        const others = await trx
+          .selectFrom('promo_reservations')
+          .select(sql<number>`count(DISTINCT user_id)::int`.as('n'))
+          .where('promo_code_id', '=', promo.id)
+          .where('status', '=', 'reserved')
+          .where('expires_at', '>', sql<Date>`now()`)
+          .where('user_id', '<>', userId)
+          .executeTakeFirstOrThrow();
+        const paid = await trx
+          .selectFrom('subscriptions')
+          .select('id')
+          .where('user_id', '=', userId)
+          .where('provider', 'in', ['stripe', 'app_store', 'play_store'])
+          .where('status', '<>', 'incomplete')
+          .limit(1)
+          .executeTakeFirst();
 
-      const tiers = await trx
-        .selectFrom('promo_tiers')
-        .selectAll()
-        .where('pct', '=', promo.tier_pct)
-        .where('enabled', '=', true)
-        .execute();
-      const wanted = (promo.terms ?? []) as Term[];
-      const offers: CouponOffer[] = [];
-      for (const term of wanted) {
-        const tier = tiers.find((t) => t.term === term);
-        if (!tier) continue;
-        const base = { term, priceCents: tier.price_cents, renewalCents: tier.renewal_cents };
-        if (platform === 'ios') {
-          const appleCode = await this.apple.currentCode(term, tier.pct);
-          if (appleCode) offers.push({ ...base, platform, ios: { appleCode } });
-        } else if (term === 'year' && tier.play_option_tag) {
-          offers.push({
-            ...base,
-            platform,
-            android: { kind: 'option', tag: tier.play_option_tag },
-          });
-        } else if (term === 'lifetime' && tier.play_product_id) {
-          offers.push({
-            ...base,
-            platform,
-            android: { kind: 'product', productId: tier.play_product_id },
-          });
+        const tiers = await trx
+          .selectFrom('promo_tiers')
+          .selectAll()
+          .where('pct', '=', promo.tier_pct)
+          .where('enabled', '=', true)
+          .execute();
+        const wanted = (promo.terms ?? []) as Term[];
+        const offers: CouponOffer[] = [];
+        for (const term of wanted) {
+          const tier = tiers.find((t) => t.term === term);
+          if (!tier) continue;
+          const base = { term, priceCents: tier.price_cents, renewalCents: tier.renewal_cents };
+          if (platform === 'ios') {
+            const appleCode = await this.apple.currentCode(term, tier.pct, trx);
+            if (appleCode) offers.push({ ...base, platform, ios: { appleCode } });
+          } else if (term === 'year' && tier.play_option_tag) {
+            offers.push({
+              ...base,
+              platform,
+              android: { kind: 'option', tag: tier.play_option_tag },
+            });
+          } else if (term === 'lifetime' && tier.play_product_id) {
+            offers.push({
+              ...base,
+              platform,
+              android: { kind: 'product', productId: tier.play_product_id },
+            });
+          }
         }
-      }
 
-      const state: CouponState = {
-        channel: 'store',
-        active: promo.is_active && promo.deactivated_at === null,
-        validFrom: promo.valid_from,
-        validUntil: promo.valid_until,
-        maxRedemptions: promo.max_redemptions ?? 0,
-        taken: redemptions.length + others.n,
-        terms: wanted,
-        newCustomersOnly: promo.new_customers_only,
-        onePerCustomer: promo.one_per_customer,
-      };
-      const verdict = evaluateCoupon(
-        state,
-        {
-          hasPaidPlan: Boolean(paid),
-          redeemedThis: redemptions.some((r) => r.user_id === userId),
-        },
-        offers.map((o) => o.term),
-        storeEnabled,
-        new Date(),
-      );
-      if (!verdict.ok) fail(verdict.error);
+        const state: CouponState = {
+          channel: 'store',
+          active: promo.is_active && promo.deactivated_at === null,
+          validFrom: promo.valid_from,
+          validUntil: promo.valid_until,
+          maxRedemptions: promo.max_redemptions ?? 0,
+          taken: redemptions.length + others.n,
+          terms: wanted,
+          newCustomersOnly: promo.new_customers_only,
+          onePerCustomer: promo.one_per_customer,
+        };
+        const verdict = evaluateCoupon(
+          state,
+          {
+            hasPaidPlan: Boolean(paid),
+            redeemedThis: redemptions.some((r) => r.user_id === userId),
+          },
+          offers.map((o) => o.term),
+          storeEnabled,
+          new Date(),
+        );
+        if (!verdict.ok) fail(verdict.error);
 
-      // One coupon at a time: drop the customer's reservations of other coupons and of terms not offered now.
-      await trx
-        .updateTable('promo_reservations')
-        .set({ status: 'released' })
-        .where('user_id', '=', userId)
-        .where('status', '=', 'reserved')
-        .where((eb) =>
-          eb.or([
-            eb('promo_code_id', '<>', promo.id),
-            eb(
-              'term',
-              'not in',
-              offers.map((o) => o.term),
-            ),
-          ]),
-        )
-        .execute();
-      const row = await trx
-        .insertInto('promo_reservations')
-        .values(
-          offers.map((o) => ({
-            promo_code_id: promo.id,
-            user_id: userId,
-            term: o.term,
-            platform,
-            expires_at: sql<Date>`now() + make_interval(mins => ${minutes})`,
-          })),
-        )
-        .onConflict((oc) =>
-          oc
-            .columns(['promo_code_id', 'user_id', 'term'])
-            .where('status', '=', 'reserved')
-            .doUpdateSet({
+        // One coupon at a time: drop the customer's reservations of other coupons and of terms not offered now.
+        await trx
+          .updateTable('promo_reservations')
+          .set({ status: 'released' })
+          .where('user_id', '=', userId)
+          .where('status', '=', 'reserved')
+          .where((eb) =>
+            eb.or([
+              eb('promo_code_id', '<>', promo.id),
+              eb(
+                'term',
+                'not in',
+                offers.map((o) => o.term),
+              ),
+            ]),
+          )
+          .execute();
+        const row = await trx
+          .insertInto('promo_reservations')
+          .values(
+            offers.map((o) => ({
+              promo_code_id: promo.id,
+              user_id: userId,
+              term: o.term,
               platform,
               expires_at: sql<Date>`now() + make_interval(mins => ${minutes})`,
-            }),
-        )
-        .returning('expires_at')
-        .execute();
-      return {
-        code: promo.code,
-        pct: promo.tier_pct,
-        reservedUntil: row[0]!.expires_at.toISOString(),
-        offers,
-      };
-    });
+            })),
+          )
+          .onConflict((oc) =>
+            oc
+              .columns(['promo_code_id', 'user_id', 'term'])
+              .where('status', '=', 'reserved')
+              .doUpdateSet({
+                platform,
+                expires_at: sql<Date>`now() + make_interval(mins => ${minutes})`,
+              }),
+          )
+          .returning('expires_at')
+          .execute();
+        return {
+          code: promo.code,
+          pct: promo.tier_pct,
+          reservedUntil: row[0]!.expires_at.toISOString(),
+          offers,
+        };
+      })
+      .catch((err: unknown) => {
+        // 55P03 lock_not_available: too many checks of one coupon at once; the app shows a retry text.
+        if ((err as { code?: string })?.code === '55P03') {
+          throw new ServiceUnavailableException({ error: 'promo_busy' });
+        }
+        throw err;
+      });
   }
 
   /** Idempotent: the customer's live reservations of this coupon become `released`. */

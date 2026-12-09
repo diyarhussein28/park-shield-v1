@@ -435,6 +435,8 @@ describe('store coupon ops API', () => {
           refunded_at: r.refunded ? new Date('2027-01-10T12:00:00Z') : null,
           redeemed_at: new Date('2027-01-05T23:30:00Z'),
           match: 'reservation',
+          provider: 'app_store',
+          store_transaction_id: `t-${sub.id}`,
         })
         .execute();
     }
@@ -466,7 +468,10 @@ describe('store coupon ops API', () => {
         { day: '2027-01-03', clicks: 4 },
       ],
     });
-    expect(await audits(admin.userId, 'promo.read', id)).toHaveLength(1);
+    expect(await audits(admin.userId, 'promo.read', id)).toMatchObject([{ is_read: true }]);
+    // The list is a read too (hard rule 5).
+    expect((await call(admin, 'GET', '/ops/v1/promo-codes')).statusCode).toBe(200);
+    expect(await audits(admin.userId, 'promo.list')).toMatchObject([{ is_read: true }]);
     expect(
       (await call(admin, 'GET', '/ops/v1/promo-codes/00000000-0000-4000-8000-000000000000/stats'))
         .statusCode,
@@ -505,7 +510,7 @@ describe('store coupon ops API', () => {
       playOptionTag: 'ps-coupon-25',
       appleOfferName: 'Coupon 25 Annual',
     });
-    expect((await audits(admin.userId, 'promo.read')).length).toBe(1);
+    expect(await audits(admin.userId, 'promo.read')).toMatchObject([{ is_read: true }]);
 
     expect(
       (await call(admin, 'PATCH', '/ops/v1/promo-tiers/year/25', { enabled: false })).statusCode,

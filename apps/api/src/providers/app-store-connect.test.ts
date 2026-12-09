@@ -144,6 +144,8 @@ describe('AscCodes', () => {
     expect(msg).toContain('ENTITY_ERROR.ATTRIBUTE.INVALID');
     expect(msg).not.toContain('PRIVATE KEY');
     expect(msg).not.toContain('Bearer');
+    // Apple's detail can echo the custom code: never in the error (it reaches the logs).
+    expect(msg).not.toContain('bad');
   });
 });
 

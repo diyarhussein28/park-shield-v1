@@ -64,7 +64,7 @@ export class PromoService {
     @Inject(ENV) private readonly env: Pick<Env, 'NODE_ENV' | 'APP_ENV'>,
   ) {}
 
-  async list() {
+  async list(by: StaffContext) {
     const rows = await this.db
       .selectFrom('promo_codes as c')
       .leftJoin('partners as p', 'p.id', 'c.partner_id')
@@ -103,6 +103,8 @@ export class PromoService {
       ])
       .orderBy('c.created_at', 'desc')
       .execute();
+    // Hard rule 5: reads are audited too (no personal data in the list).
+    await this.staff.auditRead(by.userId, 'promo.list', 'promo_codes', null, { rows: rows.length });
     return {
       promos: rows.map((r) => ({
         ...r,
@@ -351,7 +353,7 @@ export class PromoService {
       .where('promo_code_id', '=', id)
       .orderBy('day')
       .execute();
-    await this.staff.audit(by.userId, 'promo.read', 'promo_codes', id);
+    await this.staff.auditRead(by.userId, 'promo.read', 'promo_codes', id);
     return {
       redemptions: rows.length,
       refunded,
@@ -421,7 +423,7 @@ export class PromoService {
         'play_product_id',
       ])
       .execute();
-    await this.staff.audit(by.userId, 'promo.read', 'promo_tiers', null);
+    await this.staff.auditRead(by.userId, 'promo.read', 'promo_tiers', null);
     return status.map((s) => {
       const t = rows.find((r) => r.term === s.term && r.pct === s.pct);
       return {

@@ -747,6 +747,7 @@ export interface PromoRedemptions {
   provider: string | null;
   redeemed_at: Generated<Timestamp>;
   refunded_at: Timestamp | null;
+  store_transaction_id: string | null;
   subscription_id: string;
   term: string | null;
   tier_pct: number | null;

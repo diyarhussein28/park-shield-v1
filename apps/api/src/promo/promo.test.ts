@@ -91,8 +91,11 @@ async function redemptions(n: number, term: string, pct: number) {
       INSERT INTO subscriptions (user_id, plan, status)
       SELECT ${u.id}, 'standard', 'expired' FROM generate_series(1, ${n}::int)
       RETURNING id)
-    INSERT INTO promo_redemptions (subscription_id, platform, term, tier_pct, match)
-    SELECT id, 'ios', ${term}, ${pct}, 'unattributed' FROM s`.execute(h.db);
+    INSERT INTO promo_redemptions
+      (subscription_id, platform, term, tier_pct, match, provider, store_transaction_id)
+    SELECT id, 'ios', ${term}, ${pct}, 'unattributed', 'app_store', 't-' || id FROM s`.execute(
+    h.db,
+  );
 }
 
 beforeEach(async () => {
@@ -373,6 +376,8 @@ describe('check', () => {
         subscription_id: sub.id,
         user_id: u.id,
         match: 'reservation',
+        provider: 'app_store',
+        store_transaction_id: 'used-1',
       })
       .execute();
     expect(await err('USED')).toBe('promo_used');
@@ -409,6 +414,21 @@ describe('check', () => {
     expect(res.map((r) => r.statusCode).sort()).toEqual([200, 409]);
     expect(res.find((r) => r.statusCode === 409)!.json().error).toBe('promo_exhausted');
   });
+
+  it('parallel iOS checks beyond the pool size never exhaust the database pool', async () => {
+    // Review C1: the Apple code was read on a second pool connection while the coupon row was locked;
+    // more parallel checks than pool connections (10) froze every request of the process.
+    await setSetting(h, 'ratelimit.promo.check_user', { max: 100, windowSeconds: 3600 });
+    await coupon();
+    await apple.sweep();
+    const users = [];
+    for (let i = 0; i < 14; i++) users.push(await user());
+    const res = await Promise.all(users.map((u) => check(u, 'ALEX25', 'ios')));
+    expect(res.map((r) => r.statusCode)).toEqual(users.map(() => 200));
+    expect(res.every((r) => r.json().offers.length === 2)).toBe(true);
+    // The pool is free again: a plain request still answers.
+    expect((await check(users[0]!, 'ALEX25', 'ios')).statusCode).toBe(200);
+  }, 30_000);
 
   it('re-checking the same coupon keeps one reservation and does not count itself', async () => {
     await coupon({ max: 1 });
@@ -734,7 +754,8 @@ describe('match', () => {
     await buy(u, androidAnnual(u.id, { offer_code: null, price_in_purchased_currency: 19.99 }), {
       priceCents: 1999,
     });
-    await webhook(androidAnnual(u.id, { type: 'RENEWAL' }));
+    // A normal renewal at 19,99 € reports no offer code (PoC §14).
+    await webhook(androidAnnual(u.id, { type: 'RENEWAL', offer_code: null }));
     await webhook({ id: 'tr-1', type: 'TRANSFER', transferred_to: [u.id], store: 'PLAY_STORE' });
     await worker().drain();
     expect(await redemptionRows()).toHaveLength(0);
@@ -887,6 +908,132 @@ describe('match', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it('attributes an Apple purchase that reports the custom code by its hash (review I3)', async () => {
+    await coupon();
+    await apple.sweep();
+    const u = await user();
+    expect((await check(u, 'ALEX25', 'ios')).statusCode).toBe(200);
+    const code = (await apple.currentCode('year', 25))!;
+    await buy(
+      u,
+      androidAnnual(u.id, {
+        store: 'APP_STORE',
+        product_id: 'parkshield_yearly',
+        offer_code: code.toLowerCase(),
+        original_transaction_id: '2000000555',
+      }),
+      { store: 'app_store' },
+    );
+    expect(await redemptionRows()).toMatchObject([
+      { match: 'reservation', platform: 'ios', term: 'year', tier_pct: 25 },
+    ]);
+  });
+
+  it('stores an Apple purchase with an unknown offer code unattributed, never skips it', async () => {
+    const warn = vi.spyOn(h.app.get(LOGGER), 'warn');
+    try {
+      const u = await user();
+      await buy(
+        u,
+        androidAnnual(u.id, {
+          store: 'APP_STORE',
+          product_id: 'parkshield_yearly',
+          offer_code: 'PSAUNKNOWN123',
+          original_transaction_id: '2000000556',
+        }),
+        { store: 'app_store' },
+      );
+      expect(await redemptionRows()).toMatchObject([
+        {
+          match: 'unattributed',
+          platform: 'ios',
+          term: 'year',
+          tier_pct: null,
+          promo_code_id: null,
+        },
+      ]);
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).toContain('unknown Apple offer code');
+      expect(logged).not.toContain('PSAUNKNOWN123');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('a lapsed customer buying again with a coupon (RENEWAL with an offer code) is a second redemption', async () => {
+    // Ruling 4 / review I4: Apple keeps the original transaction, RevenueCat reports RENEWAL on the old row.
+    await coupon();
+    const bob = await coupon({ code: 'BOB25' });
+    await apple.sweep();
+    const u = await user();
+    const ios = (over: Record<string, unknown> = {}) =>
+      androidAnnual(u.id, {
+        store: 'APP_STORE',
+        product_id: 'parkshield_yearly',
+        offer_code: 'Coupon 25 Annual',
+        period_type: 'NORMAL',
+        original_transaction_id: '2000000777',
+        transaction_id: '2000000777',
+        ...over,
+      });
+    expect((await check(u, 'ALEX25', 'ios')).statusCode).toBe(200);
+    await buy(u, ios(), { store: 'app_store', transactionId: '2000000777' });
+    // The year ends without renewal.
+    await buy(
+      u,
+      { id: `exp-${++ev}`, type: 'EXPIRATION', app_user_id: u.id, store: 'APP_STORE' },
+      {
+        store: 'app_store',
+        transactionId: '2000000777',
+        periodEnd: new Date(Date.now() - 1000),
+        willRenew: false,
+      },
+    );
+    expect((await subOf(u.id)).status).toBe('expired');
+
+    expect((await check(u, 'BOB25', 'ios')).statusCode).toBe(200);
+    const again = ios({ type: 'RENEWAL', transaction_id: '2000000888' });
+    const renewed = {
+      store: 'app_store' as const,
+      transactionId: '2000000888',
+      periodStart: new Date(),
+    };
+    await buy(u, again, renewed);
+    await buy(u, again, renewed); // replayed webhook
+    const rows = await redemptionRows();
+    expect(rows.map((r) => [r.match, r.store_transaction_id])).toEqual([
+      ['reservation', '2000000777'],
+      ['reservation', '2000000888'],
+    ]);
+    expect(rows[1]!.subscription_id).toBe(rows[0]!.subscription_id);
+    expect(rows[1]!.promo_code_id).toBe(bob.id);
+    expect((await subOf(u.id)).status).toBe('active');
+
+    // A refund of the new purchase marks only the newest redemption.
+    await buy(
+      u,
+      {
+        id: 'rf-lapsed',
+        type: 'CANCELLATION',
+        cancel_reason: 'CUSTOMER_SUPPORT',
+        app_user_id: u.id,
+      },
+      { ...renewed, refundedAt: new Date() },
+    );
+    const after = await redemptionRows();
+    expect(after[0]!.refunded_at).toBeNull();
+    expect(after[1]!.refunded_at).not.toBeNull();
+  });
+
+  it('a renewal with an offer code but without a reservation is not a coupon purchase', async () => {
+    const u = await user();
+    await buy(u, androidAnnual(u.id, { offer_code: null, price_in_purchased_currency: 19.99 }), {
+      priceCents: 1999,
+    });
+    await buy(u, androidAnnual(u.id, { type: 'RENEWAL', transaction_id: 'GPA.renew' }));
+    expect(await redemptionRows()).toHaveLength(0);
   });
 
   it('never books a coupon on another product of the account', async () => {

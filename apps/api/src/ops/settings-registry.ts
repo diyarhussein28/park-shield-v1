@@ -201,6 +201,8 @@ export const SETTINGS: Record<string, Def> = {
   },
   'promo.apple_batch_size': { group: 'limits', schema: int(500, 25000), default: 1000 },
   'promo.apple_topup_ratio_pct': { group: 'limits', schema: int(10, 100), default: 80 },
+  'promo.apple_code_days': { group: 'limits', schema: int(30, 180), default: 90 },
+  'promo.apple_rotate_days': { group: 'limits', schema: int(1, 60), default: 14 },
   'promo.leak_alert_count': { group: 'limits', schema: int(1, 10000), default: 10 },
   'promo.store_fee_pct': { group: 'limits', schema: int(0, 50), default: 15 },
   'promo.vat_pct': { group: 'limits', schema: int(0, 30), default: 19 },

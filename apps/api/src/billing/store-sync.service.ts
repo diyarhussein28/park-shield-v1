@@ -89,6 +89,16 @@ export interface StorePurchase {
   amount: number | null;
   currency: string | null;
   purchasedAt: string;
+  /**
+   * The store transaction of this purchase (redemptions are unique per store transaction). Older queued
+   * payloads may lack it; the matcher then falls back to the subscription.
+   */
+  transactionId?: string;
+  /**
+   * RENEWAL with an offer code: a lapsed customer bought again with a coupon (Apple keeps the original
+   * transaction, so RevenueCat reports it as a renewal of the old contract). Matched only to a reservation.
+   */
+  renewal?: boolean;
 }
 
 export interface SyncHint {
@@ -97,7 +107,10 @@ export interface SyncHint {
   cancelReason?: string | null;
   originalTransactionId?: string | null;
   transactionId?: string | null;
-  /** Only for INITIAL_PURCHASE and NON_RENEWING_PURCHASE: never renewals, transfers or other events. */
+  /**
+   * INITIAL_PURCHASE and NON_RENEWING_PURCHASE, and RENEWAL with an offer code (a lapsed customer's coupon
+   * purchase); never full-price renewals (empty offer code), transfers or other events.
+   */
   purchase?: StorePurchase;
 }
 
@@ -111,11 +124,15 @@ const RC_STORES: Record<string, StorePurchase['store']> = {
 /** The purchase part of the sync hint (pure): null for every other event or store. */
 export function purchaseOf(e: RcEvent): StorePurchase | null {
   const store = RC_STORES[(e.store ?? '').toUpperCase()];
-  if (!PURCHASE_EVENTS.includes(e.type) || !store || !e.product_id) return null;
+  // A renewal counts only with an offer code: a normal renewal at 19,99 € reports none (PoC §14).
+  const renewal = e.type === 'RENEWAL' && Boolean(e.offer_code);
+  if ((!PURCHASE_EVENTS.includes(e.type) && !renewal) || !store || !e.product_id) return null;
   const amount = e.price_in_purchased_currency;
   return {
     store,
     productId: e.product_id,
+    transactionId: e.transaction_id || `event:${e.id}`,
+    ...(renewal ? { renewal: true } : {}),
     offerCode: e.offer_code || null,
     amount: typeof amount === 'number' && Number.isFinite(amount) ? amount : null,
     currency: e.currency ? e.currency.toUpperCase() : null,

@@ -23,7 +23,7 @@ const c: CouponState = {
   active: true,
   validFrom: null,
   validUntil: null,
-  maxRedemptions: 0,
+  maxRedemptions: 100,
   taken: 0,
   terms: ['year'],
   newCustomersOnly: false,
@@ -98,6 +98,10 @@ describe('evaluateCoupon', () => {
     ).toEqual(err('promo_not_new_customer'));
   });
   it('exhausted', () => {
+    // A limit of 0 is never "unlimited" (review Minor 5): every store coupon has a limit.
+    expect(evaluateCoupon({ ...c, maxRedemptions: 0, taken: 0 }, who, ['year'], true, now)).toEqual(
+      err('promo_exhausted'),
+    );
     expect(evaluateCoupon({ ...c, maxRedemptions: 5, taken: 5 }, who, ['year'], true, now)).toEqual(
       err('promo_exhausted'),
     );
@@ -232,8 +236,12 @@ describe('pickReservation', () => {
     expect(pickReservation([row({ platform: 'android' })], want, t(10), 10)).toBeNull();
   });
   it('respects the time window with grace', () => {
-    expect(pickReservation([row({})], want, t(-1), 10)).toBeNull();
+    expect(pickReservation([row({})], want, t(-3), 10)).toBeNull();
     expect(pickReservation([row({})], want, t(40), 10)?.id).toBe('r');
     expect(pickReservation([row({})], want, t(41), 10)).toBeNull();
+  });
+  it('tolerates two minutes of clock skew between the database and the store', () => {
+    expect(pickReservation([row({})], want, t(-1), 10)?.id).toBe('r');
+    expect(pickReservation([row({})], want, t(-2), 10)?.id).toBe('r');
   });
 });

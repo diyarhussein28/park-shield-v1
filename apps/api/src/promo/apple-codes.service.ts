@@ -9,9 +9,8 @@ import { APP_STORE_CODES, type AppStoreCodes, type AppleOfferType } from '../pro
 import { appleBatch, needsTopUp, quarterOf, type Term } from './rules';
 
 const DAY = 86_400_000;
-/** Codes live 90 days (Apple allows 6 months); a new batch is made 14 days before the end. */
-const CODE_DAYS = 90;
-const ROTATE_DAYS = 14;
+// Code lifetime (`promo.apple_code_days`, default 90; Apple allows 6 months) and the rotation lead
+// (`promo.apple_rotate_days`, default 14: a new batch that many days before the end) live in app_settings.
 const MANUAL = 'manual:';
 
 export interface AppleTierStatus {
@@ -55,10 +54,13 @@ export class AppleCodesService {
     @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
-  /** The plain code to hand to the customer, or null when this tier has none. */
-  async currentCode(term: Term, pct: number): Promise<string | null> {
+  /**
+   * The plain code to hand to the customer, or null when this tier has none. `db` is the caller's transaction
+   * when it holds one (the coupon check): a second pool connection inside a transaction can exhaust the pool.
+   */
+  async currentCode(term: Term, pct: number, db: Db = this.db): Promise<string | null> {
     const now = new Date();
-    const rows = await this.db
+    const rows = await db
       .selectFrom('promo_store_codes')
       .select(['id', 'apple_code_id', 'code_enc', 'created_at'])
       .where('term', '=', term)
@@ -69,7 +71,8 @@ export class AppleCodesService {
       .execute();
     // A manual sandbox code (test server) wins; it is one-time use.
     for (const r of rows.filter((x) => x.apple_code_id.startsWith(MANUAL))) {
-      if ((await this.used(term, pct, r.created_at)) < 1) return this.crypto.decrypt(r.code_enc);
+      if ((await this.used(term, pct, r.created_at, db)) < 1)
+        return this.crypto.decrypt(r.code_enc);
     }
     const auto = rows.find((x) => !x.apple_code_id.startsWith(MANUAL));
     return auto ? this.crypto.decrypt(auto.code_enc) : null;
@@ -85,6 +88,7 @@ export class AppleCodesService {
       .where('expires_at', '<', now)
       .execute();
     const ratio = await this.settings.get('promo.apple_topup_ratio_pct', 80);
+    const rotateDays = Number(await this.settings.get('promo.apple_rotate_days', 14));
     const tiers = await this.db
       .selectFrom('promo_tiers')
       .select(['term', 'pct', 'apple_offer_type', 'apple_offer_name', 'apple_offer_id'])
@@ -94,7 +98,7 @@ export class AppleCodesService {
       .execute();
     for (const t of tiers as TierRow[]) {
       try {
-        await this.sweepTier(t, now, ratio);
+        await this.sweepTier(t, now, ratio, rotateDays);
       } catch (err) {
         // No code, no user data in the log (hard rule 4).
         this.logger.error(
@@ -105,7 +109,7 @@ export class AppleCodesService {
     }
   }
 
-  private async sweepTier(t: TierRow, now: Date, ratio: number): Promise<void> {
+  private async sweepTier(t: TierRow, now: Date, ratio: number, rotateDays: number): Promise<void> {
     const active = await this.db
       .selectFrom('promo_store_codes')
       .select(['id', 'apple_code_id', 'number_of_codes', 'created_at', 'expires_at'])
@@ -134,7 +138,7 @@ export class AppleCodesService {
       const used = await this.used(t.term, t.pct, newest.created_at);
       make =
         needsTopUp(newest.number_of_codes, used, ratio) ||
-        newest.expires_at.getTime() < now.getTime() + ROTATE_DAYS * DAY;
+        newest.expires_at.getTime() < now.getTime() + rotateDays * DAY;
     }
     if (make) await this.createBatch(t, now);
   }
@@ -204,10 +208,10 @@ export class AppleCodesService {
         .orderBy('created_at', 'desc')
         .execute();
       const newest = codes[0];
+      // Both platforms (review Minor 3): Android purchases without a reservation point to a modified client.
       const unattr = await this.db
         .selectFrom('promo_redemptions')
         .select((eb) => eb.fn.countAll<string>().as('n'))
-        .where('platform', '=', 'ios')
         .where('term', '=', t.term)
         .where('tier_pct', '=', t.pct)
         .where('match', '=', 'unattributed')
@@ -242,8 +246,8 @@ export class AppleCodesService {
   }
 
   /** iOS redemptions of the tier since the code was made. */
-  private async used(term: Term, pct: number, since: Date): Promise<number> {
-    const r = await this.db
+  private async used(term: Term, pct: number, since: Date, db: Db = this.db): Promise<number> {
+    const r = await db
       .selectFrom('promo_redemptions')
       .select((eb) => eb.fn.countAll<string>().as('n'))
       .where('platform', '=', 'ios')
@@ -289,7 +293,8 @@ export class AppleCodesService {
     }
     const code = `PS${t.term === 'year' ? 'A' : 'L'}${t.pct}${randomCrockford(10)}`;
     const expires = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    expires.setTime(expires.getTime() + CODE_DAYS * DAY);
+    const codeDays = Number(await this.settings.get('promo.apple_code_days', 90));
+    expires.setTime(expires.getTime() + codeDays * DAY);
     const { id } = await this.asc.createCustomCode({
       type,
       offerId,

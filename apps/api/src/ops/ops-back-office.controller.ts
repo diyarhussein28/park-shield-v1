@@ -500,7 +500,7 @@ export class OpsPromoController {
   @StaffOnly()
   list(@CurrentStaff() me: StaffContext) {
     requireAny(me, 'promo.manage', 'tokens.manage');
-    return this.promos.list();
+    return this.promos.list(me);
   }
 
   @Post()

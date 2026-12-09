@@ -50,7 +50,8 @@ export function evaluateCoupon(
   if (c.validUntil && now >= c.validUntil) return { ok: false, error: 'promo_expired' };
   if (c.onePerCustomer && who.redeemedThis) return { ok: false, error: 'promo_used' };
   if (c.newCustomersOnly && who.hasPaidPlan) return { ok: false, error: 'promo_not_new_customer' };
-  if (c.maxRedemptions > 0 && c.taken >= c.maxRedemptions) {
+  // Every store coupon has a limit: 0 (or a missing one) means nothing left, never unlimited.
+  if (c.taken >= c.maxRedemptions) {
     return { ok: false, error: 'promo_exhausted' };
   }
   const terms = c.terms.filter((t) => enabledTerms.includes(t));
@@ -131,6 +132,9 @@ export interface ReservationRow {
   status: 'reserved' | 'released' | 'purchased';
 }
 
+/** `created_at` is database time and the purchase time is store time: allowed difference (review Minor 2). */
+export const CLOCK_SKEW_MS = 2 * 60_000;
+
 /** The newest still-claimable reservation that explains a purchase made at purchasedAt. */
 export function pickReservation(
   rows: ReservationRow[],
@@ -143,7 +147,7 @@ export function pickReservation(
   for (const r of rows) {
     if (r.term !== want.term || r.pct !== want.pct || r.platform !== want.platform) continue;
     if (r.status !== 'reserved' && r.status !== 'released') continue;
-    if (r.createdAt > purchasedAt) continue;
+    if (r.createdAt.getTime() > purchasedAt.getTime() + CLOCK_SKEW_MS) continue;
     if (purchasedAt.getTime() > r.expiresAt.getTime() + graceMs) continue;
     if (!best || r.createdAt > best.createdAt) best = r;
   }

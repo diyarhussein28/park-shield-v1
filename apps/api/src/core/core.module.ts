@@ -54,6 +54,9 @@ export class CoreModule implements OnApplicationBootstrap, OnApplicationShutdown
               // Keep connections warm: a new PostgreSQL backend costs ~400 ms on Windows (and a
               // few ms on Linux). The default 10 s idle timeout made every burst reconnect.
               idleTimeoutMillis: 5 * 60_000,
+              // A request never waits for a free connection forever (store coupons review C1): after
+              // 15 s it fails instead of freezing the process behind an exhausted pool.
+              connectionTimeoutMillis: 15_000,
               keepAlive: true,
             });
             // Chaos drill (US-45): when PostgreSQL restarts or fails over, idle connections emit
