@@ -2407,3 +2407,26 @@ delete the local `.p8` (`rm -P`) and `server.env.bak-asc` on the server.
 **Still open in the PoC:** P0 App Review question (draft in design §13; sending it is the owner's call); activating
 the Play offer and product for license testers (customer-visible in principle — the owner's approval); P2 test-only
 code (RevenueCat event logging, ASC custom-code script, hidden dev screen in `preview` builds); P3 device runs.
+
+**Owner decisions the same day (2026-12-09, after §75 above):**
+
+- Android Lifetime 25 % = **21,99 €** (Play's charmed price; Apple stays 22,49 €).
+- **Every coupon has a limit** (no „unlimited“); design §1, §6 and §9 updated (`promo.apple_quota_per_quarter`).
+- **Play items activated** on the owner's instruction: offer `coupon-25` (Active, tags `rc-ignore-offer` +
+  `ps-coupon-25`, developer-determined, so the live app 1.2.0 never picks it) and `parkshield_lifetime_c25`
+  (purchase option `lifetime` Active, Germany only, 21,99 €). Not in any RevenueCat offering.
+- **App Review question (3.1.1):** the owner asked to send it. Not possible yet: the „Contact the App Review Team“
+  form has no topic for guideline questions („technical question“ goes to a code-level TSI, „App Store Connect“
+  to Developer Support), and both App Review appointments (Meet with Apple, 15–16 and 17–18 December) are full.
+  Next: book the next App Review appointment when slots open, or put the explanation into the review notes of
+  the first build that contains the coupon field.
+- **Small Business Program:** the owner says it is enrolled. The browser sees one team only (Andrew Bekhiet,
+  individual, the team that owns ParkShield, FPL Copilot and Defaeyat). If that team is the enrolled one,
+  ParkShield is already covered and nothing moves. If another account was enrolled, moving ParkShield there is an
+  App Store **app transfer** (account holders of both teams; RevenueCat, push keys, universal links
+  `APP_IOS_TEAM_ID`, EAS credentials, offer codes and the ASC key all change) — to decide after confirming which
+  account was enrolled.
+- **ParkShield-only API access:** replace the team key with a separate App Store Connect user that sees only
+  ParkShield (role App Manager) and an individual key of that user; then revoke the team key. Blocked: App Store
+  Connect asks to sign in again before „Users and Access“ opens (owner, 2FA), and the new user needs an e-mail
+  address that becomes its Apple Account. **Do not run `set-asc-key.sh` with the team key meanwhile.**

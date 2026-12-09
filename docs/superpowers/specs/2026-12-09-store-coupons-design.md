@@ -21,8 +21,8 @@ Owner decisions (2026-12-09, binding):
   Play one-time offers, §3).
 - **Tiers:** Annual 25 % and 50 % (first year only, then the standard price); Annual 75 % exists but is
   **off by default**; Lifetime 25 %, 50 %, 75 %. Every tier can be switched on and off in Ops.
-- **Coupon features:** random or custom code; start and end date; maximum redemptions or unlimited (within
-  store limits); one redemption per customer by default; optional new-customers-only; Annual, Lifetime or
+- **Coupon features:** random or custom code; start and end date; **maximum redemptions, always set** (owner
+  decision 2026-12-09: no unlimited coupons; Apple quota 10,000 codes per quarter, §6); one redemption per customer by default; optional new-customers-only; Annual, Lifetime or
   both; influencer/partner; campaign links and attribution; revenue and commission; activate/deactivate;
   audit log.
 - **New customer** = has never completed a paid ParkShield purchase, however old the account is. The
@@ -142,7 +142,9 @@ subscription is committed, in its own outbox job: a coupon error can never block
   adds: one redemption per Apple ID per offer — an Apple ID that used any 25 % Annual coupon cannot use
   another 25 % Annual coupon.
 - **Limits:** `max_redemptions` counts redemptions + live reservations, checked under a row lock on the
-  promo. „Unlimited“ = Apple batches of 25,000; the worker adds a new batch at 80 % (our count). Apple's
+  promo. Every coupon has a limit (owner decision 2026-12-09, no „unlimited“). The Apple custom code gets
+  `numberOfCodes` = the coupon's limit; Ops refuses a limit that would exceed the app's remaining offer-code
+  quota for the quarter (App Store Connect shows 10,000 per quarter; sandbox codes count too). Apple's
   `numberOfCodes` is a second guard, never the only one.
 - **Dates:** checked at `check` and again at `match` (for the record only, never to refuse). Apple codes get
   our end date if within 6 months, else no end date; the worker deactivates them at our end date and on
@@ -199,7 +201,9 @@ limited campaigns. Prices are targets; the exact store price points are checked 
 1. `parkshield_yearly` → base plan `yearly` → offers `coupon-25`, `coupon-50`, `coupon-75`: eligibility
    **Developer determined**, one phase „single payment“ 1 year at the tier price, tags **`rc-ignore-offer`**
    and `ps-coupon-25` (etc.) — tags set **before** activation.
-2. One-time products `parkshield_lifetime_c25`, `_c50`, `_c75` (22,49 / 14,99 / 7,49 €, Germany only).
+2. One-time products `parkshield_lifetime_c25`, `_c50`, `_c75`, Germany only. Play takes prices net of VAT and
+   charms them to ,99: `_c25` = **21,99 €** (owner decision 2026-12-09; Apple stays 22,49 €), `_c50` 14,99 €,
+   `_c75` 7,49 € → check the charmed price when creating it.
 
 **RevenueCat**
 1. Import the three Android lifetime products, attach them to `parkshield_pro`. Offering `default` unchanged.
@@ -221,7 +225,7 @@ limited campaigns. Prices are targets; the exact store price points are checked 
   unique `subscription_id`.
 - `promo_link_clicks` (promo, day, count) — anonymous, no IP, no cookie.
 - `app_settings`: `promo.store_enabled` (kill switch, default off), `promo.reservation_minutes` (30),
-  `promo.apple_batch_size` (25000).
+  `promo.apple_quota_per_quarter` (10000).
 
 ## 10. Backend
 
