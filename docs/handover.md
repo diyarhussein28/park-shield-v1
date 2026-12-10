@@ -2836,3 +2836,14 @@ Apple Account's purchases to `PS-2026-000103` (lifetime row active there) withou
 valid iOS coupon test needs an Apple Account without an active ParkShield subscription: another person's iPhone,
 or this Apple Account after 2026-12-10 20:39 UTC, when it counts as an expired subscriber (that run also checks
 the open item I4, a lapsed subscriber's coupon purchase arriving as `RENEWAL`).
+
+**iOS coupon purchase passes end to end (2026-12-10, 03:34 local):** second iPhone, App Store account
+`fplcopilot.review@…` (new internal TestFlight tester, App Store Connect role Marketing, ParkShield only), TestFlight
+1.3.0 (13) with the `preview` EAS Update applied, new account `PS-2026-000104`, `PSTEST50`, third Annual 50 sandbox
+code. Apple's sheet: „9,99 € for 1 year, starting today, then 19,99 € per year“, „Offer Redeemed“. The first
+„Kauf prüfen“ on the fresh install (build's own code, update not yet applied) found nothing; after closing and
+reopening the app twice the SDK sent the transaction: `INITIAL_PURCHASE`, `APP_STORE`, `SANDBOX`,
+`parkshield_yearly`, `offerCode: "Coupon 50 Annual"`, 9,99 EUR → subscription `app_store` / `year` / `active`
+(store price 999), `promo_redemptions`: PSTEST50, year, ios, tier 50, 999 EUR, proceeds 714, match **`reservation`**;
+year reservation `purchased`. So both platforms now pass; still open on iOS: Lifetime with a coupon, the renewal at
+19,99 € and a lapsed subscriber (I4).
