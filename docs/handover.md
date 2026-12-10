@@ -2924,3 +2924,6 @@ Review“, manual release. Coupons stay off in production. After approval: Relea
 build's commit `c5d603a`, raise `version` to `1.4.0` on `main` (§49); then switch `promo.store_enabled` on in
 production and run one real iOS purchase with a tier code, refunded afterwards (§76a step 8). Android 1.3.0 (17):
 AAB waits for the owner's upload to the Play production track.
+
+**Android 1.3.0 (17) submitted for Google Play review (2026-12-10)**: the owner uploaded the AAB (EAS `22935fb9`) to
+the production track and sent it for review (managed publishing: after approval it waits for „Publish“).
