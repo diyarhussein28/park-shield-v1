@@ -2939,3 +2939,10 @@ complete“ (21:50 local) and App Review → Submissions „Review Completed“,
 Review“, so no „Release This Version“ button. On the owner's request we wrote to Apple Developer Support (App Review →
 App Review Status → e-mail): **case ID 103039726230**, asking to set 1.3.0 to „Pending Developer Release“. Next:
 release as soon as the button appears, then raise `version` to 1.4.0 on `main`.
+
+**iOS 1.3.0 (14) released in the App Store (2026-12-10, late evening)**: the version page switched to „Pending
+Developer Release“ some time after Apple's approval mail; „Release This Version“ pressed (Germany), status now „1.3.0
+Ready for Distribution“. Both stores now sell 1.3.0 (tag `app-v1.3.0` = `c5d603a`). `version` on `main` raised to
+**1.4.0** (§49): nothing published from `main` reaches 1.3.0 store installs any more. Apple support case
+103039726230 is no longer needed. Coupons are still off in production; next: switch them on (runbook
+`docs/runbooks/store-coupons.md` §2) and one real iOS purchase with a tier code, refunded afterwards.
