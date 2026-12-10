@@ -36,9 +36,12 @@ after 30 minutes without activity.
 ## 2. Switch the feature on (once, after the 1.3.0 store release)
 
 Ops → Einstellungen → Kill switches → **„Store-Gutscheine: Codes prüfen und reservieren“** → on, with a reason (the
-change is audited). Within a minute the worker creates one Apple custom code per enabled tier, good for 1,000
-redemptions (topped up at 80 % use, replaced every 14 days, quota 1,000,000 per quarter). Check under „Rabattstufen und Apple-Codes“ that every enabled
-tier shows „Apple-Code: 1000 Codes in der Charge“.
+change is audited). Nothing else to do by hand: the worker job `promo.apple_codes` runs every 10 minutes and creates
+one Apple custom code per enabled tier, good for 1,000 redemptions (topped up at 80 % use, replaced every 14 days,
+quota 1,000,000 per quarter). Check after at most 10 minutes: ops → Gutscheine → „Rabattstufen und Apple-Codes“ →
+every tier marked „an“ shows „Apple-Code: 1000 Codes in der Charge · 0 benutzt · läuft ab …“. Still „Noch kein
+Apple-Code vorhanden“? Press „Code ersetzen“ on that tier: it creates the code at once; if that fails too, the
+worker log shows „promo apple sweep failed“ (App Store Connect key, `infra/single/set-asc-key.sh`).
 
 Off again = the same switch: new checks and reservations stop at once; purchases already made stay valid.
 
