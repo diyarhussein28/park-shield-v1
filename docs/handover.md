@@ -2933,3 +2933,9 @@ the production track and sent it for review (managed publishing: after approval 
 `fplcopilot.review` Google account). Tag **`app-v1.3.0`** = `c5d603a` (the commit of both store builds). iOS 1.3.0
 (14) is still „In Review“ at Apple. `version` on `main` stays 1.3.0 until the iOS release (§49), then 1.4.0.
 Coupons stay off in production until both stores have 1.3.0.
+
+**iOS 1.3.0 approved but stuck (2026-12-10, evening):** Apple's e-mail „Review of your ParkShield (iOS) submission is
+complete“ (21:50 local) and App Review → Submissions „Review Completed“, yet the version page still showed „In
+Review“, so no „Release This Version“ button. On the owner's request we wrote to Apple Developer Support (App Review →
+App Review Status → e-mail): **case ID 103039726230**, asking to set 1.3.0 to „Pending Developer Release“. Next:
+release as soon as the button appears, then raise `version` to 1.4.0 on `main`.
