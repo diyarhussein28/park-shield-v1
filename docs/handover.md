@@ -2905,3 +2905,11 @@ testflight` (submission `44cf1599`, may wait in Expo's free-tier queue); Android
 AAB, to be uploaded by hand in the Play Console). Both contain tonight's app fixes (Lifetime claim, one price
 format, Apple redemption sync, automatic re-check, Lifetime success text). Next: App Store Connect version 1.3.0
 („What's New“, review notes and the test coupon, `docs/store-listing.md`), Play production release, review.
+
+**App Store Connect version 1.3.0 prepared (2026-12-10):** version created („Prepare for Submission“), build
+**14** attached (not 13, which is the test-server build), manual release, German „What's New“: „• Gutscheincode:
+Haben Sie einen Gutschein von einem unserer Partner, lösen Sie ihn auf der Tarifseite unter „Gutscheincode?“ ein.
+• Klarere Preisangaben für Lifetime und mit Gutschein. • Kleine Verbesserungen und Fehlerbehebungen.“ The App Review
+notes of 1.1.0 were carried over unchanged; the 1.3.0 coupon paragraph (`docs/store-listing.md`) and the review
+coupon are added once the owner decides whether `promo.store_enabled` is on in production during the review. Not
+submitted yet.
