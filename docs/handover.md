@@ -2876,3 +2876,9 @@ product only). In the app such a double purchase is blocked (`already_subscribed
 restore between two of our accounts with one Apple ID or Google account, or a code redeemed in the App Store
 itself. Tests: `store.test.ts` („two contracts“, „extra contract“). Not yet: an ops hint or customer message for
 such rows; existing rows on the test server are corrected by the next sync of the account.
+
+**Automatic re-check after Apple's sheet (2026-12-10, owner request):** back in the app, the paywall checks for
+the coupon purchase by itself at once, after 3 s and after 6 s (`IOS_RECHECK_MS` in `components/subscription.tsx`;
+each check syncs the device's transactions to RevenueCat first) and shows „Wir finden noch keinen Kauf“ only after
+the last one; a newer return to the app replaces an older series. „Kauf prüfen“ stays as the manual fallback.
+Tests in `coupon-checkout.test.tsx`; EAS Update on `preview`.

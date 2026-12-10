@@ -240,6 +240,9 @@ export type CheckoutState =
  * Stripe page opens inside the app (test-only fallback). Only a real success says „Zahlung erhalten“;
  * a cancelled or closed payment says that nothing was charged.
  */
+/** iOS after Apple's code sheet: when the app checks for the purchase by itself (first at once). */
+export const IOS_RECHECK_MS = [0, 3_000, 6_000];
+
 export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
   const c = useTheme();
   const store = isStoreBillingAvailable();
@@ -462,9 +465,12 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
     await confirm(syncStore);
   };
 
-  // iOS: one sync after Apple's sheet (button „Kauf prüfen“, or the app coming back to the front).
-  const checkIosPurchase = async () => {
-    if (iosChecking) return;
+  // iOS: a sync after Apple's sheet (button „Kauf prüfen“, or the app coming back to the front). Answers
+  // whether the purchase was found (null: a check was already running).
+  const checking = useRef(false);
+  const checkIosPurchase = async (showNotYet = true): Promise<boolean | null> => {
+    if (checking.current) return null;
+    checking.current = true;
     setIosChecking(true);
     try {
       const id = iosAppUser.current ?? userId;
@@ -472,8 +478,12 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
       if ((await syncStore()).status === 'active') {
         setState('idle');
         onPaid();
-      } else setIosNotYet(true);
+        return true;
+      }
+      if (showNotYet) setIosNotYet(true);
+      return false;
     } finally {
+      checking.current = false;
       setIosChecking(false);
     }
   };
@@ -481,12 +491,31 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
   useEffect(() => {
     checkIosRef.current = checkIosPurchase;
   });
+  // Back in the app after Apple's sheet the transaction may reach the store a few seconds later: the app
+  // checks again by itself (IOS_RECHECK_MS) before it shows „Wir finden noch keinen Kauf“, so the customer
+  // normally never has to tap „Kauf prüfen“ (owner request 2026-12-10).
+  const autoRun = useRef(0);
   useEffect(() => {
     if (state !== 'ios_pending') return;
+    let alive = true;
+    const run = async () => {
+      // A newer return to the app (or leaving this step) stops an older series of checks.
+      const me = ++autoRun.current;
+      const current = () => alive && autoRun.current === me;
+      for (const [i, wait] of IOS_RECHECK_MS.entries()) {
+        if (wait) await new Promise((r) => setTimeout(r, wait));
+        if (!current()) return;
+        const found = await checkIosRef.current(i === IOS_RECHECK_MS.length - 1);
+        if (found || !current()) return;
+      }
+    };
     const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void checkIosRef.current();
+      if (next === 'active') void run();
     });
-    return () => sub.remove();
+    return () => {
+      alive = false;
+      sub.remove();
+    };
   }, [state]);
 
   const continueIos = async () => {
@@ -618,7 +647,7 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
           <Button
             variant="secondary"
             label={t('couponIosCheckPurchase')}
-            onPress={() => void checkIosPurchase()}
+            onPress={() => void checkIosPurchase(true)}
             busy={iosChecking}
             disabled={iosChecking}
             testID="coupon-ios-check"
