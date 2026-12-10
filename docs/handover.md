@@ -2918,3 +2918,9 @@ submitted yet.
 item 7 (`docs/store-listing.md`, „Used for 1.3.0“): the feature is disclosed as new and not active yet, redeemed in
 Apple's offer-code sheet, and we offer to switch it on with a test coupon if the reviewer asks. Saved in App Store
 Connect; „Add for Review“ is available, not submitted yet.
+
+**iOS 1.3.0 (14) submitted for App Review (2026-12-10, 11:14 local)**: „1 Item Submitted“, status „Waiting for
+Review“, manual release. Coupons stay off in production. After approval: Release (owner), tag `app-v1.3.0` on the
+build's commit `c5d603a`, raise `version` to `1.4.0` on `main` (§49); then switch `promo.store_enabled` on in
+production and run one real iOS purchase with a tier code, refunded afterwards (§76a step 8). Android 1.3.0 (17):
+AAB waits for the owner's upload to the Play production track.
