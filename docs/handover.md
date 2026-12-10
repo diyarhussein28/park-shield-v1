@@ -2927,3 +2927,9 @@ AAB waits for the owner's upload to the Play production track.
 
 **Android 1.3.0 (17) submitted for Google Play review (2026-12-10)**: the owner uploaded the AAB (EAS `22935fb9`) to
 the production track and sent it for review (managed publishing: after approval it waits for „Publish“).
+
+**Android 1.3.0 (17) published on Google Play (2026-12-10)**: Google approved it; „Publish 1 change“ (production
+17 (1.3.0), full rollout) pressed in the Play Console (developer account „Diyar Hussein“, reached through the
+`fplcopilot.review` Google account). Tag **`app-v1.3.0`** = `c5d603a` (the commit of both store builds). iOS 1.3.0
+(14) is still „In Review“ at Apple. `version` on `main` stays 1.3.0 until the iOS release (§49), then 1.4.0.
+Coupons stay off in production until both stores have 1.3.0.
