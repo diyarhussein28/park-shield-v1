@@ -2913,3 +2913,8 @@ Haben Sie einen Gutschein von einem unserer Partner, lösen Sie ihn auf der Tari
 notes of 1.1.0 were carried over unchanged; the 1.3.0 coupon paragraph (`docs/store-listing.md`) and the review
 coupon are added once the owner decides whether `promo.store_enabled` is on in production during the review. Not
 submitted yet.
+
+**Owner decision 2026-12-10: coupons stay off in production during the 1.3.0 review.** The App Review notes got
+item 7 (`docs/store-listing.md`, „Used for 1.3.0“): the feature is disclosed as new and not active yet, redeemed in
+Apple's offer-code sheet, and we offer to switch it on with a test coupon if the reviewer asks. Saved in App Store
+Connect; „Add for Review“ is available, not submitted yet.

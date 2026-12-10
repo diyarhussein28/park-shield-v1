@@ -138,6 +138,14 @@ review), make sure `promo.store_enabled` is on in production only if the owner d
 the review (otherwise leave it off and say in the notes that coupons are not active yet), paste the code into the
 notes, and deactivate the coupon after the review. The coupon code never goes into git.
 
+**Used for 1.3.0 (owner decision 2026-12-10): coupons stay off during the review.** Instead of the paragraph above,
+item 7 of the notes says: „New in 1.3.0, not active yet: partner coupons. When we switch them on for partner
+campaigns, the plan screen shows a „Gutscheincode?“ link; our server checks the coupon and shows an App Store offer
+code, which the customer redeems in Apple's own offer-code sheet (presentCodeRedemptionSheet), so price, payment and
+confirmation stay Apple's (on Android: Google Play offers). No other or cheaper products are sold. During this review
+the feature is switched off on our server, so the link is not shown; we are happy to switch it on and send a test
+coupon if you want to see it.“
+
 ## App Privacy (App Store) — to be confirmed by the lawyer (`LEGAL_REVIEW.md` §7, §8)
 
 Tracking: **No**. Data used to track you: none. Every type below is **linked to the user**, purpose **App
