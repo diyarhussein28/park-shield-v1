@@ -2807,3 +2807,21 @@ are in the owner's Downloads folder (never in git). The file name tells the type
 `OfferCodeOneTimeUseCodes_<uuid>.csv` (Lifetime 25: `…fb26e8a8-…`, Lifetime 50: `…cfe38e96-…`). One Annual 25 and
 none of the others were redeemed so far. Enter one code per tier in ops → Gutscheine → Tiers → „Sandbox-Code
 eintragen“ before each iOS test.
+
+**iOS device test with `PSTEST50` (2026-12-10, owner's iPhone, TestFlight 1.3.0 (13)):** new account
+`PS-2026-000102`, Annual 50 sandbox code entered in ops (the ops page hides the sandbox form on the test server: its
+`ops` container runs `NODE_ENV=production` without `APP_ENV=ci`, while the API allows it; the code was sent to
+`POST /ops/v1/promo-tiers/year/50/manual-code` from the signed-in ops page, audited `promo.apple_code_manual`).
+Coupon check, prices and both reservations fine; Apple's sheet accepted the code (a second try said „already used“),
+yet RevenueCat never got a purchase: the app does not hand the store's transactions to RevenueCat after Apple's
+sheet (the PoC called `Purchases.syncPurchases()`, the full build dropped it), and „Kauf prüfen“ only asked our
+server. „Käufe wiederherstellen“ then sent only a `TRANSFER` of the Apple Account's old Lifetime from
+`PS-2026-000092` to `PS-2026-000102`: the Apple Account is yesterday's and still has the yearly subscription bought
+with the 25 % code, so the Annual 50 code (new and expired subscribers) created no new purchase. Not a valid test
+account; nothing was redeemed on PSTEST50.
+
+Fix the same day: `syncAppleRedemption` (`lib/coupons.ts`) calls `Purchases.syncPurchases()` (no password
+prompt, unlike restore) before every „Kauf prüfen“ / app-to-front check; tests in `coupons.test.ts` and
+`coupon-checkout.test.tsx`. Also seen: with a non-German storefront the iOS coupon lines mix euro (our prices) with
+the store's dollars; „Kauf prüfen“ gives no visible feedback when the answer stays the same. iOS retest needs an
+Apple Account that never bought ParkShield.

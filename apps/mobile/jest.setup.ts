@@ -100,6 +100,7 @@ jest.mock('react-native-purchases', () => ({
     getOfferings: jest.fn(async () => ({ current: null, all: {} })),
     purchasePackage: jest.fn(async () => ({ customerInfo: {} })),
     restorePurchases: jest.fn(async () => ({})),
+    syncPurchases: jest.fn(async () => undefined),
   },
 }));
 

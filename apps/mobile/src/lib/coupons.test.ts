@@ -1,6 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import Purchases from 'react-native-purchases';
-import { buyCoupon, setPendingCoupon, takePendingCoupon, type CouponOffer } from './coupons';
+import { Platform } from 'react-native';
+import {
+  buyCoupon,
+  setPendingCoupon,
+  syncAppleRedemption,
+  takePendingCoupon,
+  type CouponOffer,
+} from './coupons';
 
 const purchases = Purchases as unknown as Record<string, jest.Mock>;
 
@@ -83,4 +90,28 @@ it('the pending coupon is taken once, from memory', () => {
   setPendingCoupon(' SOMMER25 ');
   expect(takePendingCoupon()).toBe('SOMMER25');
   expect(takePendingCoupon()).toBeNull();
+});
+
+describe('syncAppleRedemption', () => {
+  const os = Platform.OS;
+  afterEach(() => {
+    Platform.OS = os;
+  });
+
+  it('hands the transactions to RevenueCat on iOS (device test 2026-12-10)', async () => {
+    Platform.OS = 'ios';
+    await syncAppleRedemption('u1');
+    expect(purchases.syncPurchases).toHaveBeenCalledTimes(1);
+    expect(purchases.restorePurchases).not.toHaveBeenCalled();
+  });
+
+  it('ignores errors and does nothing on Android', async () => {
+    Platform.OS = 'ios';
+    purchases.syncPurchases.mockRejectedValueOnce(new Error('offline'));
+    await expect(syncAppleRedemption('u1')).resolves.toBeUndefined();
+    Platform.OS = 'android';
+    purchases.syncPurchases.mockClear();
+    await syncAppleRedemption('u1');
+    expect(purchases.syncPurchases).not.toHaveBeenCalled();
+  });
 });

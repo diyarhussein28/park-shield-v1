@@ -24,6 +24,7 @@ jest.mock('@/lib/purchases', () => ({
 const { api } = jest.requireMock('@/lib/api') as { api: jest.Mock };
 const purchases = Purchases as unknown as {
   presentCodeRedemptionSheet: jest.Mock;
+  syncPurchases: jest.Mock;
   purchaseSubscriptionOption: jest.Mock;
   getProducts: jest.Mock;
 };
@@ -107,9 +108,19 @@ it('iOS: after Apple’s sheet the app waits neutrally and confirms only what th
   expect(calls('/v1/billing/store/sync')).toHaveLength(0);
   expect(screen.queryByText(/Ihr Kauf ist bestätigt/)).toBeNull();
 
-  // Nothing bought yet: still neutral.
+  // Nothing bought yet: still neutral. The check hands Apple's transactions to RevenueCat before it asks
+  // the server (device test 2026-12-10: without it RevenueCat never heard of the redemption).
+  const order: string[] = [];
+  purchases.syncPurchases.mockImplementationOnce(async () => {
+    order.push('rc');
+  });
+  api.mockImplementationOnce(async (path: string) => {
+    order.push(path);
+    return sync;
+  });
   await fireEvent.press(screen.getByTestId('coupon-ios-check'));
   expect(await screen.findByText(/Wir finden noch keinen Kauf/)).toBeTruthy();
+  expect(order).toEqual(['rc', '/v1/billing/store/sync']);
   expect(screen.queryByText(/Ihr Kauf ist bestätigt/)).toBeNull();
   expect(onPaid).not.toHaveBeenCalled();
 

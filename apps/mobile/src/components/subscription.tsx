@@ -31,6 +31,7 @@ import {
   couponErrorKey,
   releaseCoupon,
   storePriceInfo,
+  syncAppleRedemption,
   type CouponCheck,
   type CouponOffer,
 } from '@/lib/coupons';
@@ -272,6 +273,8 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
   const [iosNotYet, setIosNotYet] = useState(false);
   const [iosChecking, setIosChecking] = useState(false);
   const [iosStep, setIosStep] = useState<{ offer: CouponOffer; appUserId: string } | null>(null);
+  // The store user of Apple's sheet: „Kauf prüfen“ hands its transactions to RevenueCat first.
+  const iosAppUser = useRef<string | null>(null);
 
   // Leaving the screen gives the reserved coupon slot back, unless a purchase may be on its way (the store
   // sheet completed or Apple's sheet was opened): then the reservation waits for the match (review I5).
@@ -464,6 +467,8 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
     if (iosChecking) return;
     setIosChecking(true);
     try {
+      const id = iosAppUser.current ?? userId;
+      if (id) await syncAppleRedemption(id);
       if ((await syncStore()).status === 'active') {
         setState('idle');
         onPaid();
@@ -491,6 +496,7 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
     try {
       const step = iosStep;
       setIosStep(null);
+      iosAppUser.current = step.appUserId;
       await finishCoupon(step.offer, step.appUserId);
     } catch (err) {
       setError(storePurchaseErrorText(err));

@@ -150,6 +150,23 @@ export async function buyCoupon(
   }
 }
 
+/**
+ * iOS after Apple's code sheet: hands the store's transactions to RevenueCat before the server checks it.
+ * The redemption happens in Apple's sheet, outside a purchase call of the SDK, so without this RevenueCat
+ * may learn of it only at the next app start (the PoC did the same; 2026-12-10 device test). Unlike
+ * „Käufe wiederherstellen“ it never asks for the Apple Account password. Errors are ignored: the server
+ * sync after it still answers.
+ */
+export async function syncAppleRedemption(appUserId: string): Promise<void> {
+  if (Platform.OS !== 'ios') return;
+  try {
+    await loginPurchases(appUserId);
+    await Purchases.syncPurchases();
+  } catch {
+    // the server sync decides
+  }
+}
+
 /** A coupon from a link (`/app/gutschein/<code>`), kept in memory until the paywall picks it up. */
 let pending: string | null = null;
 export const setPendingCoupon = (code: string) => {
