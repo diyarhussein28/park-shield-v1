@@ -2861,3 +2861,18 @@ Seen on the same run (pre-existing, not coupon code): after a Lifetime purchase 
 confirmation e-mail arrived at once. Fixed the same day: `erfolg.tsx` reads `/v1/billing/subscription` after a
 payment and shows `paySuccessLifetimeText` („Ihr Schutz gilt dauerhaft – einmal bezahlt, kein Abo.“) for
 `interval = 'lifetime'`; EAS Update on `preview`.
+
+**Two store contracts fixed (2026-12-10, finding 3):** root cause in `parseSubscriber`
+(`providers/revenuecat.ts`): it read only the product behind the `parkshield_pro` entitlement. With a lifetime and a
+yearly subscription on one store account RevenueCat names the lifetime there, so the yearly subscription under
+`subscriptions` was never read: the first sync after the lifetime ended the yearly row as a „re-purchase“, and every
+later `RENEWAL` synced the lifetime row again. Now `parseSubscriber` also reports the store account's other
+subscriptions as `StoreSubscriber.extra`, and `StoreSyncService.sync` keeps each of them in `syncExtra`: never live
+(one live contract stays the rule), status `incomplete` while the store keeps it running (period, price and
+transaction updated on every sync), `expired` once the store ends it, inserted as `incomplete` when it is new
+(taking it over from another of our accounts like the main contract, `takeOver`), and logged as
+„double subscription: a second store contract is still running next to the live one“ for ops (user id, store and
+product only). In the app such a double purchase is blocked (`already_subscribed`); it comes from a transfer /
+restore between two of our accounts with one Apple ID or Google account, or a code redeemed in the App Store
+itself. Tests: `store.test.ts` („two contracts“, „extra contract“). Not yet: an ops hint or customer message for
+such rows; existing rows on the test server are corrected by the next sync of the account.

@@ -251,6 +251,69 @@ describe('in-app subscription through RevenueCat (Part A)', () => {
     expect(await summary(b.s)).toMatchObject({ unifiedStatus: 'ACTIVE' });
   });
 
+  it('a yearly store subscription next to a lifetime stays visible and current (two contracts)', async () => {
+    // Device tests 2026-12-10: one Apple ID / Google account held a lifetime and a renewing yearly
+    // subscription; the sync only read the entitlement's product (lifetime), so the yearly row went
+    // `expired` while the store kept charging it, and every renewal touched the lifetime row instead.
+    const { s, userId } = await appUser('two-contracts@example.de');
+    const yearly = subscriber(userId);
+    await store().set(userId, yearly);
+    await sync().sync(userId, { originalTransactionId: '2000000000000101' });
+
+    const lifetimeAt = new Date(purchasedAt.getTime() + 1_000);
+    const lifetime = subscriber(userId, {
+      productId: 'parkshield_lifetime',
+      transactionId: '2000000000000202',
+      originalPurchaseAt: lifetimeAt,
+      periodStart: lifetimeAt,
+      periodEnd: lifetimeAt,
+      willRenew: false,
+      lifetime: true,
+      priceCents: 2999,
+    });
+    await store().set(userId, { ...lifetime, extra: [yearly] });
+    await sync().sync(userId);
+
+    const rows = async () =>
+      h.db
+        .selectFrom('subscriptions')
+        .select(['interval', 'status', 'current_period_end', 'store_product_id'])
+        .where('user_id', '=', userId)
+        .orderBy('created_at')
+        .execute();
+    let r = await rows();
+    expect(r).toHaveLength(2);
+    expect(r.find((x) => x.interval === 'lifetime')?.status).toBe('active');
+    // Never two live contracts: the yearly one is kept for ops, not ended.
+    expect(r.find((x) => x.interval === 'year')?.status).toBe('incomplete');
+    expect(await summary(s)).toMatchObject({ interval: 'lifetime', unifiedStatus: 'ACTIVE' });
+
+    // A renewal of the yearly one updates the yearly row, never the lifetime one.
+    const renewedEnd = new Date(yearly.periodEnd.getTime() + 365 * DAY);
+    await store().set(userId, {
+      ...lifetime,
+      extra: [{ ...yearly, periodStart: yearly.periodEnd, periodEnd: renewedEnd }],
+    });
+    await sync().sync(userId, { type: 'RENEWAL' });
+    r = await rows();
+    expect(r.find((x) => x.interval === 'year')).toMatchObject({
+      status: 'incomplete',
+      current_period_end: renewedEnd,
+    });
+    expect(r.find((x) => x.interval === 'lifetime')?.current_period_end).toBeNull();
+
+    // Cancelled and run out in the store: now it ends.
+    const past = new Date(Date.now() - DAY);
+    await store().set(userId, {
+      ...lifetime,
+      extra: [{ ...yearly, periodEnd: past, willRenew: false }],
+    });
+    await sync().sync(userId);
+    r = await rows();
+    expect(r.find((x) => x.interval === 'year')?.status).toBe('expired');
+    expect(r.find((x) => x.interval === 'lifetime')?.status).toBe('active');
+  });
+
   it('webhook: checks the secret, stores each event once, replays are ignored', async () => {
     const { userId } = await appUser('hook@example.de');
     expect(
@@ -607,6 +670,42 @@ describe('RevenueCat adapter', () => {
     };
     expect(parseSubscriber('u1', test, 'parkshield')).toBeNull();
     expect(parseSubscriber('u1', test, 'parkshield', true)?.store).toBe('app_store');
+  });
+
+  it('reports a yearly subscription next to the lifetime entitlement as an extra contract', () => {
+    const both = {
+      subscriber: {
+        management_url: null,
+        entitlements: {
+          parkshield: { product_identifier: 'parkshield_lifetime', expires_date: null },
+        },
+        subscriptions: { parkshield_yearly: body.subscriber.subscriptions.parkshield_yearly },
+        non_subscriptions: {
+          parkshield_lifetime: [
+            {
+              id: 'np1',
+              purchase_date: '2027-03-01T00:00:00Z',
+              store: 'PLAY_STORE',
+              is_sandbox: false,
+              store_transaction_id: 'GPA.9999',
+              price: { amount: 29.99, currency: 'EUR' },
+            },
+          ],
+        },
+      },
+    };
+    const sub = parseSubscriber('u1', both, 'parkshield')!;
+    expect(sub).toMatchObject({ productId: 'parkshield_lifetime', lifetime: true });
+    expect(sub.extra).toHaveLength(1);
+    expect(sub.extra![0]).toMatchObject({
+      productId: 'parkshield_yearly',
+      store: 'play_store',
+      transactionId: 'GPA.1234',
+      periodEnd: new Date('2028-01-01T00:00:00Z'),
+      priceCents: 1999,
+    });
+    // One contract only: no extra.
+    expect(parseSubscriber('u1', body, 'parkshield')!.extra ?? []).toHaveLength(0);
   });
 
   it('sends RevenueCat only the user UUID: no e-mail, no attributes, no advertising id', async () => {

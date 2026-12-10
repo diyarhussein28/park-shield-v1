@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sha256, type FieldCrypto } from '../core/crypto';
@@ -83,7 +84,7 @@ async function seedTiers(only?: { term: string; pct: number }[]) {
 async function redemptions(n: number, term: string, pct: number) {
   const u = await h.db
     .insertInto('users')
-    .values({ email: `r${Math.random().toString(36).slice(2)}@example.test` })
+    .values({ email: `r${randomUUID()}@example.test` })
     .returning('id')
     .executeTakeFirstOrThrow();
   await sql`
@@ -265,7 +266,7 @@ async function coupon(o: CouponSeed = {}) {
 
 let n = 0;
 async function user() {
-  const email = `c${++n}-${Math.random().toString(36).slice(2)}@example.test`;
+  const email = `c${++n}-${randomUUID()}@example.test`;
   const auth = await appSignIn(h, email);
   const u = await h.db
     .selectFrom('users')

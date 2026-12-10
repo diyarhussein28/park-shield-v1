@@ -201,9 +201,15 @@ describe('data export and deletion', () => {
 describe('app config', () => {
   it('delivers app.lock_after_seconds (default 300, ops-editable) to signed-in apps only', async () => {
     const s = await signIn(h, 'neu@example.de');
-    expect((await get(s, '/v1/app/config')).json()).toEqual({ lockAfterSeconds: 300 });
+    expect((await get(s, '/v1/app/config')).json()).toEqual({
+      lockAfterSeconds: 300,
+      couponsEnabled: false,
+    });
     await setSetting(h, 'app.lock_after_seconds', 30);
-    expect((await get(s, '/v1/app/config')).json()).toEqual({ lockAfterSeconds: 30 });
+    expect((await get(s, '/v1/app/config')).json()).toEqual({
+      lockAfterSeconds: 30,
+      couponsEnabled: false,
+    });
     expect((await h.app.inject({ method: 'GET', url: '/v1/app/config' })).statusCode).toBe(401);
   });
 });

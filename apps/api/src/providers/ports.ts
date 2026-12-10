@@ -359,6 +359,12 @@ export interface StoreSubscriber {
   sandbox: boolean;
   /** Gross price of the current period in euro cents as the store charged it (null: unknown or not EUR). */
   priceCents: number | null;
+  /**
+   * Other store subscriptions of the same store account next to the entitlement's product, e.g. a
+   * yearly subscription that keeps renewing after a lifetime purchase (two contracts, device test
+   * 2026-12-10). Never live for us: the sync keeps them as `incomplete` rows for ops.
+   */
+  extra?: StoreSubscriber[];
 }
 
 export interface StoreBilling {

@@ -73,7 +73,7 @@ export function parseSubscriber(
     const store = storeProvider(once.store, allowTestStore);
     if (!store) return null;
     const purchased = new Date(once.original_purchase_date ?? once.purchase_date);
-    return {
+    const lifetime: StoreSubscriber = {
       appUserId,
       store,
       productId: ent.product_identifier,
@@ -90,19 +90,33 @@ export function parseSubscriber(
       sandbox: once.is_sandbox,
       priceCents: eur(once.price),
     };
+    return withExtra(lifetime, appUserId, body, ent.product_identifier, allowTestStore);
   }
   const sub = body.subscriber.subscriptions[ent.product_identifier];
   if (!sub) return null;
+  const main = subscriptionOf(appUserId, ent.product_identifier, sub, body, allowTestStore, ent);
+  return main && withExtra(main, appUserId, body, ent.product_identifier, allowTestStore);
+}
+
+/** One auto-renewing store subscription of the subscriber (pure). */
+function subscriptionOf(
+  appUserId: string,
+  productId: string,
+  sub: RcSubscription,
+  body: RcSubscriberResponse,
+  allowTestStore: boolean,
+  ent?: { expires_date: string | null },
+): StoreSubscriber | null {
   const store = storeProvider(sub.store, allowTestStore);
   if (!store) return null;
   return {
     appUserId,
     store,
-    productId: ent.product_identifier,
+    productId,
     transactionId: sub.store_transaction_id ?? null,
     originalPurchaseAt: new Date(sub.original_purchase_date),
     periodStart: new Date(sub.purchase_date),
-    periodEnd: toDate(sub.expires_date ?? ent.expires_date) ?? new Date(sub.purchase_date),
+    periodEnd: toDate(sub.expires_date ?? ent?.expires_date) ?? new Date(sub.purchase_date),
     willRenew: !sub.unsubscribe_detected_at,
     autoResumeAt: toDate(sub.auto_resume_date),
     billingIssueAt: toDate(sub.billing_issues_detected_at),
@@ -114,6 +128,21 @@ export function parseSubscriber(
         ? Math.round(sub.price.amount * 100)
         : null,
   };
+}
+
+/** Adds the store account's other subscriptions (not the entitlement's product) as `extra`. */
+function withExtra(
+  main: StoreSubscriber,
+  appUserId: string,
+  body: RcSubscriberResponse,
+  entitled: string,
+  allowTestStore: boolean,
+): StoreSubscriber {
+  const extra = Object.entries(body.subscriber.subscriptions)
+    .filter(([productId]) => productId !== entitled)
+    .map(([productId, s]) => subscriptionOf(appUserId, productId, s, body, allowTestStore))
+    .filter((x): x is StoreSubscriber => x !== null);
+  return extra.length ? { ...main, extra } : main;
 }
 
 /**
@@ -163,17 +192,22 @@ export class FakeStore implements StoreBilling {
   async getSubscriber(appUserId: string): Promise<StoreSubscriber | null> {
     const raw = await this.valkey.get(fakeKey(appUserId));
     if (!raw) return null;
-    const s = JSON.parse(raw) as Record<string, unknown>;
-    const d = (k: string) => (s[k] ? new Date(String(s[k])) : null);
-    return {
-      ...(s as unknown as StoreSubscriber),
-      originalPurchaseAt: d('originalPurchaseAt')!,
-      periodStart: d('periodStart')!,
-      periodEnd: d('periodEnd')!,
-      billingIssueAt: d('billingIssueAt'),
-      refundedAt: d('refundedAt'),
-      autoResumeAt: d('autoResumeAt'),
-      priceCents: typeof s.priceCents === 'number' ? s.priceCents : null,
+    const revive = (s: Record<string, unknown>): StoreSubscriber => {
+      const d = (k: string) => (s[k] ? new Date(String(s[k])) : null);
+      return {
+        ...(s as unknown as StoreSubscriber),
+        originalPurchaseAt: d('originalPurchaseAt')!,
+        periodStart: d('periodStart')!,
+        periodEnd: d('periodEnd')!,
+        billingIssueAt: d('billingIssueAt'),
+        refundedAt: d('refundedAt'),
+        autoResumeAt: d('autoResumeAt'),
+        priceCents: typeof s.priceCents === 'number' ? s.priceCents : null,
+        ...(Array.isArray(s.extra)
+          ? { extra: (s.extra as Record<string, unknown>[]).map((x) => revive(x)) }
+          : {}),
+      };
     };
+    return revive(JSON.parse(raw) as Record<string, unknown>);
   }
 }
