@@ -24,6 +24,7 @@ export function couponPriceLines(
   offers: CouponOffer[],
   full: { year: string; lifetime: string },
   storePrices: Partial<Record<CouponOffer['term'], string>> = {},
+  fullYearCents?: number,
 ): { term: CouponOffer['term']; text: string }[] {
   return offers.map((o) => {
     const price = storePrices[o.term] ?? euro(o.priceCents, lang());
@@ -32,7 +33,12 @@ export function couponPriceLines(
           term: o.term,
           text: t('couponYearPrice', {
             price,
-            renewal: o.renewalCents === null ? full.year : euro(o.renewalCents, lang()),
+            // The renewal at the normal price is written like the store writes it (same format as the
+            // coupon price next to it, 2026-12-10 device test); any other amount in our own format.
+            renewal:
+              o.renewalCents === null || o.renewalCents === fullYearCents
+                ? full.year
+                : euro(o.renewalCents, lang()),
           }),
         }
       : { term: o.term, text: t('couponLifetimePrice', { price, full: full.lifetime }) };
@@ -49,6 +55,7 @@ export function CouponField({
   applied,
   onChange,
   full,
+  fullYearCents,
   storePrices,
   disabled,
 }: {
@@ -56,6 +63,8 @@ export function CouponField({
   onChange: (check: CouponCheck | null) => void;
   /** The prices without a coupon, formatted (the store's own where it sells the plan). */
   full: { year: string; lifetime: string };
+  /** The yearly price behind `full.year`, in cents. */
+  fullYearCents?: number;
   storePrices?: Partial<Record<CouponOffer['term'], string>>;
   disabled?: boolean;
 }) {
@@ -106,7 +115,7 @@ export function CouponField({
   if (!enabled) return null;
 
   if (applied) {
-    const lines = couponPriceLines(applied.offers, full, storePrices);
+    const lines = couponPriceLines(applied.offers, full, storePrices, fullYearCents);
     return (
       <View style={s.box} testID="coupon-applied">
         <View style={s.row}>

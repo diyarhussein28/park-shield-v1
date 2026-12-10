@@ -29,12 +29,35 @@ const wholeEuro = (cents: number, locale: string) =>
 /**
  * The honest numbers next to the lifetime button (owner decision 2026-11-26): how much more than one
  * year, from which year it is cheaper, and what it saves over five years. Pure, unit-tested.
+ *
+ * `firstYearCents` is what the first year costs on the button above (a store coupon makes it cheaper than
+ * the renewals, 2026-12-10 device test): „Nur … mehr“ compares with it, never with the renewal price.
  */
-export function lifetimeFacts(yearCents: number, lifetimeCents: number, locale = lang()) {
+export function lifetimeFacts(
+  yearCents: number,
+  lifetimeCents: number,
+  locale = lang(),
+  firstYearCents = yearCents,
+) {
+  if (firstYearCents === yearCents)
+    return {
+      diff: wholeEuro(Math.max(0, lifetimeCents - yearCents), locale),
+      year: lifetimeCheaperFromYear(yearCents, lifetimeCents),
+      saved: euro(Math.max(0, yearlyTotalCents(5, yearCents) - lifetimeCents), locale),
+    };
+  // Yearly total after n years: the first year, then (n - 1) renewals; cheaper from the first n where it
+  // is above the lifetime price.
+  const year =
+    yearCents <= 0 || firstYearCents > lifetimeCents
+      ? 1
+      : Math.floor((lifetimeCents - firstYearCents) / yearCents) + 2;
   return {
-    diff: wholeEuro(Math.max(0, lifetimeCents - yearCents), locale),
-    year: lifetimeCheaperFromYear(yearCents, lifetimeCents),
-    saved: euro(Math.max(0, yearlyTotalCents(5, yearCents) - lifetimeCents), locale),
+    diff: wholeEuro(Math.max(0, lifetimeCents - firstYearCents), locale),
+    year,
+    saved: euro(
+      Math.max(0, firstYearCents + yearlyTotalCents(4, yearCents) - lifetimeCents),
+      locale,
+    ),
   };
 }
 
@@ -77,6 +100,7 @@ function useShine(reduced: boolean, width: number) {
 export function LifetimeOffer({
   price,
   yearCents,
+  firstYearCents,
   lifetimeCents,
   onPress,
   busy,
@@ -84,7 +108,10 @@ export function LifetimeOffer({
 }: {
   /** The price string the customer pays (the store's own when the store sells it). */
   price: string;
+  /** The yearly price (the renewals). */
   yearCents: number;
+  /** The first year on the yearly button when a coupon makes it cheaper; default `yearCents`. */
+  firstYearCents?: number;
   lifetimeCents: number;
   onPress: () => void;
   busy?: boolean;
@@ -94,7 +121,7 @@ export function LifetimeOffer({
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
   const { translateX, pop } = useShine(reduced, width);
-  const facts = lifetimeFacts(yearCents, lifetimeCents);
+  const facts = lifetimeFacts(yearCents, lifetimeCents, lang(), firstYearCents ?? yearCents);
   const label = t('lifetimePayButton', { price });
   const badge = t('lifetimeBadge', { diff: facts.diff });
   return (

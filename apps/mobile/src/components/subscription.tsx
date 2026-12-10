@@ -667,6 +667,7 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
             applied={coupon}
             onChange={changeCoupon}
             full={{ year: price, lifetime: lifePrice }}
+            fullYearCents={yearCents}
             storePrices={couponPrices}
             disabled={busy}
           />
@@ -731,6 +732,7 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
           <LifetimeOffer
             price={lifePayPrice}
             yearCents={yearCents}
+            firstYearCents={yearOffer ? (couponCents.year ?? yearOffer.priceCents) : yearCents}
             lifetimeCents={lifeOffer ? (couponCents.lifetime ?? lifeOffer.priceCents) : lifeCents}
             onPress={() => void submit('lifetime')}
             busy={busy && busyTerm === 'lifetime'}

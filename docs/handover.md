@@ -2771,7 +2771,7 @@ shows no subscriptions at all.
 | Server | `INITIAL_PURCHASE` → subscription `play_store` / `year` / `active`; `promo_redemptions`: year, android, tier 25, 1499 EUR, proceeds 1071 (net of 19 % VAT and 15 % store fee), match **`reservation`**; year reservation `purchased`, lifetime reservation left `reserved` until it expires; PSTEST25 used 1 / 5 |
 | App | „Willkommen bei ParkShield! Ihr Abo läuft.“ |
 
-Findings (not fixed yet):
+Findings (1 and 2 fixed the same day, see below):
 
 1. **„NUR 2 € MEHR – DAFÜR FÜR IMMER“** with a 25 % coupon: the Lifetime button compares 21,99 € with the renewal
    price 19,99 €, while the button above says 14,99 € / Jahr (the real difference is 7 €). Misleading next to the
@@ -2791,3 +2791,11 @@ Findings (not fixed yet):
 Not tested on Android this time: Lifetime with a coupon (this Google account already owns
 `parkshield_lifetime_c25`; tier 50 needs a tier-50 store coupon, none exists yet), the ops view of the redemption
 (staff passkey), the kill switch and the campaign page. iOS 1.3.0 (13) is on TestFlight.
+
+**Fix of findings 1 and 2 (2026-12-10, app only, JavaScript):** `lifetimeFacts` (`components/lifetime-offer.tsx`)
+takes the first-year price on the yearly button (`firstYearCents`, the coupon's year price when a year offer is
+applied): „Nur … mehr“ is now Lifetime minus that price (21,99 € − 14,99 € = „Nur 7 € mehr“), and „Ab dem … Jahr
+günstiger“ counts the discounted first year plus renewals. `couponPriceLines` writes the renewal at the normal price
+with the store's own string (`full.year`, „€19.99“), so it matches the store-formatted coupon price next to it; any
+other renewal amount stays in our format. Tests: `components/lifetime-offer.test.tsx`. Reaches 1.3.0 test builds as
+EAS Update on `preview`.
