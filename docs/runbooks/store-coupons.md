@@ -92,3 +92,59 @@ partner can also just say the code.
 | Apple sheet says the code was used / is invalid | „Code ersetzen“ on the tier, then the customer checks the coupon again |
 | Purchase not shown in the app | Ask the customer to open the app again (it syncs at start) or tap „Kauf prüfen“; ops Customer 360 shows the subscription |
 | Something goes badly wrong | Kill switch off (§2); nothing already bought is touched |
+
+## 8. Example: three influencers, 25 % each
+
+Three influencers (Peter, Maged, Mona) advertise the app; everyone who signs up with their code gets 25 % off, and
+each influencer earns a commission on their own sales. All in production ops (§1); the feature is on (§2) and both
+25 % tiers show an Apple code.
+
+**1. One partner per influencer.** Ops → Partner → „Neuer Partner“, three times:
+
+| Field | Peter | Maged | Mona |
+| --- | --- | --- | --- |
+| Name | Peter | Maged | Mona |
+| Art | Sonstige | Sonstige | Sonstige |
+| Kontakt-E-Mail | their address | their address | their address |
+| Provision in % | as agreed, e.g. 20 | 20 | 20 |
+
+„Partner anlegen“. The partner is what lets the system compute each influencer's commission.
+
+**2. One coupon per influencer.** Ops → Gutscheine → „Neuer Store-Gutschein“, three times:
+
+| Field | Value |
+| --- | --- |
+| Eigener Gutscheincode | `PETER25` / `MAGED25` / `MONA25` |
+| Rabattstufe | 25 % |
+| Gilt für | Jahresabo and Lifetime |
+| Höchstens so oft einlösbar | e.g. 1000, as agreed |
+| Gültig bis | end of the campaign (optional) |
+| Partner | Peter / Maged / Mona |
+| Kampagne | one shared name, e.g. `Influencer Dez 2026` |
+| Nur einmal pro Kunde | on |
+| Nur für Neukunden | on, if the discount is for new customers only |
+
+„Store-Gutschein anlegen“.
+
+**3. Hand out the links.** Each coupon → „Öffnen“ → „Kampagnen-Link“ → „Link kopieren“ (a QR code is there too):
+`https://park-shield.de/g/PETER25`, `…/g/MAGED25`, `…/g/MONA25`. Each influencer puts the link in their bio or post
+and says the code in the video. The customer opens the link or types the code under „Gutscheincode?“ and pays
+14,99 € for the first year (then 19,99 €), or 22,49 € (iOS) / 21,99 € (Android) for Lifetime.
+
+**4. Follow up and pay.** In the coupon list filter „Kampagne“ = `Influencer Dez 2026` to see the three together.
+Each coupon's page shows uses, refunds, revenue, proceeds, the influencer's **commission**, iOS / Android and link
+visits. One yearly sale: the customer pays 14,99 € → 12,60 € without VAT → about 10,71 € after the 15 % store fee →
+20 % commission ≈ 2,14 €. For the monthly payout download „Einlösungen als CSV“ per coupon and send it with the
+payment.
+
+**5. End the campaign.** The coupon ends by itself at „Gültig bis“, or press „Beenden“; customers who already used it
+keep their plan.
+
+Notes:
+
+- On iOS the three coupons share the one Apple code of the 25 % tier. That is fine: each purchase is credited to the
+  right influencer through the reservation the app makes when the coupon is checked.
+- If someone posts the **Apple code** itself instead of their coupon, purchases arrive without a coupon and the system
+  warns (`promo.leak_alert_count`): press „Code ersetzen“ on the tier.
+- Free access for the influencers themselves is separate: ops → Gratiszugang (category Influencer,
+  `docs/complimentary-access.md`).
