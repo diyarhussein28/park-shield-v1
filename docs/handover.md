@@ -2858,4 +2858,6 @@ Annual 50 from `PS-2026-000104` to `PS-2026-000105`) and `NON_RENEWING_PURCHASE`
 under `PS-2026-000105`, next to its lifetime row: the same two-contracts case as finding 3 above.
 Seen on the same run (pre-existing, not coupon code): after a Lifetime purchase the success screen
 (`app/erfolg.tsx`, `paySuccessText`) still says „Ihr Abo läuft“, though Lifetime is no subscription; the contract
-confirmation e-mail arrived at once.
+confirmation e-mail arrived at once. Fixed the same day: `erfolg.tsx` reads `/v1/billing/subscription` after a
+payment and shows `paySuccessLifetimeText` („Ihr Schutz gilt dauerhaft – einmal bezahlt, kein Abo.“) for
+`interval = 'lifetime'`; EAS Update on `preview`.

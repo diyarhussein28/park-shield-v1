@@ -326,6 +326,8 @@ const de = {
   paySuccessTitle: 'Willkommen bei ParkShield!',
   // The next step (add the car) is the note under it (2026-11-29).
   paySuccessText: 'Ihr Abo läuft. Schön, dass Sie dabei sind.',
+  paySuccessLifetimeText:
+    'Ihr Schutz gilt dauerhaft – einmal bezahlt, kein Abo. Schön, dass Sie dabei sind.',
   addCarCta: 'Auto anlegen',
   qrSuccessTitle: 'Ihr Auto ist geschützt',
   qrSuccessText:
@@ -1024,6 +1026,8 @@ const en: Record<Key, string> = {
     'Your purchase is confirmed; activating it takes a moment longer. Tap “Restore purchases” in a moment.',
   paySuccessTitle: 'Welcome to ParkShield!',
   paySuccessText: 'Your plan is active. Glad to have you with us.',
+  paySuccessLifetimeText:
+    'You are protected for good – paid once, no subscription. Glad to have you with us.',
   addCarCta: 'Add your car',
   qrSuccessTitle: 'Your car is protected',
   qrSuccessText:

@@ -44,6 +44,7 @@ jest.mock('@/lib/prefs', () => ({
   getFlag: async (name: string) => (name === 'pushAsked' ? mockAsked : false),
 }));
 let mockDevices: object[] = [];
+let mockSubscription: object | null = null;
 jest.mock('@/lib/api', () => ({
   ...jest.requireActual<typeof ApiModule>('@/lib/api'),
   api: jest.fn(async (path: string) => {
@@ -58,6 +59,7 @@ jest.mock('@/lib/api', () => ({
       };
     if (path === '/v1/me/usage') return { sms: { used: 0, limit: 20, capReached: false } };
     if (path === '/v1/quiet-hours') return { timezone: 'Europe/Berlin', rules: [] };
+    if (path === '/v1/billing/subscription') return { subscription: mockSubscription };
     return {};
   }),
 }));
@@ -65,6 +67,7 @@ jest.mock('@/lib/api', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockDevices = [];
+  mockSubscription = null;
   mockAsked = false;
   mockParams = {};
 });
@@ -112,5 +115,24 @@ describe('after the payment', () => {
     mockPermission.mockResolvedValue('undetermined');
     await fireEvent.press(screen.getByTestId('success-next'));
     expect(mockPush).not.toHaveBeenCalledWith('/push-erlauben');
+  });
+});
+
+describe('the success text', () => {
+  it('a yearly plan: „Ihr Abo läuft“', async () => {
+    mockParams = { kind: 'paid' };
+    mockPermission.mockResolvedValue('granted');
+    mockSubscription = { interval: 'year' };
+    await render(<Success />);
+    expect(await screen.findByText(t('paySuccessText'))).toBeTruthy();
+  });
+
+  it('Lifetime is no subscription (device test 2026-12-10)', async () => {
+    mockParams = { kind: 'paid' };
+    mockPermission.mockResolvedValue('granted');
+    mockSubscription = { interval: 'lifetime' };
+    await render(<Success />);
+    expect(await screen.findByText(t('paySuccessLifetimeText'))).toBeTruthy();
+    expect(screen.queryByText(t('paySuccessText'))).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { Celebration } from '@/components/celebration';
 import { Banner, Button, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import type { PrintOptions } from '@/lib/portal';
+import type { PrintOptions, SubscriptionSummary } from '@/lib/portal';
 import { getFlag } from '@/lib/prefs';
 import { permission } from '@/lib/push';
 
@@ -27,6 +27,19 @@ export default function Success() {
   }>();
   const paid = kind !== 'qr';
   const [freeSticker, setFreeSticker] = useState(false);
+  // A Lifetime purchase is no subscription: „Ihr Abo läuft“ would be wrong (device test 2026-12-10).
+  const [lifetime, setLifetime] = useState(false);
+
+  useEffect(() => {
+    if (kind !== 'paid') return;
+    let on = true;
+    void api<{ subscription?: SubscriptionSummary | null }>('/v1/billing/subscription')
+      .then((r) => on && setLifetime(r.subscription?.interval === 'lifetime'))
+      .catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, [kind]);
 
   useEffect(() => {
     if (paid || !vehicleId) return;
@@ -69,7 +82,7 @@ export default function Success() {
             kind === 'free'
               ? t('complimentarySuccessText')
               : paid
-                ? t('paySuccessText')
+                ? t(lifetime ? 'paySuccessLifetimeText' : 'paySuccessText')
                 : t('qrSuccessText', { nickname: nickname ?? '' })
           }
         />
