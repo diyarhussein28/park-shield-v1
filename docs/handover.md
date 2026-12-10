@@ -2898,3 +2898,10 @@ containers up, `/v1/ready` 200, home page and `/.well-known/apple-app-site-assoc
 check, no reservation, no Apple code sweep; 6 tiers seeded, 0 store coupons. Next (§76a steps 5–8): production app
 builds 1.3.0 (`production` profile), store review with the review notes and a limit-5 test coupon, release, then
 switch on in production and one real iOS purchase with a tier code, refunded afterwards.
+
+**Store builds 1.3.0 (2026-12-10, from `c5d603a`, profile `production`, server `park-shield.de`, channel
+`production`):** iOS **1.3.0 (14)** (EAS `c01b70e7`), submitted to App Store Connect with `eas submit --profile
+testflight` (submission `44cf1599`, may wait in Expo's free-tier queue); Android **1.3.0 (17)** (EAS `22935fb9`,
+AAB, to be uploaded by hand in the Play Console). Both contain tonight's app fixes (Lifetime claim, one price
+format, Apple redemption sync, automatic re-check, Lifetime success text). Next: App Store Connect version 1.3.0
+(„What's New“, review notes and the test coupon, `docs/store-listing.md`), Play production release, review.
