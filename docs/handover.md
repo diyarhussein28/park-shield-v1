@@ -2847,3 +2847,12 @@ reopening the app twice the SDK sent the transaction: `INITIAL_PURCHASE`, `APP_S
 (store price 999), `promo_redemptions`: PSTEST50, year, ios, tier 50, 999 EUR, proceeds 714, match **`reservation`**;
 year reservation `purchased`. So both platforms now pass; still open on iOS: Lifetime with a coupon, the renewal at
 19,99 € and a lapsed subscriber (I4).
+
+**iOS Lifetime 50 passes too (2026-12-10, 03:41 local):** same second iPhone and Apple Account, new account
+`PS-2026-000105`, Lifetime 50 sandbox code in ops (a first, wrong value sent by the agent was deactivated in the
+database right away, `active = false`, before any account got it). „Kauf prüfen“: `TRANSFER` (the Apple Account's
+Annual 50 from `PS-2026-000104` to `PS-2026-000105`) and `NON_RENEWING_PURCHASE`, `parkshield_lifetime`,
+`offerCode: "Coupon 50 Lifetime"`, 14,99 EUR → `PS-2026-000105` lifetime active (store price 1499);
+`promo_redemptions`: PSTEST50, lifetime, ios, tier 50, 1499 EUR, proceeds 1071, match `reservation`; PSTEST50 now
+2 / 5. `PS-2026-000104`'s yearly row went `expired` with the transfer while the Apple subscription keeps renewing
+under `PS-2026-000105`, next to its lifetime row: the same two-contracts case as finding 3 above.
