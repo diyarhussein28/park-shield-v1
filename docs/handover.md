@@ -2889,3 +2889,12 @@ with a `store.sync` outbox event per account: `PS-2026-000105` now has its lifet
 there as `incomplete` (period end 2026-12-11, 999), taken over from `PS-2026-000104` (log „store purchase
 transferred“ and „double subscription …“); `PS-2026-000085`'s yearly row now carries its real end (the Play
 subscription cancelled on 2026-12-10 00:18 UTC) and stays `expired`.
+
+**Production runs `v1.0.14` (= `3a7cb6b`, 2026-12-10, 07:50 local), store coupons switched off.** Release step 4
+of §76a. Contabo snapshot `before-v1-0-14` of the production VPS taken in the panel while the images were building,
+before the migrations ran. `deploy.sh root@<production> v1.0.14`: migrations `20261218000000`–`…0200` applied, all
+containers up, `/v1/ready` 200, home page and `/.well-known/apple-app-site-association` 200, `/g/<unknown>` shows
+„Diesen Gutschein gibt es nicht.“, no error in the logs. `promo.store_enabled` is not set (default off): no coupon
+check, no reservation, no Apple code sweep; 6 tiers seeded, 0 store coupons. Next (§76a steps 5–8): production app
+builds 1.3.0 (`production` profile), store review with the review notes and a limit-5 test coupon, release, then
+switch on in production and one real iOS purchase with a tier code, refunded afterwards.
