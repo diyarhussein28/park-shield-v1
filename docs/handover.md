@@ -2825,3 +2825,14 @@ prompt, unlike restore) before every „Kauf prüfen“ / app-to-front check; te
 `coupon-checkout.test.tsx`. Also seen: with a non-German storefront the iOS coupon lines mix euro (our prices) with
 the store's dollars; „Kauf prüfen“ gives no visible feedback when the answer stays the same. iOS retest needs an
 Apple Account that never bought ParkShield.
+
+**iOS retest (2026-12-10, 02:47 local):** new account `PS-2026-000103`, second Annual 50 sandbox code. TestFlight
+ignores the device's sandbox account: Apple's sheet bought with the App Store Apple Account (the same one as before),
+„Offer Redeemed, 1 year for 9,99 €, then 19,99 €“. That Apple Account still has the yearly subscription from
+2026-12-09 (RevenueCat: expires 2026-12-10 20:39 UTC), so Apple created no new transaction (the offer applies to
+the existing subscription), and PSTEST50 shows no redemption. **The sync fix is verified:** after the EAS Update was
+applied, „Kauf prüfen“ made the SDK post the device's transactions and RevenueCat answered with a `TRANSFER` of the
+Apple Account's purchases to `PS-2026-000103` (lifetime row active there) without „Käufe wiederherstellen“. A
+valid iOS coupon test needs an Apple Account without an active ParkShield subscription: another person's iPhone,
+or this Apple Account after 2026-12-10 20:39 UTC, when it counts as an expired subscriber (that run also checks
+the open item I4, a lapsed subscriber's coupon purchase arriving as `RENEWAL`).
