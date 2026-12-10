@@ -2946,3 +2946,10 @@ Ready for Distribution“. Both stores now sell 1.3.0 (tag `app-v1.3.0` = `c5d60
 **1.4.0** (§49): nothing published from `main` reaches 1.3.0 store installs any more. Apple support case
 103039726230 is no longer needed. Coupons are still off in production; next: switch them on (runbook
 `docs/runbooks/store-coupons.md` §2) and one real iOS purchase with a tier code, refunded afterwards.
+
+**Store coupons switched on in production (2026-12-10/11, owner's request)**: ops → Einstellungen → Kill switches →
+„Store-Gutscheine: Codes prüfen und reservieren“ → an (reason „1.3.0 live in App Store und Google Play;
+Store-Gutscheine starten“, audited under the owner's staff account). The worker's `promo.apple_codes` job created the
+four real App Store Connect custom codes within minutes (log „promo apple code created“ for lifetime 25, lifetime
+50, year 25 and year 50; 1,000 redemptions each). No store coupon exists yet. Next: the first real coupon (runbook
+§3) and one real iOS purchase with a tier code, refunded afterwards (§76a step 8).
