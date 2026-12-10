@@ -2882,3 +2882,10 @@ the coupon purchase by itself at once, after 3 s and after 6 s (`IOS_RECHECK_MS`
 each check syncs the device's transactions to RevenueCat first) and shows „Wir finden noch keinen Kauf“ only after
 the last one; a newer return to the app replaces an older series. „Kauf prüfen“ stays as the manual fallback.
 Tests in `coupon-checkout.test.tsx`; EAS Update on `preview`.
+
+**Test server runs `3a7cb6b` (2026-12-10, 04:45 local)**: the two-contracts fix, the automatic iOS re-check (app part
+as EAS Update), the 16 ops setting labels and the CI fixes (app-config test, Semgrep); CI green incl. E2E. Checked
+with a `store.sync` outbox event per account: `PS-2026-000105` now has its lifetime `active` and the Annual 50 bought
+there as `incomplete` (period end 2026-12-11, 999), taken over from `PS-2026-000104` (log „store purchase
+transferred“ and „double subscription …“); `PS-2026-000085`'s yearly row now carries its real end (the Play
+subscription cancelled on 2026-12-10 00:18 UTC) and stays `expired`.
