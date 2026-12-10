@@ -2428,6 +2428,26 @@ const de = {
     k_welcome_letter_in_portal: 'Willkommensbrief im Kundenportal unter „Dokumente“ anbieten',
     k_complimentary_enabled: 'Gratiszugang: neue Zugänge vergeben und bei der Anmeldung aktivieren',
     k_qr_caption: 'Kurz-URL als Text unter heruntergeladenen QR-Codes (SVG, PDF)',
+    k_prices_store_year_cents:
+      'Jahrespreis in App Store / Google Play (Cent, Rückfall für Bestätigungen)',
+    k_prices_sticker_value_cents: 'Wert des personalisierten Aufklebers inkl. Versand (Cent)',
+    k_prices_lifetime_cents: 'Lifetime-Preis einmalig inkl. MwSt. (Cent, Stripe)',
+    k_prices_store_lifetime_cents:
+      'Lifetime-Preis in App Store / Google Play (Cent, Rückfall für Bestätigungen)',
+    k_promo_store_enabled: 'Store-Gutscheine: Codes prüfen und reservieren',
+    k_promo_reservation_minutes: 'Store-Gutscheine: Reservierung eines Codes (Minuten)',
+    k_promo_match_grace_minutes:
+      'Store-Gutscheine: Kauf nach Ablauf der Reservierung noch zuordnen (Minuten)',
+    k_promo_apple_quota_per_quarter: 'Store-Gutscheine: Apple-Codes pro Quartal (Höchstzahl)',
+    k_promo_apple_batch_size: 'Store-Gutscheine: Apple-Codes je Charge',
+    k_promo_apple_topup_ratio_pct: 'Store-Gutscheine: neue Apple-Charge ab diesem Verbrauch (%)',
+    k_promo_apple_code_days: 'Store-Gutscheine: Gültigkeit eines Apple-Codes (Tage)',
+    k_promo_apple_rotate_days: 'Store-Gutscheine: Apple-Code spätestens ersetzen nach (Tagen)',
+    k_promo_leak_alert_count:
+      'Store-Gutscheine: Warnung bei Einlösungen ohne Reservierung (Anzahl)',
+    k_promo_store_fee_pct: 'Store-Gutscheine: Gebühr von Apple / Google für Auswertungen (%)',
+    k_promo_vat_pct: 'Store-Gutscheine: MwSt. für Auswertungen (%)',
+    k_app_lock_after_seconds: 'App-Sperre: erneut fragen nach so vielen Sekunden im Hintergrund',
     k_photos_abuse_block_days: 'Foto-Missbrauch: Absender für das Fahrzeug sperren (Tage, max. 30)',
     k_photos_abuse_upload_block_hours: 'Foto-Missbrauch: keine Fotos für das Fahrzeug (Stunden)',
     k_moderation_sample_rate: 'Stichprobe blockierter Nachrichten (0 bis 1)',
