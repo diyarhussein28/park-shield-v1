@@ -2799,3 +2799,11 @@ günstiger“ counts the discounted first year plus renewals. `couponPriceLines`
 with the store's own string (`full.year`, „€19.99“), so it matches the store-formatted coupon price next to it; any
 other renewal amount stays in our format. Tests: `components/lifetime-offer.test.tsx`. Reaches 1.3.0 test builds as
 EAS Update on `preview`.
+
+**Apple sandbox codes for the iOS coupon tests (2026-12-10):** App Store Connect now has 10 sandbox codes per offer
+for tiers 25 and 50 (Coupon 50 Annual and Coupon 50 Lifetime created today, expiring 2026-12-31). The CSV downloads
+are in the owner's Downloads folder (never in git). The file name tells the type: subscription offers download as
+`OfferCodeOneTimeUseCodes_<number>.csv` (Annual 25: `…694933`, Annual 50: `…695689`), in-app purchase offers as
+`OfferCodeOneTimeUseCodes_<uuid>.csv` (Lifetime 25: `…fb26e8a8-…`, Lifetime 50: `…cfe38e96-…`). One Annual 25 and
+none of the others were redeemed so far. Enter one code per tier in ops → Gutscheine → Tiers → „Sandbox-Code
+eintragen“ before each iOS test.
