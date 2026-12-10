@@ -1,0 +1,91 @@
+# Runbook: store coupons in production
+
+Partner coupons for purchases in the app (App Store and Google Play). Design:
+`docs/superpowers/specs/2026-12-09-store-coupons-design.md`; build, tests and device results: `docs/handover.md`
+§76–§76b. Store texts and App Review notes: `docs/store-listing.md`.
+
+## 0. How it works, in one paragraph
+
+A coupon (e.g. `SOMMER25`) belongs to one **tier** (25, 50 or 75 %) and one or both **terms** (yearly, Lifetime).
+The customer types it in the app („Gutscheincode?“ on the plan screen). Our server checks it and **reserves** one
+use for 30 minutes (`promo.reservation_minutes`). The discount itself is the store's own offer of that tier:
+Google Play opens its purchase sheet with the offer (`coupon-25` …, Lifetime products `parkshield_lifetime_c25` …);
+on iOS the app copies the tier's **Apple offer code** and opens Apple's offer-code sheet. After the purchase the
+RevenueCat webhook reaches our server, and the purchase is matched to the coupon by the reservation
+(`promo_redemptions`, match `reservation`). The yearly plan renews at the full 19,99 €.
+
+| Tier | Yearly, first year | Lifetime (iOS / Android) |
+| --- | --- | --- |
+| 25 % | 14,99 € | 22,49 € / 21,99 € |
+| 50 % | 9,99 € | 14,99 € / 14,99 € |
+| 75 % | 4,99 € | 7,49 € / 6,99 € |
+
+Tiers 25 and 50 are on, 75 is off (ops → Gutscheine → „Rabattstufen und Apple-Codes“).
+
+## 1. Open ops on production
+
+Ops is never on the internet (AD-01). On your computer, keep this open while you work:
+
+```bash
+ssh -N -L 3001:127.0.0.1:3001 root@<production-ip>
+```
+
+Then open http://localhost:3001 and sign in with your staff passkey (registered for `localhost`). The session ends
+after 30 minutes without activity.
+
+## 2. Switch the feature on (once, after the 1.3.0 store release)
+
+Ops → Einstellungen → Kill switches → **„Store-Gutscheine: Codes prüfen und reservieren“** → on, with a reason (the
+change is audited). Within a minute the worker creates one Apple custom code per enabled tier, good for 1,000
+redemptions (topped up at 80 % use, replaced every 14 days, quota 1,000,000 per quarter). Check under „Rabattstufen und Apple-Codes“ that every enabled
+tier shows „Apple-Code: 1000 Codes in der Charge“.
+
+Off again = the same switch: new checks and reservations stop at once; purchases already made stay valid.
+
+## 3. Create a coupon for a partner or campaign
+
+Ops → Gutscheine → **„Neuer Store-Gutschein“**:
+
+1. Code: your own („Eigener Gutscheincode“, 3–40 letters and digits, e.g. `KFZMUELLER25`) or „Zufälligen
+   Gutscheincode erzeugen“.
+2. „Rabattstufe“: 25, 50 or 75 % (75 only once the tier is on).
+3. „Gilt für“: Jahresabo, Lifetime or both.
+4. „Höchstens so oft einlösbar“: the limit (required).
+5. Optional: „Gültig ab“ / „Gültig bis“, „Partner“ (for the commission), „Kampagne“ (a free name to filter by).
+6. „Nur einmal pro Kunde“ (default on), „Nur für Neukunden“ if wanted.
+7. „Store-Gutschein anlegen“.
+
+## 4. Hand it out
+
+Open the coupon („Öffnen“) → „Kampagnen-Link“: `https://park-shield.de/g/<CODE>` with „Link kopieren“ and a QR code.
+The page shows the code with a copy button, the discount, the store badges and „In der App öffnen“; with the app
+installed, `https://park-shield.de/app/gutschein/<CODE>` opens the plan screen with the coupon filled in. The
+partner can also just say the code.
+
+## 5. What the customer does
+
+1. App → plan screen → „Gutscheincode?“ → code → „Prüfen“: the discounted prices appear.
+2. Tick the consent, tap the yearly or the Lifetime button.
+3. **Android:** Google's sheet with the discounted price → buy.
+   **iOS:** the app shows and copies the Apple code → „Weiter zu Apple“ → paste in Apple's sheet → confirm → back
+   in the app it checks by itself (at once, after 3 s and 6 s); „Kauf prüfen“ is the fallback.
+4. „Willkommen bei ParkShield!“; the contract confirmation e-mail follows.
+
+## 6. Follow up
+
+- The coupon's page („Öffnen“): uses, refunded uses, revenue, proceeds (after 19 % VAT and the store fee,
+  `promo.store_fee_pct`), partner commission, iOS / Android, link clicks; „Einlösungen als CSV“ for the partner.
+- Change the limit or dates under „Bearbeiten“; „Beenden“ stops the coupon (uses already made stay).
+- A refund in the store marks the use as refunded and leaves it out of the money sums.
+- Logs: „double subscription: a second store contract is still running next to the live one“ means a customer
+  pays a second store contract next to a live one (e.g. a yearly subscription after a Lifetime): tell them to
+  cancel it in their Apple / Google account, or refund it in the store.
+
+## 7. When something is wrong
+
+| Problem | What to do |
+| --- | --- |
+| A coupon leaked (used far beyond the partner) | „Beenden“ on the coupon; for iOS also „Code ersetzen“ on the tier (the old Apple code stops working for new customers) |
+| Apple sheet says the code was used / is invalid | „Code ersetzen“ on the tier, then the customer checks the coupon again |
+| Purchase not shown in the app | Ask the customer to open the app again (it syncs at start) or tap „Kauf prüfen“; ops Customer 360 shows the subscription |
+| Something goes badly wrong | Kill switch off (§2); nothing already bought is touched |
