@@ -2754,3 +2754,40 @@ per tier in Ops („Sandbox-Code eintragen“, test environments only). Device t
 Android `play-internal` versionCode **16** (EAS `6951718c`, AAB to be uploaded by hand: Play Console → Testing →
 Internal testing → Create new release) and iOS `testflight` build **13** (EAS `3713b312`; `eas submit` queued in
 Expo's free-tier queue as submission `ff94f8e4`). Nothing of 1.3.0 reaches 1.2.0 installs (new runtime).
+
+### 76b. Store coupons on a real Android device: Annual with `PSTEST25` passes end to end (2026-12-10)
+
+Run by the agent on the owner's Galaxy S25 over USB (`adb`). Play internal testing release **1.3.0 (16)** (AAB uploaded
+by the owner) installed from Play over 1.2.0; new test account `PS-2026-000097` on `test.park-shield.de` (Gmail
++alias, the owner verified the mobile number himself). The Play Store must run on the Google account that is the
+license tester (`and222row@…`); the phone also has two other Google accounts, and with another one selected Play
+shows no subscriptions at all.
+
+| Check | Result |
+| --- | --- |
+| Paywall without coupon | €19.99 / Jahr, €29.99 einmalig; „Gutscheincode?“ link under the plan card |
+| Enter `pstest25` (lower case) → „Prüfen“ | „PSTEST25 · 25 % Rabatt“, „€14.99 im ersten Jahr, danach 19,99 € / Jahr“, „€21.99 statt €29.99“, buy buttons €14.99 / Jahr and €21.99 einmalig; two reservations (year + lifetime, android, 30 min) |
+| Buy Annual | first attempt refused by Play („already subscribed“: the PoC's `parkshield_yearly` test subscription of 2026-12-09 was still renewing every 30 min on the same Google account); cancelled in Play → `CANCELLATION`, `EXPIRATION` at the period end; second attempt: Play sheet €14.99 first period, then €19.99, test card |
+| Server | `INITIAL_PURCHASE` → subscription `play_store` / `year` / `active`; `promo_redemptions`: year, android, tier 25, 1499 EUR, proceeds 1071 (net of 19 % VAT and 15 % store fee), match **`reservation`**; year reservation `purchased`, lifetime reservation left `reserved` until it expires; PSTEST25 used 1 / 5 |
+| App | „Willkommen bei ParkShield! Ihr Abo läuft.“ |
+
+Findings (not fixed yet):
+
+1. **„NUR 2 € MEHR – DAFÜR FÜR IMMER“** with a 25 % coupon: the Lifetime button compares 21,99 € with the renewal
+   price 19,99 €, while the button above says 14,99 € / Jahr (the real difference is 7 €). Misleading next to the
+   coupon price; the claim should compare with the first-year price or be hidden while a coupon is applied.
+2. **Mixed price formats** on the coupon lines: „€14.99“ / „€21.99“ (store-formatted, English locale) next to
+   „19,99 € / Jahr“ (German).
+3. **Store sync with two store contracts** (pre-existing, not coupon code): the PoC account `PS-2026-000085` owns
+   `parkshield_lifetime_c25` and had `parkshield_yearly`. Every 30-min `RENEWAL` of the yearly subscription updated
+   the lifetime row (the RevenueCat subscriber's best entitlement), so the yearly row stayed `expired` since
+   2026-12-09 20:48 UTC while Play kept charging it. Entitlement is right (lifetime), but a customer who owns
+   both would keep paying for the yearly one without any row in our data showing it.
+4. While the year is still renewing in Play for the same Google account, the app shows „Sie haben dieses Abo bei
+   Google Play schon gekauft. Tippen Sie auf „Käufe wiederherstellen““ to a different ParkShield account; restoring
+   there would transfer the purchase (RevenueCat TRANSFER) away from the PoC account. Expected store behaviour, noted
+   for support.
+
+Not tested on Android this time: Lifetime with a coupon (this Google account already owns
+`parkshield_lifetime_c25`; tier 50 needs a tier-50 store coupon, none exists yet), the ops view of the redemption
+(staff passkey), the kill switch and the campaign page. iOS 1.3.0 (13) is on TestFlight.
