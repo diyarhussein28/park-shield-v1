@@ -80,4 +80,52 @@ test.describe('videos on /app', () => {
     await expect(howto).toHaveAttribute('controls', '');
     await expect.poll(() => calls(page)).toContain('play:howto:sound');
   });
+
+  test("the So geht's button and video show their focus ring uncut", async ({ page }) => {
+    await recordMedia(page);
+    await page.goto('/app');
+    await page.waitForLoadState('networkidle');
+    // The focus outline (theme.css: 3 px, offset 2 px) must fit inside every clipping ancestor.
+    const ringFits = (sel: string) =>
+      page.locator(sel).evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const grow = parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
+        const r = el.getBoundingClientRect();
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          if (getComputedStyle(p).overflow === 'visible') continue;
+          const c = p.getBoundingClientRect();
+          if (
+            r.left - grow < c.left - 0.5 ||
+            r.top - grow < c.top - 0.5 ||
+            r.right + grow > c.right + 0.5 ||
+            r.bottom + grow > c.bottom + 0.5
+          )
+            return false;
+        }
+        return true;
+      });
+    const button = page.getByRole('button', { name: 'Video „So geht’s“ abspielen' });
+    await button.focus();
+    expect(await ringFits('button[aria-label="Video „So geht’s“ abspielen"]')).toBe(true);
+    await button.click();
+    await expect(page.locator('video[data-video="howto"]')).toBeFocused();
+    expect(await ringFits('video[data-video="howto"]')).toBe(true);
+  });
+
+  test('on a short screen the hero keeps its 9:16 shape (subtitles stay visible)', async ({
+    browser,
+  }) => {
+    const ctx = await browser.newContext({
+      viewport: { width: 667, height: 375 },
+      locale: 'de-DE',
+    });
+    const page = await ctx.newPage();
+    await recordMedia(page);
+    await page.goto('/app');
+    await page.waitForLoadState('networkidle');
+    const box = await page.locator('video[data-video="hero"]').boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width / box!.height).toBeCloseTo(9 / 16, 1);
+    await ctx.close();
+  });
 });

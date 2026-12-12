@@ -60,7 +60,7 @@ export function HeroVideo() {
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="aspect-[9/16] max-h-[60vh] w-[220px] overflow-hidden rounded-[2rem] border-4 border-border-strong bg-black shadow-xl lg:w-[260px]">
+      <div className="aspect-[9/16] h-[min(60vh,391px)] overflow-hidden rounded-[2rem] border-4 border-border-strong bg-black shadow-xl lg:h-[min(70vh,462px)]">
         <video
           ref={video}
           data-video="hero"
@@ -111,7 +111,7 @@ export function HowToVideo() {
           {t('appPage.howToTitle')}
         </Heading>
         <Text muted>{t('appPage.howToText')}</Text>
-        <div className="mx-auto aspect-[9/16] w-full max-w-[300px] overflow-hidden rounded-2xl bg-black">
+        <div className="mx-auto aspect-[9/16] w-full max-w-[300px]">
           {started ? (
             <video
               ref={video}
@@ -122,14 +122,14 @@ export function HowToVideo() {
               playsInline
               preload="none"
               aria-label={t('appPage.howToTitle')}
-              className="size-full object-cover"
+              className="size-full rounded-2xl bg-black object-cover"
             />
           ) : (
             <button
               type="button"
               onClick={() => setStarted(true)}
               aria-label={t('appPage.howToPlay')}
-              className="group relative block size-full cursor-pointer"
+              className="group relative block size-full cursor-pointer overflow-hidden rounded-2xl bg-black"
             >
               <Image
                 src={HOWTO.poster}

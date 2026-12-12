@@ -2994,4 +2994,13 @@ plan `docs/superpowers/plans/2026-12-12-app-page-videos.md`).
 - **Found on the way (not fixed, pre-existing):** with `APP_STORE_URL` / `PLAY_STORE_URL` set, axe reports
   `label-content-name-mismatch` on the store badges (`aria-label` „Im App Store laden“ vs. visible
   „Laden im App Store“). CI runs without the URLs, so the a11y sweep does not see it; live on `park-shield.de` it applies.
+- **Final review (fresh reviewer) fixed:** the „So geht's“ focus ring was clipped by the rounded wrapper
+  (button and video now round and clip themselves); the hero kept a fixed width and lost its 9:16 shape —
+  and its burned-in subtitles — on short screens (now sized by height, `h-[min(60vh,391px)]`). Both have
+  an E2E (6 tests in `app-videos.spec.ts`).
+- **Open (owner):** does the „So geht's“ video have a voice-over? If yes, it needs captions (WCAG 1.2.2, a
+  release gate): a WebVTT file and `<track kind="captions">` (same origin, no CSP change).
+- **Deferred minors:** pause the hero when scrolled away and skip autoplay with Save-Data; the refused-autoplay
+  E2E should reject only the first `play()`; `sizes="300px"` on the poster image and no second poster fetch
+  after the tap; exclude `/videos/*` from the `proxy.ts` matcher.
 - **Not deployed.** Next: deploy to `park-shield.de` with a new tag after the owner's OK.
