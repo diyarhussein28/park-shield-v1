@@ -110,6 +110,28 @@ Add-ons: if 20% of customers buy one extra decal per year (margin ~€2.22), the
 | Add-on contribution per customer | ~€0.44 |
 | Assumed medium-term Premium share | 30% |
 
+### Store commission (App Store, Google Play)
+
+Since 2026-12-12 our Apple developer account is in the **App Store Small Business Program**: Apple's
+commission on in-app purchases (yearly plan and Lifetime) is **15 % instead of 30 %**. The commission is
+taken from the price **without VAT**. Per sale, current single plan (approximate; App Store Connect shows
+the exact proceeds):
+
+| Plan | Price (incl. VAT) | Net of 19 % VAT | Apple 15 % | We receive | At 30 % it would be |
+|---|---|---|---|---|---|
+| Yearly | 19.99 | 16.80 | −2.52 | **≈ 14.28** | 11.76 |
+| Lifetime (once) | 29.99 | 25.20 | −3.78 | **≈ 21.42** | 17.64 |
+
+- **Conditions (Apple):** above **USD 1 million** of App Store proceeds in a calendar year the standard rate
+  applies to the rest of that year. If the app is transferred to another developer account (e.g. a later
+  company account), the proceeds of both accounts count together for that year.
+- **Google Play:** subscriptions carry 15 % from the first day. One-time products (Lifetime) get 15 % on the
+  first USD 1 million per year only when the account group is enrolled in the 15 % service-fee tier in the
+  Play Console — check it there.
+- **Stripe** (payment on Stripe's page inside the app, the 3 € sticker): not affected; card fees about
+  1.5 % + €0.25 plus Stripe Tax 0.5 %, i.e. ≈ €0.65 on 19.99 and ≈ €0.85 on 29.99.
+- Nothing in the code computes commissions; no change needed in the app or the API.
+
 ## 3. Price scenario comparison
 
 Same cost assumptions, year-2+ margin without add-ons, 70/30 mix. Use this for the price decision at gate G0.
