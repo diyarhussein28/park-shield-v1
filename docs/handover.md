@@ -3003,4 +3003,7 @@ plan `docs/superpowers/plans/2026-12-12-app-page-videos.md`).
 - **Deferred minors:** pause the hero when scrolled away and skip autoplay with Save-Data; the refused-autoplay
   E2E should reject only the first `play()`; `sizes="300px"` on the poster image and no second poster fetch
   after the tap; exclude `/videos/*` from the `proxy.ts` matcher.
+- **CI note:** the app test `icons.test.tsx` requires every website icon in `apps/mobile/src/components/icons.tsx`
+  too, so `volume` / `volumeOff` were added there (fix after CI run 49023723171 failed).
+- **Test server** runs `e61a856` (2026-12-12, stale `deploy.lock` of the 2026-12-10 deploy removed first).
 - **Not deployed.** Next: deploy to `park-shield.de` with a new tag after the owner's OK.
