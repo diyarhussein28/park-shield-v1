@@ -21,6 +21,8 @@ const paths = {
   arrowRight: 'M5 12h14 M13 6l6 6-6 6',
   play: 'M7 4v16l13-8L7 4Z',
   pause: 'M7 4h3v16H7z M14 4h3v16h-3z',
+  volume: 'M11 5 6 9H3v6h3l5 4V5Z M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13',
+  volumeOff: 'M11 5 6 9H3v6h3l5 4V5Z M16 9l6 6 M22 9l-6 6',
   menu: 'M4 7h16 M4 12h16 M4 17h16',
   close: 'M6 6l12 12 M18 6 6 18',
   plus: 'M12 5v14 M5 12h14',
