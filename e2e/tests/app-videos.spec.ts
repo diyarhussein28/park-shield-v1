@@ -81,6 +81,25 @@ test.describe('videos on /app', () => {
     await expect.poll(() => calls(page)).toContain('play:howto:sound');
   });
 
+  test("the So geht's video has German captions for its voice-over", async ({ page, request }) => {
+    await recordMedia(page);
+    await page.goto('/app');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: 'Video „So geht’s“ abspielen' }).click();
+    const track = page.locator('video[data-video="howto"] track');
+    await expect(track).toHaveAttribute('kind', 'captions');
+    await expect(track).toHaveAttribute('srclang', 'de');
+    await expect(track).toHaveAttribute('label', 'Deutsch');
+    await expect(track).toHaveAttribute('default', '');
+    const res = await request.get((await track.getAttribute('src'))!);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['content-type']).toContain('text/vtt');
+    const vtt = await res.text();
+    expect(vtt.startsWith('WEBVTT')).toBe(true);
+    expect(vtt).toContain('Handynummer bestätigen');
+    expect(vtt).toContain('Jetzt im App Store und bei Google Play.');
+  });
+
   test("the So geht's button and video show their focus ring uncut", async ({ page }) => {
     await recordMedia(page);
     await page.goto('/app');

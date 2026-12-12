@@ -2704,6 +2704,7 @@ const en: typeof de = {
     howToTitle: 'How it works – in 35 seconds',
     howToText: 'From download to sticker: the six steps in the app.',
     howToPlay: 'Play the “How it works” video',
+    captionsLabel: 'German',
   },
   meta: {
     description: 'Your phone number does not belong behind the windscreen.',

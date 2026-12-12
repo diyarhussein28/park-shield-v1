@@ -2795,6 +2795,7 @@ const de = {
     howToTitle: 'So geht’s – in 35 Sekunden',
     howToText: 'Vom Download bis zum Aufkleber: die sechs Schritte in der App.',
     howToPlay: 'Video „So geht’s“ abspielen',
+    captionsLabel: 'Deutsch',
   },
   meta: {
     description: 'Ihre Handynummer gehört nicht hinter die Windschutzscheibe.',

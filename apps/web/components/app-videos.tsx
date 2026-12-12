@@ -8,7 +8,12 @@ import { Icon } from './icons';
 // Re-encoded once with ffmpeg (720×1280 H.264 + AAC, +faststart) from the marketing originals and
 // served by our own web app: no third-party player, CSP unchanged (docs/handover.md, videos on /app).
 const HERO = { src: '/videos/parkshield-hero.mp4', poster: '/videos/parkshield-hero.webp' };
-const HOWTO = { src: '/videos/so-gehts.mp4', poster: '/videos/so-gehts.webp' };
+// The voice-over of „So geht's“ is German; its captions (WCAG 1.2.2) are a WebVTT file next to it.
+const HOWTO = {
+  src: '/videos/so-gehts.mp4',
+  poster: '/videos/so-gehts.webp',
+  captions: '/videos/so-gehts.de.vtt',
+};
 
 const roundButton =
   'inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border-2 border-border-strong px-4 font-semibold hover:bg-bg';
@@ -123,7 +128,15 @@ export function HowToVideo() {
               preload="none"
               aria-label={t('appPage.howToTitle')}
               className="size-full rounded-2xl bg-black object-cover"
-            />
+            >
+              <track
+                kind="captions"
+                src={HOWTO.captions}
+                srcLang="de"
+                label={t('appPage.captionsLabel')}
+                default
+              />
+            </video>
           ) : (
             <button
               type="button"
