@@ -131,6 +131,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         icon: './assets/notification-icon.png',
         color: '#1D4ED8',
         defaultChannel: 'alerts',
+        // Our own alert sound (design 2026-12-15 §B): bundled into the native app (iOS bundle, Android
+        // res/raw); the API names it per push, Android plays it through the channel alerts_v2.
+        sounds: ['./assets/sounds/ps_alert.wav'],
         enableBackgroundRemoteNotifications: false,
       },
     ],

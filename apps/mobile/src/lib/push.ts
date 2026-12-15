@@ -5,6 +5,8 @@ import {
   ACK_ACTION,
   ALERT_CATEGORY,
   ALERT_CHANNEL,
+  ALERT_SOUND,
+  ALERT_SOUND_CHANNEL,
   APP_VERSION,
   BRB_CATEGORY,
   BRB_END_ACTION,
@@ -34,10 +36,18 @@ export async function configureNotifications(): Promise<void> {
   });
   if (Platform.OS === 'android') {
     // Android 13+: the channel must exist before a token is requested, or no prompt appears.
+    // Since 1.4.0 only pushes that are no alert use this channel (alerts have their own sound on
+    // alerts_v2), so its name says so; a channel's name may change, its sound may not.
     await Notifications.setNotificationChannelAsync(ALERT_CHANNEL, {
-      name: lang() === 'en' ? 'Alerts' : 'Warnungen',
+      name: lang() === 'en' ? 'Other notifications' : 'Weitere Mitteilungen',
       importance: Notifications.AndroidImportance.MAX,
       sound: 'default',
+      vibrationPattern: [0, 250, 150, 250],
+    });
+    await Notifications.setNotificationChannelAsync(ALERT_SOUND_CHANNEL, {
+      name: lang() === 'en' ? 'Alerts' : 'Warnungen',
+      importance: Notifications.AndroidImportance.MAX,
+      sound: ALERT_SOUND,
       vibrationPattern: [0, 250, 150, 250],
     });
     await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
