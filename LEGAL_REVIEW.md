@@ -675,3 +675,12 @@ product). Annual renews at the normal price after the first year; Lifetime has n
 8. **Apple rule 3.1.1:** the app does not sell hidden or cheaper in-app products on iOS; it only shows an offer code
    for Apple's own redemption sheet. Confirm against the App Review answer after the 1.3.0 submission
    (`docs/store-listing.md`).
+
+## 20. Subscribe reminders in the app (2026-12-15, app 1.4.0)
+
+New accounts that close the paywall with „Später“ are asked once in the app („Sollen wir Sie
+erinnern?“). Only after „Ja, erinnern“ (and the system notification permission) the phone schedules at
+most four local notifications (after 1, 3, 7 and 14 days, 18:00) that invite them to subscribe; a switch
+under Konto turns them off, a plan or sign-out cancels them. Nothing is sent from our server and nothing
+is stored there. Question: is this in-app consent enough for advertising notifications under UWG § 7 and
+App Store Review Guideline 4.5.4, and does the privacy policy need a line on it?
