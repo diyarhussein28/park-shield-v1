@@ -8,6 +8,7 @@ import { BeRightBack } from '@/components/be-right-back';
 import { CarPicture } from '@/components/car-picture';
 import { Icon } from '@/components/icons';
 import { NoCodeCard } from '@/components/no-code';
+import { HowItWorks } from '@/components/no-plan';
 import { quoted } from '@/components/open-alert-card';
 import { PushOffBanner } from '@/components/push-warning';
 import { PastDue } from '@/components/subscription';
@@ -189,6 +190,8 @@ export default function Home() {
             />
           </View>
         )}
+
+        {sub === null && newAccount && <HowItWorks />}
 
         {sub && vehicles && vehicles.length === 0 && (
           <View style={[s.hero, { backgroundColor: c.surface, borderColor: c.border }]}>

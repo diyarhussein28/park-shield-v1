@@ -12,12 +12,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCard } from '@/components/alert-card';
 import { HistoryList } from '@/components/history-list';
+import { LockedTab } from '@/components/no-plan';
 import { LogoMark, Wordmark } from '@/components/icons';
 import { isOpen } from '@/components/open-alert-card';
 import { PushOffBanner } from '@/components/push-warning';
 import { Banner, EmptyState } from '@/components/ui';
 import { useAlerts } from '@/lib/alerts-store';
 import { t } from '@/lib/i18n';
+import { usePlanState } from '@/lib/plan-state';
 import type { AlertListItem } from '@/lib/types';
 import { radius, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
 
@@ -78,6 +80,8 @@ export default function Alerts() {
   const { data, error, reload, senderChanged } = useAlerts();
   const [view, setView] = useState<View_>('now');
   const [refreshing, setRefreshing] = useState(false);
+  // An account that never had a plan has no alerts yet: a locked tab instead (design 2026-12-15 §A2).
+  const { noPlanYet } = usePlanState();
   // Fresh state (block status, seen, badge) every time the tab comes into view.
   useFocusEffect(
     useCallback(() => {
@@ -116,33 +120,39 @@ export default function Alerts() {
             {t('alertsTitle')}
           </Text>
         </View>
-        <PushOffBanner pushReady={data?.pushReady} onChanged={reload} />
-        <ViewSwitch value={view} onChange={setView} />
-        {view === 'history' ? (
-          <HistoryList />
+        {noPlanYet ? (
+          <LockedTab text={t('lockedAlertsText')} testID="locked-alerts" />
         ) : (
-          <View style={s.list}>
-            {error && <Banner tone="err">{t('offline')}</Banner>}
-            {alerts.map((a) => (
-              <AlertCard
-                key={a.id}
-                alert={a}
-                onPress={() => router.push({ pathname: '/alerts/[id]', params: { id: a.id } })}
-                onSenderChanged={(blocked, until) => senderChanged(a.id, blocked, until)}
-              />
-            ))}
-            {data && alerts.length === 0 && (
-              <EmptyState
-                illustration="empty-alerts"
-                title={t('emptyAlertsTitle')}
-                text={t('emptyAlertsText')}
-                action={{
-                  label: t('emptyAlertsAction'),
-                  onPress: () => router.navigate('/fahrzeuge'),
-                }}
-              />
+          <>
+            <PushOffBanner pushReady={data?.pushReady} onChanged={reload} />
+            <ViewSwitch value={view} onChange={setView} />
+            {view === 'history' ? (
+              <HistoryList />
+            ) : (
+              <View style={s.list}>
+                {error && <Banner tone="err">{t('offline')}</Banner>}
+                {alerts.map((a) => (
+                  <AlertCard
+                    key={a.id}
+                    alert={a}
+                    onPress={() => router.push({ pathname: '/alerts/[id]', params: { id: a.id } })}
+                    onSenderChanged={(blocked, until) => senderChanged(a.id, blocked, until)}
+                  />
+                ))}
+                {data && alerts.length === 0 && (
+                  <EmptyState
+                    illustration="empty-alerts"
+                    title={t('emptyAlertsTitle')}
+                    text={t('emptyAlertsText')}
+                    action={{
+                      label: t('emptyAlertsAction'),
+                      onPress: () => router.navigate('/fahrzeuge'),
+                    }}
+                  />
+                )}
+              </View>
             )}
-          </View>
+          </>
         )}
       </ScrollView>
     </SafeAreaView>

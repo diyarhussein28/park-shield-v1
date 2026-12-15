@@ -18,6 +18,7 @@ import { ProfileProvider, useProfile } from '@/lib/profile';
 import {
   configureNotifications,
   handleResponse,
+  subscribePushOf,
   onDataMessage,
   type PushTarget,
   registerDevice,
@@ -128,15 +129,18 @@ function Gate() {
     };
     // „Bin gleich zurück“: the pre-expiry push and its actions lead to the vehicle.
     const openVehicle = (id: string) => router.push({ pathname: '/fahrzeug/[id]', params: { id } });
+    // A subscribe reminder (design 2026-12-15 §A4) opens the paywall; everything else as before.
+    const respond = (r: Notifications.NotificationResponse) =>
+      subscribePushOf(r.notification.request.content.data)
+        ? router.push('/tarif')
+        : void handleResponse(r, open, openVehicle);
     void Notifications.getLastNotificationResponseAsync().then((r) => {
       if (r) {
-        void handleResponse(r, open, openVehicle);
+        respond(r);
         void Notifications.clearLastNotificationResponseAsync();
       }
     });
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
-      void handleResponse(r, open, openVehicle);
-    });
+    const sub = Notifications.addNotificationResponseReceivedListener(respond);
     // A „Bin gleich zurück“ push while the app is open (the visible pre-expiry one, or the silent
     // „ended“ one where the platform hands it over): the banner refreshes at once.
     const received = Notifications.addNotificationReceivedListener((n) => {

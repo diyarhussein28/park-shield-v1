@@ -1,0 +1,170 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import Alerts from '@/app/(tabs)/alerts';
+import Home from '@/app/(tabs)/index';
+import Account from '@/app/(tabs)/konto';
+import { AlertsProvider } from '@/lib/alerts-store';
+import { t } from '@/lib/i18n';
+import { clearAccountFlags, setValue } from '@/lib/prefs';
+import { subscribePushOf } from '@/lib/push';
+import { setSession } from '@/lib/session';
+import * as reminders from '@/lib/subscribe-reminders';
+
+const mockPush = jest.fn();
+let mockNewAccount = true;
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    push: mockPush,
+    navigate: jest.fn(),
+    back: jest.fn(),
+    replace: jest.fn(),
+    canGoBack: () => false,
+    canDismiss: () => true,
+    dismissAll: jest.fn(),
+  }),
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: (cb: () => void) => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(cb, []);
+  },
+}));
+jest.mock('@/lib/auth', () => ({ useAuth: () => ({ signedIn: true, signOut: jest.fn() }) }));
+jest.mock('@/lib/lock', () => ({
+  useLock: () => ({ enabled: false, lockAfterSeconds: 300, setEnabled: jest.fn() }),
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }: { children: unknown }) => children,
+}));
+jest.mock('@/lib/profile', () => {
+  const state = () => ({
+    data: {
+      email: 'kim@example.de',
+      complete: true,
+      phone: null,
+      newAccount: mockNewAccount,
+      profile: { firstName: 'Kim', lastName: 'Muster' },
+    },
+    newAccount: mockNewAccount,
+  });
+  return { useProfile: state, useOptionalProfile: state };
+});
+jest.mock('@/lib/vehicle-photo', () => ({ vehiclePhoto: () => null }));
+jest.mock('@/lib/subscribe-reminders', () => ({
+  ...jest.requireActual('@/lib/subscribe-reminders'),
+  setRemindersEnabled: jest.fn(async () => undefined),
+  syncReminders: jest.fn(async () => undefined),
+}));
+
+const ACTIVE = {
+  plan: 'standard',
+  status: 'active',
+  provider: 'stripe',
+  interval: 'annual',
+  cancelAtPeriodEnd: false,
+  currentPeriodEnd: '2027-11-19T00:00:00Z',
+};
+
+function api(sub: object | null) {
+  global.fetch = jest.fn(async (url: string) => {
+    const path = url.replace('https://api.test', '').split('?')[0];
+    const body =
+      path === '/v1/billing/subscription'
+        ? { subscription: sub }
+        : path === '/v1/app/alerts'
+          ? { alerts: [], next: null, pushReady: true }
+          : path === '/v1/channels'
+            ? { app: { devices: [] }, sms: null }
+            : path === '/v1/me/protection'
+              ? { percent: 50, steps: { email: true, channel: true, phone: true, decal: false } }
+              : path === '/v1/vehicles'
+                ? { vehicles: [] }
+                : path === '/v1/orders'
+                  ? { includedAvailable: false, orders: [] }
+                  : {};
+    return { ok: true, status: 200, json: async () => body } as Response;
+  }) as unknown as typeof fetch;
+}
+
+const inAlerts = (ui: React.ReactElement) => render(<AlertsProvider>{ui}</AlertsProvider>);
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  mockNewAccount = true;
+  await clearAccountFlags();
+  // The paywall on start is not under test here.
+  await setValue('paywallShownAt', new Date().toISOString());
+  await setSession('session-token-0000000000000000000001');
+  api(null);
+});
+
+describe('Start without a plan', () => {
+  it('a new account sees how ParkShield works with a sample decal', async () => {
+    await inAlerts(<Home />);
+    expect(await screen.findByTestId('how-it-works')).toBeTruthy();
+    expect(screen.getByTestId('sample-decal')).toBeTruthy();
+    expect(screen.getByText(t('sampleDecalOverlay'))).toBeTruthy();
+    expect(screen.getByText(t('sampleAlertTitle'))).toBeTruthy();
+  });
+
+  it('a former customer sees the plain „no plan“ card only', async () => {
+    mockNewAccount = false;
+    await inAlerts(<Home />);
+    await screen.findByText(t('homeNoPlanTitle'));
+    expect(screen.queryByTestId('how-it-works')).toBeNull();
+  });
+});
+
+describe('Warnungen without a plan', () => {
+  it('a new account sees a locked tab that leads to the plan', async () => {
+    await inAlerts(<Alerts />);
+    expect(await screen.findByTestId('locked-alerts')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(t('lockedCta')));
+    expect(mockPush).toHaveBeenCalledWith('/tarif');
+  });
+
+  it('a former customer keeps the normal list (history stays visible)', async () => {
+    mockNewAccount = false;
+    await inAlerts(<Alerts />);
+    expect(await screen.findByText(t('emptyAlertsTitle'))).toBeTruthy();
+    expect(screen.queryByTestId('locked-alerts')).toBeNull();
+  });
+
+  it('with a plan the normal list', async () => {
+    api(ACTIVE);
+    await inAlerts(<Alerts />);
+    expect(await screen.findByText(t('emptyAlertsTitle'))).toBeTruthy();
+    expect(screen.queryByTestId('locked-alerts')).toBeNull();
+  });
+});
+
+describe('Konto: the reminder switch', () => {
+  it('shows for a new account without a plan; switching it on calls setRemindersEnabled', async () => {
+    await render(<Account />);
+    const sw = await screen.findByTestId('reminder-switch');
+    await fireEvent.press(sw);
+    await waitFor(() => expect(reminders.setRemindersEnabled).toHaveBeenCalledWith(true));
+  });
+
+  it('is on when the reminders are on', async () => {
+    await setValue('subscribeReminders', 'on');
+    await render(<Account />);
+    await screen.findByTestId('reminder-switch');
+    await fireEvent.press(screen.getByTestId('reminder-switch'));
+    await waitFor(() => expect(reminders.setRemindersEnabled).toHaveBeenCalledWith(false));
+  });
+
+  it('is hidden with a plan', async () => {
+    api(ACTIVE);
+    await render(<Account />);
+    await screen.findByText('Kim Muster');
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    expect(screen.queryByTestId('reminder-switch')).toBeNull();
+  });
+});
+
+test('subscribePushOf: only a „subscribe“ reminder', () => {
+  expect(subscribePushOf({ kind: 'subscribe' })).toBe(true);
+  expect(subscribePushOf({ kind: 'alert', alertId: 'x' })).toBe(false);
+  expect(subscribePushOf(null)).toBe(false);
+});

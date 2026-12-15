@@ -1,5 +1,6 @@
 import { PLAN_PRICE_CENTS } from '@parkshield/shared/plans';
 import * as Notifications from 'expo-notifications';
+import { REMINDER_CHANNEL } from './config';
 import { lang, t } from './i18n';
 import { euro } from './portal';
 import { getValue, setValue } from './prefs';
@@ -13,7 +14,7 @@ import { permission, requestPermission } from './push';
  */
 export const REMINDER_DAYS = [1, 3, 7, 14] as const;
 export const REMINDER_HOUR = 18;
-export const REMINDER_CHANNEL = 'reminders';
+export { REMINDER_CHANNEL };
 const ID = (index: number) => `ps-subscribe-${index + 1}`;
 const DAY_MS = 24 * 3600 * 1000;
 

@@ -10,6 +10,7 @@ import {
   BRB_END_ACTION,
   BRB_EXTEND_ACTION,
   HAS_FIREBASE,
+  REMINDER_CHANNEL,
 } from './config';
 import { lang, t } from './i18n';
 import { clearDeviceToken, getDeviceToken, setDeviceToken } from './session';
@@ -38,6 +39,11 @@ export async function configureNotifications(): Promise<void> {
       importance: Notifications.AndroidImportance.MAX,
       sound: 'default',
       vibrationPattern: [0, 250, 150, 250],
+    });
+    await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
+      name: t('reminderChannel'),
+      importance: Notifications.AndroidImportance.DEFAULT,
+      sound: 'default',
     });
   }
   await Notifications.setNotificationCategoryAsync(ALERT_CATEGORY, [
@@ -166,6 +172,11 @@ function pushField(response: Notifications.NotificationResponse, key: string): s
 export function alertIdOf(response: Notifications.NotificationResponse): string | null {
   const id = pushField(response, 'alertId');
   return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
+/** A subscribe reminder (local, design 2026-12-15 §A4): a tap opens the paywall. */
+export function subscribePushOf(data: Record<string, unknown> | null | undefined): boolean {
+  return data?.kind === 'subscribe';
 }
 
 /** Where a tap leads: a chat push opens the chat, every other push its alert. */

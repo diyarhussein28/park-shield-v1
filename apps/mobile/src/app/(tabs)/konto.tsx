@@ -14,6 +14,7 @@ import { useLock } from '@/lib/lock';
 import type { PortalMe, SubscriptionSummary } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
 import { useProfile } from '@/lib/profile';
+import { reminderChoice, setRemindersEnabled } from '@/lib/subscribe-reminders';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 
 /**
@@ -25,13 +26,19 @@ export default function Account() {
   const c = useTheme();
   const router = useRouter();
   const { signOut } = useAuth();
-  const { data: profile } = useProfile();
+  const { data: profile, newAccount } = useProfile();
   const lock = useLock();
   const [me, setMe] = useState<PortalMe | null>(null);
   const [sub, setSub] = useState<SubscriptionSummary | null | undefined>(undefined);
   const [pushReady, setPushReady] = useState<boolean | null>(null);
   const [kind, setKind] = useState<BiometricKind>('deviceCode');
   const [lockError, setLockError] = useState(false);
+  // Subscribe reminders (design 2026-12-15 §A4): only for an account that never had a plan.
+  const [reminders, setReminders] = useState(false);
+  useEffect(() => {
+    void reminderChoice().then((c) => setReminders(c === 'on'));
+  }, []);
+  const noPlanYet = Boolean(newAccount) && sub === null;
 
   useEffect(() => {
     void biometricInfo().then((i) => setKind(i.kind));
@@ -100,6 +107,18 @@ export default function Account() {
             onPress={() => router.push('/abo')}
             testID="row-plan"
           />
+          {noPlanYet && (
+            <SwitchRow
+              icon="bell"
+              title={t('reminderSwitch')}
+              value={reminders}
+              onChange={(on) => {
+                setReminders(on);
+                void setRemindersEnabled(on);
+              }}
+              testID="reminder-switch"
+            />
+          )}
         </Group>
 
         <Group title={t('groupContact')}>

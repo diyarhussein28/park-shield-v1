@@ -38,6 +38,8 @@ export const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 export const ALERT_CATEGORY = 'PS_ALERT';
 export const ACK_ACTION = 'PS_ACK';
 export const ALERT_CHANNEL = 'alerts';
+/** Subscribe reminders (design 2026-12-15 §A4): default sound, default importance, never the alert sound. */
+export const REMINDER_CHANNEL = 'reminders';
 
 /** „Bin gleich zurück“ ends in 1 min: category with „+5 Min“ and „Beenden“ (API: APP_BRB_CATEGORY). */
 export const BRB_CATEGORY = 'PS_BRB';
