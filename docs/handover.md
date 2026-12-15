@@ -3025,6 +3025,26 @@ plan `docs/superpowers/plans/2026-12-12-app-page-videos.md`).
 - **Android channels from 1.4.0:** `alerts_v2` „Warnungen“ (our sound, alerts), `alerts` renamed
   „Weitere Mitteilungen“ (default sound: „Bin gleich zurück“, welcome-print reminder; older builds still
   get alerts there), `reminders` „Erinnerungen“ (subscribe reminders).
+- **Final review (fresh reviewer) fixed `5959d7a`:** sign-out now cancels the reminders already scheduled in
+  the OS; a refusal of the system prompt after „Ja, erinnern“ no longer goes through `requestPermission()`
+  (which reported push-denied and mailed the owner). Deferred minors: a cold start from a reminder tap may
+  stack two paywalls; `router.replace('/')` after the question from a pushed `/tarif`; reminder 3 price from
+  `PLAN_PRICE_CENTS`; switch in Konto's plan group (spec: Benachrichtigungen); user settings on `alerts` do
+  not carry over to `alerts_v2` (release note); chat on an „Ich warte“ alert uses the default sound; header
+  comment of `scripts/landing-decals.ts`; only the `alert` kind tested end-to-end for the sound.
+- **Device test 2026-12-15 (Samsung S25, Android, EAS `preview` build 1.4.0 `467cd766` + EAS Update
+  `5959d7a`, test server `5959d7a`, new account):** sign-up → paywall „Später“ → question → Start ✅; four
+  reminders scheduled for +1/+3/+7/+14 days 18:00 (`dumpsys alarm`) ✅; Start „So funktioniert“ with the
+  „MUSTER“ decal ✅; Warnungen lock card → „Jetzt schützen“ → paywall ✅; second „Später“ goes back without
+  asking ✅; Konto switch off removes all, on restores the same dates ✅; cold restart within 24 h opens no
+  paywall ✅; channels `alerts_v2` (`raw/ps_alert`, importance 5), `alerts` „Weitere Mitteilungen“,
+  `reminders` (importance 3) ✅; after Gratiszugang + sign-in the reminders were gone and the no-plan screens
+  hidden ✅; test alert („Licht brennt noch“) arrived by FCM on `alerts_v2` with `raw/ps_alert` ✅.
+  **Not tested on a device:** the Google Play purchase (a sideloaded APK cannot buy: „not configured for
+  billing“; needs a Play internal-testing build), a reminder notification firing and its tap, iOS.
+- **UX notes from the device test (owner to decide):** „Später“ sits at the very end of the long paywall
+  (maybe a ✕ in the header); a paywall opened from „Jetzt schützen“ still shows „Schritt 5 von 5“
+  (pre-existing: shown for every `newAccount`).
 - **Part A (JavaScript):** „Später“ on `/tarif` (today a dead end: opened with `router.replace` in the
   sign-up), a browsing mode with sample alert and a „MUSTER“ decal (static image, no real code), the
   paywall again at most once per 24 h, and **one** opt-in series of local subscribe reminders after 1, 3,
