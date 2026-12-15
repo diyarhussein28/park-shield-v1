@@ -84,24 +84,26 @@ export default function Plans() {
     );
   return (
     <Screen>
-      {closable && (
-        <Stack.Screen
-          options={{
-            headerRight: () => (
-              <Pressable
-                testID="paywall-close"
-                accessibilityRole="button"
-                accessibilityLabel={t('paywallLater')}
-                hitSlop={12}
-                onPress={() => void later()}
-                style={{ padding: 6 }}
-              >
-                <Icon name="close" size={26} color={c.fg} />
-              </Pressable>
-            ),
-          }}
-        />
-      )}
+      {/* Always rendered: options set once stay set when the element goes away, so a ✕ shown while
+          the screen did not know its way back yet must be taken away again explicitly. */}
+      <Stack.Screen
+        options={{
+          headerRight: !closable
+            ? undefined
+            : () => (
+                <Pressable
+                  testID="paywall-close"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('paywallLater')}
+                  hitSlop={12}
+                  onPress={() => void later()}
+                  style={{ padding: 6 }}
+                >
+                  <Icon name="close" size={26} color={c.fg} />
+                </Pressable>
+              ),
+        }}
+      />
       {newAccount && signup && (
         <StepProgress
           step={SIGNUP_STEPS}

@@ -3049,7 +3049,11 @@ plan `docs/superpowers/plans/2026-12-12-app-page-videos.md`).
   ✕ asks the reminder question ✅, paywall from Start without the step bar ✅ — but there the ✕ showed next
   to the back arrow: the global `router.canGoBack()` still answers from the previous state while a pushed
   screen renders the first time. Fixed with the screen's own `useNavigation().canGoBack()` (test „no ✕ on a
-  pushed paywall even while the global router still says it cannot go back“).
+  pushed paywall even while the global router still says it cannot go back“). Not enough on the phone:
+  options set by `<Stack.Screen>` stay set when the element goes away, so a ✕ shown for one render stayed.
+  `/tarif` now always renders `<Stack.Screen>` and sets `headerRight: undefined` when it can go back (test
+  „a ✕ shown for a moment goes away again once the screen can go back“; the test mock now keeps options
+  like expo-router does).
 - **Part A (JavaScript):** „Später“ on `/tarif` (today a dead end: opened with `router.replace` in the
   sign-up), a browsing mode with sample alert and a „MUSTER“ decal (static image, no real code), the
   paywall again at most once per 24 h, and **one** opt-in series of local subscribe reminders after 1, 3,

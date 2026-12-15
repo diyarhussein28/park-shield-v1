@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
 import { Alert } from 'react-native';
 import Home from '@/app/(tabs)/index';
 import LockOffer from '@/app/app-sperre';
@@ -18,14 +19,22 @@ let mockCanGoBack = false;
 let mockScreenCanGoBack = false;
 let mockNewAccount = true;
 let mockParams: Record<string, string> = {};
+type MockHeader = { headerRight?: () => unknown };
+let mockHeader: MockHeader = {};
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useNavigation: () => ({ canGoBack: () => mockScreenCanGoBack }),
-  // The header's right part is rendered in place, so a test can find and press the ✕.
+  // Like expo-router, <Stack.Screen options> merges into the screen's options and they stay set when
+  // the element goes away (device test 2026-12-15: a ✕ shown once stayed next to the back arrow).
   Stack: {
-    Screen: ({ options }: { options?: { headerRight?: () => unknown } }) =>
-      (options?.headerRight?.() as never) ?? null,
+    Screen: ({ options }: { options?: MockHeader }) => {
+      const { useLayoutEffect } = jest.requireActual<typeof import('react')>('react');
+      useLayoutEffect(() => {
+        mockHeader = { ...mockHeader, ...options };
+      });
+      return null;
+    },
   },
   useRouter: () => ({
     push: mockPush,
@@ -107,6 +116,7 @@ beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   mockCanGoBack = false;
   mockScreenCanGoBack = false;
+  mockHeader = {};
   mockNewAccount = true;
   mockParams = {};
   await clearAccountFlags();
@@ -166,7 +176,10 @@ describe('„Später“ on the paywall', () => {
 describe('the paywall header and the sign-up steps (device test 2026-12-15)', () => {
   it('a ✕ in the header when there is no way back; it works like „Später“', async () => {
     await render(<Plans />);
-    await fireEvent.press(await screen.findByTestId('paywall-close'));
+    await screen.findByTestId('paywall-later');
+    expect(mockHeader.headerRight).toBeDefined();
+    await render(<>{mockHeader.headerRight?.() as ReactElement}</>);
+    await fireEvent.press(screen.getByTestId('paywall-close'));
     expect(Alert.alert).toHaveBeenCalledWith(
       t('remindAskTitle'),
       t('remindAskText'),
@@ -179,7 +192,7 @@ describe('the paywall header and the sign-up steps (device test 2026-12-15)', ()
     mockScreenCanGoBack = true;
     await render(<Plans />);
     await screen.findByTestId('paywall-later');
-    expect(screen.queryByTestId('paywall-close')).toBeNull();
+    expect(mockHeader.headerRight).toBeUndefined();
   });
 
   it('no ✕ on a pushed paywall even while the global router still says it cannot go back', async () => {
@@ -187,7 +200,16 @@ describe('the paywall header and the sign-up steps (device test 2026-12-15)', ()
     mockScreenCanGoBack = true;
     await render(<Plans />);
     await screen.findByTestId('paywall-later');
-    expect(screen.queryByTestId('paywall-close')).toBeNull();
+    expect(mockHeader.headerRight).toBeUndefined();
+  });
+
+  it('a ✕ shown for a moment goes away again once the screen can go back', async () => {
+    await render(<Plans />);
+    await screen.findByTestId('paywall-later');
+    expect(mockHeader.headerRight).toBeDefined();
+    mockScreenCanGoBack = true;
+    await screen.rerender(<Plans />);
+    expect(mockHeader.headerRight).toBeUndefined();
   });
 
   it('„Schritt 5 von 5“ only in the sign-up', async () => {
