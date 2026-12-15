@@ -3042,9 +3042,10 @@ plan `docs/superpowers/plans/2026-12-12-app-page-videos.md`).
   hidden ✅; test alert („Licht brennt noch“) arrived by FCM on `alerts_v2` with `raw/ps_alert` ✅.
   **Not tested on a device:** the Google Play purchase (a sideloaded APK cannot buy: „not configured for
   billing“; needs a Play internal-testing build), a reminder notification firing and its tap, iOS.
-- **UX notes from the device test (owner to decide):** „Später“ sits at the very end of the long paywall
-  (maybe a ✕ in the header); a paywall opened from „Jetzt schützen“ still shows „Schritt 5 von 5“
-  (pre-existing: shown for every `newAccount`).
+- **UX notes from the device test, fixed on the owner's request (2026-12-15):** without a back arrow the
+  paywall has a ✕ in the header that works like „Später“ (`paywall-close`); „Schritt 5 von 5“ shows only in
+  the sign-up (`/app-sperre` opens `/tarif?flow=signup`), no longer on a paywall opened from Start or
+  „Jetzt schützen“.
 - **Part A (JavaScript):** „Später“ on `/tarif` (today a dead end: opened with `router.replace` in the
   sign-up), a browsing mode with sample alert and a „MUSTER“ decal (static image, no real code), the
   paywall again at most once per 24 h, and **one** opt-in series of local subscribe reminders after 1, 3,

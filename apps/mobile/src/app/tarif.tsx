@@ -1,6 +1,7 @@
-import { useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Pressable } from 'react-native';
+import { Icon } from '@/components/icons';
 import { StepProgress } from '@/components/list';
 import { CheckoutForm } from '@/components/subscription';
 import { Banner, Button, P, Screen, Title } from '@/components/ui';
@@ -11,6 +12,7 @@ import type { SubscriptionSummary } from '@/lib/portal';
 import { setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
 import { declineReminders, reminderChoice, startReminders } from '@/lib/subscribe-reminders';
+import { useTheme } from '@/theme/tokens';
 import { SIGNUP_STEPS } from './registrieren';
 
 /**
@@ -21,7 +23,14 @@ import { SIGNUP_STEPS } from './registrieren';
  */
 export default function Plans() {
   const router = useRouter();
+  const c = useTheme();
   const newAccount = useOptionalProfile()?.newAccount ?? false;
+  // The step bar belongs to the sign-up only (`/app-sperre` passes flow=signup), not to a paywall opened
+  // later from Start or „Jetzt schützen“ (device test 2026-12-15).
+  const signup = useLocalSearchParams<{ flow?: string }>().flow === 'signup';
+  // Without a back arrow (sign-up, cold start) a ✕ in the header does what „Später“ does: the long
+  // paywall needs no scrolling to leave it (device test 2026-12-15).
+  const closable = newAccount && !router.canGoBack();
   // Complimentary access (docs/complimentary-access.md): nothing to buy, straight on to the car.
   const [free, setFree] = useState(false);
   useEffect(() => {
@@ -72,7 +81,25 @@ export default function Plans() {
     );
   return (
     <Screen>
-      {newAccount && (
+      {closable && (
+        <Stack.Screen
+          options={{
+            headerRight: () => (
+              <Pressable
+                testID="paywall-close"
+                accessibilityRole="button"
+                accessibilityLabel={t('paywallLater')}
+                hitSlop={12}
+                onPress={() => void later()}
+                style={{ padding: 6 }}
+              >
+                <Icon name="close" size={26} color={c.fg} />
+              </Pressable>
+            ),
+          }}
+        />
+      )}
+      {newAccount && signup && (
         <StepProgress
           step={SIGNUP_STEPS}
           total={SIGNUP_STEPS}

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import Home from '@/app/(tabs)/index';
+import LockOffer from '@/app/app-sperre';
 import Plans from '@/app/tarif';
 import { AlertsProvider } from '@/lib/alerts-store';
 import { t } from '@/lib/i18n';
@@ -13,8 +14,15 @@ const mockReplace = jest.fn();
 const mockBack = jest.fn();
 let mockCanGoBack = false;
 let mockNewAccount = true;
+let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => mockParams,
+  // The header's right part is rendered in place, so a test can find and press the ✕.
+  Stack: {
+    Screen: ({ options }: { options?: { headerRight?: () => unknown } }) =>
+      (options?.headerRight?.() as never) ?? null,
+  },
   useRouter: () => ({
     push: mockPush,
     navigate: jest.fn(),
@@ -39,6 +47,9 @@ jest.mock('@/lib/profile', () => ({
   }),
 }));
 jest.mock('@/lib/vehicle-photo', () => ({ vehiclePhoto: () => null }));
+jest.mock('@/lib/lock', () => ({
+  useLock: () => ({ enabled: false, lockAfterSeconds: 300, setEnabled: jest.fn(async () => true) }),
+}));
 jest.mock('@/lib/subscribe-reminders', () => ({
   ...jest.requireActual('@/lib/subscribe-reminders'),
   startReminders: jest.fn(async () => undefined),
@@ -92,6 +103,7 @@ beforeEach(async () => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   mockCanGoBack = false;
   mockNewAccount = true;
+  mockParams = {};
   await clearAccountFlags();
   await setSession('session-token-0000000000000000000001');
   api(null);
@@ -143,6 +155,44 @@ describe('„Später“ on the paywall', () => {
     await fireEvent.press(await screen.findByTestId('paywall-later'));
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(Alert.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('the paywall header and the sign-up steps (device test 2026-12-15)', () => {
+  it('a ✕ in the header when there is no way back; it works like „Später“', async () => {
+    await render(<Plans />);
+    await fireEvent.press(await screen.findByTestId('paywall-close'));
+    expect(Alert.alert).toHaveBeenCalledWith(
+      t('remindAskTitle'),
+      t('remindAskText'),
+      expect.any(Array),
+    );
+  });
+
+  it('no ✕ when the header already has a back arrow', async () => {
+    mockCanGoBack = true;
+    await render(<Plans />);
+    await screen.findByTestId('paywall-later');
+    expect(screen.queryByTestId('paywall-close')).toBeNull();
+  });
+
+  it('„Schritt 5 von 5“ only in the sign-up', async () => {
+    mockParams = { flow: 'signup' };
+    await render(<Plans />);
+    expect(await screen.findByLabelText(t('signUpStep', { step: 5, total: 5 }))).toBeTruthy();
+  });
+
+  it('the Face ID offer in the sign-up opens the paywall as the sign-up step', async () => {
+    mockParams = { next: 'tarif' };
+    await render(<LockOffer />);
+    await fireEvent.press(await screen.findByTestId('lock-no'));
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/tarif', params: { flow: 'signup' } });
+  });
+
+  it('no step bar when the paywall is opened later (Start, „Jetzt schützen“)', async () => {
+    await render(<Plans />);
+    await screen.findByTestId('paywall-later');
+    expect(screen.queryByLabelText(t('signUpStep', { step: 5, total: 5 }))).toBeNull();
   });
 });
 

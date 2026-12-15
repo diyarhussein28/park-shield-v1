@@ -41,7 +41,8 @@ export default function LockOffer() {
         ? '/'
         : free
           ? { pathname: '/erfolg', params: { kind: 'free' } }
-          : '/tarif') as Href,
+          : // The paywall as the last sign-up step (its „Schritt 5 von 5“ bar, device test 2026-12-15).
+            { pathname: '/tarif', params: { flow: 'signup' } }) as Href,
     );
   const method = biometricName(info?.kind ?? 'deviceCode');
   const minutes = Math.max(1, Math.round(lockAfterSeconds / 60));
