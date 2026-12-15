@@ -3012,3 +3012,21 @@ plan `docs/superpowers/plans/2026-12-12-app-page-videos.md`).
   too, so `volume` / `volumeOff` were added there (fix after CI run 49023723171 failed).
 - **Test server** runs `e61a856` (2026-12-12, stale `deploy.lock` of the 2026-12-10 deploy removed first).
 - **Live:** `park-shield.de` runs **`v1.0.15`** (= `9a9470c`, CI green) since 2026-12-12, no migrations, so no snapshot. Checked: `/app` 200 with the hero, videos 200 and range 206, the hero plays muted in Chrome, `/v1/ready` 200.
+
+## 79. Paywall „Später“, subscribe reminders and our own alert sound — design (2026-12-15)
+
+- **Design:** `docs/superpowers/specs/2026-12-15-paywall-later-and-alert-sound-design.md`, waiting for the
+  owner's approval; nothing built yet. Next step after approval: implementation plan
+  (`docs/superpowers/plans/`), then build.
+- **Part A (JavaScript):** „Später“ on `/tarif` (today a dead end: opened with `router.replace` in the
+  sign-up), a browsing mode with sample alert and a „MUSTER“ decal (static image, no real code), the
+  paywall again at most once per 24 h, and **one** opt-in series of local subscribe reminders after 1, 3,
+  7 and 14 days (owner decision: limited, not daily). Only for accounts that never had a contract.
+- **Part B (native):** our own alert sound, the ElevenLabs SFX generation `LY3EIaN9cNrAYN6rMDmf` (flow
+  „ParkShield alert sound“, marimba, chosen by the owner); converted to WAV, Android channel `alerts_v2`,
+  `fcmBody` picks the sound by push kind and `app_version >= 1.4.0`. Owner to confirm the ElevenLabs
+  plan allows commercial use.
+- **Shipping (owner decision):** both parts with the 1.4.0 store release, no EAS hotfix for 1.3.0.
+- **Checked on the way:** without a plan no vehicle and no code can be created (`entitlements.require`),
+  and a printed decal shows „inactive“ without an active contract (`scannerDecision`), so browsing
+  without a plan cannot give a working decal.
