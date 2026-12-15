@@ -322,6 +322,12 @@ const de = {
   subscribeReminder3:
     '{price} im Jahr – ein Aufkleber, und Sie sind erreichbar, ohne Ihre Nummer zu zeigen.',
   subscribeReminder4: 'Letzte Erinnerung: Schützen Sie Ihr Auto mit ParkShield.',
+  paywallLater: 'Später',
+  remindAskTitle: 'Sollen wir Sie erinnern?',
+  remindAskText:
+    'Höchstens viermal in den nächsten zwei Wochen. Sie können es unter Konto jederzeit ausschalten.',
+  remindAskYes: 'Ja, erinnern',
+  remindAskNo: 'Nein danke',
   paywallPerYear: 'pro Jahr',
   paywallDetails: 'Vertrag, Verlängerung und Widerruf',
   paywallPromo: 'Gutscheincode eingeben',
@@ -1029,6 +1035,12 @@ const en: Record<Key, string> = {
   subscribeReminder3:
     '{price} a year – one decal, and you are reachable without showing your number.',
   subscribeReminder4: 'Last reminder: protect your car with ParkShield.',
+  paywallLater: 'Later',
+  remindAskTitle: 'Shall we remind you?',
+  remindAskText:
+    'At most four times over the next two weeks. You can switch it off under Account at any time.',
+  remindAskYes: 'Yes, remind me',
+  remindAskNo: 'No thanks',
   paywallPerYear: 'per year',
   paywallDetails: 'Contract, renewal and withdrawal',
   paywallPromo: 'Enter a voucher code',

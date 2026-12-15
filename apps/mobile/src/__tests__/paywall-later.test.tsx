@@ -1,0 +1,182 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import Home from '@/app/(tabs)/index';
+import Plans from '@/app/tarif';
+import { AlertsProvider } from '@/lib/alerts-store';
+import { t } from '@/lib/i18n';
+import { clearAccountFlags, getValue, setValue } from '@/lib/prefs';
+import { setSession } from '@/lib/session';
+import * as reminders from '@/lib/subscribe-reminders';
+
+const mockPush = jest.fn();
+const mockReplace = jest.fn();
+const mockBack = jest.fn();
+let mockCanGoBack = false;
+let mockNewAccount = true;
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    push: mockPush,
+    navigate: jest.fn(),
+    back: mockBack,
+    replace: mockReplace,
+    canGoBack: () => mockCanGoBack,
+  }),
+  useFocusEffect: (cb: () => void) => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(cb, []);
+  },
+}));
+jest.mock('@/lib/auth', () => ({ useAuth: () => ({ signedIn: true }) }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }: { children: unknown }) => children,
+}));
+jest.mock('@/lib/profile', () => ({
+  useOptionalProfile: () => ({
+    data: { profile: { firstName: 'Kim' }, newAccount: mockNewAccount },
+    newAccount: mockNewAccount,
+  }),
+}));
+jest.mock('@/lib/vehicle-photo', () => ({ vehiclePhoto: () => null }));
+jest.mock('@/lib/subscribe-reminders', () => ({
+  ...jest.requireActual('@/lib/subscribe-reminders'),
+  startReminders: jest.fn(async () => undefined),
+  declineReminders: jest.fn(async () => undefined),
+  syncReminders: jest.fn(async () => undefined),
+}));
+
+function api(sub: object | null) {
+  global.fetch = jest.fn(async (url: string) => {
+    const path = url.replace('https://api.test', '').split('?')[0];
+    const body =
+      path === '/v1/billing/subscription'
+        ? { subscription: sub }
+        : path === '/v1/app/alerts'
+          ? { alerts: [], next: null, pushReady: true }
+          : path === '/v1/vehicles'
+            ? { vehicles: [] }
+            : path === '/v1/me/protection'
+              ? { percent: 50, steps: { email: true, channel: true, phone: true, decal: false } }
+              : path === '/v1/orders'
+                ? { includedAvailable: false, orders: [] }
+                : path === '/v1/legal/checkout-texts'
+                  ? {
+                      immediateStart: { version: 3, text: 'Ich verlange den sofortigen Beginn.' },
+                      terms: { version: 2, text: 'Es gelten unsere AGB.' },
+                      renewalRule: 'Jährlich kündbar.',
+                    }
+                  : {};
+    return { ok: true, status: 200, json: async () => body } as Response;
+  }) as unknown as typeof fetch;
+}
+
+/** Presses the button of the reminder question with this label. */
+function answer(label: string) {
+  const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)![2] as {
+    text: string;
+    onPress?: () => void;
+  }[];
+  return buttons.find((b) => b.text === label)!.onPress!();
+}
+
+const showHome = () =>
+  render(
+    <AlertsProvider>
+      <Home />
+    </AlertsProvider>,
+  );
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  mockCanGoBack = false;
+  mockNewAccount = true;
+  await clearAccountFlags();
+  await setSession('session-token-0000000000000000000001');
+  api(null);
+});
+
+describe('„Später“ on the paywall', () => {
+  it('is shown for a new account', async () => {
+    await render(<Plans />);
+    expect(await screen.findByTestId('paywall-later')).toBeTruthy();
+  });
+
+  it('is not shown for a former customer', async () => {
+    mockNewAccount = false;
+    await render(<Plans />);
+    await screen.findByText(t('paywallTitle'));
+    expect(screen.queryByTestId('paywall-later')).toBeNull();
+  });
+
+  it('the paywall remembers when it was shown', async () => {
+    await render(<Plans />);
+    await waitFor(async () => expect(await getValue('paywallShownAt')).not.toBeNull());
+  });
+
+  it('the first „Später“ asks once: „Ja, erinnern“ starts the reminders and goes to Start', async () => {
+    await render(<Plans />);
+    await fireEvent.press(await screen.findByTestId('paywall-later'));
+    expect(Alert.alert).toHaveBeenCalledWith(
+      t('remindAskTitle'),
+      t('remindAskText'),
+      expect.any(Array),
+    );
+    await answer(t('remindAskYes'));
+    expect(reminders.startReminders).toHaveBeenCalled();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+  });
+
+  it('„Nein danke“ declines and goes to Start', async () => {
+    await render(<Plans />);
+    await fireEvent.press(await screen.findByTestId('paywall-later'));
+    await answer(t('remindAskNo'));
+    expect(reminders.declineReminders).toHaveBeenCalled();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+  });
+
+  it('a later „Später“ asks nothing and goes back', async () => {
+    await setValue('subscribeReminders', 'off');
+    mockCanGoBack = true;
+    await render(<Plans />);
+    await fireEvent.press(await screen.findByTestId('paywall-later'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('the paywall on app start', () => {
+  it('opens once for a new account without a plan and stores the time', async () => {
+    await showHome();
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/tarif'));
+    expect(await getValue('paywallShownAt')).not.toBeNull();
+  });
+
+  it('not again within 24 hours', async () => {
+    await setValue('paywallShownAt', new Date(Date.now() - 3600_000).toISOString());
+    await showHome();
+    await screen.findByText(t('homeNoPlanTitle'));
+    expect(mockPush).not.toHaveBeenCalledWith('/tarif');
+  });
+
+  it('never for a former customer', async () => {
+    mockNewAccount = false;
+    await showHome();
+    await screen.findByText(t('homeNoPlanTitle'));
+    expect(mockPush).not.toHaveBeenCalledWith('/tarif');
+  });
+
+  it('with a plan the reminders are cancelled', async () => {
+    api({
+      plan: 'standard',
+      status: 'active',
+      provider: 'stripe',
+      interval: 'annual',
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: '2027-11-19T00:00:00Z',
+    });
+    await showHome();
+    await waitFor(() => expect(reminders.syncReminders).toHaveBeenCalledWith(true));
+  });
+});

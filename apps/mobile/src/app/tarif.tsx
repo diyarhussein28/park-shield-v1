@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { Alert } from 'react-native';
 import { StepProgress } from '@/components/list';
 import { CheckoutForm } from '@/components/subscription';
 import { Banner, Button, P, Screen, Title } from '@/components/ui';
@@ -7,7 +8,9 @@ import { api } from '@/lib/api';
 import { isComplimentary } from '@/lib/billing';
 import { t } from '@/lib/i18n';
 import type { SubscriptionSummary } from '@/lib/portal';
+import { setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
+import { declineReminders, reminderChoice, startReminders } from '@/lib/subscribe-reminders';
 import { SIGNUP_STEPS } from './registrieren';
 
 /**
@@ -26,6 +29,33 @@ export default function Plans() {
       .then((r) => setFree(isComplimentary(r.subscription)))
       .catch(() => undefined);
   }, []);
+  // The paywall on app start waits 24 hours from here (design 2026-12-15 §A3), also after the sign-up.
+  useEffect(() => {
+    if (newAccount) void setValue('paywallShownAt', new Date().toISOString());
+  }, [newAccount]);
+
+  const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // „Später“ (design 2026-12-15 §A1): the first time it asks once whether to remind; never again.
+  const later = async () => {
+    if ((await reminderChoice()) !== null) return leave();
+    Alert.alert(t('remindAskTitle'), t('remindAskText'), [
+      {
+        text: t('remindAskNo'),
+        style: 'cancel',
+        onPress: async () => {
+          await declineReminders();
+          router.replace('/');
+        },
+      },
+      {
+        text: t('remindAskYes'),
+        onPress: async () => {
+          await startReminders();
+          router.replace('/');
+        },
+      },
+    ]);
+  };
   if (free)
     return (
       <Screen>
@@ -55,6 +85,14 @@ export default function Plans() {
       <CheckoutForm
         onPaid={() => router.replace({ pathname: '/erfolg', params: { kind: 'paid' } })}
       />
+      {newAccount && (
+        <Button
+          label={t('paywallLater')}
+          variant="ghost"
+          onPress={() => void later()}
+          testID="paywall-later"
+        />
+      )}
     </Screen>
   );
 }

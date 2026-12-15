@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CarArt } from '@/components/art';
@@ -26,9 +26,10 @@ import {
   type SubscriptionSummary,
 } from '@/lib/portal';
 import { pt, type MessageKey } from '@/lib/portal-i18n';
-import { getFlag, setFlag } from '@/lib/prefs';
+import { getFlag, getValue, setFlag, setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
 import { setupSteps, setupSummary, type SetupOrder } from '@/lib/setup';
+import { shouldShowPaywall, syncReminders } from '@/lib/subscribe-reminders';
 import { vehiclePhoto } from '@/lib/vehicle-photo';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 
@@ -43,7 +44,11 @@ export default function Home() {
   const c = useTheme();
   const router = useRouter();
   const { data, error, reload, open } = useAlerts();
-  const firstName = useOptionalProfile()?.data?.profile?.firstName?.trim();
+  const profile = useOptionalProfile();
+  const firstName = profile?.data?.profile?.firstName?.trim();
+  // Never had a contract (design 2026-12-15 §A0): only then the paywall on start and the reminders.
+  const newAccount = profile?.newAccount ?? false;
+  const paywallAsked = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const [sub, setSub] = useState<SubscriptionSummary | null | undefined>(undefined);
   const [protection, setProtection] = useState<Protection | null>(null);
@@ -60,6 +65,7 @@ export default function Home() {
       .then((r) => r.subscription)
       .catch(() => undefined);
     setSub(s);
+    if (s !== undefined) void syncReminders(Boolean(s));
     if (s) {
       const [p, v, o] = await Promise.all([
         api<Protection>('/v1/me/protection').catch(() => null),
@@ -89,6 +95,19 @@ export default function Home() {
     }, [load]),
   );
   useEffect(() => onDecalChange(() => void load()), [load]);
+
+  // A new account without a plan sees the paywall again on an app start, at most once per 24 hours
+  // (design 2026-12-15 §A3); it can always be closed with „Später“.
+  useEffect(() => {
+    if (sub !== null || !newAccount || paywallAsked.current) return;
+    paywallAsked.current = true;
+    void (async () => {
+      const last = await getValue('paywallShownAt');
+      if (!shouldShowPaywall(last ? new Date(last) : null, new Date())) return;
+      await setValue('paywallShownAt', new Date().toISOString());
+      router.push('/tarif');
+    })();
+  }, [sub, newAccount, router]);
 
   const steps = protection && vehicles ? setupSteps(protection, vehicles, orders) : null;
   const summary = steps ? setupSummary(steps) : null;
