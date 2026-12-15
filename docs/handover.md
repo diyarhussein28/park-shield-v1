@@ -3053,7 +3053,11 @@ plan `docs/superpowers/plans/2026-12-12-app-page-videos.md`).
   options set by `<Stack.Screen>` stay set when the element goes away, so a ✕ shown for one render stayed.
   `/tarif` now always renders `<Stack.Screen>` and sets `headerRight: undefined` when it can go back (test
   „a ✕ shown for a moment goes away again once the screen can go back“; the test mock now keeps options
-  like expo-router does).
+  like expo-router does). Still not enough on the phone: the first render of the pushed paywall sees the
+  old navigation state and nothing renders the screen again. `/tarif` now asks
+  `navigation.canGoBack()` after mount and on every `focus` event (state, default „can go back“, so no ✕
+  flashes on a pushed paywall); test „a pushed paywall checks its way back again when it gets focus,
+  without another render“.
 - **Part A (JavaScript):** „Später“ on `/tarif` (today a dead end: opened with `router.replace` in the
   sign-up), a browsing mode with sample alert and a „MUSTER“ decal (static image, no real code), the
   paywall again at most once per 24 h, and **one** opt-in series of local subscribe reminders after 1, 3,

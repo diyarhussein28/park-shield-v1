@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { Alert } from 'react-native';
 import Home from '@/app/(tabs)/index';
@@ -21,10 +21,17 @@ let mockNewAccount = true;
 let mockParams: Record<string, string> = {};
 type MockHeader = { headerRight?: () => unknown };
 let mockHeader: MockHeader = {};
+let mockOnFocus: (() => void) | undefined;
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
-  useNavigation: () => ({ canGoBack: () => mockScreenCanGoBack }),
+  useNavigation: () => ({
+    canGoBack: () => mockScreenCanGoBack,
+    addListener: (event: string, cb: () => void) => {
+      if (event === 'focus') mockOnFocus = cb;
+      return () => undefined;
+    },
+  }),
   // Like expo-router, <Stack.Screen options> merges into the screen's options and they stay set when
   // the element goes away (device test 2026-12-15: a ✕ shown once stayed next to the back arrow).
   Stack: {
@@ -117,6 +124,7 @@ beforeEach(async () => {
   mockCanGoBack = false;
   mockScreenCanGoBack = false;
   mockHeader = {};
+  mockOnFocus = undefined;
   mockNewAccount = true;
   mockParams = {};
   await clearAccountFlags();
@@ -209,6 +217,17 @@ describe('the paywall header and the sign-up steps (device test 2026-12-15)', ()
     expect(mockHeader.headerRight).toBeDefined();
     mockScreenCanGoBack = true;
     await screen.rerender(<Plans />);
+    expect(mockHeader.headerRight).toBeUndefined();
+  });
+
+  it('a pushed paywall checks its way back again when it gets focus, without another render', async () => {
+    // On the phone the first render of a pushed screen can still see the old navigation state, and
+    // nothing renders the paywall again afterwards (device test 2026-12-15).
+    await render(<Plans />);
+    await screen.findByTestId('paywall-later');
+    expect(mockHeader.headerRight).toBeDefined();
+    mockScreenCanGoBack = true;
+    await act(async () => mockOnFocus?.());
     expect(mockHeader.headerRight).toBeUndefined();
   });
 

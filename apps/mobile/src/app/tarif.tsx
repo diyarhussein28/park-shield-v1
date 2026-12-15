@@ -30,10 +30,17 @@ export default function Plans() {
   const signup = useLocalSearchParams<{ flow?: string }>().flow === 'signup';
   // Without a back arrow (sign-up, cold start) a ✕ in the header does what „Später“ does: the long
   // paywall needs no scrolling to leave it (device test 2026-12-15). Asked of this screen's own
-  // navigator: the global `router.canGoBack()` still answers from the previous state while a pushed
-  // paywall renders for the first time, which showed the ✕ next to the back arrow.
+  // navigator after mount and on every focus, not during render: the first render of a pushed paywall
+  // can still see the old navigation state, and nothing renders the screen again afterwards, which
+  // left the ✕ next to the back arrow.
   const navigation = useNavigation();
-  const closable = newAccount && !navigation.canGoBack();
+  const [canGoBack, setCanGoBack] = useState(true);
+  useEffect(() => {
+    const check = () => setCanGoBack(navigation.canGoBack());
+    check();
+    return navigation.addListener('focus', check);
+  }, [navigation]);
+  const closable = newAccount && !canGoBack;
   // Complimentary access (docs/complimentary-access.md): nothing to buy, straight on to the car.
   const [free, setFree] = useState(false);
   useEffect(() => {
