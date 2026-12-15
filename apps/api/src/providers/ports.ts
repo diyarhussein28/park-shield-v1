@@ -89,6 +89,11 @@ export interface AppPushMessage {
    * screen, e.g. when „Bin gleich zurück“ ended. iOS: background push (content-available).
    */
   silent?: boolean;
+  /**
+   * Our own alert sound (design 2026-12-15 §B): Android channel `alerts_v2`, file `ps_alert`. Only for
+   * app builds that bundle it (the dispatcher checks the device's app version).
+   */
+  sound?: 'alert';
 }
 
 export type AppPushResult =

@@ -11,6 +11,7 @@ import type { ChannelType } from '../db/types.generated';
 import { EntitlementService } from '../billing/entitlements.service';
 import { APP_PUSH, SMS, type AppPushSender, type SmsSender } from '../providers/ports';
 import { PreferencesService } from '../preferences/preferences.service';
+import { alertSoundFor } from './app-version';
 import { AckService } from './ack.service';
 import { FairUseService } from './fair-use.service';
 import { type OrderableChannel } from './channel-order';
@@ -306,7 +307,7 @@ export class DispatchService {
     if (!alert) return;
     const devices = await this.db
       .selectFrom('user_devices')
-      .select(['id', 'fcm_token', 'locale', 'failed_count'])
+      .select(['id', 'fcm_token', 'locale', 'failed_count', 'app_version'])
       .where('user_id', '=', alert.userId)
       .execute();
     await Promise.all(
@@ -317,6 +318,7 @@ export class DispatchService {
           token: d.fcm_token,
           ...text,
           data: { alertId: alert.id, kind: 'chat' },
+          sound: alertSoundFor(d.app_version, alert.alert_type),
           urgent: true,
           ttlSeconds: 600,
           collapseKey: `chat-${alert.id}`,
@@ -488,7 +490,7 @@ export class DispatchService {
   private async sendAppPush(alert: AlertRow, msg: Message): Promise<Outcome> {
     const devices = await this.db
       .selectFrom('user_devices')
-      .select(['id', 'fcm_token', 'locale', 'failed_count'])
+      .select(['id', 'fcm_token', 'locale', 'failed_count', 'app_version'])
       .where('user_id', '=', alert.userId)
       .execute();
     if (!devices.length) return 'unavailable';
@@ -532,6 +534,9 @@ export class DispatchService {
           // Generic: the alert id and the kind of message only (no type, text, photo, plate, name).
           data: { alertId: alert.id, kind: msg.kind },
           category: APP_ALERT_CATEGORY,
+          // Our own sound (design 2026-12-15 §B) for the alert, the decal test, the reminders and the
+          // follow-up; never for „Ich warte“, never for app builds before 1.4.0.
+          sound: alertSoundFor(d.app_version, alert.alert_type),
           urgent: alert.severity === 'urgent' || msg.kind !== 'alert',
           ttlSeconds: PUSH_TTL_SECONDS,
           collapseKey: `alert-${alert.id}`,

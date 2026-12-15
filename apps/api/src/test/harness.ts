@@ -123,13 +123,14 @@ export async function registerAppDevice(
   h: Harness,
   email: string,
   fcmToken = 'fcm-token-phone-0000000001',
+  appVersion = '1.0.0',
 ): Promise<{ authorization: string }> {
   const app = await appSignIn(h, email);
   const r = await h.app.inject({
     method: 'POST',
     url: '/v1/app/devices/register',
     headers: app,
-    payload: { fcmToken, platform: 'ios', appVersion: '1.0.0', locale: 'de' },
+    payload: { fcmToken, platform: 'ios', appVersion, locale: 'de' },
   });
   if (r.statusCode !== 200) throw new Error(`device registration failed: ${r.body}`);
   return app;
