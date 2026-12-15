@@ -3045,7 +3045,11 @@ plan `docs/superpowers/plans/2026-12-12-app-page-videos.md`).
 - **UX notes from the device test, fixed on the owner's request (2026-12-15):** without a back arrow the
   paywall has a ✕ in the header that works like „Später“ (`paywall-close`); „Schritt 5 von 5“ shows only in
   the sign-up (`/app-sperre` opens `/tarif?flow=signup`), no longer on a paywall opened from Start or
-  „Jetzt schützen“.
+  „Jetzt schützen“. Checked on the phone with a new account the same day: sign-up paywall ✕ + step bar ✅,
+  ✕ asks the reminder question ✅, paywall from Start without the step bar ✅ — but there the ✕ showed next
+  to the back arrow: the global `router.canGoBack()` still answers from the previous state while a pushed
+  screen renders the first time. Fixed with the screen's own `useNavigation().canGoBack()` (test „no ✕ on a
+  pushed paywall even while the global router still says it cannot go back“).
 - **Part A (JavaScript):** „Später“ on `/tarif` (today a dead end: opened with `router.replace` in the
   sign-up), a browsing mode with sample alert and a „MUSTER“ decal (static image, no real code), the
   paywall again at most once per 24 h, and **one** opt-in series of local subscribe reminders after 1, 3,

@@ -36,6 +36,7 @@ const mockFiles: { uri: string; written?: Uint8Array; deleted: boolean }[] = [];
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: '7c2e1f40-5b6a-4d3e-9f10-2a3b4c5d6e7f' }),
+  useNavigation: () => ({ canGoBack: () => true }),
   useRouter: () => ({
     push: mockPush,
     back: jest.fn(),

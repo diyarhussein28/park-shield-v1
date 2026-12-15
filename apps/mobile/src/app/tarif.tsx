@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable } from 'react-native';
 import { Icon } from '@/components/icons';
@@ -29,8 +29,11 @@ export default function Plans() {
   // later from Start or „Jetzt schützen“ (device test 2026-12-15).
   const signup = useLocalSearchParams<{ flow?: string }>().flow === 'signup';
   // Without a back arrow (sign-up, cold start) a ✕ in the header does what „Später“ does: the long
-  // paywall needs no scrolling to leave it (device test 2026-12-15).
-  const closable = newAccount && !router.canGoBack();
+  // paywall needs no scrolling to leave it (device test 2026-12-15). Asked of this screen's own
+  // navigator: the global `router.canGoBack()` still answers from the previous state while a pushed
+  // paywall renders for the first time, which showed the ✕ next to the back arrow.
+  const navigation = useNavigation();
+  const closable = newAccount && !navigation.canGoBack();
   // Complimentary access (docs/complimentary-access.md): nothing to buy, straight on to the car.
   const [free, setFree] = useState(false);
   useEffect(() => {

@@ -13,11 +13,15 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
 let mockCanGoBack = false;
+// The screen's own navigator: on a phone the global router can still answer from the previous state
+// while a pushed screen renders for the first time (device test 2026-12-15).
+let mockScreenCanGoBack = false;
 let mockNewAccount = true;
 let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
+  useNavigation: () => ({ canGoBack: () => mockScreenCanGoBack }),
   // The header's right part is rendered in place, so a test can find and press the ✕.
   Stack: {
     Screen: ({ options }: { options?: { headerRight?: () => unknown } }) =>
@@ -102,6 +106,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   mockCanGoBack = false;
+  mockScreenCanGoBack = false;
   mockNewAccount = true;
   mockParams = {};
   await clearAccountFlags();
@@ -171,6 +176,15 @@ describe('the paywall header and the sign-up steps (device test 2026-12-15)', ()
 
   it('no ✕ when the header already has a back arrow', async () => {
     mockCanGoBack = true;
+    mockScreenCanGoBack = true;
+    await render(<Plans />);
+    await screen.findByTestId('paywall-later');
+    expect(screen.queryByTestId('paywall-close')).toBeNull();
+  });
+
+  it('no ✕ on a pushed paywall even while the global router still says it cannot go back', async () => {
+    mockCanGoBack = false;
+    mockScreenCanGoBack = true;
     await render(<Plans />);
     await screen.findByTestId('paywall-later');
     expect(screen.queryByTestId('paywall-close')).toBeNull();
