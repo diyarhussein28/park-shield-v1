@@ -12,7 +12,10 @@ jest.mock('expo-secure-store', () => {
 });
 
 jest.mock('expo-notifications', () => ({
-  AndroidImportance: { MAX: 5 },
+  AndroidImportance: { DEFAULT: 3, MAX: 5 },
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+  scheduleNotificationAsync: jest.fn(async (r: { identifier?: string }) => r.identifier ?? 'id'),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
   DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),

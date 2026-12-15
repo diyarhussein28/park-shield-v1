@@ -316,6 +316,12 @@ const de = {
   appLanguage: 'Sprache',
   paywallTitle: 'Ihr Schutz für ein Jahr',
   paywallIntro: 'Ein Jahr, ein fester Preis. Keine Werbung, kein Tracking, Server in Deutschland.',
+  subscribeReminder1: 'Ihr Auto ist noch nicht geschützt. In 2 Minuten ist es erreichbar.',
+  subscribeReminder2:
+    'Was passiert, wenn jemand Ihr Licht bemerkt? Mit ParkShield erfahren Sie es sofort.',
+  subscribeReminder3:
+    '{price} im Jahr – ein Aufkleber, und Sie sind erreichbar, ohne Ihre Nummer zu zeigen.',
+  subscribeReminder4: 'Letzte Erinnerung: Schützen Sie Ihr Auto mit ParkShield.',
   paywallPerYear: 'pro Jahr',
   paywallDetails: 'Vertrag, Verlängerung und Widerruf',
   paywallPromo: 'Gutscheincode eingeben',
@@ -1017,6 +1023,12 @@ const en: Record<Key, string> = {
   appLanguage: 'Language',
   paywallTitle: 'Your protection for one year',
   paywallIntro: 'One year, one fixed price. No ads, no tracking, servers in Germany.',
+  subscribeReminder1: 'Your car is not protected yet. It takes 2 minutes to make it reachable.',
+  subscribeReminder2:
+    'What if someone notices your lights are on? With ParkShield you know at once.',
+  subscribeReminder3:
+    '{price} a year – one decal, and you are reachable without showing your number.',
+  subscribeReminder4: 'Last reminder: protect your car with ParkShield.',
   paywallPerYear: 'per year',
   paywallDetails: 'Contract, renewal and withdrawal',
   paywallPromo: 'Enter a voucher code',

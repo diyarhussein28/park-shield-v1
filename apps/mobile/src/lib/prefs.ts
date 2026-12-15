@@ -35,6 +35,23 @@ export async function setFlag(flag: Flag, on: boolean): Promise<void> {
   else await SecureStore.deleteItemAsync(KEY[flag], OPTS).catch(() => undefined);
 }
 
+/** Small per-device values (dates, choices) next to the flags: same storage, same reset on sign-out. */
+export type ValueKey = 'subscribeReminders' | 'subscribeRemindersStartedAt' | 'paywallShownAt';
+const VALUE_KEY: Record<ValueKey, string> = {
+  subscribeReminders: 'ps.subscribeReminders',
+  subscribeRemindersStartedAt: 'ps.subscribeRemindersStartedAt',
+  paywallShownAt: 'ps.paywallShownAt',
+};
+
+export async function getValue(key: ValueKey): Promise<string | null> {
+  return SecureStore.getItemAsync(VALUE_KEY[key], OPTS).catch(() => null);
+}
+
+export async function setValue(key: ValueKey, v: string | null): Promise<void> {
+  if (v === null) await SecureStore.deleteItemAsync(VALUE_KEY[key], OPTS).catch(() => undefined);
+  else await SecureStore.setItemAsync(VALUE_KEY[key], v, OPTS).catch(() => undefined);
+}
+
 /**
  * Sign-out: the next person on this phone starts from the first onboarding slide, without the previous
  * account's choices. Only the language (a non-personal device setting) survives.
@@ -43,6 +60,11 @@ export async function clearAccountFlags(): Promise<void> {
   await Promise.all(
     (['onboarded', 'lockEnabled', 'setupDismissed', 'pushAsked'] as const).map((f) =>
       setFlag(f, false),
+    ),
+  );
+  await Promise.all(
+    (['subscribeReminders', 'subscribeRemindersStartedAt', 'paywallShownAt'] as const).map((k) =>
+      setValue(k, null),
     ),
   );
 }
