@@ -5,10 +5,19 @@
  */
 export const ALERT_SOUND_MIN_VERSION = '1.4.0';
 
+/** Longer than any real app version: the device sends `app_version`, so it is capped before parsing. */
+const MAX_VERSION_LENGTH = 32;
+
+/** Only digits, at least one (no regex: the value comes from the device, Semgrep regex_dos, CI 2026-12-15). */
+const isNumberPart = (part: string): boolean =>
+  part.length > 0 && [...part].every((ch) => ch >= '0' && ch <= '9');
+
 /** `v >= min`, numerically per part („1.10.0“ > „1.4.0“, „1.4“ = „1.4.0“); null or no version → false. */
 export function appVersionAtLeast(v: string | null | undefined, min: string): boolean {
-  if (!v || !/^\d+(\.\d+)*$/.test(v)) return false;
-  const a = v.split('.').map(Number);
+  if (!v || v.length > MAX_VERSION_LENGTH) return false;
+  const parts = v.split('.');
+  if (!parts.every(isNumberPart)) return false;
+  const a = parts.map(Number);
   const b = min.split('.').map(Number);
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const x = a[i] ?? 0;

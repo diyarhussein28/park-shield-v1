@@ -14,6 +14,14 @@ describe('appVersionAtLeast', () => {
     expect(appVersionAtLeast('', '1.4.0')).toBe(false);
     expect(appVersionAtLeast('dev', '1.4.0')).toBe(false);
     expect(appVersionAtLeast('1.x', '1.4.0')).toBe(false);
+    expect(appVersionAtLeast('1..4', '1.4.0')).toBe(false);
+    expect(appVersionAtLeast('.1.4', '1.4.0')).toBe(false);
+    expect(appVersionAtLeast('1.4.', '1.4.0')).toBe(false);
+    expect(appVersionAtLeast('-1.4.0', '1.4.0')).toBe(false);
+  });
+  it('a version longer than any real one is no version (the device sends it, CI 2026-12-15)', () => {
+    expect(appVersionAtLeast('9'.repeat(33), '1.4.0')).toBe(false);
+    expect(appVersionAtLeast(`2.${'0.'.repeat(20)}0`, '1.4.0')).toBe(false);
   });
 });
 
