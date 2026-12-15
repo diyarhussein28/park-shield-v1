@@ -77,5 +77,18 @@ it('revokes on the server and leaves only the language on the phone', async () =
   expect([...store.keys()]).toEqual(['ps.lang']);
   expect(store.get('ps.lang')).toBe('en');
   expect(mockDisk.size).toBe(0);
+  // Subscribe reminders already scheduled in the OS go too (review 2026-12-15): the next person on this
+  // phone never agreed to them.
+  const cancelled = (
+    jest.requireMock('expo-notifications') as { cancelScheduledNotificationAsync: jest.Mock }
+  ).cancelScheduledNotificationAsync.mock.calls.map((c) => c[0]);
+  expect(cancelled).toEqual(
+    expect.arrayContaining([
+      'ps-subscribe-1',
+      'ps-subscribe-2',
+      'ps-subscribe-3',
+      'ps-subscribe-4',
+    ]),
+  );
   await saveLang('de');
 });

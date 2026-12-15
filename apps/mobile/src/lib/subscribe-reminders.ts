@@ -4,7 +4,7 @@ import { REMINDER_CHANNEL } from './config';
 import { lang, t } from './i18n';
 import { euro } from './portal';
 import { getValue, setValue } from './prefs';
-import { permission, requestPermission } from './push';
+import { permission, registerDevice } from './push';
 
 /**
  * Subscribe reminders (design 2026-12-15, docs/superpowers/specs/2026-12-15-paywall-later-and-alert-sound-design.md
@@ -59,7 +59,15 @@ function body(index: number): string {
 
 async function schedule(reminders: { index: number; date: Date }[]): Promise<void> {
   let p = await permission().catch(() => 'denied' as const);
-  if (p === 'undetermined') p = await requestPermission().catch(() => 'denied' as const);
+  if (p === 'undetermined') {
+    // The system prompt directly, not `requestPermission()`: that one reports a refusal to the server,
+    // which mails the owner about missed alerts. Refusing reminders is no such thing (review 2026-12-15).
+    const r = await Notifications.requestPermissionsAsync({
+      ios: { allowAlert: true, allowSound: true, allowBadge: false },
+    }).catch(() => null);
+    p = r?.granted ? 'granted' : 'denied';
+    if (p === 'granted') void registerDevice().catch(() => false);
+  }
   if (p !== 'granted') return;
   for (const r of reminders) {
     await Notifications.scheduleNotificationAsync({

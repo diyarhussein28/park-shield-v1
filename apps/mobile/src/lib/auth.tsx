@@ -14,6 +14,7 @@ import { lang } from './i18n';
 import { clearAccountFlags } from './prefs';
 import { loginPurchases, logoutPurchases } from './purchases';
 import { registerDevice, unregisterDevice } from './push';
+import { cancelReminders } from './subscribe-reminders';
 import { removeAllVehiclePhotos } from './vehicle-photo';
 import { clearSession, getSession, setSession } from './session';
 
@@ -134,6 +135,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearSession();
     await logoutPurchases();
     await clearAccountFlags();
+    // Subscribe reminders already in the OS schedule (design 2026-12-15 §A4): the next person on this
+    // phone never agreed to them.
+    await cancelReminders();
     try {
       removeAllVehiclePhotos();
     } catch {

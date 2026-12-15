@@ -75,6 +75,16 @@ test('startReminders with the permission denied stores "on" and schedules nothin
   expect(schedule).not.toHaveBeenCalled();
 });
 
+test('refusing the system prompt for reminders never reports „push denied“ to the server', async () => {
+  // That report sends the owner an e-mail about missed alerts; a reminder refusal is no such thing.
+  global.fetch = jest.fn() as unknown as typeof fetch;
+  getPerm.mockResolvedValueOnce({ granted: false, canAskAgain: true });
+  reqPerm.mockResolvedValueOnce({ granted: false, canAskAgain: false });
+  await startReminders();
+  expect(schedule).not.toHaveBeenCalled();
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
 test('declineReminders stores "off" and schedules nothing', async () => {
   await declineReminders();
   expect(await reminderChoice()).toBe('off');
