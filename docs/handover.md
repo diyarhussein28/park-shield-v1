@@ -3127,3 +3127,40 @@ as they are.
 **`park-shield.de` runs `v1.0.18` (= `37be5e9`, 2026-12-16):** only this payment mail fix, no migration. CI green on
 `37be5e9`, test server deployed first (ready, no errors), then the tag; production `/v1/ready` true, home page,
 `/app` and the Apple app-site file 200, all services up, no errors in the logs.
+
+**Correction (2026-12-16): that Lifetime purchase was an Apple sandbox purchase, not a real one.** It came from
+TestFlight 1.4.0 (15), which talks to production; TestFlight always buys in the App Store sandbox (no money moved).
+RevenueCat shows the customer (`PS-2026-000078`) with „This Customer has sandbox purchases“ and „Total Spent USD 0“.
+**Open bug:** production treats store sandbox purchases as real: `StoreSubscriber.sandbox` (`providers/ports.ts`) is
+parsed from RevenueCat's `is_sandbox` but never read, so `StoreSyncService` creates a live contract, sends the
+contract confirmation and queues the payment@ mail. App Review also buys in the sandbox against production, so the
+fix must keep the entitlement working; owner decision pending (recommended: keep the entitlement, mark the contract
+as a sandbox/test purchase in ops, send no payment/contract/welcome mails). The test contract of `PS-2026-000078` is
+still live in production.
+
+## 80. App store ads: Apple Ads and Google Ads (2026-12-16)
+
+**Apple Ads** (account on the App Store Connect team, created by the owner): campaign „DE – Suche – Allgemein“,
+search results, Germany, 5 €/day, manual bids. Ad group „Allgemein“: Search Match on (0,30 €), 15 keywords at
+0,60 € (falschparker, zugeparkt, auto zugeparkt, einfahrt zugeparkt, falschparker melden, parkplatz blockiert,
+auto qr code, qr code auto, autobesitzer/fahrzeughalter kontaktieren, halter benachrichtigen, auto nachricht
+hinterlassen, licht am auto an, abschleppen, parkshield), 9 campaign negatives as **broad** (car parking, easypark,
+parken bezahlen, parkhaus, parking game, parkschein, parkster, parkticket, spiel). A promo credit shows as applied on
+2026-12-16 under Billing; Apple shows no amount (the page advertises 100 USD for new accounts). Next: a custom
+product page in App Store Connect for a stronger ad (needs Apple review).
+
+**Google Ads** (account 673-601-8891 on the Play Console's Google account): app campaign „DE – Android –
+Installationen“ for `de.parkshield.app`, Germany (presence only), German, install volume without target CPI,
+5 €/day, 5 headlines + 5 descriptions (German, „Sie“), 6 images, 6 videos, audience signal „Autofahrer DE – Parken &
+Falschparker“ (12 Google search terms, EasyPark and ADAC app users, Auto/Truck & SUV enthusiasts). **Still a draft:
+payment details are the owner's step.** Sign-up offer: 400 € credit only after spending 400 € in the first 60 days
+after billing setup (5 €/day reaches about 300 €).
+
+**Assets:** `node scripts/ad-assets.mjs` renders the images (1200×628, 1200×1200, 1200×1500; messages „Zugeparkt?
+Halter erreichen.“ and „Erreichbar. Nummer bleibt privat.“) into `apps/mobile/assets/store/ads/` (git-ignored, like
+the Play screenshots it reads). Videos: the website's `parkshield-hero` and `so-gehts` in 16:9 and 1:1 (ffmpeg,
+blurred background) plus the 9:16 originals, uploaded **unlisted** to the owner's personal YouTube channel (owner
+decision): youtu.be/rtxifWZQlZQ (hero 16:9), shorts/K0AnqMJm8cw (hero 1:1), shorts/1V3fqAGo-pY (hero 9:16),
+youtu.be/31Tbpymz_RU (so-gehts 16:9), shorts/UKmBFpmPdCk (so-gehts 1:1), shorts/CdilcJgcVuI (so-gehts 9:16); the
+hero videos are marked „KI verwendet“. The Google Ads draft once dropped images and audience on a reload; check
+the review page shows „6 images, 6 videos, 5 headlines, and 5 descriptions“ and the audience before publishing.
