@@ -3188,3 +3188,12 @@ shorts/05zj6RUBy9k (same, 9:16), all marked „KI verwendet“. **YouTube's dail
 channel stopped the rest; still to upload (compressed under 10 MB in `apps/mobile/assets/store/ads/drive/up/`, git-ignored):
 folge01/03/05/08 (series), alien-30s, geheimagent-30s, product-hero v2 (9:16 + 16:9), spot-ohne-mit (9:16 + 16:9).
 Left out on purpose: the „Frozen“ clips and poster (Disney title) and the 4:5 duplicates.
+
+**iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
+built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
+`eas build -p ios --profile production --auto-submit-with-profile=testflight` (EAS build `3178d5f2`, submission
+`4df43c8e`), build **16** attached to version 1.5.0, „What's New“: „• Wartungsupdate: kleine interne Anpassungen.“,
+review notes kept from 1.4.0, **manual release**, status „Waiting for Review“. After Apple's approval: press
+„Release This Version“ (owner), tag `app-v1.5.0` = `42397cf`, then open 1.6.0 on `main` (§49). Until then
+`main` must not change `version`. Android needs no 1.5.0 build: its new screenshots are a store listing change
+only.
