@@ -3106,3 +3106,10 @@ owner uploads it in the Play Console (production, Germany) with the same release
 made from). **iOS 1.4.0 (15)** was still „In Review“ in App Store Connect on 2026-12-16 (no Release button yet);
 once Apple approves: press Release (manual release), then raise `version` to **1.5.0** on `main` (§49 step 20;
 held back until then, because `main` must not change `version` while a version waits for review).
+
+**iOS 1.4.0 (15) released in the App Store (2026-12-16):** Apple approved it („Pending Developer Release“) and,
+on the owner's instruction, „Release This Version“ was pressed in App Store Connect (Germany); status now „Ready for
+Distribution“. Both stores now sell 1.4.0 (tag `app-v1.4.0`). `main` opened **1.5.0** (`version` in
+`apps/mobile/app.config.ts`, so `runtimeVersion` 1.5.0): updates published from `main` no longer reach 1.4.0 store
+installs; an urgent JavaScript fix for 1.4.0 starts from the tag (§49 section 6). Still open from §79: the ElevenLabs
+commercial licence for the alert sound and `LEGAL_REVIEW.md` §20.
