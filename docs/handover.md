@@ -3123,3 +3123,7 @@ nachgereicht“ mail. Test `lifetime purchase: named Lifetime, never „Jahresab
 (red without the fix, billing + mail 228/228 green). Only the internal payment mail was wrong; amount, contract,
 customer mails, the contract PDF and the welcome letter already used the real interval. Mails already sent stay
 as they are.
+
+**`park-shield.de` runs `v1.0.18` (= `37be5e9`, 2026-12-16):** only this payment mail fix, no migration. CI green on
+`37be5e9`, test server deployed first (ready, no errors), then the tag; production `/v1/ready` true, home page,
+`/app` and the Apple app-site file 200, all services up, no errors in the logs.
