@@ -3197,3 +3197,8 @@ review notes kept from 1.4.0, **manual release**, status „Waiting for Review�
 „Release This Version“ (owner), tag `app-v1.5.0` = `42397cf`, then open 1.6.0 on `main` (§49). Until then
 `main` must not change `version`. Android needs no 1.5.0 build: its new screenshots are a store listing change
 only.
+
+**Google Ads campaign live (2026-12-16):** the owner added the payment details; „DE – Android – Installationen“
+(campaign id 24638509661) is **Enabled, Eligible (Learning)**, 5 €/day. The remaining 10 videos still wait for
+YouTube's „Erweiterte Funktionen“ on the channel (status „Berechtigt“, not yet „Aktiviert“: video check, ID or channel
+history unlocks more uploads per day); then upload unlisted and add them under the campaign's assets.
