@@ -3164,3 +3164,17 @@ decision): youtu.be/rtxifWZQlZQ (hero 16:9), shorts/K0AnqMJm8cw (hero 1:1), shor
 youtu.be/31Tbpymz_RU (so-gehts 16:9), shorts/UKmBFpmPdCk (so-gehts 1:1), shorts/CdilcJgcVuI (so-gehts 9:16); the
 hero videos are marked „KI verwendet“. The Google Ads draft once dropped images and audience on a reload; check
 the review page shows „6 images, 6 videos, 5 headlines, and 5 descriptions“ and the audience before publishing.
+
+## 81. New store screenshots (2026-12-16)
+
+Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
+the owner. Sources and the reproducible build live in `.local/marketing/app-store-2026-12/` (git-ignored: AI photos
+and app screenshots; `node .local/marketing/app-store-2026-12/src/build.mjs`, master canvas `src/master.html`).
+
+- **Google Play:** the five old phone screenshots replaced by the eight new ones (1440 × 2560), screenshots 01, 02,
+  04, 07 and 08 declared as „created or edited using AI“ (they contain AI photos), sent for review 2026-12-16.
+  Managed publishing is on: after Google's approval the owner presses „Publish“.
+- **App Store:** a released version's screenshots cannot change, so version **1.5.0** was created in App Store
+  Connect (Prepare for Submission) and holds the eight new screenshots in the required slot „iPhone with Dynamic
+  Island (medium display)“, 1206 × 2622 (all other iPhone sizes scale from it). They go live only with the 1.5.0
+  release: a 1.5.0 build is needed (1.4.0 (15) cannot be attached to 1.5.0), plus „What's New“ before submitting.
