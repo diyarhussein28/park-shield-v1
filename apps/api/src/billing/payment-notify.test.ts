@@ -150,6 +150,22 @@ describe('payment@ notification', () => {
     expect(notify.recipient()).toBe(PAYMENT_BOX);
   });
 
+  it('lifetime purchase: named Lifetime, never „Jahresabo“ (found in production 2026-12-16)', async () => {
+    await subscribe(h, 'lifetime@example.de');
+    const { userId } = await ids('lifetime@example.de');
+    // A lifetime contract is queued with kind 'subscription' like a yearly one (Stripe and stores).
+    await h.db
+      .updateTable('subscriptions')
+      .set({ interval: 'lifetime', current_period_end: null })
+      .where('user_id', '=', userId)
+      .execute();
+    await drain([PAYMENT_NOTIFY_TOPIC]);
+    const m = (await mails('payment_notification'))[0]!;
+    expect(m.subject).toContain('ParkShield Lifetime (einmalig)');
+    expect(m.text).toContain('Produkt: ParkShield Lifetime (einmalig)');
+    expect(m.text).not.toContain('Jahresabo');
+  });
+
   it('no letter yet: the mail goes out with „Anhang fehlgeschlagen“, the letter follows by itself', async () => {
     const s = await subscribe(h, 'neu@example.de');
     await drain([WELCOME_LETTER_TOPIC]); // paid, no vehicle: no letter

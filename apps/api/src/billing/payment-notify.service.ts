@@ -22,6 +22,15 @@ const PRODUCT: Record<Kind, string> = {
   print_order: 'Gedruckter Aufkleber mit Versand',
 };
 
+/**
+ * A lifetime contract (29,99 € once, Stripe or a store) is queued with kind 'subscription' like a
+ * yearly one, so the contract's interval decides the name (found in production 2026-12-16).
+ */
+export const productLabel = (kind: string, interval: string | null | undefined) =>
+  interval === 'lifetime' && kind === 'subscription'
+    ? 'ParkShield Lifetime (einmalig)'
+    : (PRODUCT[kind as Kind] ?? kind);
+
 const euro = (cents: number) =>
   new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cents / 100);
 
@@ -75,6 +84,7 @@ export class PaymentNotifyService {
         'u.customer_no',
         's.contract_no',
         's.provider',
+        's.interval',
       ])
       .where('n.id', '=', id)
       .executeTakeFirst();
@@ -132,7 +142,7 @@ export class PaymentNotifyService {
       template: 'payment_notification',
       locale: 'de',
       values: {
-        product: PRODUCT[n.kind as Kind] ?? n.kind,
+        product: productLabel(n.kind, n.interval),
         amount: euro(n.amount_cents),
         paidAt: n.paid_at,
         customerNo,
@@ -208,7 +218,7 @@ export class PaymentNotifyService {
       template: 'payment_attachment',
       locale: 'de',
       values: {
-        product: PRODUCT[n.kind as Kind] ?? n.kind,
+        product: productLabel(n.kind, n.interval),
         paidAt: n.paid_at,
         customerNo,
         contractNo,

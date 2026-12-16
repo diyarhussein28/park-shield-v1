@@ -3113,3 +3113,13 @@ Distribution“. Both stores now sell 1.4.0 (tag `app-v1.4.0`). `main` opened **
 `apps/mobile/app.config.ts`, so `runtimeVersion` 1.5.0): updates published from `main` no longer reach 1.4.0 store
 installs; an urgent JavaScript fix for 1.4.0 starts from the tag (§49 section 6). Still open from §79: the ElevenLabs
 commercial licence for the alert sound and `LEGAL_REVIEW.md` §20.
+
+**Payment mail named a Lifetime purchase „Jahresabo“ (found in production 2026-12-16):** a real App Store Lifetime
+purchase (29,99 €) reached payment@ as „Zahlung eingegangen: ParkShield-Jahresabo (neu)“. Cause: Stripe and store
+lifetime purchases are queued with kind `subscription` like a yearly one, and `PaymentNotifyService` named the
+product from the kind only. Fix: `productLabel(kind, interval)` in `billing/payment-notify.service.ts` reads the
+contract's interval; lifetime is „ParkShield Lifetime (einmalig)“ in the payment mail and the later „Anhang
+nachgereicht“ mail. Test `lifetime purchase: named Lifetime, never „Jahresabo“` in `payment-notify.test.ts`
+(red without the fix, billing + mail 228/228 green). Only the internal payment mail was wrong; amount, contract,
+customer mails, the contract PDF and the welcome letter already used the real interval. Mails already sent stay
+as they are.
