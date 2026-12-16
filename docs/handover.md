@@ -3178,3 +3178,13 @@ and app screenshots; `node .local/marketing/app-store-2026-12/src/build.mjs`, ma
   Connect (Prepare for Submission) and holds the eight new screenshots in the required slot „iPhone with Dynamic
   Island (medium display)“, 1206 × 2622 (all other iPhone sizes scale from it). They go live only with the 1.5.0
   release: a 1.5.0 build is needed (1.4.0 (15) cannot be attached to 1.5.0), plus „What's New“ before submitting.
+
+**§80 addendum – more assets from the team's Drive folder „Videos (final)“ (2026-12-16):** 9 finished ad images (4:5: Zugeparkt,
+Licht brennt, Produkt, Ohne/Mit, Angebot, App & Website, Marke; 1:1: App & Website, Marke) plus two 1200×628 versions
+(Zugeparkt, Angebot, blurred background) were added: the Google Ads draft now has **17 images, 10 videos**, ad strength
+„Good“ (Google asks for one more landscape video for „Excellent“). New unlisted videos: youtu.be/8AWi94rw630 (Finale
+16:9), shorts/Hg4k_QrAsUU (Finale 9:16), youtu.be/IjSlDc3sLuA (Spot „Ihr Auto spricht nicht“ 16:9),
+shorts/05zj6RUBy9k (same, 9:16), all marked „KI verwendet“. **YouTube's daily upload limit** of the unverified
+channel stopped the rest; still to upload (compressed under 10 MB in `apps/mobile/assets/store/ads/drive/up/`, git-ignored):
+folge01/03/05/08 (series), alien-30s, geheimagent-30s, product-hero v2 (9:16 + 16:9), spot-ohne-mit (9:16 + 16:9).
+Left out on purpose: the „Frozen“ clips and poster (Disney title) and the 4:5 duplicates.
