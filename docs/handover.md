@@ -3100,3 +3100,9 @@ Abschluss – jederzeit unter Konto abschaltbar. • Eigener Warnton: ParkShield
 14 days, nothing from our server, switch under Konto; own alert sound). Manual release. Status „Waiting for
 Review“. **Android 1.4.0 (18):** the AAB (75 MB, EAS `be5281b1`) is too large for the browser upload tool, so the
 owner uploads it in the Play Console (production, Germany) with the same release notes, as for 1.3.0.
+
+**Android 1.4.0 (18) published on Google Play (2026-12-16, owner):** accepted by Google and published by the owner
+(managed publishing, production, Germany). Tag **`app-v1.4.0`** = `544cddc` (the commit both 1.4.0 store builds were
+made from). **iOS 1.4.0 (15)** was still „In Review“ in App Store Connect on 2026-12-16 (no Release button yet);
+once Apple approves: press Release (manual release), then raise `version` to **1.5.0** on `main` (§49 step 20;
+held back until then, because `main` must not change `version` while a version waits for review).
