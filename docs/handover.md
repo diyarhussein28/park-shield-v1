@@ -3212,6 +3212,17 @@ campaign runs: if the advertiser verification takes longer, move start and end s
 this cap the 400 € sign-up offer (spend 400 € by 2027-02-14) will not be reached. The paused Display test campaign
 must stay paused so it cannot use the credit.
 
+**Published (2026-12-17, owner instruction after his advertiser verification):** the first draft kept failing on
+„Select a download conversion action“ (its app link was broken after a reload), so a **new** campaign was built and
+published: **„DE – Android – Installationen (Start)“** (Ads campaign id 24647496391), same settings, texts, 4 images,
+10 videos and audience as the draft, conversion „ParkShield (Android) installs 2026-12-17T15:00:18.474“,
+**8 €/day, 2026-12-18 → 2026-12-22** (start moved to the 18th so the ad review fits and all 5 days are full days;
+at most 40 € of the 40,05 € credit). Status after publishing: Enabled / Pending (start date ahead). The review page
+showed „An error occurred / Could not find the entity“ (the optional custom store listing could not be loaded);
+publishing worked anyway. The broken draft „DE – Android – Installationen“ and the old Performance Max draft are
+still listed under „Drafts in progress“ (unpublished, spend nothing). After 2026-12-22: read installs and cost per
+install and decide on a next budget with the owner.
+
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
 built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
 `eas build -p ios --profile production --auto-submit-with-profile=testflight` (EAS build `3178d5f2`, submission
