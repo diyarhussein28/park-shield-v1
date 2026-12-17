@@ -75,7 +75,11 @@ const copy = {
   b: {
     title: 'Erreichbar.<br><em>Nummer bleibt privat.</em>',
     sub: 'Niemand sieht Ihre Nummer, Ihren Namen oder Ihr Kennzeichen.',
-    bullets: ['Server in Deutschland', 'Kein Tracking, keine Werbung in der App', 'Aufkleber mit QR & NFC'],
+    bullets: [
+      'Server in Deutschland',
+      'Kein Tracking, keine Werbung in der App',
+      'Aufkleber mit QR & NFC',
+    ],
     screen: '1-start.png',
   },
 };
