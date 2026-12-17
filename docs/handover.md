@@ -3219,8 +3219,9 @@ published: **„DE – Android – Installationen (Start)“** (Ads campaign id 
 **8 €/day, 2026-12-18 → 2026-12-22** (start moved to the 18th so the ad review fits and all 5 days are full days;
 at most 40 € of the 40,05 € credit). Status after publishing: Enabled / Pending (start date ahead). The review page
 showed „An error occurred / Could not find the entity“ (the optional custom store listing could not be loaded);
-publishing worked anyway. The broken draft „DE – Android – Installationen“ and the old Performance Max draft are
-still listed under „Drafts in progress“ (unpublished, spend nothing). After 2026-12-22: read installs and cost per
+publishing worked anyway. The broken draft „DE – Android – Installationen“ and the old Performance Max draft were
+discarded the same day (owner instruction); the account now holds only the paused Display test and the live app
+campaign. After 2026-12-22: read installs and cost per
 install and decide on a next budget with the owner.
 
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
