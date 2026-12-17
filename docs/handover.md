@@ -3205,6 +3205,13 @@ action, although „ParkShield (Android) installs 2026-12-17…“ exists (Prima
 the verification, else link the Play account under Tools → Linked accounts; (3) billing; (4) the 9 Drive ad images
 were not added (not on this machine; `apps/mobile/assets/store/ads/` is gone here).
 
+**Budget cap (2026-12-17, owner decision):** the campaign spends only the account's existing **credit of 40,05 €**
+(December payments 60,04 € minus 19,99 € net cost; it is the duplicate payment, so no refund request as well):
+**8 €/day, start 2026-12-17, end 2026-12-21** (5 days, at most 40 € charged). The dates only count while the
+campaign runs: if the advertiser verification takes longer, move start and end so the window stays 5 days. With
+this cap the 400 € sign-up offer (spend 400 € by 2027-02-14) will not be reached. The paused Display test campaign
+must stay paused so it cannot use the credit.
+
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
 built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
 `eas build -p ios --profile production --auto-submit-with-profile=testflight` (EAS build `3178d5f2`, submission
