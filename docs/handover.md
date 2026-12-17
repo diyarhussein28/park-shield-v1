@@ -3189,6 +3189,22 @@ channel stopped the rest; still to upload (compressed under 10 MB in `apps/mobil
 folge01/03/05/08 (series), alien-30s, geheimagent-30s, product-hero v2 (9:16 + 16:9), spot-ohne-mit (9:16 + 16:9).
 Left out on purpose: the „Frozen“ clips and poster (Disney title) and the 4:5 duplicates.
 
+**§80 addendum – app campaign rebuilt in the second Ads account (2026-12-17, owner instruction):** account
+673-601-8891 is not reachable from the Google account used in Chrome; that account reaches only **ParkShield
+205-243-7146**, which also holds a paused Display test campaign („ParkShield | Display | DE | Traffic | Test 01“,
+20,62 € spent 2026-12-14…16, 0 conversions) and an unfinished Performance Max draft. The owner chose to rebuild
+the app campaign there: draft **„DE – Android – Installationen“** (`de.parkshield.app`, Germany presence only,
+German, install volume without target CPI, 5 €/day), 5 headlines (Zugeparkt? Halter erreichen · Ihr Auto ist
+erreichbar · Ihre Nummer bleibt privat · QR-Aufkleber fürs Auto · Licht an? Sofort Bescheid), 5 descriptions
+(„Sie“), the 10 unlisted YouTube videos above, 4 images from `.local/marketing/google-ads` (landscape/square
+„Licht“ and „Sticker“), audience signal „Autofahrer DE – Parken & Falschparker“ (custom segment with 12 search
+terms, partly rejected by Google policy → „Eligible (Limited)“, EasyPark and ADAC Pannenhilfe as similar apps, Auto
+Enthusiasts). Ad strength „Good“; draft survives a reload. **Not published. Open:** (1) „Account paused – complete
+advertiser verification“ (owner, Start here banner); (2) the bidding step says the app has no download conversion
+action, although „ParkShield (Android) installs 2026-12-17…“ exists (Primary, awaiting conversions); re-check after
+the verification, else link the Play account under Tools → Linked accounts; (3) billing; (4) the 9 Drive ad images
+were not added (not on this machine; `apps/mobile/assets/store/ads/` is gone here).
+
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
 built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
 `eas build -p ios --profile production --auto-submit-with-profile=testflight` (EAS build `3178d5f2`, submission
