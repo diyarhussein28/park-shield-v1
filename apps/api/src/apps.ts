@@ -101,6 +101,8 @@ import { VehicleStatusService } from './vehicle-status/vehicle-status.service';
 import { ChannelsController, TwilioWebhookController } from './channels/channels.controller';
 import { ChannelsService } from './channels/channels.service';
 import { AppAuthController, AppController } from './app/app.controller';
+import { FunnelController } from './funnel/funnel.controller';
+import { FunnelService } from './funnel/funnel.service';
 import { EmailAuthController } from './auth/email-auth.controller';
 import { AppAlertsService } from './app/app-alerts.service';
 import { DevicesService } from './app/devices.service';
@@ -168,6 +170,7 @@ const domainProviders = [
   ChatService,
   AppAlertsService,
   DevicesService,
+  FunnelService,
   AckService,
   PreferencesService,
   FairUseService,
@@ -232,6 +235,7 @@ export class PublicAppModule {
         TwilioWebhookController,
         AckController,
         AppAuthController,
+        FunnelController,
         EmailAuthController,
         AppController,
         HistoryController,

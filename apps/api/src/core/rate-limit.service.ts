@@ -97,6 +97,8 @@ export const RATE_LIMITS = {
   // Store coupons: code checks per signed-in user, public landing/check calls per network.
   'promo.check_user': { max: 10, windowSeconds: 3600 },
   'promo.public_ip': { max: 60, windowSeconds: 3600 },
+  // Anonymous sign-up steps from the app (2026-12-18): each install sends a step once, so this is generous.
+  'funnel.ip': { max: 300, windowSeconds: 3600 },
 } as const;
 export type RateLimitName = keyof typeof RATE_LIMITS;
 

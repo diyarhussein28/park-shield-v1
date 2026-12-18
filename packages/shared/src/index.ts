@@ -4,3 +4,4 @@ export * from './plans.js';
 export * from './legal-content.js';
 export * from './vehicle-label.js';
 export * from './vehicle-status.js';
+export * from './funnel.js';

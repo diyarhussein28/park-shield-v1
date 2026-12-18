@@ -488,6 +488,14 @@ export interface FilterWordLists {
   words: Json;
 }
 
+export interface FunnelCounts {
+  app_version: string;
+  count: Generated<number>;
+  day: Timestamp;
+  platform: string;
+  step: string;
+}
+
 export interface LegalTexts {
   body: string;
   created_at: Generated<Timestamp>;
@@ -1181,6 +1189,7 @@ export interface DB {
   decal_orders: DecalOrders;
   dsr_processor_steps: DsrProcessorSteps;
   filter_word_lists: FilterWordLists;
+  funnel_counts: FunnelCounts;
   legal_texts: LegalTexts;
   magic_link_tokens: MagicLinkTokens;
   "metrics.activation_funnel": MetricsActivationFunnel;

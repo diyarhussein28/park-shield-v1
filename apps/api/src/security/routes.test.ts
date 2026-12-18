@@ -49,6 +49,7 @@ const PUBLIC: Record<string, Control> = {
     what: 'X-Twilio-Signature (HMAC-SHA1 with the auth token)',
   },
   'GET /v1/promo/public/:code': { kind: 'rate', limits: ['promo.public_ip'] },
+  'POST /v1/app/funnel': { kind: 'rate', limits: ['funnel.ip'] },
   'GET /v1/scan/:code': { kind: 'rate', limits: ['scan.not_found'] },
   'POST /v1/scan/:code/alerts': {
     kind: 'rate',
