@@ -8,6 +8,7 @@ import { Button, Screen } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { tokenFromLink, useAuth } from '@/lib/auth';
 import { t } from '@/lib/i18n';
+import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 
 /**
  * Sign-in for existing accounts (AUTH.md): e-mail → „Code eingeben“. The e-mail carries a 6-digit code
@@ -18,6 +19,7 @@ import { t } from '@/lib/i18n';
 export default function SignIn() {
   const { consume } = useAuth();
   const router = useRouter();
+  const demoOn = useDemoEnabled();
   const params = useLocalSearchParams<{ t?: string }>();
   const url = Linking.useURL();
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +53,18 @@ export default function SignIn() {
           variant="ghost"
           onPress={() => router.replace('/registrieren')}
           testID="to-signup"
+        />
+      )}
+      {/* „Demo ansehen“ on every sign-in and sign-up screen (owner request 2026-12-19). */}
+      {onEmail && demoOn && (
+        <Button
+          label={t('demoOpen')}
+          variant="ghost"
+          onPress={() => {
+            startDemo();
+            router.replace('/');
+          }}
+          testID="auth-demo"
         />
       )}
     </Screen>

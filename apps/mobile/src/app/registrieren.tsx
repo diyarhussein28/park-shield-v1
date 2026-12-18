@@ -6,6 +6,7 @@ import { Button, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
+import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 
 /**
  * Total sign-up steps since 2026-12-18 (owner decision: e-mail only): the e-mail with its code, then
@@ -20,6 +21,7 @@ export const SIGNUP_STEPS = 2;
  */
 export default function SignUp() {
   const router = useRouter();
+  const demoOn = useDemoEnabled();
   const [onEmail, setOnEmail] = useState(true);
   const { signedIn } = useAuth();
   // Anonymous step counts (2026-12-18): opened, code requested, account confirmed.
@@ -49,6 +51,18 @@ export default function SignUp() {
           variant="ghost"
           onPress={() => router.replace('/anmelden')}
           testID="to-signin"
+        />
+      )}
+      {/* „Demo ansehen“ on every sign-in and sign-up screen (owner request 2026-12-19). */}
+      {onEmail && demoOn && (
+        <Button
+          label={t('demoOpen')}
+          variant="ghost"
+          onPress={() => {
+            startDemo();
+            router.replace('/');
+          }}
+          testID="auth-demo"
         />
       )}
     </Screen>

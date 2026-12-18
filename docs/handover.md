@@ -3344,3 +3344,10 @@ same day by the design `docs/superpowers/specs/2026-12-18-real-demo-design.md` (
   error banner stayed after a successful test (`start()` clears it now). Not tested: a real iPhone (the
   simulator gets no push); that needs the 1.5.0 ad-hoc build on one of the two registered iPhones.
 - **Next:** iPhone test by the owner, then production together with §82.
+- **iPhone test 2026-12-19 (owner and partner, 1.5.0 ad-hoc build `e2ee7376`):** (1) the first start showed the
+  old tour demo, the next start the new one: expected with EAS Update (`fallbackToCacheTimeout: 0`, the build's
+  own bundle runs first while the update downloads). The same will happen to store users if 1.5.0 ships with an
+  old bundle, so the release should be a **new store build** made from the current `main`. (2) A phone that had
+  ParkShield before (the `onboarded` flag survives in the iOS Keychain) opens on „Anmelden“, without the welcome
+  slides and their „Demo ansehen“: the sign-in and sign-up screens now offer „Demo ansehen“ too.
+
