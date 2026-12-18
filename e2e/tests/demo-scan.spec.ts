@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import { API_URL, appPushesTo, expectAccessible, scannerPage } from './helpers';
 
 /**
@@ -7,7 +7,7 @@ import { API_URL, appPushesTo, expectAccessible, scannerPage } from './helpers';
  * shows on the page as for a real alert. Without a session (someone scanned the demo QR from a screen)
  * the page explains instead of sending.
  */
-const startSession = async (request: import('@playwright/test').APIRequestContext) => {
+const startSession = async (request: APIRequestContext) => {
   const pushToken = `fcm-demo-e2e-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const res = await request.post(`${API_URL}/v1/app/demo/session`, {
     data: { pushToken, platform: 'android', appVersion: '1.5.0', lang: 'de' },
