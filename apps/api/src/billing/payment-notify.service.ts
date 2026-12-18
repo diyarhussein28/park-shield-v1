@@ -125,18 +125,24 @@ export class PaymentNotifyService {
     const contractNo = await this.contractNo(n.user_id, n.contract_no);
     const file = letterFileName(customerNo, contractNo);
     let pdf: Buffer | null = null;
-    // 'failed': rendering threw; 'pending': no letter yet (it is created with the first vehicle).
-    let state: 'attached' | 'failed' | 'pending' | 'none' = 'none';
+    // 'failed': rendering threw; 'pending': no letter yet (it follows by itself); 'no_order': a new
+    // subscription without a sticker order, so no letter will exist (owner decision 2026-12-18).
+    let state: 'attached' | 'failed' | 'pending' | 'no_order' | 'none' = 'none';
     if (this.wantsLetter(n.kind)) {
       try {
         pdf = await this.letterPdf(n.user_id);
         state = pdf ? 'attached' : 'pending';
+        if (!pdf && n.kind === 'subscription' && !(await this.letters.hasStickerOrder(n.user_id)))
+          state = 'no_order';
       } catch (err) {
         this.logger.error({ notificationId: n.id, err: String(err) }, 'payment letter failed');
         state = 'failed';
       }
     }
-    const failed = state === 'failed' || state === 'pending';
+    // 'no_order' also waits for the letter (letterCreated sends it once the sticker is ordered), but
+    // without a retry: it may never come.
+    const failed = state === 'failed' || state === 'pending' || state === 'no_order';
+    const retry = state === 'failed' || state === 'pending';
     await this.mail.send({
       to: this.recipient(),
       template: 'payment_notification',
@@ -166,7 +172,7 @@ export class PaymentNotifyService {
         })
         .where('id', '=', n.id)
         .execute();
-      if (failed) {
+      if (retry) {
         await trx
           .insertInto('outbox_events')
           .values({

@@ -75,7 +75,7 @@ async function drain(topics: string[]) {
   return events.length;
 }
 
-async function addVehicle(s: Session) {
+async function addVehicle(s: Session): Promise<string> {
   const res = await h.app.inject({
     method: 'POST',
     url: '/v1/vehicles',
@@ -83,6 +83,27 @@ async function addVehicle(s: Session) {
     payload: { nickname: 'Der Blaue', plate: 'K-AB 1234' },
   });
   expect(res.statusCode).toBe(201);
+  return (res.json() as { id: string }).id;
+}
+
+/** The free sticker order, which creates the welcome letter (owner decision 2026-12-18). */
+async function orderSticker(s: Session, vehicleId: string) {
+  const res = await h.app.inject({
+    method: 'POST',
+    url: `/v1/vehicles/${vehicleId}/order-print`,
+    headers: s.headers,
+    payload: {
+      personalizationConfirmed: true,
+      address: {
+        name: 'Erika Mustermann',
+        line1: 'Musterstraße 12',
+        postalCode: '50667',
+        city: 'Köln',
+        country: 'DE',
+      },
+    },
+  });
+  expect(res.statusCode, res.body).toBeLessThan(300);
 }
 
 const ids = async (email: string) => {
@@ -102,7 +123,7 @@ const ids = async (email: string) => {
 describe('payment@ notification', () => {
   it('new subscription: once per Stripe event, only to PAYMENT_NOTIFY_EMAIL, letter attached when it exists', async () => {
     const s = await subscribe(h, 'kunde@example.de');
-    await addVehicle(s); // the welcome letter can be created before the mail goes out
+    await orderSticker(s, await addVehicle(s)); // the letter can exist before the mail goes out
     await drain([WELCOME_LETTER_TOPIC]);
     const { userId, customerNo, contractNo } = await ids('kunde@example.de');
     const rows = await h.db.selectFrom('payment_notifications').selectAll().execute();
@@ -166,23 +187,29 @@ describe('payment@ notification', () => {
     expect(m.text).not.toContain('Jahresabo');
   });
 
-  it('no letter yet: the mail goes out with „Anhang fehlgeschlagen“, the letter follows by itself', async () => {
+  it('no sticker order yet: the mail says so, no retry; the letter follows once a sticker is ordered', async () => {
     const s = await subscribe(h, 'neu@example.de');
-    await drain([WELCOME_LETTER_TOPIC]); // paid, no vehicle: no letter
+    const vehicleId = await addVehicle(s);
+    await drain([WELCOME_LETTER_TOPIC]); // paid and a vehicle, but nothing ordered: no letter
     await drain([PAYMENT_NOTIFY_TOPIC]);
     const first = (await mails('payment_notification'))[0]!;
-    expect(first.text).toContain('Anhang fehlgeschlagen');
+    expect(first.text).toContain('Kein Willkommensbrief: noch keine Aufkleber-Bestellung');
     expect(first.attachments ?? []).toHaveLength(0);
     const row = await h.db
       .selectFrom('payment_notifications')
       .selectAll()
       .executeTakeFirstOrThrow();
     expect(row).toMatchObject({ attachment_failed: true, attachment_sent_at: null });
+    expect(
+      await h.db
+        .selectFrom('outbox_events')
+        .select('id')
+        .where('topic', '=', PAYMENT_ATTACHMENT_TOPIC)
+        .execute(),
+    ).toHaveLength(0);
 
-    // The retry finds no letter: it throws, so the outbox tries again later.
-    await expect(notify.sendAttachment(row.id)).rejects.toThrow(/not available/);
-    // The first vehicle creates the letter, which queues the attachment again; it goes out once.
-    await addVehicle(s);
+    // The first sticker order creates the letter, which queues the attachment; it goes out once.
+    await orderSticker(s, vehicleId);
     await drain([WELCOME_LETTER_TOPIC]);
     await drain([PAYMENT_ATTACHMENT_TOPIC]);
     await notify.sendAttachment(row.id);
@@ -194,7 +221,7 @@ describe('payment@ notification', () => {
 
   it('rendering fails: still mailed with the admin link and the note; renewals need no letter', async () => {
     const s = await subscribe(h, 'kaputt@example.de');
-    await addVehicle(s);
+    await orderSticker(s, await addVehicle(s));
     await drain([WELCOME_LETTER_TOPIC]);
     const spy = vi.spyOn(letters, 'pdf').mockRejectedValueOnce(new Error('pdf broke'));
     await drain([PAYMENT_NOTIFY_TOPIC]);

@@ -9,6 +9,7 @@ import type { FieldCrypto } from '../core/crypto';
 import { createLogger } from '../core/logger';
 import { CRYPTO, ENV } from '../core/tokens';
 import { StaffService } from '../ops/staff.service';
+import { OrdersService } from '../orders/orders.service';
 import {
   createHarness,
   resetState,
@@ -104,15 +105,62 @@ async function addVehicle(s: Session, nickname = 'Der Blaue', plate = 'K-AB 1234
   return res.json() as { id: string; decal: { tokenId: string } };
 }
 
+const ORDER_ADDRESS = {
+  name: 'Erika Mustermann',
+  line1: 'Musterstraße 12',
+  postalCode: '50667',
+  city: 'Köln',
+  country: 'DE',
+} as const;
+
+/** The sticker order that creates the welcome letter (owner decision 2026-12-18). */
+async function orderSticker(
+  s: Session,
+  vehicleId: string,
+  address: Record<string, string> = ORDER_ADDRESS,
+) {
+  const res = await h.app.inject({
+    method: 'POST',
+    url: `/v1/vehicles/${vehicleId}/order-print`,
+    headers: s.headers,
+    payload: { personalizationConfirmed: true, address },
+  });
+  expect(res.statusCode, res.body).toBeLessThan(300);
+  return res.json() as { id?: string; free: boolean };
+}
+
+/** A paying customer with a vehicle and the free sticker order: the letter can be created. */
+async function customerWithSticker(email = 'kunde@example.de') {
+  const s = await subscribe(h, email);
+  const v = await addVehicle(s);
+  await orderSticker(s, v.id);
+  return { s, v, id: await userId(email) };
+}
+
 const lettersOf = (id: string) =>
   h.db.selectFrom('welcome_letters').selectAll().where('user_id', '=', id).execute();
 
-describe('trigger', () => {
-  it('pay first, then the first vehicle: exactly one letter', async () => {
+describe('trigger (2026-12-18: only with a sticker order)', () => {
+  it('paid and a vehicle, but no sticker order: no letter', async () => {
     const s = await subscribe(h, 'kunde@example.de');
     const id = await userId('kunde@example.de');
-    expect(await drain()).toEqual(['waiting']); // paid, no vehicle yet
+    expect(await drain()).toEqual(['waiting']); // paid, nothing ordered
     await addVehicle(s);
+    expect(await drain()).toEqual(['waiting']);
+    expect(await lettersOf(id)).toHaveLength(0);
+  });
+
+  it('the first sticker order creates exactly one letter, to the order address', async () => {
+    const s = await subscribe(h, 'kunde@example.de');
+    const id = await userId('kunde@example.de');
+    const v = await addVehicle(s);
+    expect(await drain()).toEqual(['waiting', 'waiting']); // paid and the first vehicle
+    await orderSticker(s, v.id, {
+      ...ORDER_ADDRESS,
+      name: 'Firma Beispiel',
+      city: 'München',
+      postalCode: '80331',
+    });
     expect(await drain()).toEqual(['created']);
     await queueWelcomeLetterCheck(h.db, id); // a retried or duplicate event
     expect(await drain()).toEqual(['exists']);
@@ -124,19 +172,40 @@ describe('trigger', () => {
       plan: 'standard',
       created_by: null,
     });
+    expect((await letters.snapshot(rows[0]!.id)).customer.address).toMatchObject({
+      name: 'Firma Beispiel',
+      city: 'München',
+    });
   });
 
-  it('vehicle first, then the payment: the payment creates the letter', async () => {
+  it('an unpaid 3 € print does not count; once paid it creates the letter', async () => {
     const s = await subscribe(h, 'kunde@example.de');
     const id = await userId('kunde@example.de');
-    await addVehicle(s);
-    // Subscription lapsed before the worker ran (e.g. re-subscription later).
+    const v = await addVehicle(s);
+    await h.db
+      .updateTable('users')
+      .set({ free_welcome_print_used: true })
+      .where('id', '=', id)
+      .execute();
+    const order = await orderSticker(s, v.id);
+    expect(order.free).toBe(false);
+    // paid and the first vehicle; the order itself waits for its payment
+    expect(await drain()).toEqual(['waiting', 'waiting']);
+    await h.app.get(OrdersService).markPaid(order.id!, 'pi_test');
+    expect(await drain()).toEqual(['created']);
+    expect(await lettersOf(id)).toHaveLength(1);
+  });
+
+  it('a lapsed subscription waits; the next check after the payment creates the letter', async () => {
+    const { id } = await customerWithSticker();
+    await h.db.deleteFrom('welcome_letters').where('user_id', '=', id).execute();
     await h.db
       .updateTable('subscriptions')
       .set({ status: 'canceled' })
       .where('user_id', '=', id)
       .execute();
-    expect(await drain()).toEqual(['waiting', 'waiting']);
+    await queueWelcomeLetterCheck(h.db, id);
+    expect((await drain()).every((r) => r === 'waiting')).toBe(true);
     await h.db
       .updateTable('subscriptions')
       .set({ status: 'active' })
@@ -144,18 +213,11 @@ describe('trigger', () => {
       .execute();
     await queueWelcomeLetterCheck(h.db, id); // what checkout_completed queues
     expect(await drain()).toEqual(['created']);
-    expect(await lettersOf(id)).toHaveLength(1);
   });
 
-  it('a second vehicle queues nothing; „Neu erstellen“ adds version 2', async () => {
-    const s = await subscribe(h, 'kunde@example.de');
-    const id = await userId('kunde@example.de');
-    await addVehicle(s);
+  it('„Neu erstellen“ adds version 2', async () => {
+    const { id } = await customerWithSticker();
     await drain();
-    // One vehicle per plan (2026-11-21); ops can raise `limits.vehicles`.
-    await setSetting(h, 'limits.vehicles', 2);
-    await addVehicle(s, 'Der Rote', 'K-CD 5678');
-    expect(await drain()).toEqual([]);
     const admin = await staffAs('admin@parkshield.de', ['admin']);
     const res = await post(admin, `/ops/v1/customers/${id}/welcome-letters`);
     expect(res.statusCode).toBe(201);
@@ -165,14 +227,11 @@ describe('trigger', () => {
 });
 
 describe('snapshot and content', () => {
-  it('is frozen: a corrected sign-up address only changes the next version', async () => {
-    const s = await subscribe(h, 'kunde@example.de');
-    const id = await userId('kunde@example.de');
-    const v = await addVehicle(s);
+  it('is frozen: a corrected address only changes the next version', async () => {
+    const { s, v, id } = await customerWithSticker();
     await drain();
     const [v1] = await lettersOf(id);
     const before = await letters.snapshot(v1!.id);
-    // The sign-up address (harness SAMPLE_PROFILE).
     expect(before.customer.address).toMatchObject({
       name: 'Erika Mustermann',
       line1: 'Musterstraße 12',
@@ -180,9 +239,11 @@ describe('snapshot and content', () => {
     });
     const pdfBefore = (await letters.pdf(v1!.id, { download: false })).file;
 
-    await completeProfile(h, s, {
-      lastName: 'Neu',
-      street: 'Neue Straße 5',
+    // A later order to a new address (the 3 € print) is the address of the next version.
+    await orderSticker(s, v.id, {
+      ...ORDER_ADDRESS,
+      name: 'Erika Neu',
+      line1: 'Neue Straße 5',
       postalCode: '10115',
       city: 'Berlin',
     });
@@ -201,49 +262,13 @@ describe('snapshot and content', () => {
     });
   });
 
-  it('always uses the sign-up address, even when the decal goes elsewhere', async () => {
-    const s = await subscribe(h, 'kunde@example.de');
-    const id = await userId('kunde@example.de');
-    const v = await addVehicle(s);
-    const order = await h.app.inject({
-      method: 'POST',
-      url: `/v1/vehicles/${v.id}/order-included`,
-      headers: s.headers,
-      payload: {
-        personalizationConfirmed: true,
-        address: {
-          name: 'Firma Beispiel',
-          line1: 'Werkstraße 1',
-          postalCode: '80331',
-          city: 'München',
-          country: 'DE',
-        },
-      },
-    });
-    expect(order.statusCode).toBeLessThan(300);
-    expect(await drain()).toEqual(['created', 'exists']); // checkout and first vehicle
-    const [l] = await lettersOf(id);
-    expect((await letters.snapshot(l!.id)).customer.address).toMatchObject({
-      name: 'Erika Mustermann',
-      city: 'Köln',
-    });
-  });
-
-  it('accounts that complete their profile later get no automatic letter; ops can still create one', async () => {
-    // An account from before the sign-up: paid without a profile (inserted like the old flow).
+  it('without any sticker order ops can still create a letter from the saved profile', async () => {
     const s = await subscribe(h, 'alt@example.de');
     const id = await userId('alt@example.de');
-    await h.db.deleteFrom('user_profiles').where('user_id', '=', id).execute();
-    await completeProfile(h, s); // completed after the update: it already has a contract
-    const p = await h.db
-      .selectFrom('user_profiles')
-      .select('source')
-      .where('user_id', '=', id)
-      .executeTakeFirstOrThrow();
-    expect(p.source).toBe('completed_later');
     await addVehicle(s);
-    expect(await drain()).toEqual(['skipped', 'skipped']);
+    expect(await drain()).toEqual(['waiting', 'waiting']);
     expect(await lettersOf(id)).toHaveLength(0);
+    await completeProfile(h, s);
     const admin = await staffAs('admin@parkshield.de', ['admin']);
     const res = await post(admin, `/ops/v1/customers/${id}/welcome-letters`);
     expect(res.statusCode).toBe(201);
@@ -251,18 +276,9 @@ describe('snapshot and content', () => {
     expect((await letters.snapshot(l!.id)).customer.address).toMatchObject({ city: 'Köln' });
   });
 
-  it('an account without any profile waits and gets no automatic letter', async () => {
-    const s = await subscribe(h, 'ohne@example.de');
-    const id = await userId('ohne@example.de');
-    await h.db.deleteFrom('user_profiles').where('user_id', '=', id).execute();
-    await addVehicle(s);
-    expect(await drain()).toEqual(['waiting', 'waiting']);
-    expect(await lettersOf(id)).toHaveLength(0);
-  });
-
   it('stores the snapshot encrypted (plate and address are not readable in the row)', async () => {
     const s = await subscribe(h, 'kunde@example.de');
-    await addVehicle(s);
+    await orderSticker(s, (await addVehicle(s)).id);
     await drain();
     const row = await h.db.selectFrom('welcome_letters').selectAll().executeTakeFirstOrThrow();
     const raw = row.snapshot_enc.toString('latin1');
@@ -274,7 +290,7 @@ describe('snapshot and content', () => {
   it('shows Kundennummer, Vertragsnummer, price, term, provider and the plan catalog lines', async () => {
     const s = await subscribe(h, 'kunde@example.de');
     const id = await userId('kunde@example.de');
-    await addVehicle(s);
+    await orderSticker(s, (await addVehicle(s)).id);
     await drain();
     const [l] = await lettersOf(id);
     const snap = await letters.snapshot(l!.id);
@@ -312,7 +328,7 @@ describe('snapshot and content', () => {
       .set({ interval: 'lifetime', provider: 'app_store', store_price_cents: 2999 })
       .where('user_id', '=', id)
       .execute();
-    await addVehicle(s);
+    await orderSticker(s, (await addVehicle(s)).id);
     await drain();
     const [l] = await lettersOf(id);
     const snap = await letters.snapshot(l!.id);
@@ -566,7 +582,7 @@ describe('back office access', () => {
       404,
     );
     expect((await get(admin, `/ops/v1/customers/${id}/qr`)).statusCode).toBe(404);
-    await addVehicle(s);
+    await orderSticker(s, (await addVehicle(s)).id);
     await drain();
     view = (await get(admin, `/ops/v1/customers/${id}/welcome-letters`)).json();
     expect(view.letters).toHaveLength(1);
@@ -576,7 +592,7 @@ describe('back office access', () => {
   it('RBAC, status changes and an audit entry for every preview and download', async () => {
     const s = await subscribe(h, 'kunde@example.de');
     const id = await userId('kunde@example.de');
-    await addVehicle(s);
+    await orderSticker(s, (await addVehicle(s)).id);
     await drain();
     const [l] = await lettersOf(id);
     const support = await staffAs('support@parkshield.de', ['support']);
@@ -631,9 +647,9 @@ describe('back office access', () => {
 
   it('overview with status filter, batch PDF and batch „versendet“', async () => {
     const a = await subscribe(h, 'a@example.de');
-    await addVehicle(a);
+    await orderSticker(a, (await addVehicle(a)).id);
     const b = await subscribe(h, 'b@example.de');
-    await addVehicle(b, 'Zweiter', 'B-XY 99');
+    await orderSticker(b, (await addVehicle(b, 'Zweiter', 'B-XY 99')).id);
     await drain();
     const admin = await staffAs('admin@parkshield.de', ['admin']);
     const list = (await get(admin, '/ops/v1/welcome-letters?status=new')).json().letters;
@@ -656,7 +672,7 @@ describe('back office access', () => {
   it('company data is versioned; a letter keeps the version it was made with', async () => {
     const s = await subscribe(h, 'kunde@example.de');
     const id = await userId('kunde@example.de');
-    await addVehicle(s);
+    await orderSticker(s, (await addVehicle(s)).id);
     await drain();
     const admin = await staffAs('admin@parkshield.de', ['admin']);
     const cur = (await get(admin, '/ops/v1/settings/company')).json();
@@ -686,7 +702,7 @@ describe('back office access', () => {
 describe('customer portal', () => {
   it('returns 404 while welcome_letter.in_portal is off', async () => {
     const s = await subscribe(h, 'kunde@example.de');
-    await addVehicle(s);
+    await orderSticker(s, (await addVehicle(s)).id);
     await drain();
     const url = '/v1/portal/documents/welcome-letter';
     expect((await h.app.inject({ method: 'GET', url, headers: s.headers })).statusCode).toBe(404);

@@ -68,19 +68,30 @@ export class WelcomeLettersService {
   ) {}
 
   /**
-   * Outbox handler. Idempotent: at most one automatic letter per customer, ever, and only for
-   * accounts that signed up with their address (`signup`); accounts that completed their profile
-   * later get none (owner decision 2026-11-20; ops can still use „Neu erstellen“).
+   * Outbox handler. Idempotent: at most one automatic letter per customer, ever. Since 2026-12-18
+   * (owner decision, e-mail-only sign-up) the letter is created only once the customer has ordered a
+   * sticker: before that we have no postal address and nothing to send. Ops can still use
+   * „Neu erstellen“ for anyone.
    */
-  async check(userId: string): Promise<'created' | 'exists' | 'waiting' | 'skipped'> {
+  async check(userId: string): Promise<'created' | 'exists' | 'waiting'> {
     if (await this.exists(userId)) return 'exists';
-    const profile = await this.profiles.get(userId);
-    if (profile?.source === 'completed_later') return 'skipped';
-    if (!profile) return 'waiting';
+    if (!(await this.hasStickerOrder(userId))) return 'waiting';
     if (!(await this.ready(userId))) return 'waiting';
     const built = await this.build(userId);
     if (!built) return 'waiting';
     return (await this.insert(userId, built, null, true)) ? 'created' : 'exists';
+  }
+
+  /** A sticker order that was placed for real: free, or paid (not waiting for payment, cancelled or refunded). */
+  async hasStickerOrder(userId: string): Promise<boolean> {
+    const o = await this.db
+      .selectFrom('decal_orders')
+      .select('id')
+      .where('user_id', '=', userId)
+      .where('status', 'not in', ['pending_payment', 'canceled', 'refunded'])
+      .limit(1)
+      .executeTakeFirst();
+    return Boolean(o);
   }
 
   /** "Neu erstellen": a new version from the current data (e.g. after a corrected address). */
@@ -415,17 +426,14 @@ export class WelcomeLettersService {
   }
 
   /**
-   * Where the letter goes: always the sign-up address when the customer has a profile (owner
-   * decision 2026-11-20; the decal shipping address is for decal orders only). Accounts without a
-   * profile: the shipping address of the latest decal order, otherwise the billing address entered
-   * at checkout (Stripe). Kept only inside the encrypted snapshot.
+   * Where the letter goes (2026-12-18): the shipping address of the latest sticker order (the letter
+   * exists only after one), else the saved profile address, else the billing address entered at
+   * checkout (Stripe). Kept only inside the encrypted snapshot.
    */
   private async address(
     userId: string,
     stripeCustomerId: string | null,
   ): Promise<PostalAddress | null> {
-    const signup = await this.profiles.postalAddress(userId);
-    if (signup) return signup;
     const order = await this.db
       .selectFrom('decal_orders')
       .select('shipping_address_enc')
@@ -438,6 +446,8 @@ export class WelcomeLettersService {
       const a = JSON.parse(this.crypto.decrypt(order.shipping_address_enc)) as ShippingAddress;
       return { ...a };
     }
+    const saved = await this.profiles.postalAddress(userId);
+    if (saved) return saved;
     if (!stripeCustomerId) return null;
     return this.payments.billingAddress(stripeCustomerId);
   }

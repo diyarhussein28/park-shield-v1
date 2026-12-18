@@ -413,10 +413,19 @@ describe('complimentary access (docs/complimentary-access.md)', () => {
     } as StaffContext);
     expect(overview.customers).toMatchObject({ activeSubscriptions: 1, complimentary: 1 });
 
-    // The welcome letter comes with the first vehicle, with the line „Gratiszugang · 0,00 €“.
-    await completeProfile(h, s);
-    await verifyPhone(h, s);
-    await pub(s, 'POST', '/v1/vehicles', { nickname: 'Grün', plate: 'K-GR 1' });
+    // The welcome letter comes with the first sticker order (2026-12-18), with „Gratiszugang · 0,00 €“.
+    const car = await pub(s, 'POST', '/v1/vehicles', { nickname: 'Grün', plate: 'K-GR 1' });
+    expect(await h.app.get(WelcomeLettersService).check(uid)).toBe('waiting');
+    await pub(s, 'POST', `/v1/vehicles/${(car.json() as { id: string }).id}/order-print`, {
+      personalizationConfirmed: true,
+      address: {
+        name: 'Gerd Grün',
+        line1: 'Gartenweg 1',
+        postalCode: '50667',
+        city: 'Köln',
+        country: 'DE',
+      },
+    });
     expect(await h.app.get(WelcomeLettersService).check(uid)).toBe('created');
   });
 

@@ -37,6 +37,7 @@ import { vehicleLabelOk } from '../vehicles/vehicle-label';
 import { ProfileService } from '../profile/profile.service';
 import { returnUrls } from '../billing/app-return';
 import { ChangeOverService, OLD_CODE_GRACE_DAYS_DEFAULT } from '../vehicles/change-over.service';
+import { queueWelcomeLetterCheck } from '../letters/trigger';
 
 export const PRINT_TOPIC = 'print.submit';
 
@@ -251,6 +252,8 @@ export class OrdersService {
         .insertInto('outbox_events')
         .values({ topic: PRINT_TOPIC, payload: JSON.stringify({ orderId: o.id }) })
         .execute();
+      // The welcome letter comes with the first sticker order (owner decision 2026-12-18).
+      await queueWelcomeLetterCheck(trx, userId);
       return o.id;
     });
     if (freeId) {
@@ -452,6 +455,8 @@ export class OrdersService {
         .insertInto('outbox_events')
         .values({ topic: PRINT_TOPIC, payload: JSON.stringify({ orderId }) })
         .execute();
+      // A paid print is a sticker order too: it may create the welcome letter (2026-12-18).
+      if (r.user_id) await queueWelcomeLetterCheck(trx, r.user_id);
       return true;
     });
   }

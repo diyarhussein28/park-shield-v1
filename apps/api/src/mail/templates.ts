@@ -572,7 +572,7 @@ const templates = {
       headline: 'Neue Zahlung',
       lines: [
         'Produkt: {product}\nBetrag: {amount}\nZahlungsdatum: {paidAt, date, long} um {paidAt, time, short} Uhr\nKundennummer: {customerNo}\nVertragsnummer: {contractNo}\nZahlungsweg: {provider, select, app_store {App Store (Apple)} play_store {Google Play (Google)} other {Stripe}}\n{provider, select, stripe {Stripe-Zahlungs-ID} other {Store-Transaktions-ID}}: {paymentId}\nBruttopreis: {amount}',
-        '{attachment, select, attached {Anlage: der Brief an den Kunden ({file}), identisch mit dem Download im Admin-Bereich.} failed {Anhang fehlgeschlagen. Der Brief wird automatisch nachgeschickt; bis dahin finden Sie ihn im Admin-Bereich.} pending {Anhang fehlgeschlagen: der Brief ist noch nicht erstellt (er entsteht mit dem ersten Fahrzeug) und wird dann automatisch nachgeschickt.} other {Kein Brief zu dieser Zahlung.}}',
+        '{attachment, select, attached {Anlage: der Brief an den Kunden ({file}), identisch mit dem Download im Admin-Bereich.} failed {Anhang fehlgeschlagen. Der Brief wird automatisch nachgeschickt; bis dahin finden Sie ihn im Admin-Bereich.} pending {Anhang fehlgeschlagen: der Brief ist noch nicht erstellt und wird automatisch nachgeschickt.} no_order {Kein Willkommensbrief: noch keine Aufkleber-Bestellung. Er entsteht mit der ersten Bestellung und wird dann automatisch nachgeschickt.} other {Kein Brief zu dieser Zahlung.}}',
       ],
       action: 'Kunde im Admin-Bereich öffnen',
     },
@@ -1120,7 +1120,7 @@ const templates = {
       headline: 'New payment',
       lines: [
         'Product: {product}\nAmount: {amount}\nPayment date: {paidAt, date, long} at {paidAt, time, short}\nCustomer number: {customerNo}\nContract number: {contractNo}\nPaid via: {provider, select, app_store {App Store (Apple)} play_store {Google Play (Google)} other {Stripe}}\n{provider, select, stripe {Stripe payment ID} other {Store transaction ID}}: {paymentId}\nGross price: {amount}',
-        '{attachment, select, attached {Attached: the letter to the customer ({file}), identical to the download in the admin area.} failed {Attachment failed. The letter follows automatically; until then it is in the admin area.} pending {Attachment failed: the letter does not exist yet (it is created with the first vehicle) and follows automatically.} other {No letter for this payment.}}',
+        '{attachment, select, attached {Attached: the letter to the customer ({file}), identical to the download in the admin area.} failed {Attachment failed. The letter follows automatically; until then it is in the admin area.} pending {Attachment failed: the letter does not exist yet and follows automatically.} no_order {No welcome letter: no sticker order yet. It is created with the first order and then follows automatically.} other {No letter for this payment.}}',
       ],
       action: 'Open the customer in the admin area',
     },

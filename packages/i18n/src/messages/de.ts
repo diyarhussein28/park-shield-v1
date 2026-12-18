@@ -2537,7 +2537,7 @@ const de = {
     recreateConfirm:
       'Neue Version aus den aktuellen Daten erstellen? Die bisherigen Versionen bleiben erhalten.',
     recreated: 'Version {version} wurde erstellt.',
-    none: 'Noch kein Brief. Er wird automatisch erstellt, sobald das Abo bezahlt und das erste Fahrzeug registriert ist.',
+    none: 'Noch kein Brief. Er wird automatisch erstellt, sobald der Kunde einen Aufkleber bestellt hat (Abo bezahlt, Fahrzeug registriert).',
     versions: 'Versionen',
     versionLine: 'Version {version} · {date} · {by}',
     system: 'automatisch',

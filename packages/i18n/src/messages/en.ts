@@ -2454,7 +2454,7 @@ const en: typeof de = {
     recreate: 'Re-create',
     recreateConfirm: 'Create a new version from the current data? Earlier versions are kept.',
     recreated: 'Version {version} was created.',
-    none: 'No letter yet. It is created automatically once the subscription is paid and the first vehicle is registered.',
+    none: 'No letter yet. It is created automatically once the customer orders a sticker (paid plan, registered vehicle).',
     versions: 'Versions',
     versionLine: 'Version {version} · {date} · {by}',
     system: 'automatic',
