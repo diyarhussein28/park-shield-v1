@@ -38,7 +38,7 @@ const s = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: radius.pill,
-    marginRight: 4,
+    marginRight: 12,
   },
   label: { fontWeight: '700' },
 });
