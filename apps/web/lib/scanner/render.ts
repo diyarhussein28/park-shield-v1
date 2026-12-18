@@ -25,6 +25,10 @@ export interface ScanPageData {
     minutesLeft: number;
   } | null;
   alertTypes: { code: string; severity: string; de: string; en: string }[];
+  /** The read-only demo (2026-12-18): the demo car `/s/DEMO`; the session comes in the URL fragment. */
+  demo?: boolean;
+  /** The demo's kill switch is off: the page explains instead of sending. */
+  demoOff?: boolean;
 }
 
 type Strings = (typeof messages)['de']['scanner'];
@@ -286,9 +290,12 @@ export function renderScanner(
     brb: data.vehicleStatus ? { secondsLeft: data.vehicleStatus.secondsLeft } : null,
     strings: { de: messages.de.scanner, en: messages.en.scanner },
     captcha: captcha.mode === 'dev' ? captcha : { mode: 'frc' },
+    demo: Boolean(data.demo),
+    demoOff: Boolean(data.demoOff),
   };
   const body = `${header(`<div class="langs" role="group" aria-label="${esc(s.language)}">${langs}</div>`)}
 <main>
+${data.demo ? `<p class="note info inote" role="status">${I.info}<span ${label('demoNote')}</span></p>` : ''}
 ${data.testMode ? `<p class="note info inote" role="status">${I.flask}<span><b ${label('testLabel')}</b> <span ${label('testBanner')}</span></span></p>` : ''}
 ${data.vehicleStatus ? statusCard(s, label, data.vehicleStatus) : ''}
 <section id="pick" aria-labelledby="h">
@@ -349,6 +356,7 @@ ${data.photos ? photoBox(label) : ''}
 <p id="rdone" class="note ok" role="status" hidden ${label('reportThanks')}</p>
 <p id="busy" class="note info" role="status" hidden ${label('sending')}</p>
 <p id="error" class="note err" role="alert" hidden></p>
+${data.demo ? `<p id="demo-nosession" class="note warn" hidden ${label('demoNoSession')}</p>` : ''}
 <button type="button" id="go" class="primary big">${I.send}<span ${label('sendAlert')}</span></button>
 ${emergencyRow(s, ' id="emergency-line" hidden')}
 ${captcha.mode === 'frc' ? `<div id="frc" data-sitekey="${esc(captcha.sitekey)}" data-endpoint="${frcEndpoint()}" hidden></div>` : ''}

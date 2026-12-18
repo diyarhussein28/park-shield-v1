@@ -13,6 +13,10 @@ let lang = d.lang;
 const t = (k, v) => (d.strings[lang][k] || k).replace(/\\{(\\w+)\\}/g, (_, n) => (v && v[n] != null ? v[n] : ''));
 const time = (iso) => new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 let current = null, timer = null, last = null, busy = false, verification = null, sel = null;
+// The read-only demo (2026-12-18): the app opens /s/DEMO#d=<session>; kept in memory only, because the
+// fragment is replaced by the status link once the alert is sent.
+const DEMO = d.demo ? /^#d=([A-Za-z0-9_-]{20,100})$/.exec(location.hash) : null;
+const demoSession = DEMO ? DEMO[1] : null;
 const FRAG = /^#a=([0-9a-f-]{36})\\.([A-Za-z0-9_-]{20,100})(?:\\.([A-Za-z0-9_-]{20,100}))?$/;
 function remember(c) { history.replaceState(null, '', c ? '#a=' + c.id + '.' + c.token + (c.chat ? '.' + c.chat : '') : location.pathname); }
 
@@ -105,14 +109,14 @@ function upload(url, form) {
 }
 
 async function send(type, message, withoutPhotos) {
-  if (busy) return;
+  if (busy || (d.demo && (!demoSession || d.demoOff))) return;
   error('');
   $('ph-without') && ($('ph-without').hidden = true);
   setBusy(true);
   const url = '/v1/scan/' + encodeURIComponent(d.code) + '/alerts';
   const usePhotos = !withoutPhotos && photos.length > 0;
   try {
-    const alert = { type, message, lang, captcha: await captcha(), verification: verification || undefined };
+    const alert = { type, message, lang, captcha: await captcha(), verification: verification || undefined, demoSession: demoSession || undefined };
     let res;
     if (usePhotos) {
       const form = new FormData();
@@ -687,6 +691,11 @@ if ($('brb')) {
   });
 }
 
+if (d.demo && (!demoSession || d.demoOff)) {
+  $('go').hidden = true;
+  if ($('custom-open')) $('custom-open').hidden = true;
+  $('demo-nosession').hidden = false;
+}
 const frag = FRAG.exec(location.hash);
 current = frag ? { id: frag[1], token: frag[2], chat: frag[3] || null } : null;
 applyLang();
