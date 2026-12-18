@@ -46,4 +46,12 @@ export interface Overview {
   providers: { warnings: number; critical: number } | null;
   /** In-house NFC stickers ready to pack, and whether that is below `stock.low_threshold`. */
   stock?: { ready: number; low: boolean } | null;
+  /** Anonymous sign-up steps in funnel order (2026-12-18). */
+  funnel?:
+    | {
+        step: string;
+        last7: { ios: number; android: number };
+        last30: { ios: number; android: number };
+      }[]
+    | null;
 }

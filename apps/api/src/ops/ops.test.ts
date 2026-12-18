@@ -295,6 +295,37 @@ describe('dashboard overview', () => {
   });
 });
 
+describe('sign-up steps on the dashboard (2026-12-18)', () => {
+  it('sums the anonymous steps for 7 and 30 days, only for staff who may read customers', async () => {
+    await sql`TRUNCATE funnel_counts`.execute(h.db);
+    await sql`
+      INSERT INTO funnel_counts (day, step, platform, app_version, count) VALUES
+        ((now() AT TIME ZONE 'UTC')::date, 'paywall_view', 'ios', '1.5.0', 3),
+        ((now() AT TIME ZONE 'UTC')::date - 2, 'paywall_view', 'ios', '1.4.0', 2),
+        ((now() AT TIME ZONE 'UTC')::date - 20, 'paywall_view', 'android', '1.5.0', 4),
+        ((now() AT TIME ZONE 'UTC')::date - 40, 'paywall_view', 'ios', '1.5.0', 99)`.execute(h.db);
+    const support = await staffSession('support-funnel@parkshield.de', ['support']);
+    const o = (
+      await ops.inject({ method: 'GET', url: '/ops/v1/overview', headers: support.headers })
+    ).json();
+    expect(o.funnel[0]).toEqual({
+      step: 'welcome_1',
+      last7: { ios: 0, android: 0 },
+      last30: { ios: 0, android: 0 },
+    });
+    expect(o.funnel.find((r: { step: string }) => r.step === 'paywall_view')).toEqual({
+      step: 'paywall_view',
+      last7: { ios: 5, android: 0 },
+      last30: { ios: 5, android: 4 },
+    });
+    const fulfillment = await staffSession('fulfillment-funnel@parkshield.de', ['fulfillment']);
+    const f = (
+      await ops.inject({ method: 'GET', url: '/ops/v1/overview', headers: fulfillment.headers })
+    ).json();
+    expect(f.funnel).toBeNull();
+  });
+});
+
 describe('customer accounts (list, create, edit, delete)', () => {
   it('lists every customer masked, and only customer.manage may change accounts', async () => {
     const support = await staffSession('support-customers@parkshield.de', ['support']);

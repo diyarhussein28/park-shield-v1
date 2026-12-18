@@ -1,7 +1,9 @@
 'use client';
 
+import type { MessageKey } from '@parkshield/i18n';
 import { Badge, Notice, useI18n } from '@parkshield/ui';
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { Icon, type IconName } from '@/components/icons';
 import { OpsShell, Section, visibleNav } from '@/components/ops-shell';
 import { cx } from '@/lib/cx';
@@ -203,6 +205,54 @@ export function Dashboard({ me, overview: o }: { me: StaffMe; overview: Overview
               );
             })}
           </ul>
+        </Section>
+      )}
+
+      {o?.funnel && (
+        <Section title={t('ops.dashFunnelTitle')} icon="activity" intro={t('ops.dashFunnelIntro')}>
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full min-w-[32rem] text-sm">
+              <thead className="bg-surface text-left">
+                <tr>
+                  <th scope="col" rowSpan={2} className="px-3 py-2 align-bottom">
+                    {t('ops.funnelStep')}
+                  </th>
+                  <th scope="colgroup" colSpan={2} className="px-3 pt-2 text-right">
+                    {t('ops.funnel7')}
+                  </th>
+                  <th scope="colgroup" colSpan={2} className="px-3 pt-2 text-right">
+                    {t('ops.funnel30')}
+                  </th>
+                </tr>
+                <tr className="text-muted">
+                  {[0, 1].map((i) => (
+                    <Fragment key={i}>
+                      <th scope="col" className="px-3 pb-2 text-right font-normal">
+                        {t('ops.funnelIos')}
+                      </th>
+                      <th scope="col" className="px-3 pb-2 text-right font-normal">
+                        {t('ops.funnelAndroid')}
+                      </th>
+                    </Fragment>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {o.funnel.map((r) => (
+                  <tr key={r.step} className="border-t border-border">
+                    <th scope="row" className="px-3 py-2 text-left font-medium">
+                      {t(`ops.funnel_${r.step}` as MessageKey)}
+                    </th>
+                    {[r.last7.ios, r.last7.android, r.last30.ios, r.last30.android].map((v, i) => (
+                      <td key={i} className="px-3 py-2 text-right tabular-nums">
+                        {num(v)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Section>
       )}
 
