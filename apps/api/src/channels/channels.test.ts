@@ -266,7 +266,7 @@ describe('SMS (NT-07): the owner’s verified mobile number', () => {
     return { start, otp, code };
   }
 
-  it('links a number with an SMS code and records the opt-in; it can be changed, not removed', async () => {
+  it('links a number with an SMS code and records the opt-in; it can be removed again', async () => {
     const s = await signIn(h, 'owner@example.de');
     const noConsent = await h.app.inject({
       method: 'POST',
@@ -312,15 +312,27 @@ describe('SMS (NT-07): the owner’s verified mobile number', () => {
     ).json();
     expect(profile.phoneVerified).toBe(true);
 
-    // The number is required (escalation SMS): removing it is refused, it stays linked.
+    // Optional since 2026-12-18: removing it deletes the number, withdraws the consent and is audited.
     const del = await h.app.inject({
       method: 'DELETE',
       url: '/v1/channels/sms',
       headers: s.headers,
     });
-    expect(del.statusCode).toBe(409);
-    expect(del.json()).toEqual({ error: 'phone_required' });
-    expect(await h.db.selectFrom('contact_channels').selectAll().execute()).toHaveLength(1);
+    expect(del.statusCode).toBe(204);
+    expect(await h.db.selectFrom('contact_channels').selectAll().execute()).toHaveLength(0);
+    const withdrawn = await h.db.selectFrom('consents').selectAll().executeTakeFirstOrThrow();
+    expect(withdrawn.withdrawn_at).not.toBeNull();
+    const audit = await h.db
+      .selectFrom('audit_logs')
+      .select(['action', 'meta'])
+      .where('actor_id', '=', withdrawn.user_id)
+      .where('action', '=', 'user.phone_removed')
+      .execute();
+    expect(audit).toEqual([{ action: 'user.phone_removed', meta: { channel: 'sms' } }]);
+    const after = (
+      await h.app.inject({ method: 'GET', url: '/v1/me/profile', headers: s.headers })
+    ).json();
+    expect(after.phoneVerified).toBe(false);
   });
 
   it('accepts mobile numbers only, from Germany and the EU', async () => {

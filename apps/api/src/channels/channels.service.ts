@@ -355,11 +355,24 @@ export class ChannelsService {
 
   async unlinkPhone(userId: string, channel: PhoneChannel): Promise<void> {
     await this.db.transaction().execute(async (trx) => {
-      await trx
+      const removed = await trx
         .deleteFrom('contact_channels')
         .where('user_id', '=', userId)
         .where('type', '=', channel)
+        .returning('id')
         .execute();
+      if (removed.length)
+        await trx
+          .insertInto('audit_logs')
+          .values({
+            actor_id: userId,
+            actor_kind: 'customer',
+            action: 'user.phone_removed',
+            entity: 'contact_channels',
+            entity_id: userId,
+            meta: JSON.stringify({ channel }),
+          })
+          .execute();
       await trx
         .updateTable('consents')
         .set({ withdrawn_at: sql`now()` })

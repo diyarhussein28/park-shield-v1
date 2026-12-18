@@ -118,12 +118,10 @@ describe('profile (sign-up data)', () => {
   });
 });
 
-describe('checkout needs a complete profile', () => {
-  it('refuses checkout and renewal with profile_incomplete, then works', async () => {
+describe('checkout with only an e-mail (owner decision 2026-12-18)', () => {
+  it('checks out, renews and prepares a store purchase without name, address or mobile number', async () => {
     const s = await signIn(h, 'neu@example.de');
-    const refused = await checkout(s);
-    expect(refused.statusCode).toBe(409);
-    expect(refused.json().error).toBe('profile_incomplete');
+    expect((await checkout(s)).statusCode).toBe(200);
     const renew = await h.app.inject({
       method: 'POST',
       url: '/v1/portal/subscriptions/renew',
@@ -136,13 +134,22 @@ describe('checkout needs a complete profile', () => {
         stickerStillAttached: true,
       },
     });
-    expect(renew.json().error).toBe('profile_incomplete');
-
-    await completeProfile(h, s);
-    // Name and address alone are not enough any more: the verified mobile number comes next.
-    expect((await checkout(s)).json()).toEqual({ error: 'phone_required' });
-    await verifyPhone(h, s);
-    expect((await checkout(s)).statusCode).toBe(200);
+    expect(renew.json().error).not.toBe('profile_incomplete');
+    expect(renew.json().error).not.toBe('phone_required');
+    const prepare = await h.app.inject({
+      method: 'POST',
+      url: '/v1/billing/store/prepare',
+      headers: s.headers,
+      payload: { platform: 'ios', immediateStartVersion: 1, termsVersion: 1 },
+    });
+    expect(prepare.statusCode, prepare.body).toBe(200);
+    // Without a profile Stripe is not prefilled: Stripe asks for the billing address itself.
+    const user = await h.db
+      .selectFrom('users')
+      .select('stripe_customer_id')
+      .where('email', '=', 'neu@example.de')
+      .executeTakeFirstOrThrow();
+    expect(await h.app.get<FakePayments>(PAYMENTS).customer(user.stripe_customer_id!)).toBeNull();
   });
 
   it('prefills the Stripe customer with the sign-up name and address', async () => {

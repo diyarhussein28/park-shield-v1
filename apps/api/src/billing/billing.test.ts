@@ -79,13 +79,15 @@ describe('annual checkout (US-06)', () => {
     }
   });
 
-  it('needs a verified mobile number (409 phone_required)', async () => {
+  it('checks out without a mobile number and without a profile (e-mail-only sign-up)', async () => {
     const s = await signIn(h, 'nophone@example.de');
-    const payload = { immediateStart: true, immediateStartVersion: 1, termsVersion: 1 };
-    const refused = await checkout(s, payload, false);
-    expect(refused.statusCode).toBe(409);
-    expect(refused.json()).toEqual({ error: 'phone_required' });
-    expect((await checkout(s, payload)).statusCode).toBe(200);
+    const res = await h.app.inject({
+      method: 'POST',
+      url: '/v1/billing/checkout',
+      headers: s.headers,
+      payload: { immediateStart: true, immediateStartVersion: 1, termsVersion: 1 },
+    });
+    expect(res.statusCode, res.body).toBe(200);
   });
 
   it('gives no access before payment, then activates with a contract number and welcome mail', async () => {

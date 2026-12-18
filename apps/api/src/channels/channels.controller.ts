@@ -1,6 +1,5 @@
 import {
   Body,
-  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -130,13 +129,13 @@ export class ChannelsController {
   }
 
   /**
-   * The mobile number is required (escalation SMS, owner decision 2026-11-21): it can be changed (a new
-   * number replaces it after its code), never just removed. Account deletion removes it.
+   * The mobile number is optional since 2026-12-18 (owner decision: only for the escalation SMS, with
+   * consent): it can be changed and removed. Removing it withdraws the SMS consent.
    */
   @Delete('channels/sms')
-  @HttpCode(409)
-  unlinkSms() {
-    throw new ConflictException({ error: 'phone_required' });
+  @HttpCode(204)
+  async unlinkSms(@CurrentUser() user: AuthContext) {
+    await this.channels.unlinkPhone(user.userId, 'sms');
   }
 }
 

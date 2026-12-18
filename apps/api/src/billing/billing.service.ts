@@ -361,12 +361,9 @@ export class BillingService {
     // A Google Play subscription on pause is still the customer's contract: resume it in Play.
     if (await this.pausedSubscription(user.userId))
       throw new ConflictException({ error: 'subscription_paused' });
-    // Sign-up before payment (docs/app-redesign.md §7): name and postal address first.
+    // E-mail-only sign-up (owner decision 2026-12-18): name, address and mobile number are optional.
+    // When a profile exists, Stripe is prefilled with it below.
     const address = await this.profiles.postalAddress(user.userId);
-    if (!address) throw new ConflictException({ error: 'profile_incomplete' });
-    // The verified mobile number is required (escalation SMS, owner decision 2026-11-21).
-    if (!(await this.profiles.phoneVerified(user.userId)))
-      throw new ConflictException({ error: 'phone_required' });
 
     const lifetime = input.term === 'lifetime';
     let promo = null;
@@ -403,9 +400,9 @@ export class BillingService {
         .where('id', '=', user.userId)
         .execute();
     }
-    // Prefill Stripe with the sign-up name and address, so nobody types them twice. Checkout still
-    // asks for the billing address (customer_update: auto keeps any change made there).
-    await this.payments.updateCustomer(customerId, address);
+    // Prefill Stripe with the saved name and address, so nobody types them twice. Checkout always
+    // asks for the billing address itself (customer_update: auto keeps any change made there).
+    if (address) await this.payments.updateCustomer(customerId, address);
 
     // Proof of exactly what was agreed (§ 356 Abs. 4, § 357a BGB): the text versions shown, before
     // the payment. The subscription links to the immediate-start consent once it exists.

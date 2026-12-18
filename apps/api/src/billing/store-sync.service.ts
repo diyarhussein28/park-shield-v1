@@ -18,7 +18,6 @@ import { ConsentsService } from '../legal/consents.service';
 import { LegalTextsService } from '../legal/legal-texts.service';
 import { queueWelcomeLetterCheck } from '../letters/trigger';
 import { OrdersService } from '../orders/orders.service';
-import { ProfileService } from '../profile/profile.service';
 import { STORE_BILLING, type StoreBilling, type StoreSubscriber } from '../providers/ports';
 import { PROMO_MATCH_TOPIC, PROMO_REFUND_TOPIC } from '../promo/promo-match.service';
 import { BillingService } from './billing.service';
@@ -200,7 +199,6 @@ export class StoreSyncService {
     @Inject(OrdersService) private readonly orders: OrdersService,
     @Inject(ConsentsService) private readonly consents: ConsentsService,
     @Inject(LegalTextsService) private readonly legalTexts: LegalTextsService,
-    @Inject(ProfileService) private readonly profiles: ProfileService,
   ) {}
 
   /** Webhook: verify the Authorization header, store the event id once, queue the sync. */
@@ -298,10 +296,6 @@ export class StoreSyncService {
       throw new ConflictException({ error: 'already_subscribed' });
     if (await this.billing.pausedSubscription(user.userId))
       throw new ConflictException({ error: 'subscription_paused' });
-    if (!(await this.profiles.postalAddress(user.userId)))
-      throw new ConflictException({ error: 'profile_incomplete' });
-    if (!(await this.profiles.phoneVerified(user.userId)))
-      throw new ConflictException({ error: 'phone_required' });
     await this.consents.record({
       userId: user.userId,
       type: 'immediate_start',
