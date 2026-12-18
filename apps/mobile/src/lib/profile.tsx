@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useDemo } from './demo-mode';
 import { api } from './api';
 import { useAuth } from './auth';
 
@@ -55,6 +56,8 @@ const Ctx = createContext<ProfileState | null>(null);
  */
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const { signedIn } = useAuth();
+  // The read-only demo (2026-12-18) switches the data source: load again on every switch.
+  const demo = useDemo().active;
   const [data, setData] = useState<ProfileResponse | null | undefined>(undefined);
 
   const reload = useCallback(async () => {
@@ -72,7 +75,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       return;
     }
     void reload();
-  }, [signedIn, reload]);
+  }, [signedIn, demo, reload]);
 
   const save = useCallback(async (input: ProfileData) => {
     const r = await api<ProfileResponse>('/v1/me/profile', { method: 'PUT', body: input });

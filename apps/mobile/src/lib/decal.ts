@@ -1,8 +1,9 @@
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { authHeaders } from './api';
+import { ApiError, authHeaders } from './api';
 import { API_URL } from './config';
+import { demoActive } from './demo-mode';
 
 /**
  * The free self-print files (OW-04, „Selbst drucken – kostenlos“): the 80 × 80 mm PDF with cut marks,
@@ -27,6 +28,8 @@ async function withDecalFile(
   kind: DecalFile,
   use: (file: File) => Promise<void>,
 ): Promise<void> {
+  // The read-only demo (2026-12-18): print and share stay with the real sticker of a subscriber.
+  if (demoActive()) throw new ApiError(403, { error: 'demo_read_only' });
   const res = await fetch(`${API_URL}/v1/vehicles/${vehicleId}/${FILES[kind].path}`, {
     headers: await authHeaders(),
   });
@@ -68,6 +71,8 @@ export function decalPreviewUrl(vehicle: {
 }): string | null {
   const d = vehicle.decal;
   if (!d) return null;
+  // The read-only demo: the real decal design with the demo code, public (no session).
+  if (demoActive()) return `${API_URL}/v1/demo/decal.svg`;
   return `${API_URL}/v1/vehicles/${vehicle.id}/decal.svg?${new URLSearchParams({ k: d.tokenId })}`;
 }
 

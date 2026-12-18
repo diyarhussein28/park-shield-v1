@@ -21,6 +21,7 @@ import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 import { setFlag } from '@/lib/prefs';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
+import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 
 /** The slides: three pictures, the four steps to protection (2026-11-29), then the price. */
 const SCENES = [1, 2, 3, 'steps', 4] as const;
@@ -34,6 +35,7 @@ const STEPS = ['obStep1', 'obStep2', 'obStep3', 'obStep4'] as const;
 export default function Welcome() {
   const c = useTheme();
   const router = useRouter();
+  const demoOn = useDemoEnabled();
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
   const pager = useRef<ScrollViewInstance>(null);
@@ -158,12 +160,17 @@ export default function Welcome() {
               onPress={() => void leave('/registrieren')}
               testID="ob-start"
             />
-            <Button
-              label={t('demoOpen')}
-              variant="secondary"
-              onPress={() => router.push('/demo')}
-              testID="ob-demo"
-            />
+            {demoOn && (
+              <Button
+                label={t('demoOpen')}
+                variant="secondary"
+                onPress={() => {
+                  startDemo();
+                  router.replace('/');
+                }}
+                testID="ob-demo"
+              />
+            )}
             <Button
               label={t('obHaveAccount')}
               variant="ghost"
@@ -174,11 +181,14 @@ export default function Welcome() {
         ) : (
           <>
             <Button label={t('obNext')} onPress={() => go(page + 1)} testID="ob-next" />
-            {page === 0 && (
+            {page === 0 && demoOn && (
               <Button
                 label={t('demoOpen')}
                 variant="ghost"
-                onPress={() => router.push('/demo')}
+                onPress={() => {
+                  startDemo();
+                  router.replace('/');
+                }}
                 testID="ob-demo-first"
               />
             )}

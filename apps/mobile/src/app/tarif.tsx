@@ -15,6 +15,7 @@ import { useOptionalProfile } from '@/lib/profile';
 import { declineReminders, reminderChoice, startReminders } from '@/lib/subscribe-reminders';
 import { useTheme } from '@/theme/tokens';
 import { SIGNUP_STEPS } from './registrieren';
+import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 
 /**
  * The paywall (§5.4, P7), last step of the sign-up: one plan card like the website's with everything
@@ -24,6 +25,7 @@ import { SIGNUP_STEPS } from './registrieren';
  */
 export default function Plans() {
   const router = useRouter();
+  const demoOn = useDemoEnabled();
   const c = useTheme();
   const newAccount = useOptionalProfile()?.newAccount ?? false;
   // The step bar belongs to the sign-up only (`/app-sperre` passes flow=signup), not to a paywall opened
@@ -126,13 +128,18 @@ export default function Plans() {
       )}
       <Title>{t('paywallTitle')}</Title>
       <P muted>{t('paywallIntro')}</P>
-      {/* First try it: the demo with its guided tour, back here at the end (2026-12-18). */}
-      <Button
-        label={t('demoTry')}
-        variant="secondary"
-        onPress={() => router.push('/demo')}
-        testID="paywall-demo"
-      />
+      {/* First try it: the real app, read-only, with the demo data (2026-12-18). */}
+      {demoOn && (
+        <Button
+          label={t('demoTry')}
+          variant="secondary"
+          onPress={() => {
+            startDemo();
+            router.replace('/');
+          }}
+          testID="paywall-demo"
+        />
+      )}
       {/* After the payment: how to be alerted (push, then the optional SMS number), 2026-12-18. */}
       <CheckoutForm onPaid={() => router.replace('/benachrichtigung-einrichten')} />
       {newAccount && (

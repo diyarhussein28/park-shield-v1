@@ -1,0 +1,229 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Notifications from 'expo-notifications';
+import * as SecureStore from 'expo-secure-store';
+import { DEMO_VEHICLE_ID } from '@parkshield/shared/demo';
+import { Coach } from '@/components/coach';
+import { api } from '@/lib/api';
+import { decalPreviewUrl } from '@/lib/decal';
+import {
+  coachDone,
+  demoState,
+  endDemo,
+  fetchDemoEnabled,
+  leaveDemo,
+  openDemoPush,
+  startDemo,
+} from '@/lib/demo-mode';
+import { t } from '@/lib/i18n';
+import { errorText, type PortalVehicle } from '@/lib/portal';
+import { gateTarget } from '@/app/_layout';
+
+/**
+ * The read-only demo (design 2026-12-18): the real screens with fixed demo data, every change refused,
+ * „Aufkleber testen“ opens the real scanner page through a demo session, and the real push of the demo
+ * alert opens the real alert screen.
+ */
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => ({}),
+  Stack: { Screen: () => null },
+}));
+jest.mock('@/lib/funnel', () => ({ track: jest.fn() }));
+jest.mock('@/lib/push', () => ({
+  ...jest.requireActual('@/lib/push'),
+  demoPushToken: async () => 'fcm-demo-test-token-000000000000000000000000',
+}));
+
+const requestPerm = Notifications.requestPermissionsAsync as jest.Mock;
+let fetchMock: jest.Mock;
+const SESSION = 's'.repeat(43);
+const ALERT = '3f1e6a3c-1b2d-4c5e-8f90-1a2b3c4d5e6f';
+
+const respond = (status: number, body: unknown) =>
+  ({ ok: status < 400, status, json: async () => body }) as Response;
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  endDemo();
+  await SecureStore.deleteItemAsync('ps.demo');
+  requestPerm.mockResolvedValue({ granted: true, canAskAgain: true });
+  fetchMock = jest.fn(async (url: string) => {
+    if (url.endsWith('/v1/app/demo/session'))
+      return respond(201, {
+        sessionId: SESSION,
+        scanUrl: `https://park.test/s/DEMO#d=${SESSION}`,
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+    if (url.includes('/v1/app/demo/alerts/') && url.endsWith('/ack'))
+      return respond(200, { reply: 'coming', escalating: false });
+    return respond(200, {});
+  });
+  global.fetch = fetchMock as unknown as typeof fetch;
+});
+
+describe('the demo data on the real screens', () => {
+  it('answers the real screens from the demo data and never calls the owner API', async () => {
+    startDemo();
+    const r = await api<{ vehicles: PortalVehicle[] }>('/v1/vehicles');
+    expect(r.vehicles).toHaveLength(1);
+    expect(r.vehicles[0]!.id).toBe(DEMO_VEHICLE_ID);
+    expect(r.vehicles[0]!.decal?.status).toBe('assigned');
+    const sub = await api<{ subscription: { status: string } }>('/v1/billing/subscription');
+    expect(sub.subscription.status).toBe('active');
+    const alerts = await api<{ alerts: unknown[] }>('/v1/app/alerts');
+    expect(alerts.alerts).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses every change with the demo text and sends nothing', async () => {
+    startDemo();
+    for (const [path, method] of [
+      ['/v1/quiet-hours', 'POST'],
+      [`/v1/vehicles/${DEMO_VEHICLE_ID}`, 'PATCH'],
+      ['/v1/me/profile', 'PUT'],
+      ['/v1/auth/logout', 'POST'],
+    ] as const) {
+      const err = await api(path, { method, body: {} }).catch((e: unknown) => e);
+      expect(errorText(err)).toBe(t('demoReadOnly'));
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the real demo sticker image', () => {
+    startDemo();
+    const url = decalPreviewUrl({ id: DEMO_VEHICLE_ID, decal: { tokenId: 'demo' } });
+    expect(url).toMatch(/\/v1\/demo\/decal\.svg$/);
+  });
+});
+
+describe('Aufkleber testen in the demo', () => {
+  it('asks for notifications, creates the session and opens the real scanner page', async () => {
+    startDemo();
+    const r = await api<{ until: string; scanUrl: string }>(
+      `/v1/vehicles/${DEMO_VEHICLE_ID}/test-window`,
+      { body: {} },
+    );
+    expect(requestPerm).toHaveBeenCalled();
+    expect(r.scanUrl).toBe(`https://park.test/s/DEMO#d=${SESSION}`);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/v1\/app\/demo\/session$/);
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      pushToken: 'fcm-demo-test-token-000000000000000000000000',
+    });
+    expect(demoState().sessionId).toBe(SESSION);
+    expect(await SecureStore.getItemAsync('ps.demo')).toContain(SESSION);
+  });
+
+  it('without notifications it explains that the test needs them', async () => {
+    requestPerm.mockResolvedValue({ granted: false, canAskAgain: false });
+    startDemo();
+    const err = await api(`/v1/vehicles/${DEMO_VEHICLE_ID}/test-window`, { body: {} }).catch(
+      (e: unknown) => e,
+    );
+    expect(errorText(err)).toBe(t('demoPushNeeded'));
+    expect(demoState().coach).toBe('push');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('the demo alert', () => {
+  it('a demo push opens the demo alert even after a cold start', async () => {
+    await SecureStore.setItemAsync(
+      'ps.demo',
+      JSON.stringify({ sessionId: SESSION, expiresAt: Date.now() + 600_000 }),
+    );
+    const router = { push: jest.fn(), replace: jest.fn() };
+    const opened = await openDemoPush({ kind: 'demo', demoAlertId: ALERT }, router);
+    expect(opened).toBe(true);
+    expect(demoState()).toMatchObject({ active: true, sessionId: SESSION });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/alerts/[id]', params: { id: ALERT } });
+    expect(await openDemoPush({ kind: 'alert', alertId: ALERT }, router)).toBe(false);
+  });
+
+  it('an expired demo session never opens anything', async () => {
+    await SecureStore.setItemAsync(
+      'ps.demo',
+      JSON.stringify({ sessionId: SESSION, expiresAt: Date.now() - 1 }),
+    );
+    const router = { push: jest.fn(), replace: jest.fn() };
+    expect(await openDemoPush({ kind: 'demo', demoAlertId: ALERT }, router)).toBe(false);
+    expect(demoState().active).toBe(false);
+  });
+
+  it('„Ich komme“ goes to the demo API with the session and then shows the last card', async () => {
+    await SecureStore.setItemAsync(
+      'ps.demo',
+      JSON.stringify({ sessionId: SESSION, expiresAt: Date.now() + 600_000 }),
+    );
+    await openDemoPush(
+      { kind: 'demo', demoAlertId: ALERT },
+      { push: jest.fn(), replace: jest.fn() },
+    );
+    await api(`/v1/app/alerts/${ALERT}/ack`, { body: { reply: 'coming' } });
+    const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
+    expect(url).toMatch(new RegExp(`/v1/app/demo/alerts/${ALERT}/ack$`));
+    expect((init.headers as Record<string, string>)['x-demo-session']).toBe(SESSION);
+    expect(demoState().coach).toBe('done');
+  });
+});
+
+describe('the coach and leaving the demo', () => {
+  it('shows one card at a time; „Verstanden“ moves on', async () => {
+    startDemo();
+    await render(<Coach account={false} />);
+    expect(screen.getByText(t('coachWelcome'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('coach-ok'));
+    expect(screen.getByText(t('coachTry'))).toBeTruthy();
+    expect(screen.queryByText(t('coachWelcome'))).toBeNull();
+    await fireEvent.press(screen.getByTestId('coach-ok'));
+    expect(screen.queryByTestId('coach-ok')).toBeNull();
+  });
+
+  it('the last card leads to the sign-up', async () => {
+    startDemo();
+    coachDone();
+    const router = { push: jest.fn(), replace: jest.fn() };
+    await render(<Coach account={false} router={router} />);
+    expect(screen.getByText(t('coachDone'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('coach-protect'));
+    expect(router.replace).toHaveBeenCalledWith('/registrieren');
+    expect(demoState().active).toBe(false);
+  });
+
+  it('„Demo beenden“ returns to the sign-up or, with an account, to the paywall', () => {
+    const router = { push: jest.fn(), replace: jest.fn() };
+    startDemo();
+    leaveDemo(router, false);
+    expect(router.replace).toHaveBeenLastCalledWith('/registrieren');
+    startDemo();
+    leaveDemo(router, true);
+    expect(router.replace).toHaveBeenLastCalledWith({
+      pathname: '/tarif',
+      params: { flow: 'signup' },
+    });
+    expect(demoState().active).toBe(false);
+  });
+
+  it('the kill switch hides the demo; a network error keeps it', async () => {
+    fetchMock.mockImplementationOnce(async () => respond(200, { enabled: false }));
+    expect(await fetchDemoEnabled()).toBe(false);
+    fetchMock.mockImplementationOnce(async () => {
+      throw new Error('offline');
+    });
+    expect(await fetchDemoEnabled()).toBe(true);
+  });
+
+  it('the gate lets the demo stay on every screen', () => {
+    expect(
+      gateTarget({
+        signedIn: true,
+        first: 'willkommen',
+        onboarded: false,
+        newAccount: false,
+        lockEnabled: false,
+        demo: true,
+      }),
+    ).toBeNull();
+  });
+});

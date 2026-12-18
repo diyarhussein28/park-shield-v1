@@ -128,6 +128,9 @@ async function fcmToken(): Promise<string | null> {
   }
 }
 
+/** The read-only demo (2026-12-18): the token its test alert is pushed to; null without Firebase. */
+export const demoPushToken = (): Promise<string | null> => fcmToken();
+
 /** Registers (or refreshes) this device with the API: on sign-in and on every app start. */
 export async function registerDevice(): Promise<boolean> {
   if ((await permission()) !== 'granted') return false;
@@ -182,6 +185,15 @@ function pushField(response: Notifications.NotificationResponse, key: string): s
 export function alertIdOf(response: Notifications.NotificationResponse): string | null {
   const id = pushField(response, 'alertId');
   return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
+/** The read-only demo (2026-12-18): the data of a demo push, or null for every other push. */
+export function demoPushOf(
+  response: Notifications.NotificationResponse,
+): { kind: 'demo'; demoAlertId: string } | null {
+  if (pushField(response, 'kind') !== 'demo') return null;
+  const id = pushField(response, 'demoAlertId');
+  return id ? { kind: 'demo', demoAlertId: id } : null;
 }
 
 /** A subscribe reminder (local, design 2026-12-15 §A4): a tap opens the paywall. */

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
+import { useDemo } from './demo-mode';
 import { api, setUnauthorizedHandler } from './api';
 import { lang } from './i18n';
 import { clearAccountFlags } from './prefs';
@@ -19,8 +20,13 @@ import { removeAllVehiclePhotos } from './vehicle-photo';
 import { clearSession, getSession, setSession } from './session';
 
 interface Auth {
-  /** undefined while the Keychain/Keystore is read. */
+  /**
+   * undefined while the Keychain/Keystore is read. Also true while the read-only demo runs (2026-12-18):
+   * the app shows its real screens then, with the demo data.
+   */
   signedIn: boolean | undefined;
+  /** A real session on this phone (the demo does not count). */
+  account: boolean | undefined;
   /** Sends the sign-in e-mail (6-digit code + link to the bridge page) with the app's return address. */
   requestCode: (email: string) => Promise<void>;
   verifyCode: (email: string, code: string) => Promise<void>;
@@ -147,9 +153,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSignedIn(false);
   }, []);
 
+  const demo = useDemo().active;
   const value = useMemo(
-    () => ({ signedIn, requestCode, verifyCode, consumeLink, consume, signOut }),
-    [signedIn, requestCode, verifyCode, consumeLink, consume, signOut],
+    () => ({
+      signedIn: demo ? true : signedIn,
+      account: signedIn,
+      requestCode,
+      verifyCode,
+      consumeLink,
+      consume,
+      signOut,
+    }),
+    [demo, signedIn, requestCode, verifyCode, consumeLink, consume, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

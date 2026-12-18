@@ -18,6 +18,7 @@ import { savePhoto } from '@/lib/photos';
 import { clockTime, errorText } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
 import type { AlertDetail } from '@/lib/types';
+import { coachOnAlert, demoActive } from '@/lib/demo-mode';
 
 type Reply = 'coming' | 'in_30_min' | 'not_nearby';
 
@@ -70,6 +71,8 @@ export default function AlertScreen() {
         void load();
       })
       .catch(() => undefined);
+    // The read-only demo (2026-12-18): one card explains the reply buttons.
+    if (demoActive()) coachOnAlert();
   }, [id, markSeen, load]);
 
   useFocusEffect(

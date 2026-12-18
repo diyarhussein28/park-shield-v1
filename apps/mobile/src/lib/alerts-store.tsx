@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
+import { useDemo } from './demo-mode';
 import { api } from './api';
 import { useAuth } from './auth';
 import type { AlertList, AlertListItem } from './types';
@@ -51,6 +52,8 @@ const Ctx = createContext<AlertsState | null>(null);
  */
 export function AlertsProvider({ children }: { children: ReactNode }) {
   const { signedIn } = useAuth();
+  // The read-only demo (2026-12-18) switches the data source: load again on every switch.
+  const demo = useDemo().active;
   const [data, setData] = useState<AlertList | null>(null);
   const [error, setError] = useState(false);
   const [version, setVersion] = useState(0);
@@ -113,7 +116,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       app.remove();
       push.remove();
     };
-  }, [signedIn, reload]);
+  }, [signedIn, demo, reload]);
 
   const unseen = data ? (data.unseenCount ?? unseenOf(data.alerts)) : 0;
   // The phone's app icon shows the same number; 0 removes it (also after sign-out).

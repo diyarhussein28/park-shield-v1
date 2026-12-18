@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { ApiError, authHeaders } from './api';
 import type { BillingProvider, RefundRoute } from './billing';
 import { API_URL } from './config';
+import { demoActive } from './demo-mode';
 import { lang, t } from './i18n';
 import { pt } from './portal-i18n';
 
@@ -315,6 +316,10 @@ export function errorText(err: unknown): string {
     if (err.body?.error === 'profile_incomplete') return pt('profile.needed');
     if (err.body?.error === 'phone_required') return t('phoneRequiredError');
     if (err.body?.error === 'code_active') return t('codeActive');
+    // The read-only demo (2026-12-18).
+    if (err.body?.error === 'demo_read_only') return t('demoReadOnly');
+    if (err.body?.error === 'demo_push_denied') return t('demoPushNeeded');
+    if (err.body?.error === 'demo_push_unavailable') return t('demoPushUnavailable');
     if (err.body?.error === 'label_invalid') return t('labelInvalid');
   }
   return pt('auth.genericError');
@@ -382,6 +387,7 @@ export async function downloadAndShare(
   mimeType: string,
   method: 'GET' | 'POST' = 'GET',
 ): Promise<void> {
+  if (demoActive()) throw new ApiError(403, { error: 'demo_read_only' });
   if (!(await Sharing.isAvailableAsync())) throw new Error('sharing_unavailable');
   const res = await fetch(`${API_URL}${path}`, {
     method,

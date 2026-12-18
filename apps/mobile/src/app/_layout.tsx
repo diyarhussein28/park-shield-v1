@@ -5,10 +5,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Coach } from '@/components/coach';
+import { DemoEndButton } from '@/components/demo-end';
 import { LockScreen } from '@/components/lock-screen';
 import { Loading } from '@/components/ui';
 import { AlertsProvider } from '@/lib/alerts-store';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { openDemoPush, useDemo } from '@/lib/demo-mode';
 import { onLangChange, t, type Lang } from '@/lib/i18n';
 import { loadLang } from '@/lib/language';
 import { allowedWhileLocked, LockProvider, useLock } from '@/lib/lock';
@@ -17,6 +20,7 @@ import { getFlag, peekFlag } from '@/lib/prefs';
 import { ProfileProvider, useProfile } from '@/lib/profile';
 import {
   configureNotifications,
+  demoPushOf,
   handleResponse,
   subscribePushOf,
   onDataMessage,
@@ -52,7 +56,10 @@ export function gateTarget(s: {
   /** The account never had a contract; undefined while the profile is loading. */
   newAccount: boolean | undefined;
   lockEnabled: boolean | undefined;
+  /** The read-only demo runs (2026-12-18): it may show every screen. */
+  demo?: boolean;
 }): Href | null {
+  if (s.demo) return null;
   if (!s.signedIn) {
     if (PUBLIC.has(s.first)) return null;
     return s.onboarded ? '/anmelden' : '/willkommen';
@@ -69,7 +76,8 @@ export function gateTarget(s: {
 
 function Gate() {
   const c = useTheme();
-  const { signedIn } = useAuth();
+  const { signedIn, account } = useAuth();
+  const demo = useDemo().active;
   const { newAccount } = useProfile();
   const lock = useLock();
   const segments = useSegments();
@@ -91,9 +99,25 @@ function Gate() {
       onboarded: peekFlag('onboarded') ?? onboarded,
       newAccount,
       lockEnabled: lock.enabled,
+      demo,
     });
     if (target) router.replace(target);
-  }, [signedIn, onboarded, newAccount, lock.enabled, segments, router]);
+  }, [signedIn, onboarded, newAccount, lock.enabled, segments, router, demo]);
+
+  // The demo's test alert (2026-12-18): its push opens the demo alert, with or without an account, also
+  // when it started the app (the session id is kept on the phone for one hour).
+  useEffect(() => {
+    const open = (r: Notifications.NotificationResponse) => {
+      const data = demoPushOf(r);
+      if (data) void openDemoPush(data, router);
+      return Boolean(data);
+    };
+    void Notifications.getLastNotificationResponseAsync().then((r) => {
+      if (r && open(r)) void Notifications.clearLastNotificationResponseAsync();
+    });
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, [router]);
 
   // Every start refreshes the device registration (last seen, token rotation, locale), and so does
   // every return to the foreground: notifications switched on in the iOS settings count at once.
@@ -123,7 +147,7 @@ function Gate() {
         ? router.push('/tarif')
         : void handleResponse(r, open, openVehicle);
     void Notifications.getLastNotificationResponseAsync().then((r) => {
-      if (r) {
+      if (r && !demoPushOf(r)) {
         respond(r);
         void Notifications.clearLastNotificationResponseAsync();
       }
@@ -150,7 +174,13 @@ function Gate() {
   const showLock = Boolean(signedIn) && lock.locked && !allowedWhileLocked(pathname, lock.pass);
   return (
     <>
-      <Stack screenOptions={{ ...stackOptions(c), headerBackTitle: t('back') }}>
+      <Stack
+        screenOptions={{
+          ...stackOptions(c),
+          headerBackTitle: t('back'),
+          ...(demo ? { headerRight: () => <DemoEndButton /> } : {}),
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('homeTitle') }} />
         <Stack.Screen name="willkommen" options={{ headerShown: false }} />
         {/* The screen carries its own title; the header stays empty (P5). */}
@@ -183,6 +213,7 @@ function Gate() {
         <Stack.Screen name="app/anmelden" options={{ headerShown: false }} />
         <Stack.Screen name="app/alerts/[id]" options={{ headerShown: false }} />
       </Stack>
+      <Coach account={Boolean(account)} />
       {showLock && <LockScreen />}
     </>
   );

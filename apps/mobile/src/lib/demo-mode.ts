@@ -1,0 +1,202 @@
+import * as Notifications from 'expo-notifications';
+import type { Href } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+import { API_URL, APP_VERSION } from './config';
+import { track } from './funnel';
+import { lang } from './i18n';
+import { setFlag } from './prefs';
+import { demoPushToken } from './push';
+
+/**
+ * The read-only demo (owner decision 2026-12-18, design docs/superpowers/specs/2026-12-18-real-demo-
+ * design.md): the visitor sees the real app with the same demo car and sticker as everyone, nothing can
+ * be changed, and „Aufkleber testen“ opens the real scanner page. The demo itself lives in memory (an
+ * app restart leaves it); only the demo session id is kept on the phone for one hour, so a push that
+ * starts the app again still opens the demo alert.
+ *
+ * The coach shows one short card at a time: what to do next, closed with „Verstanden“.
+ */
+export type CoachStep = 'welcome' | 'try' | 'push' | 'unavailable' | 'reply' | 'done' | null;
+
+export interface DemoState {
+  active: boolean;
+  sessionId: string | null;
+  expiresAt: number | null;
+  coach: CoachStep;
+}
+
+const STORE_KEY = 'ps.demo';
+let state: DemoState = { active: false, sessionId: null, expiresAt: null, coach: null };
+let replyShown = false;
+const listeners = new Set<() => void>();
+
+const set = (next: Partial<DemoState>) => {
+  state = { ...state, ...next };
+  listeners.forEach((l) => l());
+};
+
+export const demoState = (): DemoState => state;
+export const demoActive = (): boolean => state.active;
+
+export function subscribeDemo(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function useDemo(): DemoState {
+  return useSyncExternalStore(subscribeDemo, demoState, demoState);
+}
+
+/** „Demo ansehen“: the real app with the demo data, the first coach card. */
+export function startDemo(): void {
+  replyShown = false;
+  set({ active: true, coach: 'welcome' });
+  track('demo_open');
+}
+
+/** Leaves the demo (in memory); the stored session is dropped too. */
+export function endDemo(): void {
+  replyShown = false;
+  set({ active: false, sessionId: null, expiresAt: null, coach: null });
+  void SecureStore.deleteItemAsync(STORE_KEY).catch(() => undefined);
+}
+
+export function setCoach(coach: CoachStep): void {
+  set({ coach });
+}
+
+/** The coach after „Verstanden“: welcome → try → nothing; every other card simply closes. */
+export function coachNext(): void {
+  set({ coach: state.coach === 'welcome' ? 'try' : null });
+}
+
+/** The demo alert opened: once, the card that explains the reply buttons. */
+export function coachOnAlert(): void {
+  if (replyShown || state.coach === 'done') return;
+  replyShown = true;
+  set({ coach: 'reply' });
+}
+
+/** After a reply: the last card („Jetzt schützen“ / „Weiter umsehen“). */
+export function coachDone(): void {
+  set({ coach: 'done' });
+  track('demo_done');
+}
+
+interface Router {
+  push: (href: Href) => void;
+  replace: (href: Href) => void;
+}
+
+/** „Demo beenden“ / „Jetzt schützen“: the sign-up, or the paywall for an account without a plan. */
+export function leaveDemo(router: Router, account: boolean): void {
+  void setFlag('onboarded', true);
+  router.replace(account ? { pathname: '/tarif', params: { flow: 'signup' } } : '/registrieren');
+  endDemo();
+}
+
+async function stored(): Promise<{ sessionId: string; expiresAt: number } | null> {
+  try {
+    const raw = await SecureStore.getItemAsync(STORE_KEY);
+    const s = raw ? (JSON.parse(raw) as { sessionId?: string; expiresAt?: number }) : null;
+    if (!s?.sessionId || !s.expiresAt || s.expiresAt <= Date.now()) return null;
+    return { sessionId: s.sessionId, expiresAt: s.expiresAt };
+  } catch {
+    return null;
+  }
+}
+
+export class DemoError extends Error {
+  constructor(public readonly code: 'demo_push_denied' | 'demo_push_unavailable' | 'demo_failed') {
+    super(code);
+  }
+}
+
+/**
+ * The session for „Aufkleber testen“: notifications allowed (the test alert arrives as a real push),
+ * the phone's push token handed to the API for one hour. Kept in memory and, for a cold start from the
+ * push, in SecureStore.
+ */
+export async function ensureDemoSession(): Promise<{ scanUrl: string; expiresAt: string }> {
+  const p = await Notifications.requestPermissionsAsync({
+    ios: { allowAlert: true, allowSound: true, allowBadge: false },
+  });
+  if (!p.granted) {
+    set({ coach: 'push' });
+    throw new DemoError('demo_push_denied');
+  }
+  const pushToken = await demoPushToken();
+  if (!pushToken) {
+    set({ coach: 'unavailable' });
+    throw new DemoError('demo_push_unavailable');
+  }
+  const res = await fetch(`${API_URL}/v1/app/demo/session`, {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      pushToken,
+      platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      appVersion: APP_VERSION,
+      lang: lang(),
+    }),
+  });
+  if (!res.ok) throw new DemoError('demo_failed');
+  const r = (await res.json()) as { sessionId: string; scanUrl: string; expiresAt: string };
+  const expiresAt = new Date(r.expiresAt).getTime();
+  set({ sessionId: r.sessionId, expiresAt });
+  await SecureStore.setItemAsync(
+    STORE_KEY,
+    JSON.stringify({ sessionId: r.sessionId, expiresAt }),
+  ).catch(() => undefined);
+  return { scanUrl: r.scanUrl, expiresAt: r.expiresAt };
+}
+
+/**
+ * A tap on the demo push (also when it started the app): back into the demo with the stored session,
+ * then the real alert screen of the demo alert. False when it is no demo push or the hour is over.
+ */
+export async function openDemoPush(
+  data: Record<string, unknown> | null | undefined,
+  router: Router,
+): Promise<boolean> {
+  const id = data?.kind === 'demo' ? data.demoAlertId : null;
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return false;
+  const s = state.sessionId && (state.expiresAt ?? 0) > Date.now() ? state : await stored();
+  if (!s?.sessionId) return false;
+  if (!state.active) {
+    replyShown = false;
+    set({ active: true, coach: null });
+  }
+  set({ sessionId: s.sessionId, expiresAt: s.expiresAt });
+  track('demo_alert');
+  router.push({ pathname: '/alerts/[id]', params: { id } });
+  return true;
+}
+
+/** The kill switch `demo.enabled` (public); a network error counts as on, the session then says no. */
+export async function fetchDemoEnabled(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_URL}/v1/app/demo/status`, {
+      headers: { accept: 'application/json' },
+    });
+    if (!res.ok) return true;
+    return ((await res.json()) as { enabled?: boolean }).enabled !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Whether „Demo ansehen“ is offered (welcome slides, paywall). */
+export function useDemoEnabled(): boolean {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    let live = true;
+    void fetchDemoEnabled().then((v) => live && setOn(v));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return on;
+}
