@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_CODE, DEMO_VEHICLE_ID } from '@parkshield/shared';
 import { DEV_CAPTCHA_SOLUTION } from '../providers/captcha';
+import { DemoService } from './demo.service';
 import {
   appPushes,
   appSignIn,
@@ -130,6 +131,30 @@ describe('the demo scanner page', () => {
       expect(res.json()).toMatchObject({ error: 'demo_no_session' });
     }
     expect(await appPushes(h)).toEqual([]);
+  });
+
+  it('when the push cannot be delivered it says so and keeps no alert', async () => {
+    const res0 = await startSession('203.0.113.9', 'invalid-token-' + 'z'.repeat(40));
+    const s = res0.json() as { sessionId: string };
+    const res = await send(s.sessionId);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: 'demo_push_failed' });
+    const list = (await owner(s.sessionId, 'GET', '/v1/app/demo/alerts')).json() as {
+      alerts: unknown[];
+    };
+    expect(list.alerts).toEqual([]);
+  });
+
+  it('a Valkey outage never breaks the status of a real alert', async () => {
+    const spy = vi
+      .spyOn(h.app.get(DemoService), 'status')
+      .mockRejectedValue(new Error('valkey down'));
+    const res = await h.app.inject({
+      url: '/v1/alerts/3f1e6a3c-1b2d-4c5e-8f90-1a2b3c4d5e6f/status',
+      headers: { 'x-status-token': 'x'.repeat(30) },
+    });
+    spy.mockRestore();
+    expect(res.statusCode).toBe(404);
   });
 
   it('limits demo alerts per session', async () => {

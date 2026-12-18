@@ -17,6 +17,7 @@ import {
 import { lang, t } from './i18n';
 import { clearDeviceToken, getDeviceToken, setDeviceToken } from './session';
 import { endStatus, extendStatus, statusChanged } from './vehicle-status';
+import { demoActive, endDemo } from './demo-mode';
 
 export type PushPermission = 'granted' | 'denied' | 'undetermined';
 
@@ -218,6 +219,8 @@ export async function handleResponse(
   if (brb) return brb;
   const alertId = alertIdOf(response);
   if (!alertId) return 'ignored';
+  // A real alert always wins over the read-only demo: its screen and „Ich komme“ go to the real API.
+  if (demoActive()) endDemo();
   if (response.actionIdentifier === ACK_ACTION) {
     await api(`/v1/app/alerts/${alertId}/ack`, { body: { reply: 'coming' } }).catch(
       () => undefined,

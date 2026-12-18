@@ -182,6 +182,8 @@ const FIXTURES: Record<string, () => unknown> = {
     sms: null,
     available: { sms: true },
   }),
+  // „Verlauf“ in the Warnungen tab: no history yet, as right after subscribing.
+  '/v1/alerts': () => ({ alerts: [] }),
   '/v1/app/config': () => ({ lockAfterSeconds: 300, couponsEnabled: false }),
   '/v1/portal/documents': () => ({ welcomeLetter: false }),
 };

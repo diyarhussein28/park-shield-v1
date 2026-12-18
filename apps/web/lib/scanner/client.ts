@@ -156,7 +156,9 @@ async function send(type, message, withoutPhotos) {
       if (note) error(note);
       return;
     }
-    if (body.error === 'message_blocked') error(t('errorBlocked'));
+    if (body.error === 'demo_no_session') error(t('demoNoSession'));
+    else if (body.error === 'demo_push_failed') error(t('demoPushFailed'));
+    else if (body.error === 'message_blocked') error(t('errorBlocked'));
     else if (body.error === 'not_deliverable') error(t('notDeliverable'));
     else if (res.status === 429) error(t(RATE[body.limit] || 'errorRate', { minutes: minutes(body) }));
     else if (body.error === 'captcha_failed') error(t('errorCaptcha'));

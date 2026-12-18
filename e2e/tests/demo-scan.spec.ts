@@ -73,3 +73,24 @@ test('with a session it sends to the phone and shows the reply live', async ({
   });
   await ctx.close();
 });
+
+test('the demo page offers no own message and no report link', async ({ browser, request }) => {
+  const s = await startSession(request);
+  const { ctx, page } = await scannerPage(browser, `/s/DEMO${new URL(s.scanUrl).hash}`);
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('#go')).toBeVisible();
+  await expect(page.locator('#custom-open')).toBeHidden();
+  await expect(page.locator('#report-open')).toBeHidden();
+  await ctx.close();
+});
+
+test('an expired session explains instead of a generic error', async ({ browser }) => {
+  const { ctx, page } = await scannerPage(browser, `/s/DEMO#d=${'e'.repeat(40)}`);
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: /Licht brennt noch/ }).click();
+  await page.locator('#go').click();
+  await expect(page.locator('#error')).toHaveText(
+    'Öffnen Sie die Demo in der ParkShield-App und tippen Sie dort auf „Aufkleber testen“.',
+  );
+  await ctx.close();
+});

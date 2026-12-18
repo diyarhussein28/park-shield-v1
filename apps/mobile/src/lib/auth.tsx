@@ -9,7 +9,7 @@ import {
 } from 'react';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
-import { useDemo } from './demo-mode';
+import { demoActive, endDemo, useDemo } from './demo-mode';
 import { api, setUnauthorizedHandler } from './api';
 import { lang } from './i18n';
 import { clearAccountFlags } from './prefs';
@@ -136,6 +136,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * Only the app language stays. The caller resets navigation to the first onboarding slide.
    */
   const signOut = useCallback(async () => {
+    // Inside the read-only demo „Abmelden“ only leaves the demo: the real session, the push token and
+    // everything on this phone stay (review 2026-12-18).
+    if (demoActive()) {
+      endDemo();
+      return;
+    }
     await unregisterDevice();
     await api('/v1/auth/logout', { body: {} }).catch(() => undefined);
     await clearSession();

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { DEMO_VEHICLE_ID } from '@parkshield/shared/demo';
@@ -17,6 +17,9 @@ import {
 import { t } from '@/lib/i18n';
 import { errorText, type PortalVehicle } from '@/lib/portal';
 import { gateTarget } from '@/app/_layout';
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { handleResponse } from '@/lib/push';
+import { getSession, setSession } from '@/lib/session';
 
 /**
  * The read-only demo (design 2026-12-18): the real screens with fixed demo data, every change refused,
@@ -97,6 +100,62 @@ describe('the demo data on the real screens', () => {
   });
 });
 
+describe('review fixes (2026-12-18)', () => {
+  it('the history tab and unknown screens get an empty answer, never an error', async () => {
+    startDemo();
+    expect(await api('/v1/alerts')).toEqual({ alerts: [] });
+    expect(await api('/v1/something/new')).toEqual({});
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a second „Aufkleber testen“ keeps the same session', async () => {
+    startDemo();
+    const a = await api<{ scanUrl: string }>(`/v1/vehicles/${DEMO_VEHICLE_ID}/test-window`, {
+      body: {},
+    });
+    const b = await api<{ scanUrl: string }>(`/v1/vehicles/${DEMO_VEHICLE_ID}/test-window`, {
+      body: {},
+    });
+    expect(b.scanUrl).toBe(a.scanUrl);
+    const sessions = fetchMock.mock.calls.filter(([u]) => String(u).endsWith('/demo/session'));
+    expect(sessions).toHaveLength(1);
+  });
+
+  it('„Abmelden“ inside the demo only leaves the demo and keeps the real session', async () => {
+    await setSession('real-session-token-000000000000000001');
+    let signOut: (() => Promise<void>) | undefined;
+    const Probe = () => {
+      signOut = useAuth().signOut;
+      return null;
+    };
+    await render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+    startDemo();
+    await act(async () => {
+      await signOut!();
+    });
+    expect(demoState().active).toBe(false);
+    expect(await getSession()).toBe('real-session-token-000000000000000001');
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/v1/auth/logout'))).toBe(false);
+  });
+
+  it('a real alert push ends the demo, so its „Ich komme“ reaches the real alert', async () => {
+    startDemo();
+    const response = {
+      actionIdentifier: 'PS_ACK',
+      notification: { request: { content: { data: { alertId: ALERT, kind: 'alert' } } } },
+    } as unknown as Notifications.NotificationResponse;
+    await handleResponse(response, jest.fn());
+    expect(demoState().active).toBe(false);
+    expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith(`/v1/app/alerts/${ALERT}/ack`))).toBe(
+      true,
+    );
+  });
+});
+
 describe('Aufkleber testen in the demo', () => {
   it('asks for notifications, creates the session and opens the real scanner page', async () => {
     startDemo();
@@ -137,6 +196,8 @@ describe('the demo alert', () => {
     const opened = await openDemoPush({ kind: 'demo', demoAlertId: ALERT }, router);
     expect(opened).toBe(true);
     expect(demoState()).toMatchObject({ active: true, sessionId: SESSION });
+    // From a cold start the tabs come first, so „Zurück“ lands in the demo, not on the welcome slides.
+    expect(router.replace).toHaveBeenCalledWith('/');
     expect(router.push).toHaveBeenCalledWith({ pathname: '/alerts/[id]', params: { id: ALERT } });
     expect(await openDemoPush({ kind: 'alert', alertId: ALERT }, router)).toBe(false);
   });

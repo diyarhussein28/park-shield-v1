@@ -208,7 +208,9 @@ export class ScanController {
     @Headers('x-status-token') statusToken: string | undefined,
   ) {
     const s = statusToken
-      ? ((await this.demo.status(id, statusToken)) ?? (await this.scan.status(id, statusToken)))
+      ? // A demo hiccup (Valkey) must never break the status of a real alert.
+        ((await this.demo.status(id, statusToken).catch(() => null)) ??
+        (await this.scan.status(id, statusToken)))
       : null;
     if (!s) throw new NotFoundException({ error: 'not_found' });
     return s;

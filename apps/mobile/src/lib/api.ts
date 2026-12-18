@@ -91,8 +91,8 @@ async function demoApi<T>(path: string, init: { method?: string; body?: unknown 
     }
     if (alert && !alert[2]) return demoCall<T>(`/v1/app/demo/alerts/${alert[1]}`, 'GET');
     const fixture = demoFixture(bare);
-    if (fixture !== undefined) return fixture as T;
-    throw new ApiError(404, { error: 'demo_unavailable' });
+    // A screen without demo data gets an empty answer, never an error (design 2026-12-18).
+    return (fixture ?? {}) as T;
   }
   if (method === 'POST' && bare === `/v1/vehicles/${DEMO_VEHICLE_ID}/test-window`) {
     try {

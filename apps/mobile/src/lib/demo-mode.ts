@@ -24,11 +24,19 @@ export interface DemoState {
   active: boolean;
   sessionId: string | null;
   expiresAt: number | null;
+  /** The real scanner page of this session (`/s/DEMO#d=…`). */
+  scanUrl: string | null;
   coach: CoachStep;
 }
 
 const STORE_KEY = 'ps.demo';
-let state: DemoState = { active: false, sessionId: null, expiresAt: null, coach: null };
+let state: DemoState = {
+  active: false,
+  sessionId: null,
+  expiresAt: null,
+  scanUrl: null,
+  coach: null,
+};
 let replyShown = false;
 const listeners = new Set<() => void>();
 
@@ -59,7 +67,7 @@ export function startDemo(): void {
 /** Leaves the demo (in memory); the stored session is dropped too. */
 export function endDemo(): void {
   replyShown = false;
-  set({ active: false, sessionId: null, expiresAt: null, coach: null });
+  set({ active: false, sessionId: null, expiresAt: null, scanUrl: null, coach: null });
   void SecureStore.deleteItemAsync(STORE_KEY).catch(() => undefined);
 }
 
@@ -97,12 +105,18 @@ export function leaveDemo(router: Router, account: boolean): void {
   endDemo();
 }
 
-async function stored(): Promise<{ sessionId: string; expiresAt: number } | null> {
+interface Stored {
+  sessionId: string;
+  expiresAt: number;
+  scanUrl: string | null;
+}
+
+async function stored(): Promise<Stored | null> {
   try {
     const raw = await SecureStore.getItemAsync(STORE_KEY);
-    const s = raw ? (JSON.parse(raw) as { sessionId?: string; expiresAt?: number }) : null;
+    const s = raw ? (JSON.parse(raw) as Partial<Stored>) : null;
     if (!s?.sessionId || !s.expiresAt || s.expiresAt <= Date.now()) return null;
-    return { sessionId: s.sessionId, expiresAt: s.expiresAt };
+    return { sessionId: s.sessionId, expiresAt: s.expiresAt, scanUrl: s.scanUrl ?? null };
   } catch {
     return null;
   }
@@ -120,6 +134,13 @@ export class DemoError extends Error {
  * push, in SecureStore.
  */
 export async function ensureDemoSession(): Promise<{ scanUrl: string; expiresAt: string }> {
+  // One session per demo (review 2026-12-18): a second tap opens the same page, so a browser tab that is
+  // still open keeps working and the alerts list keeps its alerts.
+  const current = state.sessionId && state.scanUrl ? state : await stored();
+  if (current?.sessionId && current.scanUrl && (current.expiresAt ?? 0) - Date.now() > 120_000) {
+    set({ sessionId: current.sessionId, expiresAt: current.expiresAt, scanUrl: current.scanUrl });
+    return { scanUrl: current.scanUrl, expiresAt: new Date(current.expiresAt!).toISOString() };
+  }
   const p = await Notifications.requestPermissionsAsync({
     ios: { allowAlert: true, allowSound: true, allowBadge: false },
   });
@@ -145,10 +166,10 @@ export async function ensureDemoSession(): Promise<{ scanUrl: string; expiresAt:
   if (!res.ok) throw new DemoError('demo_failed');
   const r = (await res.json()) as { sessionId: string; scanUrl: string; expiresAt: string };
   const expiresAt = new Date(r.expiresAt).getTime();
-  set({ sessionId: r.sessionId, expiresAt });
+  set({ sessionId: r.sessionId, expiresAt, scanUrl: r.scanUrl });
   await SecureStore.setItemAsync(
     STORE_KEY,
-    JSON.stringify({ sessionId: r.sessionId, expiresAt }),
+    JSON.stringify({ sessionId: r.sessionId, expiresAt, scanUrl: r.scanUrl }),
   ).catch(() => undefined);
   return { scanUrl: r.scanUrl, expiresAt: r.expiresAt };
 }
@@ -165,12 +186,15 @@ export async function openDemoPush(
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return false;
   const s = state.sessionId && (state.expiresAt ?? 0) > Date.now() ? state : await stored();
   if (!s?.sessionId) return false;
-  if (!state.active) {
+  const cold = !state.active;
+  if (cold) {
     replyShown = false;
     set({ active: true, coach: null });
   }
-  set({ sessionId: s.sessionId, expiresAt: s.expiresAt });
+  set({ sessionId: s.sessionId, expiresAt: s.expiresAt, scanUrl: s.scanUrl });
   track('demo_alert');
+  // From a cold start the tabs come first, so „Zurück“ stays in the demo (review 2026-12-18).
+  if (cold) router.replace('/');
   router.push({ pathname: '/alerts/[id]', params: { id } });
   return true;
 }

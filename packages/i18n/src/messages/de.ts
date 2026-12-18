@@ -485,6 +485,8 @@ const de = {
     backAt: 'Fahrer ist gegen {time} zurück',
     testLabel: 'Testmodus:',
     demoNote: 'Demo – Ihre Test-Warnung geht an das Handy mit der ParkShield-Demo.',
+    demoPushFailed:
+      'Die Test-Warnung hat Ihr Handy nicht erreicht. Öffnen Sie die Demo in der App und tippen Sie noch einmal auf „Aufkleber testen“.',
     demoNoSession:
       'Öffnen Sie die Demo in der ParkShield-App und tippen Sie dort auf „Aufkleber testen“.',
     testBanner: 'Diese Warnung geht nur an Sie selbst und aktiviert Ihren Aufkleber.',

@@ -464,6 +464,8 @@ const en: typeof de = {
     backAt: 'Driver is back at about {time}',
     testLabel: 'Test mode:',
     demoNote: 'Demo – your test alert goes to the phone with the ParkShield demo.',
+    demoPushFailed:
+      'The test alert did not reach your phone. Open the demo in the app and tap „Test decal“ again.',
     demoNoSession: 'Open the demo in the ParkShield app and tap „Test decal“ there.',
     testBanner: 'This alert only goes to you and activates your decal.',
     noteLabel: 'Short note (optional)',

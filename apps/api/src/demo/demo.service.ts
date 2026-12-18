@@ -163,15 +163,22 @@ export class DemoService {
       .expire(listKey(s.hash), ttl)
       .exec();
     // The same generic text as a real alert (FCM is Google): no type, no car, no name.
-    await this.appPush.send({
-      token: this.crypto.decrypt(Buffer.from(s.data.t, 'base64')),
-      ...appPushText(s.data.lang, 'alert'),
-      data: { kind: 'demo', demoAlertId: id },
-      sound: alertSoundFor(s.data.appVersion, t.code),
-      urgent: true,
-      ttlSeconds: ttl,
-      collapseKey: `demo-${id}`,
-    });
+    const sent = await this.appPush
+      .send({
+        token: this.crypto.decrypt(Buffer.from(s.data.t, 'base64')),
+        ...appPushText(s.data.lang, 'alert'),
+        data: { kind: 'demo', demoAlertId: id },
+        sound: alertSoundFor(s.data.appVersion, t.code),
+        urgent: true,
+        ttlSeconds: ttl,
+        collapseKey: `demo-${id}`,
+      })
+      .catch(() => ({ ok: false as const }));
+    if (!sent.ok) {
+      // Never „delivered“ on the scanner page when the phone cannot be reached (token gone, offline).
+      await this.valkey.multi().del(alertKey(id)).lrem(listKey(s.hash), 0, id).exec();
+      throw new ConflictException({ error: 'demo_push_failed' });
+    }
     return { result: 'sent' as const, alertId: id, statusToken };
   }
 

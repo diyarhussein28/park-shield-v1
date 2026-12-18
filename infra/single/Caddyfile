@@ -69,7 +69,7 @@
 		reverse_proxy 127.0.0.1:4000
 	}
 
-	@scanner_api path /v1/auth/email/* /v1/scan/* /v1/alerts/* /v1/ack /v1/ack/* /v1/socket.io /v1/socket.io/* /v1/contacts/* /v1/app/* /v1/auth/logout /v1/billing/subscription /v1/vehicles /v1/emergency-contact-invitations/*
+	@scanner_api path /v1/auth/email/* /v1/scan/* /v1/demo/* /v1/alerts/* /v1/ack /v1/ack/* /v1/socket.io /v1/socket.io/* /v1/contacts/* /v1/app/* /v1/auth/logout /v1/billing/subscription /v1/vehicles /v1/emergency-contact-invitations/*
 	handle @scanner_api {
 		reverse_proxy 127.0.0.1:4000
 	}

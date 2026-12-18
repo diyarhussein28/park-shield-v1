@@ -307,7 +307,7 @@ ${data.offerVerification ? verifyBox(label) : ''}
 <label for="note" class="small" ${label('noteLabel')}</label>
 <div class="field">${I.car}<input id="note" maxlength="280" autocomplete="off" placeholder="${esc(s.notePlaceholder)}" data-tp="notePlaceholder"></div>
 <div class="types" role="group" aria-labelledby="h">${types}</div>
-${custom ? `<button type="button" id="custom-open" class="custom"><span class="bubble">${I.chat}</span><span class="grow"><b ${typeLabel(custom)}</b><small ${label('customSub')}</small></span>${I.chevron}</button>` : ''}
+${custom ? `<button type="button" id="custom-open" class="custom"${data.demo ? ' hidden' : ''}><span class="bubble">${I.chat}</span><span class="grow"><b ${typeLabel(custom)}</b><small ${label('customSub')}</small></span>${I.chevron}</button>` : ''}
 </section>
 <form id="custom" hidden>
 <label for="msg" ${label('customLabel')}</label>
@@ -344,7 +344,7 @@ ${data.photos ? photoBox(label) : ''}
 <p id="offline" class="note warn" hidden ${label('offline')}</p>
 <button type="button" id="another" class="secondary">${I.plus}<span ${label('another')}</span></button>
 </section>
-<button type="button" id="report-open" class="row" aria-expanded="false" aria-controls="report">${I.shield}<span class="grow" ${label('reportLink')}</span>${I.chevron}</button>
+<button type="button" id="report-open" class="row" aria-expanded="false" aria-controls="report"${data.demo ? ' hidden' : ''}>${I.shield}<span class="grow" ${label('reportLink')}</span>${I.chevron}</button>
 <form id="report" class="card" hidden aria-labelledby="rh">
 <h2 id="rh" ${label('reportTitle')}</h2>
 <p class="muted" ${label('reportText')}</p>
