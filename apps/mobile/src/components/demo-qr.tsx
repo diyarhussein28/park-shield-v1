@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { DEMO_QR_PATH, DEMO_QR_SIZE } from '@/lib/demo-qr-data';
+import { DEMO_QR_PATH, DEMO_QR_SIZE } from '@parkshield/shared/demo-qr';
 
 const QUIET = 4;
 

@@ -1,6 +1,6 @@
 /**
  * QR code of the demo sticker (2026-12-18): it encodes DEMO_SCAN_URL, the website page that says it is a
- * demo. Generated once with the API's encoder (error correction Q); `demo-qr.test.ts` in the API checks
+ * demo. Generated once with the API's encoder (error correction Q); `apps/api/src/letters/demo-qr.test.ts` checks
  * that the path still matches the URL. Units are modules, without the quiet zone.
  */
 export const DEMO_SCAN_URL = 'https://park-shield.de/demo';
