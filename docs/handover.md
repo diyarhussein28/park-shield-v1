@@ -3224,6 +3224,13 @@ discarded the same day (owner instruction), and so was the paused Display test c
 in the reports). The account now holds only the live app campaign. After 2026-12-22: read installs and cost per
 install and decide on a next budget with the owner.
 
+**Budget raised (2026-12-18, owner instruction „13 € for 3 days“):** first day live: 704 impressions, 24 clicks,
+**5 installs**, 8,19 € spent (≈ 1,64 € per install), status Eligible (Learning). The owner chose „today + two
+days“ so the total stays inside the 40,05 € credit: **13 €/day, end date moved to 2026-12-20** (18th–20th, about
+39 € in all; a full 19th–21st would have been ≈ 47 € and ≈ 7 € charged to the bank account). Saving asked for
+Google's „Confirm it's you“ step, skipped for now; it can only be skipped **until 2026-12-30**, so the owner must
+confirm his identity in Google Ads before then. After 2026-12-20: read installs and cost per install.
+
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
 built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
 `eas build -p ios --profile production --auto-submit-with-profile=testflight` (EAS build `3178d5f2`, submission
