@@ -3350,4 +3350,9 @@ same day by the design `docs/superpowers/specs/2026-12-18-real-demo-design.md` (
   old bundle, so the release should be a **new store build** made from the current `main`. (2) A phone that had
   ParkShield before (the `onboarded` flag survives in the iOS Keychain) opens on „Anmelden“, without the welcome
   slides and their „Demo ansehen“: the sign-in and sign-up screens now offer „Demo ansehen“ too.
+- **Owner requests 2026-12-19 (after the iPhone test):** „Demo beenden“ is a filled blue button with a close
+  mark (the text link was overlooked); the coach card shows its text as short slides (dots, „Weiter“ or a
+  swipe, „Verstanden“ only on the last slide); „Vertrag, Verlängerung und Widerruf“ on the paywall is centred.
+  Preview updates published; checked on the Android emulator (the centred paywall title by its unit test, the
+  demo account has a plan and shows no checkout).
 
