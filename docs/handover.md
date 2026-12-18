@@ -3303,3 +3303,8 @@ order, the internal payment mail of the iOS account said „Kein Willkommensbrie
 step per platform. Fixes from the test are in `228dfd3` (tour position, skip button visible, Konto refresh). The
 test server runs `bd1151c`; the preview EAS Update for runtime 1.5.0 is published but reaches no phone until a
 1.5.0 test build exists.
+
+**Test builds 1.5.0 (2026-12-18)** from `1ec11c8`, profile `preview` (test server, channel `preview`, so the
+preview EAS Update reaches them): Android APK (versionCode 18) EAS build `ef4eea27`, iOS internal ad-hoc (build 16,
+only the two iPhones in the ad-hoc profile) EAS build `e2ee7376`. Install links are on the build pages in the Expo
+dashboard (project `parkshield`, Builds). Next: phone test with these builds, then the release order above.
