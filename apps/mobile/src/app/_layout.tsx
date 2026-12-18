@@ -178,7 +178,14 @@ function Gate() {
   if (signedIn === undefined || onboarded === undefined) return <Loading />;
   const showLock = Boolean(signedIn) && lock.locked && !allowedWhileLocked(pathname, lock.pass);
   const stack = (
-    <Stack screenOptions={{ ...stackOptions(c), headerBackTitle: t('back') }}>
+    <Stack
+      screenOptions={{
+        ...stackOptions(c),
+        headerBackTitle: t('back'),
+        // Under the demo bar the native Android header must not reserve the status bar again.
+        ...(demo ? { headerTopInsetEnabled: false } : {}),
+      }}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('homeTitle') }} />
       <Stack.Screen name="willkommen" options={{ headerShown: false }} />
       {/* The screen carries its own title; the header stays empty (P5). */}
