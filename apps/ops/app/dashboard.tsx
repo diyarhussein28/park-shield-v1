@@ -210,7 +210,13 @@ export function Dashboard({ me, overview: o }: { me: StaffMe; overview: Overview
 
       {o?.funnel && (
         <Section title={t('ops.dashFunnelTitle')} icon="activity" intro={t('ops.dashFunnelIntro')}>
-          <div className="overflow-x-auto rounded-xl border border-border">
+          {/* Scrollable on narrow screens, so it must be reachable by keyboard (axe scrollable-region-focusable). */}
+          <div
+            className="overflow-x-auto rounded-xl border border-border focus-visible:outline-2 focus-visible:outline-primary"
+            role="region"
+            aria-label={t('ops.dashFunnelTitle')}
+            tabIndex={0}
+          >
             <table className="w-full min-w-[32rem] text-sm">
               <thead className="bg-surface text-left">
                 <tr>

@@ -137,7 +137,7 @@ test('"Kurzer Halt" shows scanners when the driver is back (US-26, OW-17)', asyn
   await after.ctx.close();
 });
 
-test('protection score (e-mail, app, mobile number, decal) and summary setting (US-28, US-30)', async ({
+test('protection score (e-mail, app, decal; the number is optional) and summary setting (US-28, US-30)', async ({
   page,
   request,
 }) => {
@@ -148,9 +148,10 @@ test('protection score (e-mail, app, mobile number, decal) and summary setting (
     const r = await request.get(`${API_URL}/v1/me/protection`, { headers: owner.headers });
     return (await r.json()) as { percent: number; steps: Record<string, boolean> };
   };
-  // E-mail confirmed, mobile number verified, decal tested; the app is missing: 3 of 4 steps.
+  // E-mail confirmed and decal tested; the app is missing: 2 of 3 counted steps. The mobile number
+  // is reported but optional and not counted since 2026-12-18.
   expect(await protection()).toEqual({
-    percent: 75,
+    percent: 67,
     steps: { email: true, channel: false, phone: true, decal: true },
   });
 
