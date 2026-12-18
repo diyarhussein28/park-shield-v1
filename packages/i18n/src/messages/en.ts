@@ -2714,6 +2714,15 @@ const en: typeof de = {
     appLead: 'Open the coupon in the ParkShield app or enter the code there under "Coupon code?".',
     appInvalid: 'This coupon link is incomplete. Please check the link.',
   },
+  demoPage: {
+    title: 'This is a demo sticker',
+    notice: 'You scanned the sticker from the demo in the ParkShield app. Nobody was notified.',
+    lead: 'With a real ParkShield sticker you reach the owner of a car without knowing their phone number – and they stay private.',
+    howTitle: 'How it works',
+    step1: 'Scan the code – no app and no account needed.',
+    step2: 'Tap the problem, for example “Blocking the exit”.',
+    step3: 'The owner gets a notification at once and replies with one tap: “I’m coming”.',
+  },
   appPage: {
     title: 'Your ParkShield account is in the app',
     lead: 'Sign-in, vehicle and QR code, alerts, plan and invoices: you manage all of it in the ParkShield app for iPhone and Android.',
@@ -2742,6 +2751,7 @@ const en: typeof de = {
   meta: {
     description: 'Your phone number does not belong behind the windscreen.',
     app: 'ParkShield app',
+    demo: 'Demo sticker',
     appSignIn: 'Sign in to the ParkShield app',
     appClaim: 'Set up your decal in the ParkShield app',
     campaign: 'ParkShield coupon',

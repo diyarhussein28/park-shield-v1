@@ -1590,7 +1590,7 @@ describe('US-44 contact form to Zammad and the ticket sidebar summary (SP-01, AD
       email: 'k•••@example.de',
       subscription: { plan: 'standard', status: 'active', provider: 'stripe' },
       vehicles: 1,
-      protection: 50, // e-mail and the verified number (no app, decal not tested)
+      protection: 33, // only the e-mail of 3 counted steps; the optional number does not count (2026-12-18)
     });
     expect(
       (await get(support, '/ops/v1/customers/summary?email=niemand%40example.de')).json(),

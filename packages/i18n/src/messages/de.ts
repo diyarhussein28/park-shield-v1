@@ -2805,6 +2805,17 @@ const de = {
       'Öffnen Sie den Gutschein in der ParkShield-App oder geben Sie den Code dort unter „Gutscheincode?“ ein.',
     appInvalid: 'Dieser Gutscheinlink ist unvollständig. Bitte prüfen Sie den Link.',
   },
+  // /demo: where the QR code of the in-app demo sticker leads (2026-12-18)
+  demoPage: {
+    title: 'Das ist ein Demo-Aufkleber',
+    notice:
+      'Sie haben den Aufkleber aus der Demo der ParkShield-App gescannt. Es wurde niemand benachrichtigt.',
+    lead: 'Mit einem echten ParkShield-Aufkleber erreichen Sie den Halter eines Autos, ohne seine Handynummer zu kennen – und er bleibt privat.',
+    howTitle: 'So funktioniert es',
+    step1: 'Code scannen – ohne App und ohne Konto.',
+    step2: 'Problem antippen, zum Beispiel „Blockiert die Ausfahrt“.',
+    step3: 'Der Halter bekommt sofort eine Mitteilung und antwortet mit einem Tipp: „Ich komme“.',
+  },
   appPage: {
     title: 'Ihr ParkShield-Konto ist in der App',
     lead: 'Anmeldung, Fahrzeug und QR-Code, Warnungen, Tarif und Rechnungen: Das alles verwalten Sie in der ParkShield-App für iPhone und Android.',
@@ -2833,6 +2844,7 @@ const de = {
   meta: {
     description: 'Ihre Handynummer gehört nicht hinter die Windschutzscheibe.',
     app: 'ParkShield-App',
+    demo: 'Demo-Aufkleber',
     appSignIn: 'Anmeldung in der ParkShield-App',
     appClaim: 'Aufkleber in der ParkShield-App einrichten',
     campaign: 'ParkShield-Gutschein',
