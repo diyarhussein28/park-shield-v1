@@ -166,22 +166,22 @@ test('notification settings: app status, verified number, quiet hours; no e-mail
       sms: { phone?: string; verified?: boolean } | null;
     };
   };
-  // No app yet (the app warns: alerts only by the SMS after 30 minutes); the number is verified.
+  // No app yet; the number (linked by the test helper) is verified.
   const before = await channels();
   expect(before.app.devices).toEqual([]);
   expect(before.sms).toBeTruthy();
 
-  // The number can be changed, never removed: the API refuses to delete it.
+  // The number is optional since 2026-12-18: it can be removed (the consent is withdrawn).
   const removed = await request.delete(`${API_URL}/v1/channels/sms`, { headers: owner.headers });
-  expect(removed.status()).toBe(409);
-  expect(await removed.json()).toMatchObject({ error: 'phone_required' });
+  expect(removed.status()).toBe(204);
+  expect((await channels()).sms?.phone ?? null).toBeNull();
 
   // The app signs in and registers its device.
   await appDevice(request, email);
   expect((await channels()).app.devices).toMatchObject([{ platform: 'android' }]);
 });
 
-test('mobile number: required, changed only with a new SMS code; no WhatsApp anywhere (NT-07)', async ({
+test('mobile number: optional, changed only with a new SMS code; no WhatsApp anywhere (NT-07)', async ({
   request,
 }) => {
   test.setTimeout(60_000);

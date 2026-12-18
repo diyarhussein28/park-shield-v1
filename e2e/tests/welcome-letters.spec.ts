@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { expectAccessible, ownerWithActiveDecal, sql, staffBrowser, uniqueEmail } from './helpers';
+import {
+  API_URL,
+  expectAccessible,
+  ownerWithActiveDecal,
+  sql,
+  staffBrowser,
+  uniqueEmail,
+} from './helpers';
 
 test('welcome letter: created by the worker, printed, marked sent; QR download', async ({
   page,
@@ -8,9 +15,24 @@ test('welcome letter: created by the worker, printed, marked sent; QR download',
 }, info) => {
   test.skip(info.project.name !== 'desktop-chrome', 'changes global letter state; desktop only');
   const email = uniqueEmail('letter');
-  await ownerWithActiveDecal(page, request, email);
+  const owner = await ownerWithActiveDecal(page, request, email);
   const [user] = await sql('SELECT id, customer_no FROM users WHERE email = $1', [email]);
-  // Paid + first vehicle: the worker creates version 1 on its own.
+  // Since 2026-12-18 the letter comes with the first sticker order (here the free welcome print).
+  const order = await request.post(`${API_URL}/v1/vehicles/${owner.vehicleId}/order-print`, {
+    headers: owner.headers,
+    data: {
+      personalizationConfirmed: true,
+      address: {
+        name: 'Erika Mustermann',
+        line1: 'Musterstraße 12',
+        postalCode: '50667',
+        city: 'Köln',
+        country: 'DE',
+      },
+    },
+  });
+  expect(order.status(), await order.text()).toBeLessThan(300);
+  // Paid, a vehicle and the sticker order: the worker creates version 1 on its own.
   await expect
     .poll(
       async () =>

@@ -352,7 +352,7 @@ test('SEC-07: sign-in answers are the same for known and unknown e-mails', async
   expect.soft(await a.text()).toBe(await b.text());
 });
 
-test('ONB-04/09/10/11, PAY-13: e-mail, phone, address validation and checkout before the profile', async ({
+test('ONB-04/09/10/11, PAY-13: e-mail, phone, address validation and checkout without a profile', async ({
   request,
 }) => {
   for (const email of ['abc', 'a@b', 'a b@example.de', `${'a'.repeat(250)}@example.de`]) {
@@ -364,8 +364,8 @@ test('ONB-04/09/10/11, PAY-13: e-mail, phone, address validation and checkout be
     headers: app.headers,
     data: { plan: 'standard', immediateStart: true, immediateStartVersion: 1, termsVersion: 1 },
   });
-  expect.soft(early.status(), 'checkout before the profile').toBe(409);
-  expect.soft(await early.text()).toContain('profile_incomplete');
+  // E-mail-only sign-up (2026-12-18): the checkout works before (and without) a profile.
+  expect.soft(early.status(), 'checkout without a profile').toBe(200);
 
   for (const [label, profile] of [
     ['empty', {}],
