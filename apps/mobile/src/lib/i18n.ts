@@ -37,12 +37,16 @@ const de = {
     'Die Test-Warnung kommt als Mitteilung. Bitte erlauben Sie Mitteilungen in den Einstellungen des Handys und tippen Sie noch einmal auf „Aufkleber testen“.',
   demoPushUnavailable:
     'Diese Version der App kann keine Mitteilungen empfangen. Laden Sie ParkShield aus dem App Store oder von Google Play.',
-  coachWelcome:
-    'Das ist Ihre ParkShield-App – genau so, wie sie nach dem Abschluss aussieht. Sehen Sie sich in Ruhe um. Ändern können Sie in der Demo nichts.',
-  coachTry:
-    'Probieren Sie es selbst: Öffnen Sie „Fahrzeuge“, dann Ihr Auto, und tippen Sie auf „Aufkleber testen“. Auf der Seite, die sich öffnet, senden Sie eine Warnung – wie jemand an Ihrem Auto.',
-  coachReply:
-    'Antworten Sie mit einem Tipp, zum Beispiel „Ich komme“. Die Person am Auto sieht Ihre Antwort sofort.',
+  coachWelcome1: 'Das ist Ihre ParkShield-App – genau so, wie nach dem Abschluss.',
+  coachWelcome2: 'Sehen Sie sich in Ruhe um. Ändern können Sie in der Demo nichts.',
+  coachTry1: 'Probieren Sie es selbst: Öffnen Sie „Fahrzeuge“ und dann Ihr Auto.',
+  coachTry2: 'Tippen Sie dort auf „Aufkleber testen“.',
+  coachTry3: 'Auf der Seite, die sich öffnet, senden Sie eine Warnung – wie jemand an Ihrem Auto.',
+  coachReply1: 'So kommt eine Warnung bei Ihnen an.',
+  coachReply2: 'Antworten Sie mit einem Tipp, zum Beispiel „Ich komme“.',
+  coachReply3: 'Die Person am Auto sieht Ihre Antwort sofort.',
+  coachNext: 'Weiter',
+  coachSlide: '{n} von {total}',
   coachDone: 'So schützt ParkShield Ihr Auto.',
   coachOk: 'Verstanden',
   coachProtect: 'Jetzt schützen',
@@ -821,12 +825,16 @@ const en: Record<Key, string> = {
     'The test alert arrives as a notification. Please allow notifications in the phone’s settings and tap “Test decal” again.',
   demoPushUnavailable:
     'This version of the app cannot receive notifications. Get ParkShield from the App Store or Google Play.',
-  coachWelcome:
-    'This is your ParkShield app – exactly as it looks after you subscribe. Take your time and look around. Nothing can be changed in the demo.',
-  coachTry:
-    'Try it yourself: open “Vehicles”, then your car, and tap “Test decal”. On the page that opens, send an alert – like someone at your car.',
-  coachReply:
-    'Reply with one tap, for example “I’m coming”. The person at the car sees your answer at once.',
+  coachWelcome1: 'This is your ParkShield app – exactly as after you subscribe.',
+  coachWelcome2: 'Take your time and look around. Nothing can be changed in the demo.',
+  coachTry1: 'Try it yourself: open “Vehicles” and then your car.',
+  coachTry2: 'Tap “Test decal” there.',
+  coachTry3: 'On the page that opens, send an alert – like someone at your car.',
+  coachReply1: 'This is how an alert reaches you.',
+  coachReply2: 'Reply with one tap, for example “I’m coming”.',
+  coachReply3: 'The person at the car sees your answer at once.',
+  coachNext: 'Next',
+  coachSlide: '{n} of {total}',
   coachDone: 'That’s how ParkShield protects your car.',
   coachOk: 'Got it',
   coachProtect: 'Protect my car',

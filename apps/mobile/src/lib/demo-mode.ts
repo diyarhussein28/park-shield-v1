@@ -75,9 +75,9 @@ export function setCoach(coach: CoachStep): void {
   set({ coach });
 }
 
-/** The coach after „Verstanden“: welcome → try → nothing; every other card simply closes. */
+/** „Verstanden“ on the last slide closes the card (the welcome deck already holds the try slides). */
 export function coachNext(): void {
-  set({ coach: state.coach === 'welcome' ? 'try' : null });
+  set({ coach: null });
 }
 
 /** The demo alert opened: once, the card that explains the reply buttons. */

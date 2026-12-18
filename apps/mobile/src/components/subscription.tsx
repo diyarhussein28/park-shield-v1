@@ -831,7 +831,7 @@ export function CheckoutForm({ onPaid: paidDone }: { onPaid: () => void }) {
           testID="restore"
         />
       )}
-      <Collapsible title={t('paywallDetails')} testID="pay-details">
+      <Collapsible title={t('paywallDetails')} center testID="pay-details">
         <P muted>
           {pt('checkout.withdrawalNotice')}{' '}
           <Text

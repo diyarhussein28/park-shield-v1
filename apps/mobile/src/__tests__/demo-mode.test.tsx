@@ -12,6 +12,7 @@ import {
   fetchDemoEnabled,
   leaveDemo,
   openDemoPush,
+  setCoach,
   startDemo,
 } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
@@ -150,9 +151,9 @@ describe('review fixes (2026-12-18)', () => {
     } as unknown as Notifications.NotificationResponse;
     await handleResponse(response, jest.fn());
     expect(demoState().active).toBe(false);
-    expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith(`/v1/app/alerts/${ALERT}/ack`))).toBe(
-      true,
-    );
+    expect(
+      fetchMock.mock.calls.some(([u]) => String(u).endsWith(`/v1/app/alerts/${ALERT}/ack`)),
+    ).toBe(true);
   });
 });
 
@@ -230,15 +231,42 @@ describe('the demo alert', () => {
 });
 
 describe('the coach and leaving the demo', () => {
-  it('shows one card at a time; „Verstanden“ moves on', async () => {
+  it('shows short slides; „Weiter“ moves on and only the last slide has „Verstanden“', async () => {
     startDemo();
     await render(<Coach account={false} />);
-    expect(screen.getByText(t('coachWelcome'))).toBeTruthy();
+    const slides = [
+      t('coachWelcome1'),
+      t('coachWelcome2'),
+      t('coachTry1'),
+      t('coachTry2'),
+      t('coachTry3'),
+    ];
+    for (const [i, text] of slides.entries()) {
+      expect(screen.getByText(text)).toBeTruthy();
+      expect(
+        screen.getByLabelText(t('coachSlide', { n: i + 1, total: slides.length })),
+      ).toBeTruthy();
+      // only the slide on screen, never the whole text at once
+      for (const other of slides.filter((o) => o !== text))
+        expect(screen.queryByText(other)).toBeNull();
+      if (i < slides.length - 1) {
+        expect(screen.queryByTestId('coach-ok')).toBeNull();
+        await fireEvent.press(screen.getByTestId('coach-next'));
+      }
+    }
     await fireEvent.press(screen.getByTestId('coach-ok'));
-    expect(screen.getByText(t('coachTry'))).toBeTruthy();
-    expect(screen.queryByText(t('coachWelcome'))).toBeNull();
-    await fireEvent.press(screen.getByTestId('coach-ok'));
-    expect(screen.queryByTestId('coach-ok')).toBeNull();
+    expect(screen.queryByTestId('coach')).toBeNull();
+  });
+
+  it('the reply card is a short deck too', async () => {
+    startDemo();
+    setCoach('reply');
+    await render(<Coach account={false} />);
+    expect(screen.getByText(t('coachReply1'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('coach-next'));
+    await fireEvent.press(screen.getByTestId('coach-next'));
+    expect(screen.getByText(t('coachReply3'))).toBeTruthy();
+    expect(screen.getByTestId('coach-ok')).toBeTruthy();
   });
 
   it('the last card leads to the sign-up', async () => {

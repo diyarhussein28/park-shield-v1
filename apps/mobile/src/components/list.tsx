@@ -164,11 +164,14 @@ export function Collapsible({
   title,
   children,
   initiallyOpen = false,
+  center = false,
   testID,
 }: {
   title: string;
   children: ReactNode;
   initiallyOpen?: boolean;
+  /** Title in the middle (the paywall's contract details, owner request 2026-12-19). */
+  center?: boolean;
   testID?: string;
 }) {
   const c = useTheme();
@@ -183,7 +186,15 @@ export function Collapsible({
         onPress={() => setOpen((o) => !o)}
         style={s.collapsibleHead}
       >
-        <Text style={[typeScale.label, { color: c.primary, flex: 1 }]}>{title}</Text>
+        <Text
+          style={[
+            typeScale.label,
+            { color: c.primary, flex: 1 },
+            center && { textAlign: 'center', paddingLeft: 18 },
+          ]}
+        >
+          {title}
+        </Text>
         <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
           <Icon name="chevronDown" size={18} color={c.primary} />
         </View>
