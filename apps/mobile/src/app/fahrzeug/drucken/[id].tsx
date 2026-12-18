@@ -8,6 +8,7 @@ import { Banner, Button, Card, Chip, Loading, P, Screen, Title, useTheme } from 
 import { api, authHeaders } from '@/lib/api';
 import { isComplimentary } from '@/lib/billing';
 import { decalPreviewUrl, printDecalPdf, shareDecalFile, type DecalFile } from '@/lib/decal';
+import { track } from '@/lib/funnel';
 import { lang, t } from '@/lib/i18n';
 import {
   appReturnUrl,
@@ -332,6 +333,7 @@ function Shipped({
               await onOrdered();
               // Owner request 2026-11-29: a real confirmation screen, not only a banner.
               if (done) {
+                track('sticker_order_done');
                 setResult('done');
                 router.push({
                   pathname: '/fahrzeug/bestellt',

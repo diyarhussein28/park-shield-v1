@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EmailCode } from '@/components/email-code';
 import { StepProgress } from '@/components/list';
 import { Button, Screen } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 
 /** Total sign-up steps: e-mail and code, name, address, mobile number (required), the plan. */
@@ -16,6 +18,15 @@ export const SIGNUP_STEPS = 5;
 export default function SignUp() {
   const router = useRouter();
   const [onEmail, setOnEmail] = useState(true);
+  const { signedIn } = useAuth();
+  // Anonymous step counts (2026-12-18): opened, code requested, account confirmed.
+  useEffect(() => track('register_open'), []);
+  useEffect(() => {
+    if (!onEmail) track('register_code_sent');
+  }, [onEmail]);
+  useEffect(() => {
+    if (signedIn) track('register_done');
+  }, [signedIn]);
   return (
     <Screen>
       <StepProgress

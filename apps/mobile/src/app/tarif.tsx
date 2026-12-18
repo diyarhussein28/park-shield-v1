@@ -7,6 +7,7 @@ import { CheckoutForm } from '@/components/subscription';
 import { Banner, Button, P, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { isComplimentary } from '@/lib/billing';
+import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 import type { SubscriptionSummary } from '@/lib/portal';
 import { setValue } from '@/lib/prefs';
@@ -53,9 +54,13 @@ export default function Plans() {
     if (newAccount) void setValue('paywallShownAt', new Date().toISOString());
   }, [newAccount]);
 
+  // Anonymous step count (2026-12-18).
+  useEffect(() => track('paywall_view'), []);
+
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
   // „Später“ (design 2026-12-15 §A1): the first time it asks once whether to remind; never again.
   const later = async () => {
+    track('paywall_later');
     if ((await reminderChoice()) !== null) return leave();
     Alert.alert(t('remindAskTitle'), t('remindAskText'), [
       {

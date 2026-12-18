@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -17,6 +17,7 @@ import { useReducedMotion } from '@/components/celebration';
 import { LogoMark, Wordmark } from '@/components/icons';
 import { appPlanPrice } from '@/components/subscription';
 import { Button } from '@/components/ui';
+import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 import { setFlag } from '@/lib/prefs';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
@@ -38,6 +39,11 @@ export default function Welcome() {
   const pager = useRef<ScrollViewInstance>(null);
   const [page, setPage] = useState(0);
   const last = page === SCENES.length - 1;
+
+  // Anonymous step count (2026-12-18): which slide people reach before they leave.
+  useEffect(() => {
+    track(`welcome_${page + 1}` as 'welcome_1');
+  }, [page]);
 
   const go = (i: number) => {
     pager.current?.scrollTo({ x: i * width, animated: !reduced });

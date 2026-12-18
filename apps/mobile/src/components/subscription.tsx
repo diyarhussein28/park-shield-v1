@@ -35,6 +35,7 @@ import {
   type CouponCheck,
   type CouponOffer,
 } from '@/lib/coupons';
+import { track } from '@/lib/funnel';
 import { lang, t, type Key } from '@/lib/i18n';
 import {
   errorText,
@@ -243,7 +244,7 @@ export type CheckoutState =
 /** iOS after Apple's code sheet: when the app checks for the purchase by itself (first at once). */
 export const IOS_RECHECK_MS = [0, 3_000, 6_000];
 
-export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
+export function CheckoutForm({ onPaid: paidDone }: { onPaid: () => void }) {
   const c = useTheme();
   const store = isStoreBillingAvailable();
   const [promo, setPromo] = useState('');
@@ -265,6 +266,15 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
   const [sticker, setSticker] = useState<'keep' | 'replace' | null>(null);
   const [stickerMissing, setStickerMissing] = useState(false);
   const [state, setState] = useState<CheckoutState>('idle');
+  // Anonymous step counts (2026-12-18): paid, cancelled at the store or Stripe, failed.
+  const onPaid = () => {
+    track('purchase_done');
+    paidDone();
+  };
+  useEffect(() => {
+    if (state === 'canceled') track('purchase_cancelled');
+    if (state === 'failed' || state === 'failed_store') track('purchase_failed');
+  }, [state]);
   // Store coupon (design §11): the checked coupon, the store's own prices of its offers (Android) and
   // the iOS step that shows Apple's code before Apple's sheet.
   const [coupon, setCoupon] = useState<CouponCheck | null>(null);
@@ -565,6 +575,7 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
       setStickerMissing(true);
       return;
     }
+    track(term === 'lifetime' ? 'paywall_buy_lifetime' : 'paywall_buy_year');
     setBusy(true);
     setBusyTerm(term);
     setError(null);
@@ -573,6 +584,7 @@ export function CheckoutForm({ onPaid }: { onPaid: () => void }) {
     try {
       await (store ? submitStore(term) : submitStripe(term));
     } catch (err) {
+      track('purchase_failed');
       const couponKey = couponErrorKey(err);
       setError(couponKey ? t(couponKey) : store ? storePurchaseErrorText(err) : errorText(err));
     } finally {
