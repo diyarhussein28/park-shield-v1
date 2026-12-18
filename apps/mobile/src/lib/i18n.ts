@@ -32,6 +32,7 @@ const de = {
   demoTry: 'Erst ausprobieren: Demo ansehen',
   demoExit: 'Demo beenden',
   demoLabel: 'Demo',
+  demoBarLabel: 'Demo – Beispieldaten',
   demoReadOnly: 'In der Demo nicht möglich. Mit ParkShield stellen Sie das hier selbst ein.',
   demoPushNeeded:
     'Die Test-Warnung kommt als Mitteilung. Bitte erlauben Sie Mitteilungen in den Einstellungen des Handys und tippen Sie noch einmal auf „Aufkleber testen“.',
@@ -820,6 +821,7 @@ const en: Record<Key, string> = {
   demoTry: 'Try it first: see the demo',
   demoExit: 'End the demo',
   demoLabel: 'Demo',
+  demoBarLabel: 'Demo – sample data',
   demoReadOnly: 'Not possible in the demo. With ParkShield you set this yourself.',
   demoPushNeeded:
     'The test alert arrives as a notification. Please allow notifications in the phone’s settings and tap “Test decal” again.',

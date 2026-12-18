@@ -3,10 +3,14 @@ import * as Notifications from 'expo-notifications';
 import { Stack, usePathname, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppState, View } from 'react-native';
+import {
+  SafeAreaInsetsContext,
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { Coach } from '@/components/coach';
-import { DemoEndButton } from '@/components/demo-end';
+import { DemoBar } from '@/components/demo-end';
 import { LockScreen } from '@/components/lock-screen';
 import { Loading } from '@/components/ui';
 import { AlertsProvider } from '@/lib/alerts-store';
@@ -78,6 +82,7 @@ function Gate() {
   const c = useTheme();
   const { signedIn, account } = useAuth();
   const demo = useDemo().active;
+  const insets = useSafeAreaInsets();
   const { newAccount } = useProfile();
   const lock = useLock();
   const segments = useSegments();
@@ -172,47 +177,55 @@ function Gate() {
 
   if (signedIn === undefined || onboarded === undefined) return <Loading />;
   const showLock = Boolean(signedIn) && lock.locked && !allowedWhileLocked(pathname, lock.pass);
+  const stack = (
+    <Stack screenOptions={{ ...stackOptions(c), headerBackTitle: t('back') }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('homeTitle') }} />
+      <Stack.Screen name="willkommen" options={{ headerShown: false }} />
+      {/* The screen carries its own title; the header stays empty (P5). */}
+      <Stack.Screen name="anmelden" options={{ title: '', headerBackVisible: false }} />
+      <Stack.Screen name="registrieren" options={{ title: '', headerBackVisible: false }} />
+      <Stack.Screen name="profil" options={{ title: pt('profile.title') }} />
+      <Stack.Screen name="email-aendern" options={{ title: t('emailChangeTitle') }} />
+      <Stack.Screen name="nummer-aendern" options={{ title: t('phoneChangeTitle') }} />
+      <Stack.Screen name="app-sperre" options={{ title: '' }} />
+      <Stack.Screen name="tarif" options={{ title: '' }} />
+      <Stack.Screen name="erfolg" options={{ title: '' }} />
+      <Stack.Screen name="abo" options={{ title: t('planRow') }} />
+      <Stack.Screen name="push-erlauben" options={{ title: '', presentation: 'modal' }} />
+      <Stack.Screen name="alerts/[id]" options={{ title: t('alertTitle') }} />
+      <Stack.Screen name="chat/[id]" options={{ title: t('chatTitle') }} />
+      <Stack.Screen name="fahrzeug/[id]" options={{ title: pt('portal.vehicles') }} />
+      <Stack.Screen name="fahrzeug/drucken/[id]" options={{ title: t('printTitle') }} />
+      <Stack.Screen name="fahrzeug/bestellt" options={{ title: '' }} />
+      <Stack.Screen name="fahrzeug/neuer-code/[id]" options={{ title: t('newCodeTitle') }} />
+      <Stack.Screen name="aktivieren" options={{ title: pt('claim.title') }} />
+      <Stack.Screen name="app/aktivieren" options={{ headerShown: false }} />
+      <Stack.Screen name="fahrzeug/foto/[id]" options={{ title: t('carPhotoTitle') }} />
+      <Stack.Screen name="benachrichtigungen" options={{ title: pt('channels.title') }} />
+      <Stack.Screen name="zustellung" options={{ title: pt('deliveryHelp.title') }} />
+      <Stack.Screen name="kuendigen" options={{ title: pt('common.footer.cancelContract') }} />
+      <Stack.Screen name="widerrufen" options={{ title: pt('common.footer.withdrawContract') }} />
+      <Stack.Screen name="daten" options={{ title: pt('privacy.title') }} />
+      <Stack.Screen name="zurueck" options={{ headerShown: false }} />
+      <Stack.Screen name="hilfe" options={{ title: t('help') }} />
+      <Stack.Screen name="app/anmelden" options={{ headerShown: false }} />
+      <Stack.Screen name="app/alerts/[id]" options={{ headerShown: false }} />
+    </Stack>
+  );
   return (
     <>
-      <Stack
-        screenOptions={{
-          ...stackOptions(c),
-          headerBackTitle: t('back'),
-          ...(demo ? { headerRight: () => <DemoEndButton /> } : {}),
-        }}
-      >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('homeTitle') }} />
-        <Stack.Screen name="willkommen" options={{ headerShown: false }} />
-        {/* The screen carries its own title; the header stays empty (P5). */}
-        <Stack.Screen name="anmelden" options={{ title: '', headerBackVisible: false }} />
-        <Stack.Screen name="registrieren" options={{ title: '', headerBackVisible: false }} />
-        <Stack.Screen name="profil" options={{ title: pt('profile.title') }} />
-        <Stack.Screen name="email-aendern" options={{ title: t('emailChangeTitle') }} />
-        <Stack.Screen name="nummer-aendern" options={{ title: t('phoneChangeTitle') }} />
-        <Stack.Screen name="app-sperre" options={{ title: '' }} />
-        <Stack.Screen name="tarif" options={{ title: '' }} />
-        <Stack.Screen name="erfolg" options={{ title: '' }} />
-        <Stack.Screen name="abo" options={{ title: t('planRow') }} />
-        <Stack.Screen name="push-erlauben" options={{ title: '', presentation: 'modal' }} />
-        <Stack.Screen name="alerts/[id]" options={{ title: t('alertTitle') }} />
-        <Stack.Screen name="chat/[id]" options={{ title: t('chatTitle') }} />
-        <Stack.Screen name="fahrzeug/[id]" options={{ title: pt('portal.vehicles') }} />
-        <Stack.Screen name="fahrzeug/drucken/[id]" options={{ title: t('printTitle') }} />
-        <Stack.Screen name="fahrzeug/bestellt" options={{ title: '' }} />
-        <Stack.Screen name="fahrzeug/neuer-code/[id]" options={{ title: t('newCodeTitle') }} />
-        <Stack.Screen name="aktivieren" options={{ title: pt('claim.title') }} />
-        <Stack.Screen name="app/aktivieren" options={{ headerShown: false }} />
-        <Stack.Screen name="fahrzeug/foto/[id]" options={{ title: t('carPhotoTitle') }} />
-        <Stack.Screen name="benachrichtigungen" options={{ title: pt('channels.title') }} />
-        <Stack.Screen name="zustellung" options={{ title: pt('deliveryHelp.title') }} />
-        <Stack.Screen name="kuendigen" options={{ title: pt('common.footer.cancelContract') }} />
-        <Stack.Screen name="widerrufen" options={{ title: pt('common.footer.withdrawContract') }} />
-        <Stack.Screen name="daten" options={{ title: pt('privacy.title') }} />
-        <Stack.Screen name="zurueck" options={{ headerShown: false }} />
-        <Stack.Screen name="hilfe" options={{ title: t('help') }} />
-        <Stack.Screen name="app/anmelden" options={{ headerShown: false }} />
-        <Stack.Screen name="app/alerts/[id]" options={{ headerShown: false }} />
-      </Stack>
+      {demo ? (
+        // The read-only demo (2026-12-19): one fixed bar above the navigation, the same on every screen.
+        // It takes the status bar area; the screens below it get no top inset of their own.
+        <View style={{ flex: 1, backgroundColor: c.bg }}>
+          <DemoBar topInset={insets.top} />
+          <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>
+            {stack}
+          </SafeAreaInsetsContext.Provider>
+        </View>
+      ) : (
+        stack
+      )}
       <Coach account={Boolean(account)} />
       {showLock && <LockScreen />}
     </>

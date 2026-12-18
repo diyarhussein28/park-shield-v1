@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { DEMO_VEHICLE_ID } from '@parkshield/shared/demo';
 import { Coach } from '@/components/coach';
+import { DemoBar } from '@/components/demo-end';
 import { api } from '@/lib/api';
 import { decalPreviewUrl } from '@/lib/decal';
 import {
@@ -20,7 +21,7 @@ import { errorText, type PortalVehicle } from '@/lib/portal';
 import { gateTarget } from '@/app/_layout';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { handleResponse } from '@/lib/push';
-import { getSession, setSession } from '@/lib/session';
+import { clearSession, getSession, setSession } from '@/lib/session';
 
 /**
  * The read-only demo (design 2026-12-18): the real screens with fixed demo data, every change refused,
@@ -301,6 +302,20 @@ describe('the coach and leaving the demo', () => {
       throw new Error('offline');
     });
     expect(await fetchDemoEnabled()).toBe(true);
+  });
+
+  it('one fixed demo bar: the same label and button on every screen, and it leaves the demo', async () => {
+    await clearSession();
+    startDemo();
+    await render(
+      <AuthProvider>
+        <DemoBar />
+      </AuthProvider>,
+    );
+    expect(screen.getByText(t('demoBarLabel'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('demo-end'));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/registrieren');
+    expect(demoState().active).toBe(false);
   });
 
   it('the gate lets the demo stay on every screen', () => {

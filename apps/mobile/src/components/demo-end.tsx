@@ -1,44 +1,63 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { leaveDemo } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
-import { radius, type as typeScale, useTheme } from '@/theme/tokens';
+import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 import { Icon } from './icons';
 
 /**
- * „Demo beenden“ in the header of every screen while the read-only demo runs (2026-12-18): back to the
- * sign-up, or to the paywall for an account without a plan. A filled button with a close mark, so it is
- * found at a glance (owner request 2026-12-19: the plain text link was overlooked).
+ * The demo bar (owner request 2026-12-19): one fixed strip at the very top of every screen while the
+ * read-only demo runs, above the navigation, so it looks the same everywhere (in the native headers the
+ * button was squeezed differently on every iOS screen). Left „Demo“, right a filled „Demo beenden“: back
+ * to the sign-up, or to the paywall for an account without a plan.
  */
-export function DemoEndButton() {
+export function DemoBar({ topInset = 0 }: { topInset?: number }) {
   const c = useTheme();
   const router = useRouter();
   const { account } = useAuth();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('demoExit')}
-      testID="demo-end"
-      hitSlop={8}
-      onPress={() => leaveDemo(router, Boolean(account))}
-      style={({ pressed }) => [s.pill, { backgroundColor: pressed ? c.primaryHover : c.primary }]}
+    <View
+      testID="demo-bar"
+      style={[s.bar, { paddingTop: topInset + space.xs, backgroundColor: c.infoBg }]}
     >
-      <Icon name="close" size={16} color={c.primaryFg} />
-      <Text style={[typeScale.label, s.label, { color: c.primaryFg }]}>{t('demoExit')}</Text>
-    </Pressable>
+      <Text style={[typeScale.label, s.label, { color: c.infoFg }]} numberOfLines={1}>
+        {t('demoBarLabel')}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('demoExit')}
+        testID="demo-end"
+        hitSlop={6}
+        onPress={() => leaveDemo(router, Boolean(account))}
+        style={({ pressed }) => [s.pill, { backgroundColor: pressed ? c.primaryHover : c.primary }]}
+      >
+        <Icon name="close" size={16} color={c.primaryFg} />
+        <Text style={[typeScale.label, s.pillText, { color: c.primaryFg }]} numberOfLines={1}>
+          {t('demoExit')}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingBottom: space.xs,
+  },
+  label: { flexShrink: 1, fontWeight: '700' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: 14,
     borderRadius: radius.pill,
-    marginRight: 12,
   },
-  label: { fontWeight: '700' },
+  pillText: { fontWeight: '700' },
 });

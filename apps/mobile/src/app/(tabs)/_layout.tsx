@@ -1,10 +1,8 @@
 import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { LogoMark, Wordmark } from '@/components/icons';
-import { DemoEndButton } from '@/components/demo-end';
 import { BrandTabBar } from '@/components/tab-bar';
 import { useAlerts } from '@/lib/alerts-store';
-import { useDemo } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
 import { pt } from '@/lib/portal-i18n';
 import { stackOptions } from '@/theme/navigation';
@@ -18,15 +16,12 @@ export default function TabsLayout() {
   const c = useTheme();
   // The badge counts alerts not opened yet (server-side), not „open“ ones (2026-11-22).
   const { unseen } = useAlerts();
-  // The read-only demo (2026-12-18): „Demo beenden“ in every header.
-  const demo = useDemo().active;
   return (
     <Tabs
       tabBar={(props) => <BrandTabBar {...props} badges={{ alerts: unseen }} />}
       screenOptions={{
         ...stackOptions(c),
         sceneStyle: { backgroundColor: c.bg },
-        ...(demo ? { headerRight: () => <DemoEndButton /> } : {}),
       }}
     >
       <Tabs.Screen

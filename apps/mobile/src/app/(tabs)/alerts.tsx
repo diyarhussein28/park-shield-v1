@@ -13,13 +13,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCard } from '@/components/alert-card';
 import { HistoryList } from '@/components/history-list';
 import { LockedTab } from '@/components/no-plan';
-import { DemoEndButton } from '@/components/demo-end';
 import { LogoMark, Wordmark } from '@/components/icons';
 import { isOpen } from '@/components/open-alert-card';
 import { PushOffBanner } from '@/components/push-warning';
 import { Banner, EmptyState } from '@/components/ui';
 import { useAlerts } from '@/lib/alerts-store';
-import { useDemo } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
 import { usePlanState } from '@/lib/plan-state';
 import type { AlertListItem } from '@/lib/types';
@@ -77,7 +75,6 @@ function ViewSwitch({ value, onChange }: { value: View_; onChange: (v: View_) =>
  */
 export default function Alerts() {
   const c = useTheme();
-  const demo = useDemo().active;
   const dark = useColorScheme() === 'dark';
   const router = useRouter();
   const { data, error, reload, senderChanged } = useAlerts();
@@ -115,12 +112,9 @@ export default function Alerts() {
         }
       >
         <View style={s.header}>
-          <View style={s.brandRow}>
-            <View style={s.brand} accessible accessibilityLabel="ParkShield">
-              <LogoMark size={30} />
-              <Wordmark size={22} maxScale={1.3} />
-            </View>
-            {demo && <DemoEndButton />}
+          <View style={s.brand} accessible accessibilityLabel="ParkShield">
+            <LogoMark size={30} />
+            <Wordmark size={22} maxScale={1.3} />
           </View>
           <Text accessibilityRole="header" style={[typeScale.display, s.title, { color: c.fg }]}>
             {t('alertsTitle')}
@@ -170,7 +164,6 @@ const s = StyleSheet.create({
   body: { padding: space.lg, gap: space.lg },
   header: { gap: space.md, paddingTop: space.sm },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 34, lineHeight: 41 },
   list: { gap: space.md },
   switchWrap: { gap: space.sm },
