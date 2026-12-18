@@ -139,6 +139,25 @@ describe('escalation timing', () => {
   });
 });
 
+describe('the SMS number is optional (2026-12-18)', () => {
+  it('an owner without a number gets the reminder but no SMS step; with a number the SMS goes out', async () => {
+    const x = await setup();
+    await h.db.deleteFrom('contact_channels').where('type', '=', 'sms').execute();
+    const a = await alert(x.code);
+    await escalationDue(h, 'both', a.alertId);
+    expect(await runEscalation(h)).toEqual({ reminders: 1, sms: 0 });
+    const r = await row(a.alertId);
+    expect(r).toMatchObject({
+      escalation_stage: 'reminder_sent',
+      sms_sent_at: null,
+      sms_due_at: null,
+    });
+    expect(await escalationSms()).toHaveLength(0);
+    // Nothing is left to sweep: the alert does not come back every 5 seconds.
+    expect(await runEscalation(h)).toEqual({ reminders: 0, sms: 0 });
+  });
+});
+
 describe('badge: alerts not opened yet (2026-11-22)', () => {
   it('counts unopened alerts on the server, sends the count with the push, 0 after opening', async () => {
     const x = await setup();

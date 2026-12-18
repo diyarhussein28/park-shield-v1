@@ -80,8 +80,20 @@ export class OwnerReminderService {
     return rows.rows.length;
   }
 
-  /** The single escalation SMS: due, nobody reacted, not stopped, never sent before. */
+  /**
+   * The single escalation SMS: due, nobody reacted, not stopped, never sent before. The number is
+   * optional since 2026-12-18: an owner without a verified, opted-in number gets no SMS step at all
+   * (the due time is cleared, the alert stays at the reminder stage and never shows „SMS gesendet“).
+   */
   async sweepSms(): Promise<number> {
+    await sql`
+      UPDATE alerts a SET sms_due_at = NULL
+        FROM vehicles v
+       WHERE v.id = a.vehicle_id AND a.sms_sent_at IS NULL AND a.sms_due_at <= now()
+         AND NOT EXISTS (
+           SELECT 1 FROM contact_channels c
+            WHERE c.user_id = v.owner_user_id AND c.type = 'sms' AND c.is_enabled
+              AND c.verified_at IS NOT NULL AND c.opted_in_at IS NOT NULL)`.execute(this.db);
     const rows = await sql<{ id: string }>`
       WITH due AS (
         UPDATE alerts SET sms_sent_at = now(), sms_due_at = NULL, escalation_stage = 'sms_sent'
