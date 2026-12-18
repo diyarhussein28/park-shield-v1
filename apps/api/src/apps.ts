@@ -103,6 +103,8 @@ import { ChannelsService } from './channels/channels.service';
 import { AppAuthController, AppController } from './app/app.controller';
 import { FunnelController } from './funnel/funnel.controller';
 import { FunnelService } from './funnel/funnel.service';
+import { DemoController } from './demo/demo.controller';
+import { DemoService } from './demo/demo.service';
 import { EmailAuthController } from './auth/email-auth.controller';
 import { AppAlertsService } from './app/app-alerts.service';
 import { DevicesService } from './app/devices.service';
@@ -171,6 +173,7 @@ const domainProviders = [
   AppAlertsService,
   DevicesService,
   FunnelService,
+  DemoService,
   AckService,
   PreferencesService,
   FairUseService,
@@ -236,6 +239,7 @@ export class PublicAppModule {
         AckController,
         AppAuthController,
         FunnelController,
+        DemoController,
         EmailAuthController,
         AppController,
         HistoryController,

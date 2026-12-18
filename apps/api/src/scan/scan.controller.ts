@@ -17,6 +17,8 @@ import {
 import { CUSTOM_MESSAGE_MAX, SCANNER_ALERT_TYPE_CODES } from '@parkshield/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { isDemoCode } from '@parkshield/shared';
+import { DemoService } from '../demo/demo.service';
 import { SkipCsrf } from '../auth/guards';
 import { ScannerVerificationService } from '../abuse/verification.service';
 import { scannerIpPrefix, truncateIp } from '../core/ip';
@@ -38,6 +40,8 @@ const CreateAlert = z.object({
   captcha: captchaSolution,
   /** Signed token from verify/check, kept in page memory only (abuse protection §4). */
   verification: z.string().max(400).optional(),
+  /** The read-only demo (2026-12-18): the session from the page's URL fragment, only for `/s/DEMO`. */
+  demoSession: z.string().max(100).optional(),
 });
 const Waiting = z.object({
   lang: z.enum(['de', 'en']).default('de'),
@@ -76,6 +80,7 @@ export class ScanController {
     @Inject(RateLimitService) private readonly limits: RateLimitService,
     @Inject(CAPTCHA) private readonly captcha: Captcha,
     @Inject(ScannerVerificationService) private readonly verification: ScannerVerificationService,
+    @Inject(DemoService) private readonly demo: DemoService,
   ) {}
 
   /** Unknown, revoked and unpaid codes all answer the same; misses are limited per truncated IP. */
@@ -90,6 +95,7 @@ export class ScanController {
 
   @Get('scan/:code')
   async page(@Param('code') code: string, @Req() req: FastifyRequest) {
+    if (isDemoCode(code)) return this.demo.pageData();
     const token = await this.scan.lookup(code);
     if (!token && (await this.scan.isUnclaimed(code))) return { unclaimed: true };
     return this.scan.pageData(token ?? (await this.resolve(code, req)));
@@ -108,6 +114,10 @@ export class ScanController {
     const raw = multipart ? await readAlertMultipart(req) : { body: req.body, photos: [] };
     const body: z.infer<typeof CreateAlert> = new ZodPipe(CreateAlert).transform(raw.body);
     if (!(await this.captcha.verify(body.captcha))) throw new BadRequestException(CAPTCHA_FAILED);
+    if (isDemoCode(code)) {
+      await this.limits.enforce('demo.alert_ip', truncateIp(req.ip));
+      return this.demo.createAlert(body.type, body.demoSession);
+    }
     const token = await this.resolve(code, req);
     return this.scan.createAlert(token, body, context(req), raw.photos);
   }
@@ -197,7 +207,9 @@ export class ScanController {
     @Param('id', ParseUUIDPipe) id: string,
     @Headers('x-status-token') statusToken: string | undefined,
   ) {
-    const s = statusToken ? await this.scan.status(id, statusToken) : null;
+    const s = statusToken
+      ? ((await this.demo.status(id, statusToken)) ?? (await this.scan.status(id, statusToken)))
+      : null;
     if (!s) throw new NotFoundException({ error: 'not_found' });
     return s;
   }

@@ -210,6 +210,8 @@ export const SETTINGS: Record<string, Def> = {
   'qr.caption': { group: 'general', schema: bool, default: true },
   // App lock (Face ID / fingerprint): asked again after this many seconds in the background.
   'app.lock_after_seconds': { group: 'general', schema: int(0, 3600), default: 300 },
+  // The read-only demo with a real test alert (2026-12-18); off hides „Demo ansehen“ and stops new sessions.
+  'demo.enabled': { group: 'general', schema: bool, default: true },
 };
 
 export const SETTING_KEYS = Object.keys(SETTINGS);

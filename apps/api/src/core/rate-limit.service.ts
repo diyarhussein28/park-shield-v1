@@ -99,6 +99,10 @@ export const RATE_LIMITS = {
   'promo.public_ip': { max: 60, windowSeconds: 3600 },
   // Anonymous sign-up steps from the app (2026-12-18): each install sends a step once, so this is generous.
   'funnel.ip': { max: 300, windowSeconds: 3600 },
+  // The read-only demo (2026-12-18): sessions per network, demo alerts per session and per network.
+  'demo.session_ip': { max: 10, windowSeconds: 3600 },
+  'demo.alert_session': { max: 5, windowSeconds: 3600 },
+  'demo.alert_ip': { max: 20, windowSeconds: 3600 },
 } as const;
 export type RateLimitName = keyof typeof RATE_LIMITS;
 

@@ -6,3 +6,4 @@ export * from './vehicle-label.js';
 export * from './vehicle-status.js';
 export * from './funnel.js';
 export * from './demo-qr.js';
+export * from './demo.js';

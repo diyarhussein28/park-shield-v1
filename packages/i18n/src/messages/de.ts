@@ -2481,6 +2481,7 @@ const de = {
     k_promo_store_fee_pct: 'Store-Gutscheine: Gebühr von Apple / Google für Auswertungen (%)',
     k_promo_vat_pct: 'Store-Gutscheine: MwSt. für Auswertungen (%)',
     k_app_lock_after_seconds: 'App-Sperre: erneut fragen nach so vielen Sekunden im Hintergrund',
+    k_demo_enabled: 'App-Demo mit echter Test-Warnung anbieten',
     k_photos_abuse_block_days: 'Foto-Missbrauch: Absender für das Fahrzeug sperren (Tage, max. 30)',
     k_photos_abuse_upload_block_hours: 'Foto-Missbrauch: keine Fotos für das Fahrzeug (Stunden)',
     k_moderation_sample_rate: 'Stichprobe blockierter Nachrichten (0 bis 1)',

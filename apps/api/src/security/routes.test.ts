@@ -50,6 +50,17 @@ const PUBLIC: Record<string, Control> = {
   },
   'GET /v1/promo/public/:code': { kind: 'rate', limits: ['promo.public_ip'] },
   'POST /v1/app/funnel': { kind: 'rate', limits: ['funnel.ip'] },
+  // The read-only demo (2026-12-18).
+  'GET /v1/app/demo/status': { kind: 'static' },
+  'POST /v1/app/demo/session': { kind: 'rate', limits: ['demo.session_ip'] },
+  'GET /v1/app/demo/alerts': { kind: 'token', what: 'demo session id, 256 bit, one hour' },
+  'GET /v1/app/demo/alerts/:id': { kind: 'token', what: 'demo session id, 256 bit, one hour' },
+  'POST /v1/app/demo/alerts/:id/seen': {
+    kind: 'token',
+    what: 'demo session id, 256 bit, one hour',
+  },
+  'POST /v1/app/demo/alerts/:id/ack': { kind: 'token', what: 'demo session id, 256 bit, one hour' },
+  'GET /v1/demo/decal.svg': { kind: 'static' },
   'GET /v1/scan/:code': { kind: 'rate', limits: ['scan.not_found'] },
   'POST /v1/scan/:code/alerts': {
     kind: 'rate',

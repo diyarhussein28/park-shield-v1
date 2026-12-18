@@ -2399,6 +2399,7 @@ const en: typeof de = {
     k_promo_store_fee_pct: 'Store coupons: Apple / Google fee for reports (%)',
     k_promo_vat_pct: 'Store coupons: VAT for reports (%)',
     k_app_lock_after_seconds: 'App lock: ask again after this many seconds in the background',
+    k_demo_enabled: 'Offer the app demo with a real test alert',
     k_photos_abuse_block_days: 'Photo abuse: block the sender for the vehicle (days, max. 30)',
     k_photos_abuse_upload_block_hours: 'Photo abuse: no photos for the vehicle (hours)',
     k_moderation_sample_rate: 'Sample of blocked messages (0 to 1)',
