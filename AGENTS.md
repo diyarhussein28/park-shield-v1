@@ -343,8 +343,10 @@ Single API test file: `cd apps/api && npx vitest run src/scan`. Single E2E file:
   contract confirmation attaches the PDF „Vertragsbestätigung“ (`billing/contract-confirmation.ts`) and
   records the sent versions in `contract_confirmations`.
 - **Welcome letter and QR export** (`apps/api/src/letters/`). Outbox topic `welcome_letter.check`
-  is queued at checkout and at the first vehicle; the handler creates version 1 once both hold
-  (idempotent, advisory lock). The letter is a frozen snapshot (customer number `users.customer_no`,
+  is queued at checkout, at the first vehicle and at every sticker order; since 2026-12-18 the handler
+  creates version 1 only once the customer is paid, has a vehicle **and a sticker order** (not
+  `pending_payment`/`canceled`/`refunded`), addressed to that order's shipping address (idempotent,
+  advisory lock). The letter is a frozen snapshot (customer number `users.customer_no`,
   contract number, plate, plan lines from `landing.<plan>F*`, company data version), encrypted as a
   whole in `welcome_letters.snapshot_enc`; the PDF (pdfkit, built-in Helvetica, DIN 5008 Form B for
   a DL window envelope) is rendered on demand and never stored. Address: latest decal-order
@@ -467,20 +469,23 @@ Storage or IndexedDB (E2E `abuse-protection.spec.ts`).
   **Konto** (grouped list: plan → `/abo`, notifications, „Ihre Angaben“, Face ID
   switch, delivery help, data, help, sign-out) — with the branded `BrandTabBar`; every other screen is
   pushed above the tabs. The routing rules are the pure `gateTarget()` in `src/app/_layout.tsx`: first
-  launch → `/willkommen` (four onboarding slides: what it is, alerts, privacy, the price: 19,99 € / year where the app buys through the stores) → `/registrieren` (e-mail + 6-digit code) →
-  `/profil?flow=signup` (name, address, **required** mobile number with SMS code) → `/app-sperre` (Face ID offer) →
-  `/tarif` (paywall) → `/erfolg` (success moments) → add the car; accounts without a profile or
-  without a verified number get the blocking `/profil?flow=complete` (alerts are never blocked). **Profile gate:** the API answers
-  `profile_incomplete` (409) on checkout and renewal until `PUT /v1/me/profile` was done (app and
-  the former website `/konto` showed the form); `GET /v1/me/profile` also says `newAccount` (never had a contract).
+  launch → `/willkommen` (five onboarding slides, „Demo ansehen“ on the first and the last) →
+  `/registrieren` (**e-mail + 6-digit code only**, owner decision 2026-12-18) → `/app-sperre` (Face ID
+  offer) → `/tarif` (paywall, „Erst ausprobieren: Demo ansehen“) → `/benachrichtigung-einrichten`
+  (notifications, then the **optional** SMS number with consent) → `/erfolg` → add the car. Nothing
+  blocks on name, address or number any more: `/profil` is the optional „Ihre Angaben“ form, the
+  number can be removed (`DELETE /v1/channels/sms`), and the API never answers `profile_incomplete`
+  or `phone_required`; `GET /v1/me/profile` still says `newAccount` (never had a contract). **Demo**
+  (`src/app/demo/*`, `lib/demo.ts`, `components/tour.tsx`): local data only, a local demo
+  notification, spotlight tour; its QR leads to the website's `/demo`. **Anonymous step counts:**
+  `lib/funnel.ts` → `POST /v1/app/funnel` → `funnel_counts`, shown on the ops dashboard.
   **App lock** (`src/lib/lock.tsx`, `expo-local-authentication`): opt-in under Konto, Face ID / Touch ID
   / Android biometrics with the device code as fallback, on cold start and after
   `app.lock_after_seconds` (setting, default 300, from `GET /v1/app/config`) in the background; an
   alert opened from its notification (and its chat) shows without unlocking (`allowedWhileLocked`).
   The session stays `THIS_DEVICE_ONLY`; Face ID does not work in Expo Go (iOS falls back to the
-  passcode there), test it in a development build. **Welcome letter:** always the sign-up address;
-  automatic letters only for profiles with source `signup` (old accounts that complete later get
-  none; ops „Neu erstellen“ works for everyone). Colours, spacing and type come from
+  passcode there), test it in a development build. **Welcome letter:** only with a sticker order, to
+  its shipping address (2026-12-18; ops „Neu erstellen“ works for everyone). Colours, spacing and type come from
   `src/theme/tokens.ts`, a 1:1 copy of `packages/ui/src/theme.css` incl. the yellow `accent*` tokens (a
   test checks values and contrast); headings use Plus Jakarta Sans (`assets/fonts`, OFL), body text
   the system font; illustrations in `src/components/art.tsx`; icons and the logo are the website's SVG
