@@ -124,7 +124,7 @@ const de = {
       'Die Person vor Ort sieht, dass Ihre Warnung angekommen ist und dass Sie unterwegs sind.',
     feature2Title: 'Erinnerung und SMS',
     feature2Text:
-      'Reagieren Sie nicht, erinnert die App Sie nach 10 Minuten. Nach 30 Minuten ohne Reaktion schicken wir Ihnen eine SMS.',
+      'Reagieren Sie nicht, erinnert die App Sie nach 10 Minuten. Auf Wunsch schicken wir Ihnen nach 30 Minuten ohne Reaktion eine SMS.',
     feature3Title: 'Ihre Nummer bleibt privat',
     feature3Text:
       'Niemand sieht Ihre Nummer, Ihren Namen oder Ihr Kennzeichen. Daten verschlüsselt, Server in Deutschland.',
@@ -138,7 +138,7 @@ const de = {
     planFor: 'Alles inklusive, für ein Fahrzeug',
     // The welcome letter prints exactly these six lines (PLAN_FEATURE_COUNT in packages/shared).
     planF1: 'Sofortige Mitteilung in der ParkShield-App, mit „Ich komme“ und Live-Status',
-    planF2: 'Erinnerung nach 10 Minuten, eine SMS nach 30 Minuten ohne Reaktion',
+    planF2: 'Erinnerung nach 10 Minuten, auf Wunsch eine SMS nach 30 Minuten ohne Reaktion',
     planF3: 'Fotos bei Warnungen',
     planF4: 'Anonymer Chat mit der Person am Auto',
     planF5: 'Ein gedruckter, UV-beständiger Aufkleber inklusive Versand',
@@ -157,7 +157,7 @@ const de = {
       'Nein. Weder Ihre Nummer noch Ihren Namen oder Ihr Kennzeichen. Die Person sieht nur den Spitznamen und die Farbe Ihres Autos.',
     faq3Q: 'Was passiert, wenn ich nicht reagiere?',
     faq3A:
-      'Nach 10 Minuten erinnert Sie die App noch einmal. Reagieren Sie 30 Minuten lang nicht, schicken wir Ihnen eine SMS an Ihre bestätigte Handynummer, nur diese eine.',
+      'Nach 10 Minuten erinnert Sie die App noch einmal. Haben Sie eine Handynummer hinterlegt (freiwillig) und reagieren 30 Minuten lang nicht, schicken wir Ihnen eine SMS, nur diese eine.',
     faq4Q: 'Kann ich jederzeit kündigen?',
     faq4A:
       'Ja, über „Verträge hier kündigen“, auch ohne Anmeldung. Das Abo läuft dann bis zum Ende des bezahlten Jahres. Mit Lifetime gibt es nichts zu kündigen: einmal bezahlt, keine Verlängerung.',
@@ -199,7 +199,7 @@ const de = {
     demoStep2Text: 'Ein Tipp auf das Problem, optional mit kurzer Nachricht.',
     demoStep3: 'Sie werden benachrichtigt',
     demoStep3Text:
-      'Sofort in der ParkShield-App. Reagieren Sie nicht, folgen eine Erinnerung und später eine SMS.',
+      'Sofort in der ParkShield-App. Reagieren Sie nicht, folgen eine Erinnerung und auf Wunsch später eine SMS.',
     demoStep4: '„Ich komme“',
     demoStep4Text: 'Ein Tipp genügt. Die Person vor Ort sieht sofort, dass Sie unterwegs sind.',
     demoCar: 'Blauer Kombi „Bello“',
@@ -229,8 +229,9 @@ const de = {
       'Warnungen kommen in der ParkShield-App an. Reagieren Sie nicht, haken wir nach, ohne Sie zu überhäufen.',
     channelReminder: 'Erinnerung nach 10 Minuten',
     channelReminderText: 'Noch keine Reaktion? Die App meldet sich ein zweites Mal.',
-    channelSms: 'SMS nach 30 Minuten',
-    channelSmsText: 'Eine einzige SMS an Ihre bestätigte Handynummer, auch ohne Internet.',
+    channelSms: 'SMS nach 30 Minuten (freiwillig)',
+    channelSmsText:
+      'Eine einzige SMS an Ihre bestätigte Handynummer, auch ohne Internet, wenn Sie eine hinterlegen.',
     ctaTitle: 'Erreichbar bleiben. Privat bleiben.',
     ctaText:
       'Der smarte QR- und NFC-Aufkleber für Ihr Auto. Inklusive Aufkleber und Versand, jederzeit zum Ende des bezahlten Jahres kündbar.',
@@ -342,7 +343,7 @@ const de = {
       'Die Handykamera öffnet die ParkShield-Seite Ihres Fahrzeugs. Dort wählt die Person das Problem, zum Beispiel „Licht brennt noch“. Ohne App, ohne Ihre Nummer zu sehen.',
     how3Title: 'Sie werden benachrichtigt',
     how3Text:
-      'Die Warnung kommt sofort in der ParkShield-App, nach 10 Minuten ohne Reaktion kommt eine Erinnerung, nach 30 Minuten eine SMS. Sie antworten mit einem Tipp, und die Person am Auto sieht Ihre Antwort sofort.',
+      'Die Warnung kommt sofort in der ParkShield-App, nach 10 Minuten ohne Reaktion kommt eine Erinnerung, auf Wunsch nach 30 Minuten eine SMS. Sie antworten mit einem Tipp, und die Person am Auto sieht Ihre Antwort sofort.',
     startTitle: 'In drei Schritten geschützt',
     startIntro: 'Nach der Zahlung erstellen Sie Ihren QR-Code direkt hier im Konto.',
     start1Title: 'Abo abschließen',
@@ -639,7 +640,7 @@ const de = {
   channels: {
     title: 'Benachrichtigungen',
     intro:
-      'Warnungen kommen nur über die ParkShield-App. Reagieren Sie nicht, erinnern wir Sie nach 10 Minuten und schicken nach 30 Minuten eine SMS an Ihre bestätigte Handynummer.',
+      'Warnungen kommen nur über die ParkShield-App. Reagieren Sie nicht, erinnern wir Sie nach 10 Minuten; mit bestätigter Handynummer (freiwillig) kommt nach 30 Minuten eine SMS.',
     summaryApp:
       '{app, plural, =0 {Keine App verbunden} one {App auf # Gerät} other {App auf # Geräten}}{phone, select, yes {, Handynummer bestätigt} other {, Handynummer fehlt}}',
     appTitle: 'Mitteilungen der ParkShield-App',
@@ -650,14 +651,14 @@ const de = {
       '{platform, select, ios {iPhone oder iPad} android {Android} other {Handy}} · zuletzt aktiv {date, date, medium}',
     appDevices: 'Verbundene Geräte',
     appOffWarning:
-      'Mitteilungen sind aus. Sie erfahren von Warnungen erst nach 30 Minuten per SMS.',
+      'Mitteilungen sind aus. Sie erfahren von Warnungen erst nach 30 Minuten per SMS – und ohne Handynummer gar nicht.',
     appOffHelp:
       'Installieren Sie die ParkShield-App, melden Sie sich mit Ihrer E-Mail-Adresse an und erlauben Sie Mitteilungen.',
     phoneMandatoryTitle: 'Ihre Handynummer',
     // TODO [LEGAL REVIEW] purpose of the mobile number (escalation SMS), privacy policy section.
     phonePurpose: 'SMS nur, wenn Sie 30 Minuten nicht reagieren.',
     phoneRequiredIntro:
-      'Ihre Handynummer ist Pflicht: Reagieren Sie 30 Minuten lang nicht auf eine Warnung, schicken wir Ihnen eine SMS. Wer scannt, sieht Ihre Nummer nie.',
+      'Ihre Handynummer ist freiwillig: Reagieren Sie 30 Minuten lang nicht auf eine Warnung, schicken wir Ihnen eine SMS. Wer scannt, sieht Ihre Nummer nie.',
     phonePrivacy:
       'Wir nutzen Ihre Nummer nur für die SMS, wenn Sie auf eine Warnung 30 Minuten lang nicht reagieren, und für den Bestätigungscode. Nie für Werbung. Sie wird verschlüsselt gespeichert.',
     phoneVerified: 'Bestätigt',
@@ -785,7 +786,7 @@ const de = {
     noApp:
       'Keine App mit aktivierten Mitteilungen. Ohne Mitteilungen erfahren Sie nicht sofort von Problemen an Ihrem Fahrzeug.',
     okSms: 'Handynummer bestätigt: SMS nach 30 Minuten ohne Reaktion.',
-    noSms: 'Handynummer nicht bestätigt.',
+    noSms: 'Keine Handynummer hinterlegt (freiwillig): keine SMS, nur App-Mitteilungen.',
     smsUsage: 'SMS diesen Monat: {used} von {limit}.',
   },
   privacy: {

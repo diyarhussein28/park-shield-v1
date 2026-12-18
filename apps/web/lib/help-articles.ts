@@ -28,7 +28,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         'Ein Aufkleber mit QR-Code und NFC-Chip, eine Warnung an Sie – ohne dass jemand Ihre Nummer sieht.',
       body: [
         'Sie kleben den ParkShield-Aufkleber gut sichtbar hinter die Windschutzscheibe. Wer ein Problem an Ihrem Auto bemerkt, scannt den QR-Code mit dem Handy oder hält das Handy an das NFC-Feld des gedruckten Aufklebers und wählt aus, was los ist, zum Beispiel „Licht brennt noch“ oder „Fahrzeug versperrt Ausfahrt“.',
-        'Wir benachrichtigen Sie sofort in der ParkShield-App; reagieren Sie nicht, folgen eine Erinnerung und nach 30 Minuten eine SMS. Die Person, die scannt, sieht weder Ihren Namen noch Ihre Telefonnummer noch Ihr Kennzeichen. Sie sieht nur den Spitznamen, den Sie Ihrem Auto gegeben haben.',
+        'Wir benachrichtigen Sie sofort in der ParkShield-App; reagieren Sie nicht, folgen eine Erinnerung und, wenn Sie eine Handynummer hinterlegt haben, nach 30 Minuten eine SMS. Die Person, die scannt, sieht weder Ihren Namen noch Ihre Telefonnummer noch Ihr Kennzeichen. Sie sieht nur den Spitznamen, den Sie Ihrem Auto gegeben haben.',
         'Mit einer Schnellantwort sagen Sie Bescheid, dass Sie kommen. Die Person sieht das auf ihrer Seite.',
       ],
     },
@@ -38,7 +38,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         'A decal with a QR code and NFC chip, an alert to you – without anyone seeing your number.',
       body: [
         'You put the ParkShield decal clearly visible behind the windscreen. Anyone who notices a problem with your car scans the QR code with their phone, or holds the phone to the NFC area of the printed decal, and picks what is wrong, for example “Lights are still on” or “Vehicle is blocking an exit”.',
-        'We notify you at once in the ParkShield app; if you do not respond, a reminder and after 30 minutes an SMS follow. The person who scans sees neither your name nor your phone number nor your licence plate. They only see the nickname you gave your car.',
+        'We notify you at once in the ParkShield app; if you do not respond, a reminder and, if you saved a mobile number, after 30 minutes an SMS follow. The person who scans sees neither your name nor your phone number nor your licence plate. They only see the nickname you gave your car.',
         'With a quick reply you let them know you are on your way. They see it on their page.',
       ],
     },
@@ -129,7 +129,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       body: [
         'Installieren Sie die ParkShield-App aus dem App Store, melden Sie sich an und tippen Sie auf „Erlauben“, wenn die App nach Mitteilungen fragt.',
         'Haben Sie das abgelehnt, öffnen Sie Einstellungen → Mitteilungen → ParkShield und schalten Sie „Mitteilungen erlauben“ ein. Prüfen Sie auch, dass ein Fokus-Modus ParkShield nicht stummschaltet.',
-        'Sind Mitteilungen aus, erfahren Sie von einer Warnung erst nach 30 Minuten per SMS. Unter „Benachrichtigungen“ im Konto sehen Sie, ob Ihr Handy verbunden ist.',
+        'Sind Mitteilungen aus, erfahren Sie von einer Warnung erst nach 30 Minuten per SMS – und ohne hinterlegte Handynummer gar nicht. Unter „Benachrichtigungen“ im Konto sehen Sie, ob Ihr Handy verbunden ist.',
       ],
     },
     en: {
@@ -139,7 +139,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       body: [
         'Install the ParkShield app from the App Store, sign in and tap “Allow” when the app asks about notifications.',
         'If you declined, open Settings → Notifications → ParkShield and turn on “Allow Notifications”. Also check that a Focus mode does not silence ParkShield.',
-        'With notifications off, you only hear about an alert after 30 minutes, by SMS. Under “Notifications” in your account you can see whether your phone is connected.',
+        'With notifications off, you only hear about an alert after 30 minutes by SMS – and not at all without a saved mobile number. Under “Notifications” in your account you can see whether your phone is connected.',
       ],
     },
   },
@@ -177,8 +177,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       summary: 'Unsere Zustellungsprüfung zeigt, was wann versucht wurde.',
       body: [
         'Öffnen Sie im Konto „Warnung nicht bekommen?“. Dort sehen Sie die letzten Zustellversuche mit Ergebnis, ohne den Inhalt der Nachrichten.',
-        'Häufige Gründe: Die ParkShield-App ist nicht angemeldet oder Mitteilungen sind aus, eine Ruhezeit oder ein vorübergehender Modus war aktiv, oder Ihre Handynummer ist nicht bestätigt.',
-        'Prüfen Sie App und Handynummer und testen Sie den Aufkleber erneut. Hilft das nicht, schreiben Sie uns über das Kontaktformular.',
+        'Häufige Gründe: Die ParkShield-App ist nicht angemeldet oder Mitteilungen sind aus, eine Ruhezeit oder ein vorübergehender Modus war aktiv. Eine SMS kommt nur, wenn Sie eine Handynummer hinterlegt haben (freiwillig).',
+        'Prüfen Sie die App-Mitteilungen und testen Sie den Aufkleber erneut. Hilft das nicht, schreiben Sie uns über das Kontaktformular.',
       ],
     },
     en: {
@@ -186,8 +186,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       summary: 'Our delivery check shows what was tried and when.',
       body: [
         'Open “Didn’t get the alert?” in your account. It shows the latest delivery attempts with their result, never the content of messages.',
-        'Common reasons: the ParkShield app is not signed in or notifications are off, quiet hours or a temporary mode were on, or your mobile number is not verified.',
-        'Check the app and your mobile number and test your decal again. If that does not help, write to us using the contact form.',
+        'Common reasons: the ParkShield app is not signed in or notifications are off, quiet hours or a temporary mode were on. An SMS only comes if you saved a mobile number (optional).',
+        'Check the app notifications and test your decal again. If that does not help, write to us using the contact form.',
       ],
     },
   },
@@ -220,19 +220,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     action: { href: '/app', de: 'Zur ParkShield-App', en: 'Get the ParkShield app' },
     de: {
       title: 'Wenn Sie nicht reagieren: Erinnerung und SMS',
-      summary: 'Nach 10 Minuten eine Erinnerung in der App, nach 30 Minuten eine einzige SMS.',
+      summary:
+        'Nach 10 Minuten eine Erinnerung in der App, auf Wunsch nach 30 Minuten eine einzige SMS.',
       body: [
         'Jede Warnung kommt sofort als Mitteilung der ParkShield-App. Reagieren Sie 10 Minuten lang nicht, erinnert Sie die App ein zweites Mal.',
-        'Reagieren Sie 30 Minuten lang nicht, schicken wir eine SMS an Ihre bestätigte Handynummer, pro Warnung höchstens eine. In Ruhezeiten und bei Tests gibt es keine SMS.',
+        'Haben Sie eine Handynummer hinterlegt (freiwillig, in der App unter „Benachrichtigungen“) und reagieren 30 Minuten lang nicht, schicken wir eine SMS, pro Warnung höchstens eine. In Ruhezeiten und bei Tests gibt es keine SMS. Die Nummer können Sie jederzeit wieder entfernen.',
         'Sobald Sie „Ich komme“ tippen, antworten, den Chat öffnen, den Absender blockieren oder die Warnung erledigen, stoppen Erinnerung und SMS. Nur das Ansehen der Warnung reicht dafür nicht.',
       ],
     },
     en: {
       title: 'If you do not respond: reminder and SMS',
-      summary: 'A reminder in the app after 10 minutes, one single SMS after 30 minutes.',
+      summary:
+        'A reminder in the app after 10 minutes, optionally one single SMS after 30 minutes.',
       body: [
         'Every alert arrives at once as a ParkShield app notification. If you do not respond for 10 minutes, the app reminds you a second time.',
-        'If you do not respond for 30 minutes, we send an SMS to your verified mobile number, at most one per alert. There is no SMS during quiet hours or for tests.',
+        'If you saved a mobile number (optional, in the app under “Notifications”) and do not respond for 30 minutes, we send an SMS, at most one per alert. There is no SMS during quiet hours or for tests. You can remove the number at any time.',
         'As soon as you tap “I’m coming”, reply, open the chat, block the sender or mark the alert as done, the reminder and the SMS stop. Just viewing the alert is not enough.',
       ],
     },
@@ -410,7 +412,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       title: 'Abo und Preis',
       summary: 'ParkShield kostet 19,99 € im Jahr inklusive Mehrwertsteuer, alles inklusive.',
       body: [
-        'ParkShield kostet 19,99 € pro Jahr und gilt für 1 Fahrzeug. Enthalten sind die Mitteilungen der App, die Erinnerung nach 10 Minuten, eine SMS nach 30 Minuten ohne Reaktion, Fotos bei Warnungen, der anonyme Chat und ein gedruckter Aufkleber mit QR-Code und NFC-Chip inklusive Versand.',
+        'ParkShield kostet 19,99 € pro Jahr und gilt für 1 Fahrzeug. Enthalten sind die Mitteilungen der App, die Erinnerung nach 10 Minuten, auf Wunsch eine SMS nach 30 Minuten ohne Reaktion, Fotos bei Warnungen, der anonyme Chat und ein gedruckter Aufkleber mit QR-Code und NFC-Chip inklusive Versand.',
         'Bezahlen können Sie mit Karte, SEPA-Lastschrift, PayPal oder Apple Pay. Die Rechnung finden Sie im Konto.',
         'Das Abo verlängert sich jeweils um ein Jahr, wenn Sie nicht vor Ende der Laufzeit kündigen.',
       ],
@@ -419,7 +421,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       title: 'Subscription and price',
       summary: 'ParkShield costs €19.99 a year including VAT, everything included.',
       body: [
-        'ParkShield costs €19.99 a year and covers 1 vehicle. It includes app notifications, a reminder after 10 minutes, one SMS after 30 minutes without a response, photos with alerts, the anonymous chat and one printed decal with QR code and NFC chip, shipping included.',
+        'ParkShield costs €19.99 a year and covers 1 vehicle. It includes app notifications, a reminder after 10 minutes, optionally one SMS after 30 minutes without a response, photos with alerts, the anonymous chat and one printed decal with QR code and NFC chip, shipping included.',
         'You can pay by card, SEPA direct debit, PayPal or Apple Pay. The invoice is in your account.',
         'The subscription renews for one year at a time unless you cancel before the end of the term.',
       ],

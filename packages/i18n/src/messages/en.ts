@@ -121,7 +121,7 @@ const en: typeof de = {
     feature1Text: 'The person on site sees that your alert arrived and that you are on your way.',
     feature2Title: 'Reminder and SMS',
     feature2Text:
-      'If you do not respond, the app reminds you after 10 minutes. After 30 minutes without a response we send you an SMS.',
+      'If you do not respond, the app reminds you after 10 minutes. If you like, we send you an SMS after 30 minutes without a response.',
     feature3Title: 'Your number stays private',
     feature3Text:
       'Nobody sees your number, name or licence plate. Data encrypted, servers in Germany.',
@@ -134,7 +134,7 @@ const en: typeof de = {
     planName: 'ParkShield',
     planFor: 'Everything included, for one vehicle',
     planF1: "Instant notification in the ParkShield app, with “I'm coming” and live status",
-    planF2: 'A reminder after 10 minutes, one SMS after 30 minutes without a response',
+    planF2: 'A reminder after 10 minutes, optionally one SMS after 30 minutes without a response',
     planF3: 'Photos with alerts',
     planF4: 'Anonymous chat with the person at your car',
     planF5: 'One printed, UV-resistant decal including shipping',
@@ -152,7 +152,7 @@ const en: typeof de = {
       "No. Not your number, your name or your licence plate. They only see your car's nickname and colour.",
     faq3Q: 'What happens if I do not respond?',
     faq3A:
-      'After 10 minutes the app reminds you once more. If you do not respond for 30 minutes, we send one SMS to your verified mobile number, and only that one.',
+      'After 10 minutes the app reminds you once more. If you saved a mobile number (optional) and do not respond for 30 minutes, we send one SMS, and only that one.',
     faq4Q: 'Can I cancel at any time?',
     faq4A:
       'Yes, via “Cancel contract here”, even without signing in. Your subscription then runs until the end of the paid year. With Lifetime there is nothing to cancel: paid once, no renewal.',
@@ -193,7 +193,7 @@ const en: typeof de = {
     demoStep2Text: 'One tap on the problem, optionally with a short message.',
     demoStep3: 'You are notified',
     demoStep3Text:
-      'Instantly in the ParkShield app. If you do not respond, a reminder and later an SMS follow.',
+      'Instantly in the ParkShield app. If you do not respond, a reminder and, if you like, later an SMS follow.',
     demoStep4: '“I’m coming”',
     demoStep4Text: 'One tap is enough. The person on site sees at once that you are on your way.',
     demoCar: 'Blue estate car “Bello”',
@@ -223,8 +223,9 @@ const en: typeof de = {
       'Alerts arrive in the ParkShield app. If you do not respond, we follow up without flooding you.',
     channelReminder: 'Reminder after 10 minutes',
     channelReminderText: 'No response yet? The app notifies you a second time.',
-    channelSms: 'SMS after 30 minutes',
-    channelSmsText: 'One single SMS to your verified mobile number, even without internet.',
+    channelSms: 'SMS after 30 minutes (optional)',
+    channelSmsText:
+      'One single SMS to your verified mobile number, even without internet, if you save one.',
     ctaTitle: 'Stay reachable. Stay private.',
     ctaText:
       'The smart QR and NFC decal for your car. Decal and shipping included, cancel any time to the end of the paid year.',
@@ -328,7 +329,7 @@ const en: typeof de = {
       'Their phone camera opens your vehicle’s ParkShield page. They pick the problem, for example “Lights are on”. No app, and they never see your number.',
     how3Title: 'You are notified',
     how3Text:
-      'The alert arrives in the ParkShield app at once; after 10 minutes without a response a reminder follows, after 30 minutes an SMS. You reply with one tap, and the person at the car sees your answer right away.',
+      'The alert arrives in the ParkShield app at once; after 10 minutes without a response a reminder follows, optionally after 30 minutes an SMS. You reply with one tap, and the person at the car sees your answer right away.',
     startTitle: 'Protected in three steps',
     startIntro: 'Once you have paid, you create your QR code right here in your account.',
     start1Title: 'Choose your plan',
@@ -606,7 +607,7 @@ const en: typeof de = {
   channels: {
     title: 'Notifications',
     intro:
-      'Alerts arrive only through the ParkShield app. If you do not respond, we remind you after 10 minutes and send an SMS to your verified mobile number after 30 minutes.',
+      'Alerts arrive only through the ParkShield app. If you do not respond, we remind you after 10 minutes; with a verified mobile number (optional) an SMS follows after 30 minutes.',
     summaryApp:
       '{app, plural, =0 {No app connected} one {App on # device} other {App on # devices}}{phone, select, yes {, mobile number verified} other {, mobile number missing}}',
     appTitle: 'ParkShield app notifications',
@@ -617,13 +618,13 @@ const en: typeof de = {
       '{platform, select, ios {iPhone or iPad} android {Android} other {Phone}} · last active {date, date, medium}',
     appDevices: 'Connected devices',
     appOffWarning:
-      'Notifications are off. You will only hear about alerts after 30 minutes, by SMS.',
+      'Notifications are off. You will only hear about alerts after 30 minutes by SMS – and not at all without a mobile number.',
     appOffHelp:
       'Install the ParkShield app, sign in with your e-mail address and allow notifications.',
     phoneMandatoryTitle: 'Your mobile number',
     phonePurpose: 'SMS only if you do not respond for 30 minutes.',
     phoneRequiredIntro:
-      'Your mobile number is required: if you do not respond to an alert for 30 minutes, we send you an SMS. Whoever scans never sees your number.',
+      'Your mobile number is optional: if you do not respond to an alert for 30 minutes, we send you an SMS. Whoever scans never sees your number.',
     phonePrivacy:
       'We only use your number for the SMS when you have not reacted to an alert for 30 minutes, and for the confirmation code. Never for advertising. It is stored encrypted.',
     phoneVerified: 'Verified',
@@ -740,7 +741,7 @@ const en: typeof de = {
     noApp:
       'No app with notifications turned on. Without notifications you do not learn about problems with your vehicle right away.',
     okSms: 'Mobile number verified: SMS after 30 minutes without a response.',
-    noSms: 'Mobile number not verified.',
+    noSms: 'No mobile number saved (optional): no SMS, app notifications only.',
     smsUsage: 'SMS this month: {used} of {limit}.',
   },
   privacy: {

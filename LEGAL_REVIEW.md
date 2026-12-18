@@ -684,3 +684,21 @@ most four local notifications (after 1, 3, 7 and 14 days, 18:00) that invite the
 under Konto turns them off, a plan or sign-out cancels them. Nothing is sent from our server and nothing
 is stored there. Question: is this in-app consent enough for advertising notifications under UWG § 7 and
 App Store Review Guideline 4.5.4, and does the privacy policy need a line on it?
+
+## 21. E-mail-only sign-up, optional mobile number, anonymous step counts (2026-12-18)
+
+Owner decision 2026-12-18; the owner reports the lawyer approved it. Changes, so a later review finds them:
+
+- Sign-up asks for the e-mail address only. Name and postal address are asked only when the customer orders
+  a sticker (shipping and the welcome letter go to that address); „Ihre Angaben“ stays optional in the app.
+- The mobile number is optional: offered right after the payment with an explicit consent checkbox
+  (Art. 6 Abs. 1 lit. a DSGVO, no longer Vertragserfüllung), removable at any time in the app (the consent
+  row is marked withdrawn, audit `user.phone_removed`). Without a number there is no escalation SMS.
+- The welcome letter is created only after the first sticker order (no letter without an order).
+- Anonymous sign-up step counts: the app reports each step once per install; the server stores only a daily
+  count per step, platform and app version (no account, device ID, IP address or cookie). The app keeps the
+  list of sent steps on the device (Keychain/Keystore) so a step counts once. Privacy policy §3 says so.
+- Texts changed: Datenschutz §3 (number optional with consent, name/address for sticker orders, step counts),
+  AGB §1 and the price paragraph (SMS only with a confirmed number); `LEGAL_DOC_VERSION` = `2026-12-18`.
+- Open for the store pages: Apple privacy labels and Google Data safety mark Name, Address and Phone as
+  optional (`docs/store-listing.md`).

@@ -135,7 +135,7 @@ const de = {
   notifications: 'Mitteilungen',
   notificationsOn: 'Mitteilungen sind eingeschaltet.',
   pushNotRegistered:
-    'Mitteilungen sind erlaubt, aber dieses Handy ist noch nicht für Warnungen angemeldet. Bis dahin erfahren Sie von Warnungen erst nach 30 Minuten per SMS.',
+    'Mitteilungen sind erlaubt, aber dieses Handy ist noch nicht für Warnungen angemeldet. Bis dahin erfahren Sie von Warnungen höchstens nach 30 Minuten per SMS (wenn Sie eine Handynummer hinterlegt haben).',
   pushRetry: 'Erneut anmelden',
   pushRetryFailed:
     'Die Anmeldung hat nicht geklappt. Bitte prüfen Sie die Internetverbindung oder installieren Sie die neueste Version der App.',
@@ -232,13 +232,13 @@ const de = {
     'ParkShield ist ein QR-Aufkleber für Ihr Auto. Sieht jemand ein Problem, scannt er ihn und sagt Ihnen Bescheid – ohne App und ohne Konto.',
   ob2Title: 'So funktionieren Warnungen',
   ob2Text:
-    'Sie bekommen sofort eine Mitteilung in der App und antworten mit einem Tipp. Reagieren Sie nicht, erinnern wir Sie nach 10 Minuten und schicken nach 30 Minuten eine SMS.',
+    'Sie bekommen sofort eine Mitteilung in der App und antworten mit einem Tipp. Reagieren Sie nicht, erinnern wir Sie nach 10 Minuten – und wenn Sie möchten, kommt nach 30 Minuten eine SMS.',
   ob3Title: 'Ihre Daten bleiben privat',
   ob3Text:
     'Niemand sieht Ihre Telefonnummer, Ihren Namen oder Ihr Kennzeichen. Server in Deutschland, keine Werbung, kein Tracking.',
   ob4Title: 'Alles drin für {price} im Jahr',
   ob4Text:
-    'Ein Tarif für ein Fahrzeug, inkl. MwSt.: Warnungen, Erinnerung, SMS, Chat und ein gedruckter Aufkleber mit Versand. Der Vertrag verlängert sich um ein Jahr, wenn Sie nicht vor Ende der Laufzeit kündigen.',
+    'Ein Tarif für ein Fahrzeug, inkl. MwSt.: Warnungen, Erinnerung, SMS auf Wunsch, Chat und ein gedruckter Aufkleber mit Versand. Der Vertrag verlängert sich um ein Jahr, wenn Sie nicht vor Ende der Laufzeit kündigen.',
   obStart: 'Registrieren',
   obHaveAccount: 'Anmelden',
   newAccount: 'Neu hier? Konto erstellen',
@@ -355,7 +355,7 @@ const de = {
   sampleDecalOverlay: 'MUSTER',
   howStep1: 'Jemand meldet ein Problem – Sie bekommen eine Mitteilung in der App.',
   howStep2: 'Nach 10 Minuten ohne Reaktion erinnern wir Sie.',
-  howStep3: 'Nach 30 Minuten kommt eine SMS.',
+  howStep3: 'Auf Wunsch kommt nach 30 Minuten eine SMS.',
   lockedAlertsText: 'Hier sehen Sie Warnungen zu Ihrem Auto, sobald es geschützt ist.',
   lockedCta: 'Jetzt schützen',
   reminderSwitch: 'Erinnerungen zum Abschluss',
@@ -401,7 +401,7 @@ const de = {
   planF1: 'Für 1 Fahrzeug',
   planF2: 'Warnungen sofort als App-Mitteilung',
   planF3: 'Erinnerung nach 10 Minuten',
-  planF4: 'Eine SMS nach 30 Minuten ohne Reaktion',
+  planF4: 'Auf Wunsch eine SMS nach 30 Minuten ohne Reaktion',
   planF5: 'Fotos bei Warnungen',
   planF6: 'Anonymer Chat mit der Person am Fahrzeug',
   planF7: 'Ein gedruckter Aufkleber gratis, inklusive Versand',
@@ -460,7 +460,7 @@ const de = {
   cancelButton: 'Vertrag hier kündigen',
   phoneTitle: 'Ihre Handynummer',
   phoneIntro:
-    'Reagieren Sie 30 Minuten lang nicht auf eine Warnung, schicken wir Ihnen eine SMS. Dafür brauchen wir Ihre Handynummer. Wir bestätigen sie mit einem Code per SMS.',
+    'Freiwillig: Reagieren Sie 30 Minuten lang nicht auf eine Warnung, schicken wir Ihnen eine SMS. Dafür brauchen wir Ihre Handynummer. Wir bestätigen sie mit einem Code per SMS.',
   phoneHint: 'Mit Ländervorwahl, zum Beispiel +49 170 1234567',
   phonePrivacy:
     'Wir nutzen Ihre Nummer nur für diese SMS bei Warnungen, nie für Werbung. Sie wird verschlüsselt gespeichert. Wer Ihren Aufkleber scannt, sieht sie nie.',
@@ -513,18 +513,19 @@ const de = {
   phoneChangeTitle: 'Handynummer ändern',
   phoneCurrent: 'Aktuelle Nummer: {phone}',
   phoneConsent:
-    'Ich willige ein, dass ParkShield diese Nummer verschlüsselt speichert und mir daran SMS zu meinen Warnungen und einen Bestätigungscode schickt (Art. 6 Abs. 1 lit. a DSGVO). Die bisherige Nummer wird ersetzt und nicht mehr verwendet.',
+    'Ich willige ein, dass ParkShield diese Nummer verschlüsselt speichert und mir daran SMS zu meinen Warnungen und einen Bestätigungscode schickt (Art. 6 Abs. 1 lit. a DSGVO). Ich kann die Nummer jederzeit entfernen. Eine bisherige Nummer wird ersetzt und nicht mehr verwendet.',
   phoneChangeDone:
     'Ihre neue Handynummer ist bestätigt. Die bisherige Nummer verwenden wir nicht mehr.',
   smsUsage: '{used} von {limit} SMS in diesem Monat',
   smsCapReached:
     'Die SMS dieses Monats sind aufgebraucht ({used} von {limit}). Bis zum Monatsende erreichen Warnungen Sie nur über die App.',
   notifIntro:
-    'Warnungen kommen als Mitteilung der ParkShield-App, nie per E-Mail. Reagieren Sie nicht, erinnern wir Sie nach 10 Minuten und schicken nach 30 Minuten eine SMS.',
+    'Warnungen kommen als Mitteilung der ParkShield-App, nie per E-Mail. Reagieren Sie nicht, erinnern wir Sie nach 10 Minuten; mit hinterlegter Handynummer kommt nach 30 Minuten eine SMS.',
   appPushTitle: 'App-Mitteilungen',
   pushActive: 'Aktiv',
   pushInactive: 'Aus',
-  pushOffWarning: 'Mitteilungen sind aus. Sie erfahren von Warnungen erst nach 30 Minuten per SMS.',
+  pushOffWarning:
+    'Mitteilungen sind aus. Sie erfahren von Warnungen erst nach 30 Minuten per SMS – und ohne Handynummer gar nicht.',
   quietSmsNote:
     'In Ruhezeiten schicken wir nie eine SMS, auch nicht bei dringenden Warnungen. Die Ausnahme für dringende Warnungen gilt nur für die App-Mitteilung.',
   notifPushOn: 'Mitteilungen an',
@@ -890,7 +891,7 @@ const en: Record<Key, string> = {
   notifications: 'Notifications',
   notificationsOn: 'Notifications are on.',
   pushNotRegistered:
-    'Notifications are allowed, but this phone is not signed up for alerts yet. Until then you only learn about alerts after 30 minutes by SMS.',
+    'Notifications are allowed, but this phone is not signed up for alerts yet. Until then you learn about alerts at best after 30 minutes by SMS (if you saved a mobile number).',
   pushRetry: 'Sign up again',
   pushRetryFailed:
     'Signing up did not work. Please check the internet connection or install the latest version of the app.',
@@ -980,13 +981,13 @@ const en: Record<Key, string> = {
     'ParkShield is a QR decal for your car. Anyone who sees a problem scans it and lets you know – no app, no account.',
   ob2Title: 'How alerts work',
   ob2Text:
-    'You get a notification in the app at once and reply with one tap. If you do not react, we remind you after 10 minutes and send an SMS after 30 minutes.',
+    'You get a notification in the app at once and reply with one tap. If you do not react, we remind you after 10 minutes – and, if you like, an SMS follows after 30 minutes.',
   ob3Title: 'Your data stays private',
   ob3Text:
     'Nobody sees your phone number, your name or your plate. Servers in Germany, no ads, no tracking.',
   ob4Title: 'Everything included for {price} a year',
   ob4Text:
-    'One plan for one vehicle, incl. VAT: alerts, reminder, SMS, chat and one printed decal with shipping. The contract renews for one year unless you cancel before the end of the term.',
+    'One plan for one vehicle, incl. VAT: alerts, reminder, optional SMS, chat and one printed decal with shipping. The contract renews for one year unless you cancel before the end of the term.',
   obStart: 'Sign up',
   obHaveAccount: 'Sign in',
   newAccount: 'New here? Create an account',
@@ -1099,7 +1100,7 @@ const en: Record<Key, string> = {
   sampleDecalOverlay: 'SAMPLE',
   howStep1: 'Someone reports a problem – you get a notification in the app.',
   howStep2: 'After 10 minutes without a reaction we remind you.',
-  howStep3: 'After 30 minutes an SMS follows.',
+  howStep3: 'If you like, an SMS follows after 30 minutes.',
   lockedAlertsText: 'Alerts about your car appear here once it is protected.',
   lockedCta: 'Protect now',
   reminderSwitch: 'Subscription reminders',
@@ -1141,7 +1142,7 @@ const en: Record<Key, string> = {
   planF1: 'For 1 vehicle',
   planF2: 'Alerts at once as an app notification',
   planF3: 'Reminder after 10 minutes',
-  planF4: 'One SMS after 30 minutes without a reaction',
+  planF4: 'Optional: one SMS after 30 minutes without a reaction',
   planF5: 'Photos with alerts',
   planF6: 'Anonymous chat with the person at the vehicle',
   planF7: 'One printed decal free, shipping included',
@@ -1198,7 +1199,7 @@ const en: Record<Key, string> = {
   cancelButton: 'Cancel the contract here',
   phoneTitle: 'Your mobile number',
   phoneIntro:
-    'If you do not react to an alert for 30 minutes, we send you an SMS. For that we need your mobile number. We confirm it with a code by SMS.',
+    'Optional: if you do not react to an alert for 30 minutes, we send you an SMS. For that we need your mobile number. We confirm it with a code by SMS.',
   phoneHint: 'With country code, for example +49 170 1234567',
   phonePrivacy:
     'We use your number only for this SMS about alerts, never for advertising. It is stored encrypted. Whoever scans your decal never sees it.',
@@ -1248,18 +1249,18 @@ const en: Record<Key, string> = {
   phoneChangeTitle: 'Change mobile number',
   phoneCurrent: 'Current number: {phone}',
   phoneConsent:
-    'I consent to ParkShield storing this number encrypted and sending me text messages about my alerts and a confirmation code to it (Art. 6(1)(a) GDPR). The previous number is replaced and no longer used.',
+    'I consent to ParkShield storing this number encrypted and sending me text messages about my alerts and a confirmation code to it (Art. 6(1)(a) GDPR). I can remove the number at any time. A previous number is replaced and no longer used.',
   phoneChangeDone: 'Your new mobile number is confirmed. We no longer use the previous number.',
   smsUsage: '{used} of {limit} SMS this month',
   smsCapReached:
     'This month’s SMS are used up ({used} of {limit}). Until the end of the month, alerts reach you only in the app.',
   notifIntro:
-    'Alerts arrive as notifications of the ParkShield app, never by e-mail. If you do not react, we remind you after 10 minutes and send an SMS after 30 minutes.',
+    'Alerts arrive as notifications of the ParkShield app, never by e-mail. If you do not react, we remind you after 10 minutes; with a mobile number saved, an SMS follows after 30 minutes.',
   appPushTitle: 'App notifications',
   pushActive: 'Active',
   pushInactive: 'Off',
   pushOffWarning:
-    'Notifications are off. You will only learn about alerts after 30 minutes by SMS.',
+    'Notifications are off. You will only learn about alerts after 30 minutes by SMS – and not at all without a mobile number.',
   quietSmsNote:
     'During quiet hours we never send an SMS, not even for urgent alerts. The exception for urgent alerts applies to the app notification only.',
   notifPushOn: 'Notifications on',

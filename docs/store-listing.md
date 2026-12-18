@@ -112,9 +112,10 @@ the app – without anyone seeing your number.
 - Notes (English):
 
 > ParkShield signs in with an e-mail address and a 6-digit code. For the review, the address review@park-shield.de
-> accepts a fixed code (given in the password field); no e-mail is sent. After sign-in the app asks for name,
-> postal address and a German mobile number: please enter the number given below and the same 6-digit code as the
-> SMS code (no SMS is sent). Purchases use the sandbox. To test an alert: add a vehicle, open „Test sticker“ – it
+> accepts a fixed code (given in the password field); no e-mail is sent. Sign-up asks for the e-mail only (since
+> app 1.5.0 with the update of 2026-12-18; older builds still ask for name, address and number). After the purchase
+> the app asks for notifications and offers an optional SMS number: you may skip it, or enter the number given below
+> and the same 6-digit code as the SMS code (no SMS is sent). Purchases use the sandbox. To test an alert: add a vehicle, open „Test sticker“ – it
 > opens the scan page of your own sticker, where you can send a test alert to yourself. The app is for Germany
 > only; the UI is German and English (Konto → Sprache).
 > Mobile number for the review: (the review number, see `REVIEW_LOGIN_PHONE`).
@@ -153,14 +154,14 @@ Functionality** only (contract, alerts, shipping the sticker), never advertising
 
 | Data type | Collected | Notes |
 | --- | --- | --- |
-| Contact Info → Name | yes | sign-up profile, welcome letter, sticker shipping |
+| Contact Info → Name | yes (optional) | only for a sticker order (shipping and welcome letter) or „Ihre Angaben“ |
 | Contact Info → Email Address | yes | sign-in, contract mails |
-| Contact Info → Phone Number | yes | required; only for the one escalation SMS |
-| Contact Info → Physical Address | yes | profile, welcome letter, sticker shipping |
+| Contact Info → Phone Number | yes (optional) | only with consent, for the one escalation SMS; removable |
+| Contact Info → Physical Address | yes (optional) | only for a sticker order (shipping and welcome letter) |
 | Purchases → Purchase History | yes | subscription and sticker orders |
 | User Content → Other User Content | yes | chat messages and replies with the person at the car |
 | Identifiers → Device ID | yes | the push token (FCM) to deliver alerts |
-| Location, Health, Financial Info, Contacts, Browsing/Search History, Usage Data, Diagnostics, Sensitive Info | no | no analytics or crash SDK; Face ID and the car photo stay on the device |
+| Location, Health, Financial Info, Contacts, Browsing/Search History, Usage Data, Diagnostics, Sensitive Info | no | no analytics or crash SDK; Face ID and the car photo stay on the device. The anonymous sign-up step counts (2026-12-18) carry no identifier and are not linked to anyone, so Apple does not count them as collected data |
 | User Content → Photos | no (at launch) | alert photos are off (`ALERT_PHOTOS_ENABLED=false`); add it when they go on |
 
 Google Play „Data safety“: the same types; data is encrypted in transit; users can request deletion (in the app:
@@ -208,7 +209,8 @@ Google Play: at least 2 phone screenshots (the same images work), the 512 × 512
   rating (IARC, category „All Other App Types“: users interact, block/report, moderated chat, digital purchases →
   **USK ab 0**, PEGI 3, ESRB Everyone, ClassInd 14+), Data safety (8 types collected, none shared, encrypted in
   transit, sign-in „username and other authentication“; Name, E-mail, User IDs, Address, Phone, Purchase history
-  required for app functionality + account management; Other in-app messages and Device or other IDs optional, app
+  required for app functionality + account management (to change after the 2026-12-18 update: Name, Address and
+  Phone become optional); Other in-app messages and Device or other IDs optional, app
   functionality; delete-account URL `https://park-shield.de/hilfe/daten-herunterladen-und-konto-loeschen`, the help
   article lists the app steps, the e-mail route and the 8-year invoice retention).
 - Photo and video permissions: `READ_MEDIA_*` and `READ_EXTERNAL_STORAGE` are blocked in `app.config.ts` since

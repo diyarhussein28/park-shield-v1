@@ -146,7 +146,7 @@ export class AppAlertsService {
       .where('a.id', '=', alertId)
       .executeTakeFirst();
     if (!a) throw new NotFoundException({ error: 'alert_not_found' });
-    const [allMedia, report, chat, blocked, own] = await Promise.all([
+    const [allMedia, report, chat, blocked, own, sms] = await Promise.all([
       this.db
         .selectFrom('alert_media')
         .select([
@@ -171,6 +171,16 @@ export class AppAlertsService {
       this.chat.state(a.id, 'owner'),
       this.chat.senderBlocked(a.id),
       this.senderBlocks.stateOf(a),
+      // The SMS number is optional (2026-12-18): no planned SMS is shown without one.
+      this.db
+        .selectFrom('contact_channels')
+        .select('id')
+        .where('user_id', '=', userId)
+        .where('type', '=', 'sms')
+        .where('is_enabled', '=', true)
+        .where('verified_at', 'is not', null)
+        .where('opted_in_at', 'is not', null)
+        .executeTakeFirst(),
     ]);
     const media = allMedia
       .filter((m) => !m.deleted_at && m.wrapped_key)
@@ -201,7 +211,7 @@ export class AppAlertsService {
         stage: a.escalation_stage,
         reminderAt: a.remind_at,
         remindedAt: a.reminded_at,
-        smsDueAt: a.sms_due_at,
+        smsDueAt: sms ? a.sms_due_at : null,
         smsSentAt: a.sms_sent_at,
         stoppedAt: a.escalation_stopped_at,
         stopReason: a.escalation_stop_reason,

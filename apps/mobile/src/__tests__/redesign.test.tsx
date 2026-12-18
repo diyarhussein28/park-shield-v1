@@ -206,7 +206,7 @@ describe('onboarding', () => {
     expect(screen.getByText(t('obStepsTitle'))).toBeTruthy();
     expect(screen.getByText(t('obStep3'))).toBeTruthy();
     expect(t('obStep4')).toContain('Aufkleber testen');
-    expect(t('ob2Text')).toMatch(/10 Minuten.*30 Minuten eine SMS/);
+    expect(t('ob2Text')).toMatch(/10 Minuten.*wenn Sie möchten.*30 Minuten eine SMS/);
     expect(t('ob3Title')).toBe('Ihre Daten bleiben privat');
     // The store price (19,99 €) where the app buys through the App Store / Google Play (2026-11-23).
     expect(t('ob4Title', { price: '19,99 €' })).toBe('Alles drin für 19,99 € im Jahr');
