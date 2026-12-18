@@ -159,6 +159,12 @@ export default function Welcome() {
               testID="ob-start"
             />
             <Button
+              label={t('demoOpen')}
+              variant="secondary"
+              onPress={() => router.push('/demo')}
+              testID="ob-demo"
+            />
+            <Button
               label={t('obHaveAccount')}
               variant="ghost"
               onPress={() => void leave('/anmelden')}
@@ -166,7 +172,17 @@ export default function Welcome() {
             />
           </>
         ) : (
-          <Button label={t('obNext')} onPress={() => go(page + 1)} testID="ob-next" />
+          <>
+            <Button label={t('obNext')} onPress={() => go(page + 1)} testID="ob-next" />
+            {page === 0 && (
+              <Button
+                label={t('demoOpen')}
+                variant="ghost"
+                onPress={() => router.push('/demo')}
+                testID="ob-demo-first"
+              />
+            )}
+          </>
         )}
       </View>
     </SafeAreaView>

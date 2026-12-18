@@ -126,6 +126,13 @@ export default function Plans() {
       )}
       <Title>{t('paywallTitle')}</Title>
       <P muted>{t('paywallIntro')}</P>
+      {/* First try it: the demo with its guided tour, back here at the end (2026-12-18). */}
+      <Button
+        label={t('demoTry')}
+        variant="secondary"
+        onPress={() => router.push('/demo')}
+        testID="paywall-demo"
+      />
       {/* After the payment: how to be alerted (push, then the optional SMS number), 2026-12-18. */}
       <CheckoutForm onPaid={() => router.replace('/benachrichtigung-einrichten')} />
       {newAccount && (

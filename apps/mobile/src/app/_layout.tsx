@@ -35,7 +35,8 @@ import { HEADING_FONT, HEADING_FONT_BOLD, useTheme } from '@/theme/tokens';
 export const unstable_settings = { anchor: '(tabs)' };
 
 /** Screens without a session: onboarding, sign-in, sign-up and the link landings. */
-const PUBLIC = new Set(['willkommen', 'anmelden', 'registrieren', 'app', 'auth']);
+/** `demo`: the demo with its tour works without an account (2026-12-18). */
+const PUBLIC = new Set(['willkommen', 'anmelden', 'registrieren', 'app', 'auth', 'demo']);
 
 /**
  * Where a session-less user belongs, or null to stay. Pure, so the routing rules are unit-tested:
