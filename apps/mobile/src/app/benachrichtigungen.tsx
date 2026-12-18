@@ -18,6 +18,7 @@ import {
 } from '@/lib/portal';
 import { pt, type MessageKey } from '@/lib/portal-i18n';
 import { permission, registerDevice, requestPermission, type PushPermission } from '@/lib/push';
+import { useOptionalProfile } from '@/lib/profile';
 
 /**
  * „Benachrichtigungen“ (web: /konto/benachrichtigungen, 2026-11-21): alerts come by app push only, so
@@ -26,6 +27,7 @@ import { permission, registerDevice, requestPermission, type PushPermission } fr
  * E-mail, browser push, channel order and WhatsApp are gone.
  */
 export default function Notifications() {
+  const profile = useOptionalProfile();
   const [data, setData] = useState<ChannelsOverview | null>(null);
   const [usage, setUsage] = useState<Usage | undefined>(undefined);
   const [quiet, setQuiet] = useState<QuietHours | null>(null);
@@ -58,7 +60,16 @@ export default function Notifications() {
       {error && <Banner tone="err">{error}</Banner>}
       {data && <PushOffBanner pushReady={data.app.devices.length > 0} onChanged={reload} />}
       {data && <AppPushCard devices={data.app.devices} reload={reload} />}
-      {data && <PhoneCard phone={data.sms?.phone ?? null} usage={usage} onChanged={reload} />}
+      {data && (
+        <PhoneCard
+          phone={data.sms?.phone ?? null}
+          usage={usage}
+          onChanged={async () => {
+            // Konto shows the number from the profile: refresh it too (added or removed, 2026-12-18).
+            await Promise.all([reload(), profile?.reload()]);
+          }}
+        />
+      )}
       {quiet && <QuietHoursCard initial={quiet} />}
     </Screen>
   );

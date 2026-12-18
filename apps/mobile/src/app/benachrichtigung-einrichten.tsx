@@ -88,6 +88,16 @@ export default function AlertsSetup() {
         <>
           <Title>{t('alertsSetupSmsTitle')}</Title>
           <P>{t('alertsSetupSmsText')}</P>
+          {/* Visible without scrolling: the number is optional (device test 2026-12-18). */}
+          <Button
+            label={t('alertsSetupSkip')}
+            variant="secondary"
+            onPress={() => {
+              track('sms_skipped');
+              finish();
+            }}
+            testID="setup-skip-sms"
+          />
           <PhoneVerify
             consentLabel={t('phoneConsent')}
             onVerified={async () => {
@@ -95,15 +105,6 @@ export default function AlertsSetup() {
               await profile?.reload();
               finish();
             }}
-          />
-          <Button
-            label={t('alertsSetupSkip')}
-            variant="ghost"
-            onPress={() => {
-              track('sms_skipped');
-              finish();
-            }}
-            testID="setup-skip-sms"
           />
         </>
       )}

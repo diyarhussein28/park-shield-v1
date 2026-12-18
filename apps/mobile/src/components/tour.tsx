@@ -118,10 +118,24 @@ export function Tour({
   useEffect(() => {
     if (!visible || !step) return;
     let live = true;
-    void measure(targets?.get(step.target)).then((r) => live && setRect(r));
+    setRect(null);
+    const update = () =>
+      void measure(targets?.get(step.target)).then((r) => {
+        if (!live) return;
+        // Only a real move re-renders (the header and the safe area settle after the screen opened).
+        setRect((old) =>
+          old && r && Math.abs(old.x - r.x) < 1 && Math.abs(old.y - r.y) < 1 ? old : r,
+        );
+      });
+    // Measured again while the step is shown: the screen slides in and the scroll view applies its
+    // insets after the first frame, so an early measurement is too high (device test 2026-12-18).
+    const first = setTimeout(update, 350);
+    const again = setInterval(update, 500);
     AccessibilityInfo.announceForAccessibility(step.text);
     return () => {
       live = false;
+      clearTimeout(first);
+      clearInterval(again);
     };
   }, [visible, step, targets]);
 
