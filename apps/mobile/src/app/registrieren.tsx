@@ -7,13 +7,16 @@ import { useAuth } from '@/lib/auth';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 
-/** Total sign-up steps: e-mail and code, name, address, mobile number (required), the plan. */
-export const SIGNUP_STEPS = 5;
+/**
+ * Total sign-up steps since 2026-12-18 (owner decision: e-mail only): the e-mail with its code, then
+ * the plan. The Face ID offer in between is no counted step.
+ */
+export const SIGNUP_STEPS = 2;
 
 /**
  * Sign-up, step 1 (§6, owner decision: before payment): the e-mail, verified with the 6-digit code.
- * The account exists once the code is right; the root layout then continues with name, address and
- * the verified mobile number (/profil?flow=signup), then the plan (/tarif, step 5).
+ * The account exists once the code is right; the root layout then continues with the Face ID offer
+ * and the plan (/tarif, step 2). Name, address and mobile number are never asked here (2026-12-18).
  */
 export default function SignUp() {
   const router = useRouter();
@@ -33,7 +36,7 @@ export default function SignUp() {
         step={1}
         total={SIGNUP_STEPS}
         label={t('signUpStep', { step: 1, total: SIGNUP_STEPS })}
-        next={t('signUpNext1')}
+        next={t('signUpNext4')}
       />
       <EmailCode
         emailTitle={t('signUpEmailTitle')}

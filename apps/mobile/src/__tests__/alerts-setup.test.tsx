@@ -1,0 +1,111 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { t } from '@/lib/i18n';
+import AlertsSetup from '@/app/benachrichtigung-einrichten';
+
+/**
+ * 2026-12-18 (owner decision): after the payment the app asks how to reach the owner: notifications
+ * first, then the optional SMS number. Nothing is required; the success screen follows either way.
+ */
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ replace: mockReplace, push: jest.fn(), back: jest.fn() }),
+  Stack: { Screen: () => null },
+}));
+const mockPermission = jest.fn();
+const mockRequest = jest.fn();
+jest.mock('@/lib/push', () => ({
+  permission: () => mockPermission(),
+  requestPermission: () => mockRequest(),
+}));
+const mockReload = jest.fn(async () => undefined);
+let mockPhoneVerified = false;
+jest.mock('@/lib/profile', () => ({
+  useOptionalProfile: () => ({ data: { phoneVerified: mockPhoneVerified }, reload: mockReload }),
+}));
+const mockTrack = jest.fn();
+jest.mock('@/lib/funnel', () => ({ track: (s: string) => mockTrack(s) }));
+
+const success = { pathname: '/erfolg', params: { kind: 'paid' } };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockPhoneVerified = false;
+  mockPermission.mockResolvedValue('undetermined');
+  global.fetch = jest.fn(async (url: string) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      url.endsWith('/v1/channels/phone') ? { phone: '+49 ••• 4567', via: 'sms' } : { ok: true },
+  })) as unknown as typeof fetch;
+});
+
+it('asks for notifications first, then offers the SMS number with „Ohne SMS weiter“', async () => {
+  mockRequest.mockResolvedValue('granted');
+  await render(<AlertsSetup />);
+  expect(screen.getByText(t('alertsSetupTitle'))).toBeTruthy();
+  expect(screen.getByLabelText(t('alertsSetupStep', { step: 1 }))).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('setup-allow-push'));
+  expect(await screen.findByText(t('alertsSetupSmsTitle'))).toBeTruthy();
+  expect(mockTrack).toHaveBeenCalledWith('push_allowed');
+  await fireEvent.press(screen.getByTestId('setup-skip-sms'));
+  expect(mockTrack).toHaveBeenCalledWith('sms_skipped');
+  expect(mockReplace).toHaveBeenCalledWith(success);
+});
+
+it('declined notifications: a warning and still on to the SMS step', async () => {
+  mockRequest.mockResolvedValue('denied');
+  await render(<AlertsSetup />);
+  await fireEvent.press(screen.getByTestId('setup-allow-push'));
+  expect(await screen.findByText(t('pushDeniedBanner'))).toBeTruthy();
+  expect(mockTrack).toHaveBeenCalledWith('push_denied');
+  await fireEvent.press(screen.getByTestId('setup-continue'));
+  expect(await screen.findByText(t('alertsSetupSmsTitle'))).toBeTruthy();
+});
+
+it('a confirmed number reloads the profile and continues; the consent is sent with it', async () => {
+  mockPermission.mockResolvedValue('granted'); // already allowed: straight to the SMS step
+  await render(<AlertsSetup />);
+  await fireEvent.changeText(await screen.findByTestId('phone'), '+49 170 1234567');
+  await fireEvent.press(screen.getByLabelText(t('phoneConsent')));
+  await fireEvent.press(screen.getByTestId('phone-send'));
+  await fireEvent.changeText(await screen.findByLabelText(t('signUpPhoneCode')), '123456');
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(success));
+  expect(mockReload).toHaveBeenCalled();
+  expect(mockTrack).toHaveBeenCalledWith('sms_linked');
+  const sent = (global.fetch as jest.Mock).mock.calls.find(([u]: [string]) =>
+    u.endsWith('/v1/channels/phone'),
+  ) as [string, RequestInit];
+  expect(JSON.parse(String(sent[1].body))).toMatchObject({ consent: true, channels: ['sms'] });
+});
+
+it('phone errors in plain words: not a mobile number, wrong country, wrong code', async () => {
+  mockPermission.mockResolvedValue('granted');
+  const answers: [number, unknown][] = [
+    [400, { error: 'phone_not_mobile' }],
+    [400, { error: 'phone_country' }],
+    [200, { phone: '+49 ••• 4567' }],
+    [400, { error: 'code_wrong', attemptsLeft: 2 }],
+  ];
+  global.fetch = jest.fn(async () => {
+    const [status, body] = answers.shift()!;
+    return { ok: status < 300, status, json: async () => body };
+  }) as unknown as typeof fetch;
+  await render(<AlertsSetup />);
+  await fireEvent.changeText(await screen.findByTestId('phone'), '030 1234567');
+  await fireEvent.press(screen.getByLabelText(t('phoneConsent')));
+  await fireEvent.press(screen.getByTestId('phone-send'));
+  expect(await screen.findByText(t('phoneNotMobile'))).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('phone-send'));
+  expect(await screen.findByText(t('phoneCountry'))).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('phone-send'));
+  await fireEvent.changeText(await screen.findByLabelText(t('signUpPhoneCode')), '000000');
+  expect(await screen.findByText(t('phoneCodeWrong', { left: 2 }))).toBeTruthy();
+  expect(mockReplace).not.toHaveBeenCalled();
+});
+
+it('notifications allowed and a number already confirmed: straight to the success screen', async () => {
+  mockPermission.mockResolvedValue('granted');
+  mockPhoneVerified = true;
+  await render(<AlertsSetup />);
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(success));
+});

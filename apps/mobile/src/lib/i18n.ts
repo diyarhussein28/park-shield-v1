@@ -27,6 +27,26 @@ const de = {
   pushOpenSettings: 'Einstellungen öffnen',
   pushNoFirebase:
     'Diese Version der App kann keine Mitteilungen empfangen (Entwicklungsversion ohne Firebase).',
+  // alert set-up after the payment (2026-12-18)
+  alertsSetupTitle: 'So erreichen wir Sie',
+  alertsSetupStep: 'Schritt {step} von 2',
+  alertsSetupPushText:
+    'Warnungen kommen als Mitteilung auf Ihr Handy – sofort und mit Ton. Erlauben Sie Mitteilungen, damit Sie keine Warnung verpassen.',
+  alertsSetupPushDone: 'Mitteilungen sind erlaubt.',
+  alertsSetupSmsTitle: 'SMS als Absicherung (freiwillig)',
+  alertsSetupSmsText:
+    'Reagieren Sie 30 Minuten lang nicht auf eine Warnung, schicken wir Ihnen einmal eine SMS. Ihre Nummer sieht niemand; wir nutzen sie nur dafür und Sie können sie jederzeit wieder entfernen.',
+  alertsSetupSkip: 'Ohne SMS weiter',
+  alertsSetupContinue: 'Weiter',
+  phoneRemove: 'Nummer entfernen',
+  phoneRemoveTitle: 'Handynummer entfernen?',
+  phoneRemoveText:
+    'Dann bekommen Sie keine SMS mehr, wenn Sie auf eine Warnung nicht reagieren. Mitteilungen in der App kommen weiter.',
+  phoneRemoved: 'Ihre Handynummer wurde entfernt.',
+  phoneOptional:
+    'Freiwillig: Ohne Handynummer bekommen Sie Warnungen nur als Mitteilung in der App.',
+  profileOptionalIntro:
+    'Freiwillig. Name und Anschrift brauchen wir nur, wenn Sie einen Aufkleber bestellen: dorthin schicken wir ihn und Ihren Willkommensbrief.',
   // alerts
   alertsTitle: 'Warnungen',
   alertsEmpty: 'Noch keine Warnungen. Wenn jemand Ihren Aufkleber scannt, sehen Sie es hier.',
@@ -771,6 +791,25 @@ const en: Record<Key, string> = {
   pushOpenSettings: 'Open settings',
   pushNoFirebase:
     'This version of the app cannot receive notifications (development build without Firebase).',
+  alertsSetupTitle: 'How we reach you',
+  alertsSetupStep: 'Step {step} of 2',
+  alertsSetupPushText:
+    'Alerts arrive as a notification on your phone – at once and with a sound. Allow notifications so you never miss an alert.',
+  alertsSetupPushDone: 'Notifications are allowed.',
+  alertsSetupSmsTitle: 'SMS as a backup (optional)',
+  alertsSetupSmsText:
+    'If you do not respond to an alert for 30 minutes, we send you one SMS. Nobody sees your number; we use it only for this and you can remove it at any time.',
+  alertsSetupSkip: 'Continue without SMS',
+  alertsSetupContinue: 'Continue',
+  phoneRemove: 'Remove number',
+  phoneRemoveTitle: 'Remove your mobile number?',
+  phoneRemoveText:
+    'You will then get no SMS when you do not respond to an alert. Notifications in the app keep coming.',
+  phoneRemoved: 'Your mobile number was removed.',
+  phoneOptional:
+    'Optional: without a mobile number you get alerts as notifications in the app only.',
+  profileOptionalIntro:
+    'Optional. We need your name and address only when you order a sticker: we send it and your welcome letter there.',
   alertsTitle: 'Alerts',
   alertsEmpty: 'No alerts yet. When someone scans your decal, you see it here.',
   seen: 'Seen',

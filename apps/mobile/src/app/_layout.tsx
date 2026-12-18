@@ -36,51 +36,40 @@ export const unstable_settings = { anchor: '(tabs)' };
 
 /** Screens without a session: onboarding, sign-in, sign-up and the link landings. */
 const PUBLIC = new Set(['willkommen', 'anmelden', 'registrieren', 'app', 'auth']);
-/**
- * Screens reachable while the account is incomplete: the profile (with the phone step) itself, and
- * alerts, their detail and chat (never block those, owner decisions 2026-11-20 and 2026-11-21).
- */
-const PROFILE_FREE = new Set(['profil', 'alerts', 'chat', 'app', 'auth']);
 
 /**
- * Where a session-less or half-set-up user belongs, or null to stay. Pure, so the routing rules are
- * unit-tested: no session → onboarding (first launch) or sign-in; signed in without name and address
- * or without a verified mobile number → the profile steps (new sign-up) or the blocking „Konto
- * vervollständigen“ (older accounts); signed in on a public screen → the Face ID offer (when the lock
- * is off) or Start.
+ * Where a session-less user belongs, or null to stay. Pure, so the routing rules are unit-tested:
+ * no session → onboarding (first launch) or sign-in. Signed in on a public screen → for an account
+ * that never had a contract the Face ID offer and then the paywall (a new sign-up), otherwise the
+ * Face ID offer (when the lock is off) or Start. Since 2026-12-18 (owner decision) the sign-up asks for
+ * the e-mail only: name, address and mobile number never block the app.
  */
 export function gateTarget(s: {
   signedIn: boolean;
   first: string;
   onboarded: boolean;
-  profileComplete: boolean | undefined;
-  /** A verified mobile number exists (required for the escalation SMS); undefined while loading. */
-  phoneVerified?: boolean | undefined;
-  /** The account never had a contract: name and address are part of its sign-up. */
-  newAccount?: boolean;
+  /** The account never had a contract; undefined while the profile is loading. */
+  newAccount: boolean | undefined;
   lockEnabled: boolean | undefined;
 }): Href | null {
   if (!s.signedIn) {
     if (PUBLIC.has(s.first)) return null;
     return s.onboarded ? '/anmelden' : '/willkommen';
   }
-  if (s.profileComplete === undefined || s.lockEnabled === undefined) return null;
-  // Only a known `false` blocks: a missing answer (offline, older server) never locks the owner out.
-  const ready = s.profileComplete && s.phoneVerified !== false;
-  if (!ready && !PROFILE_FREE.has(s.first)) {
-    const signup = s.first === 'registrieren' || Boolean(s.newAccount);
-    return { pathname: '/profil', params: { flow: signup ? 'signup' : 'complete' } };
-  }
-  if (ready && ['anmelden', 'registrieren', 'willkommen'].includes(s.first)) {
-    return s.lockEnabled ? ('/' as Href) : { pathname: '/app-sperre', params: { next: 'home' } };
-  }
-  return null;
+  if (s.lockEnabled === undefined) return null;
+  if (!['anmelden', 'registrieren', 'willkommen'].includes(s.first)) return null;
+  if (s.newAccount === undefined) return null;
+  if (s.first === 'registrieren' || s.newAccount)
+    return s.lockEnabled
+      ? { pathname: '/tarif', params: { flow: 'signup' } }
+      : { pathname: '/app-sperre', params: { next: 'tarif' } };
+  return s.lockEnabled ? ('/' as Href) : { pathname: '/app-sperre', params: { next: 'home' } };
 }
 
 function Gate() {
   const c = useTheme();
   const { signedIn } = useAuth();
-  const { complete, phoneVerified, newAccount } = useProfile();
+  const { newAccount } = useProfile();
   const lock = useLock();
   const segments = useSegments();
   const pathname = usePathname();
@@ -99,13 +88,11 @@ function Gate() {
       first: segments[0] ?? '',
       // Sign-out clears the flag in this run: the next stop is the first onboarding slide.
       onboarded: peekFlag('onboarded') ?? onboarded,
-      profileComplete: complete,
-      phoneVerified,
       newAccount,
       lockEnabled: lock.enabled,
     });
     if (target) router.replace(target);
-  }, [signedIn, onboarded, complete, phoneVerified, newAccount, lock.enabled, segments, router]);
+  }, [signedIn, onboarded, newAccount, lock.enabled, segments, router]);
 
   // Every start refreshes the device registration (last seen, token rotation, locale), and so does
   // every return to the foreground: notifications switched on in the iOS settings count at once.

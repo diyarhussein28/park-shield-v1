@@ -126,9 +126,8 @@ export default function Plans() {
       )}
       <Title>{t('paywallTitle')}</Title>
       <P muted>{t('paywallIntro')}</P>
-      <CheckoutForm
-        onPaid={() => router.replace({ pathname: '/erfolg', params: { kind: 'paid' } })}
-      />
+      {/* After the payment: how to be alerted (push, then the optional SMS number), 2026-12-18. */}
+      <CheckoutForm onPaid={() => router.replace('/benachrichtigung-einrichten')} />
       {newAccount && (
         <Button
           label={t('paywallLater')}

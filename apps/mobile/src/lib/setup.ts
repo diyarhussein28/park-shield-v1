@@ -4,7 +4,8 @@ import type { PortalVehicle, Protection } from './portal';
 import { pt } from './portal-i18n';
 
 export interface SetupStep {
-  key: 'vehicle' | 'channel' | 'phone' | 'decal';
+  // The mobile number is optional since 2026-12-18 and no set-up step (it is offered after the payment).
+  key: 'vehicle' | 'channel' | 'decal';
   done: boolean;
   title: string;
   /** One or two sentences: why this step and what happens after it (2026-11-29). */
@@ -91,14 +92,6 @@ export function setupSteps(
       title: pt('protection.stepChannel'),
       info: t('setupChannelInfo'),
       go: pt('protection.goChannel'),
-      href: '/benachrichtigungen',
-    },
-    {
-      key: 'phone',
-      done: protection.steps.phone,
-      title: t('setupPhone'),
-      info: t('setupPhoneInfo'),
-      go: t('helpPhoneFix'),
       href: '/benachrichtigungen',
     },
     { key: 'decal', done: protection.steps.decal, ...decal },

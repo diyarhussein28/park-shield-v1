@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { errorText, type Usage } from '@/lib/portal';
@@ -33,9 +33,9 @@ function phoneError(err: unknown): string {
 
 /**
  * The owner's mobile number (required since 2026-11-21: one SMS when an alert gets no reaction for 30
- * minutes): typed once, confirmed with a 6-digit SMS code. Used in the sign-up, in the blocking
- * „Konto vervollständigen“ and for „Nummer ändern“: the number only changes once the new one is
- * confirmed (the API keeps the old one until then; it can never just be removed).
+ * minutes): typed once, confirmed with a 6-digit SMS code. Optional since 2026-12-18: used after the
+ * payment („Benachrichtigungen einrichten“), under „Benachrichtigungen“ and for „Nummer ändern“, always
+ * with an explicit consent checkbox; a number only changes once the new one is confirmed.
  */
 export function PhoneVerify({
   onVerified,
@@ -59,7 +59,7 @@ export function PhoneVerify({
     setBusy(true);
     setMessage(null);
     try {
-      // The number is part of the contract (escalation SMS); the API still wants the explicit flag.
+      // Sent only after the consent checkbox (where shown); the API records the opt-in.
       const r = await api<{ phone?: string }>('/v1/channels/phone', {
         body: { phone: phone.trim(), channels: ['sms'], consent: true },
       });
@@ -152,8 +152,8 @@ export function PhoneVerify({
 
 /**
  * „Handynummer“ on the notification settings: the verified number (masked), when the SMS comes, the
- * monthly SMS cap, and „Nummer ändern“ (a new code each time). Without a number (old accounts) the
- * form is shown at once.
+ * monthly SMS cap, „Nummer ändern“ (a new code each time) and, since 2026-12-18 (the number is
+ * optional), „Nummer entfernen“. Without a number the form is shown at once.
  */
 export function PhoneCard({
   phone,
@@ -166,6 +166,27 @@ export function PhoneCard({
 }) {
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  const [removeError, setRemoveError] = useState(false);
+  const remove = () =>
+    Alert.alert(t('phoneRemoveTitle'), t('phoneRemoveText'), [
+      { text: t('back'), style: 'cancel' },
+      {
+        text: t('phoneRemove'),
+        style: 'destructive',
+        onPress: async () => {
+          setRemoveError(false);
+          try {
+            await api('/v1/channels/sms', { method: 'DELETE' });
+            setSaved(false);
+            setRemoved(true);
+            await onChanged();
+          } catch {
+            setRemoveError(true);
+          }
+        },
+      },
+    ]);
   const sms = usage?.sms;
   const capReached = Boolean(sms && (sms.capReached ?? (sms.limit > 0 && sms.used >= sms.limit)));
   return (
@@ -196,6 +217,8 @@ export function PhoneCard({
             }}
             testID="phone-change"
           />
+          <Button label={t('phoneRemove')} variant="ghost" onPress={remove} testID="phone-remove" />
+          {removeError && <Banner tone="err">{t('error')}</Banner>}
         </>
       ) : (
         <>
@@ -203,11 +226,13 @@ export function PhoneCard({
             <P muted>{t('phoneChangeHint')}</P>
           ) : (
             <>
-              <Banner tone="warn">{t('phoneMissing')}</Banner>
-              <P muted>{t('phoneIntro')}</P>
+              {removed && <Banner tone="ok">{t('phoneRemoved')}</Banner>}
+              <P muted>{t('phoneOptional')}</P>
+              <P muted>{t('alertsSetupSmsText')}</P>
             </>
           )}
           <PhoneVerify
+            consentLabel={t('phoneConsent')}
             onVerified={async () => {
               await onChanged();
               setEditing(false);

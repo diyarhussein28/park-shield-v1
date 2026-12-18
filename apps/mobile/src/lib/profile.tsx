@@ -41,7 +41,7 @@ interface ProfileState {
   complete: boolean | undefined;
   /** undefined while loading; true when offline (never block on a failed request). */
   phoneVerified: boolean | undefined;
-  newAccount: boolean;
+  newAccount: boolean | undefined;
   reload: () => Promise<void>;
   save: (input: ProfileData) => Promise<ProfileResponse>;
 }
@@ -85,7 +85,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       data,
       complete: data === undefined ? undefined : (data?.complete ?? true),
       phoneVerified: data === undefined ? undefined : data?.phoneVerified !== false,
-      newAccount: Boolean(data?.newAccount),
+      // undefined while loading, so the gate waits; offline (null) counts as an existing account.
+      newAccount: data === undefined ? undefined : Boolean(data?.newAccount),
       reload,
       save,
     }),

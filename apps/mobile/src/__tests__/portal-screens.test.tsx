@@ -589,7 +589,8 @@ describe('subscription and checkout in the app', () => {
     await fireEvent.press(screen.getByTestId('pay'));
 
     await waitFor(() =>
-      expect(mockReplace).toHaveBeenCalledWith({ pathname: '/erfolg', params: { kind: 'paid' } }),
+      // After the payment: how to be alerted (push, optional SMS), then the success screen (2026-12-18).
+      expect(mockReplace).toHaveBeenCalledWith('/benachrichtigung-einrichten'),
     );
     expect(sent('POST', '/v1/billing/checkout')).toEqual({
       plan: 'standard',
@@ -1433,11 +1434,11 @@ describe('notification settings', () => {
     expect(await screen.findByText(t('pushOffWarning'))).toBeTruthy();
   });
 
-  it('the number can be changed (new code), never removed; the SMS cap is shown', async () => {
+  it('the number can be changed (new code) and removed (optional since 2026-12-18); the SMS cap is shown', async () => {
     routes(channels(), { sms: { used: 20, limit: 20, capReached: true } });
     await render(<Notifications />);
     expect(await screen.findByTestId('sms-cap')).toBeTruthy();
-    expect(screen.queryByText(/entfernen/i)).toBeNull();
+    expect(screen.getByTestId('phone-remove')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('phone-change'));
     expect(screen.getByText(t('phoneChangeHint'))).toBeTruthy();
     expect(screen.getByTestId('phone')).toBeTruthy();

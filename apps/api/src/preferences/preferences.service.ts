@@ -217,7 +217,8 @@ export class PreferencesService {
 
   /**
    * Computed from data, never stored (US-28). Four steps of 25 % (single plan, 2026-11-21): e-mail
-   * confirmed, app push set up, mobile number verified (escalation SMS), decal tested.
+   * confirmed, app push set up and decal tested; the mobile number (escalation SMS) is optional and
+   * reported without counting.
    */
   async protection(userId: string) {
     const row = await sql<{
@@ -236,7 +237,9 @@ export class PreferencesService {
       FROM users u WHERE u.id = ${userId}`.execute(this.db);
     const r = row.rows[0] ?? { email: false, channel: false, phone: false, decal: false };
     const steps = { email: r.email, channel: r.channel, phone: r.phone, decal: r.decal };
-    const done = Object.values(steps).filter(Boolean).length;
-    return { percent: Math.round((done / 4) * 100), steps };
+    // The mobile number is optional since 2026-12-18: it is reported, but protection is complete
+    // with e-mail, app push and a tested decal.
+    const done = [steps.email, steps.channel, steps.decal].filter(Boolean).length;
+    return { percent: Math.round((done / 3) * 100), steps };
   }
 }

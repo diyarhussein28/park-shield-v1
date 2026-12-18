@@ -305,19 +305,20 @@ describe('resilience (US-25)', () => {
 });
 
 describe('protection score (US-28, OW-14)', () => {
-  it('four steps of 25 %: e-mail, app, verified mobile number, tested decal', async () => {
+  it('three counted steps: e-mail, app, tested decal; the mobile number is reported only', async () => {
     const { s, v, code } = await vehicleWithCode(OWNER, false);
     const score = async () =>
       (await h.app.inject({ method: 'GET', url: '/v1/me/protection', headers: s.headers })).json();
     await h.db.deleteFrom('contact_channels').execute();
     expect(await score()).toEqual({
-      percent: 25,
+      percent: 33,
       steps: { email: true, channel: false, phone: false, decal: false },
     });
     await registerAppDevice(h, OWNER);
-    expect(await score()).toMatchObject({ percent: 50, steps: { channel: true } });
+    expect(await score()).toMatchObject({ percent: 67, steps: { channel: true } });
+    // Optional since 2026-12-18: the number is reported but does not raise the score.
     await linkSmsDirect(h, OWNER);
-    expect(await score()).toMatchObject({ percent: 75, steps: { phone: true } });
+    expect(await score()).toMatchObject({ percent: 67, steps: { phone: true } });
     await h.app.inject({
       method: 'POST',
       url: `/v1/vehicles/${v.id}/test-window`,
@@ -446,7 +447,7 @@ describe('reminders and summaries (US-29, US-30)', () => {
     const [summary] = await reminderMails('summary');
     expect(summary?.text).toContain('2 Warnungen');
     // PLUS: three applicable steps (trusted contacts are PREMIUM only), one done.
-    expect(summary?.text).toContain('Ihr Schutz: 75 %');
+    expect(summary?.text).toContain('Ihr Schutz: 67 %');
     expect(await reminderMails('summary')).toHaveLength(1);
 
     await h.app.inject({
