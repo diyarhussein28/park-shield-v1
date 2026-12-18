@@ -15,6 +15,24 @@
         "STRIPE_SECRET_KEY= STRIPE_WEBHOOK_SECRET= FRIENDLY_CAPTCHA_SITEKEY= FRIENDLY_CAPTCHA_API_KEY= NEXT_PUBLIC_FRIENDLY_CAPTCHA_SITEKEY= TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= MAILJET_API_KEY= MAILJET_SECRET_KEY= VEHICLE_STATUS_ENABLED=true npm run dev"
       ],
       "port": 3000
+    },
+    {
+      "name": "parkshield-dev-fakes-mac",
+      "runtimeExecutable": "/bin/bash",
+      "runtimeArgs": [
+        "-c",
+        "STRIPE_SECRET_KEY= STRIPE_WEBHOOK_SECRET= FRIENDLY_CAPTCHA_SITEKEY= FRIENDLY_CAPTCHA_API_KEY= NEXT_PUBLIC_FRIENDLY_CAPTCHA_SITEKEY= TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= MAILJET_API_KEY= MAILJET_SECRET_KEY= VEHICLE_STATUS_ENABLED=true npx turbo run dev --env-mode=loose --filter=!@parkshield/ops"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "mobile-metro-local",
+      "runtimeExecutable": "/bin/bash",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/mobile && EXPO_PUBLIC_API_URL=http://127.0.0.1:4000 npx expo start --port 8081"
+      ],
+      "port": 8081
     }
   ]
 }
