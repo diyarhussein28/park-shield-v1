@@ -3294,6 +3294,12 @@ Plan: `docs/superpowers/plans/2026-12-18-signup-funnel-demo.md`.
 3. Change the privacy labels in both stores (point 4) and the App Review notes (`docs/store-listing.md`).
 4. After a week of ads: read „Anmelde-Schritte (anonym)“ in ops and compare the steps.
 
-Not verified: the E2E files were updated (`signup-profile`, `sprint5`, `qa-blackbox`, `welcome-letters`,
-`demo-page`) but not run locally (port 3001 is used by the production ops tunnel); CI runs them. The demo was not
-tried on a real phone yet.
+**Tested (2026-12-18):** CI green on `bd1151c` (unit and E2E). On the iPhone simulator (Expo Go, local API with
+fakes): demo with tour and a real local notification, sign-up with the e-mail only (2 steps), yearly payment, the
+alert set-up screen, „Ohne SMS weiter“, and removing a number. On the Android emulator: demo with the tour skipped
+and notifications declined (in-app card), sign-up, Lifetime payment, notifications declined then an SMS number
+confirmed, a car, the free sticker order with an empty address form; the welcome letter appeared only after that
+order, the internal payment mail of the iOS account said „Kein Willkommensbrief“, and `funnel_counts` held every
+step per platform. Fixes from the test are in `228dfd3` (tour position, skip button visible, Konto refresh). The
+test server runs `bd1151c`; the preview EAS Update for runtime 1.5.0 is published but reaches no phone until a
+1.5.0 test build exists.
