@@ -3308,3 +3308,27 @@ test server runs `bd1151c`; the preview EAS Update for runtime 1.5.0 is publishe
 preview EAS Update reaches them): Android APK (versionCode 18) EAS build `ef4eea27`, iOS internal ad-hoc (build 16,
 only the two iPhones in the ad-hoc profile) EAS build `e2ee7376`. Install links are on the build pages in the Expo
 dashboard (project `parkshield`, Builds). Next: phone test with these builds, then the release order above.
+
+## 83. Read-only demo with a real test alert (2026-12-18)
+
+The owner rejected the tour demo of §82 on the iPhone (two yellow frames, a fake scanner window). Replaced the
+same day by the design `docs/superpowers/specs/2026-12-18-real-demo-design.md` (plan
+`docs/superpowers/plans/2026-12-18-real-demo.md`). Owner decisions: a real push from the server, a real alert
+(not the sticker test), the §82 release waits for this demo, production does not wait for the lawyer.
+
+- **API** (`apps/api/src/demo`): `POST /v1/app/demo/session` (push token encrypted in Valkey, one hour),
+  `GET /v1/app/demo/status` (kill switch `demo.enabled`), the owner side `GET/POST /v1/app/demo/alerts…`
+  with `x-demo-session`, `GET /v1/demo/decal.svg`. The scan routes branch on the code `DEMO`
+  (`/v1/scan/DEMO`, `/v1/scan/DEMO/alerts` with `demoSession`, `/v1/alerts/:id/status`). Nothing is written to
+  the alert tables. Limits `demo.session_ip`, `demo.alert_session`, `demo.alert_ip`.
+- **Website:** `/s/DEMO` is the normal scanner page with a demo note; the session comes from `#d=`; without
+  one the page explains instead of sending.
+- **App:** `lib/demo-mode.ts` (state, coach, session, push), `lib/demo-fixtures.ts` (real API shapes), the
+  switch in `lib/api.ts`, `components/coach.tsx` (one card, „Verstanden“), `components/demo-end.tsx`
+  („Demo beenden“ in every header). The tour demo (`app/demo/*`, `components/tour.tsx`, `lib/demo.ts`) is gone.
+- **Texts:** Datenschutz §3 paragraph on the demo push token, `LEGAL_REVIEW.md` §22.
+- **Tests:** API `src/demo` (11), E2E `demo-scan.spec.ts` (3), app `demo-mode.test.tsx` (13); full app suite
+  295 green.
+- **Next:** test server deploy, EAS Update `preview` (runtime 1.5.0), phone test with the 1.5.0 test builds
+  (§82), then production together with §82.
+

@@ -702,3 +702,21 @@ Owner decision 2026-12-18; the owner reports the lawyer approved it. Changes, so
   AGB §1 and the price paragraph (SMS only with a confirmed number); `LEGAL_DOC_VERSION` = `2026-12-18`.
 - Open for the store pages: Apple privacy labels and Google Data safety mark Name, Address and Phone as
   optional (`docs/store-listing.md`).
+
+## 22. Read-only app demo with a real test alert (2026-12-18)
+
+Owner decision 2026-12-18 (design `docs/superpowers/specs/2026-12-18-real-demo-design.md`); production does
+not wait for the lawyer's answer (owner decision the same day). What changed, so a review finds it:
+
+- A visitor without an account can open the real app screens with fixed demo data (nothing can be changed).
+- „Aufkleber testen“ in the demo asks for notification permission and sends the phone's FCM push token to
+  our API (`POST /v1/app/demo/session`). The token is stored encrypted (AES-256-GCM, data key) in Valkey for
+  at most one hour, under a random session id; nothing else about the visitor is stored. The demo alert
+  (problem type, time, reply) lives in Valkey for the same hour. No account, no alert table, no audit entry.
+- The person who sends the test alert is the visitor himself, on the real scanner page `/s/DEMO#d=<session>`.
+  Rate limits: 10 sessions per network per hour, 5 demo alerts per session, 20 per network.
+- Kill switch `demo.enabled` (ops settings) hides the demo and stops new sessions.
+- Text: Datenschutz §3, new paragraph (DE) and one sentence in the English summary. Legal basis chosen:
+  Art. 6 Abs. 1 lit. b DSGVO (step taken at the visitor's request before a contract). **Question for the
+  lawyer:** is lit. b right, or should the permission tap count as consent (lit. a) with its own wording?
+- Store labels: the push token is already declared for the app (device ID / push); no new category expected.

@@ -476,8 +476,12 @@ Storage or IndexedDB (E2E `abuse-protection.spec.ts`).
   blocks on name, address or number any more: `/profil` is the optional „Ihre Angaben“ form, the
   number can be removed (`DELETE /v1/channels/sms`), and the API never answers `profile_incomplete`
   or `phone_required`; `GET /v1/me/profile` still says `newAccount` (never had a contract). **Demo**
-  (`src/app/demo/*`, `lib/demo.ts`, `components/tour.tsx`): local data only, a local demo
-  notification, spotlight tour; its QR leads to the website's `/demo`. **Anonymous step counts:**
+  (read-only, 2026-12-18, `lib/demo-mode.ts`, `lib/demo-fixtures.ts`, `components/coach.tsx`): the real
+  screens with fixed demo data (`api()` answers from fixtures while the demo runs, every change is refused
+  with `demo_read_only`); „Aufkleber testen“ creates a demo session (`POST /v1/app/demo/session`, push token
+  encrypted in Valkey for one hour, module `apps/api/src/demo`) and opens the real scanner page
+  `/s/DEMO#d=<session>`; its alert comes back as a real push (`kind: 'demo'`) and opens the real alert
+  screen. Kill switch `demo.enabled`. **Anonymous step counts:**
   `lib/funnel.ts` → `POST /v1/app/funnel` → `funnel_counts`, shown on the ops dashboard.
   **App lock** (`src/lib/lock.tsx`, `expo-local-authentication`): opt-in under Konto, Face ID / Touch ID
   / Android biometrics with the device code as fallback, on cold start and after
