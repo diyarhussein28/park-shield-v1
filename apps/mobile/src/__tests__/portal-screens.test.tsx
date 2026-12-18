@@ -412,6 +412,22 @@ describe('vehicle detail', () => {
     expect(open).toHaveBeenCalledWith('https://pkshd.de/s/K3Q9ABCDEFGH');
   });
 
+  it('a successful „Aufkleber testen“ clears an earlier error (device test 2026-12-19)', async () => {
+    let calls = 0;
+    routes({
+      [`POST /v1/vehicles/${VEHICLE}/test-window`]: () =>
+        ++calls === 1
+          ? json({ error: 'demo_read_only' }, 403)
+          : json({ until: '2026-11-19T12:10:00Z', scanUrl: 'https://pkshd.de/s/K3Q9ABCDEFGH' }),
+    });
+    await render(<VehicleDetail />);
+    await fireEvent.press(await screen.findByLabelText(pt('decalTest.button')));
+    expect(await screen.findByText(t('demoReadOnly'))).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(pt('decalTest.button')));
+    expect(await screen.findByLabelText(pt('decalTest.openHere'))).toBeTruthy();
+    expect(screen.queryByText(t('demoReadOnly'))).toBeNull();
+  });
+
   it('„Sperren“ explains what happens, revokes the code and creates NO new one', async () => {
     let current = vehicle();
     routes({

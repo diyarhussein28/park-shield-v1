@@ -3329,6 +3329,18 @@ same day by the design `docs/superpowers/specs/2026-12-18-real-demo-design.md` (
 - **Texts:** Datenschutz §3 paragraph on the demo push token, `LEGAL_REVIEW.md` §22.
 - **Tests:** API `src/demo` (11), E2E `demo-scan.spec.ts` (3), app `demo-mode.test.tsx` (13); full app suite
   295 green.
-- **Next:** test server deploy, EAS Update `preview` (runtime 1.5.0), phone test with the 1.5.0 test builds
-  (§82), then production together with §82.
-
+- **Review fixes (`212ac10`):** sign-out inside the demo only leaves the demo; a real alert push ends the
+  demo; one session per demo; empty answers for screens without demo data; a failed demo push is reported;
+  a demo hiccup never breaks a real status; `/v1/demo/*` past the test server's basic auth.
+- **Deployed 2026-12-19:** test server runs `212ac10`; EAS Update `preview` (runtime 1.5.0) Android
+  `149658d4`, iOS `cc1358ab`, then a second update with the stale-banner fix (below).
+- **Device test 2026-12-19 (Android emulator, 1.5.0 preview APK `ef4eea27` + the update, test server):**
+  welcome → „Demo ansehen“ → real Start with the demo car and the real sticker, one calm card →
+  „Verstanden“ → Fahrzeuge → the car → „Drucken“ refused with the demo text → „Aufkleber testen“ →
+  Android permission → „Scan-Seite auf diesem Gerät öffnen“ → the real `/s/DEMO` page with the demo note
+  → „Licht brennt noch“ → sent and delivered → a **real FCM push** („Neue Warnung zu Ihrem Fahrzeug …“) →
+  tap → the real alert screen with the reply card → „Ich komme“ → the last card („Jetzt schützen“ /
+  „Weiter umsehen“) → the scanner page shows „Der Fahrzeughalter ist unterwegs“. Found and fixed: an old
+  error banner stayed after a successful test (`start()` clears it now). Not tested: a real iPhone (the
+  simulator gets no push); that needs the 1.5.0 ad-hoc build on one of the two registered iPhones.
+- **Next:** iPhone test by the owner, then production together with §82.

@@ -195,6 +195,7 @@ function QrHero({ vehicle, headers }: { vehicle: PortalVehicle; headers: Record<
   const [error, setError] = useState<string | null>(null);
 
   const start = async () => {
+    setError(null);
     try {
       setOpen(
         await api<{ until: string; scanUrl: string }>(`/v1/vehicles/${vehicle.id}/test-window`, {
