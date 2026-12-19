@@ -3496,7 +3496,11 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
    and `user_engagement` only (no `screen_view`, no `ad_consent`), so **`first_open` arrives after delayed
    consent and `CONSENT_EVENT_FALLBACK` stays `false`**. `measure_yes` was not counted on the test server at
    first (the consent was probably given before the deploy finished, so the old API answered 400); the next
-   app start re-sends it (`syncAdChoice`). TestFlight build
+   app start re-sends it (`syncAdChoice`). **On-device check 2: passed** — after an app restart the test server
+   counted `measure_yes` 1 (re-sent at start, as designed); after Konto → Ihre Daten → „Ändern“ → „Ablehnen“ it
+   counted `measure_no` 1, and while the owner then used the app and sent it to the background twice, GA4
+   Realtime stayed at `user_engagement` 7 / `session_start` 1 / `first_open` 1 with **0 active users in the last
+   5 minutes**: nothing reaches Google after „Ablehnen“. TestFlight build
    (`--profile testflight`) and the checks: no request before consent, `first_open` after „Zustimmen“ (else
    `CONSENT_EVENT_FALLBACK = true`), nothing after „Ablehnen“, no ATT prompt, no AdSupport in the binary,
    `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO` in the built Info.plist, and **every event in DebugView**
