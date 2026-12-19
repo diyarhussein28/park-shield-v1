@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useColorScheme,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCard } from '@/components/alert-card';
@@ -75,7 +74,6 @@ function ViewSwitch({ value, onChange }: { value: View_; onChange: (v: View_) =>
  */
 export default function Alerts() {
   const c = useTheme();
-  const dark = useColorScheme() === 'dark';
   const router = useRouter();
   const { data, error, reload, senderChanged } = useAlerts();
   const [view, setView] = useState<View_>('now');
@@ -91,8 +89,8 @@ export default function Alerts() {
   // Open alerts first; the sort is stable, so each group stays newest first.
   const rank = (a: AlertListItem) => (isOpen(a) ? 0 : 1);
   const alerts = [...(data?.alerts ?? [])].sort((a, b) => rank(a) - rank(b));
-  // Light background, white cards (dark: the other way round, as everywhere in the app).
-  const bg = dark ? c.bg : c.surface;
+  // The app is always dark: page on `bg`, cards on `surface`.
+  const bg = c.bg;
 
   return (
     <SafeAreaView style={[s.flex, { backgroundColor: bg }]} edges={['top', 'left', 'right']}>

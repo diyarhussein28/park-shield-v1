@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { lang, t } from '@/lib/i18n';
 import type { AlertListItem } from '@/lib/types';
 import { radius, space, type as typeScale, useTheme, type Theme } from '@/theme/tokens';
@@ -45,12 +45,9 @@ export const shortTime = (iso: string) =>
 
 /**
  * The soft purple of „Eigene Nachricht“ cards (design 2026-11-22). Not a theme token: it is used on
- * this card only; both pairs keep AA contrast for the icon on its container.
+ * this card only; the pair keeps AA contrast for the icon on its container.
  */
-const PURPLE = {
-  light: { bg: '#faf7ff', border: '#c4b5fd', box: '#ede9fe', icon: '#6d28d9' },
-  dark: { bg: '#1c1631', border: '#5b3fa8', box: '#2e1f57', icon: '#c4b5fd' },
-};
+const PURPLE = { bg: '#1c1631', border: '#5b3fa8', box: '#2e1f57', icon: '#c4b5fd' };
 
 /** Pill colours: Gesehen soft blue, Erledigt soft green, Test soft grey. */
 const pillColors = (c: Theme, tone: Tone) =>
@@ -93,17 +90,16 @@ export function AlertCard({
   onSenderChanged?: (blocked: boolean, until: string | null) => void | Promise<void>;
 }) {
   const c = useTheme();
-  const dark = useColorScheme() === 'dark';
   const urgent = a.severity === 'urgent';
   const custom = a.type.code === 'custom';
-  const purple = PURPLE[dark ? 'dark' : 'light'];
+  const purple = PURPLE;
   const type = lang() === 'en' ? a.type.en : a.type.de;
   const status = statusLabel(a);
   const done = isDone(a);
   const photos = a.photoCount ? t('photos', { count: a.photoCount }) : null;
   const subtitle = [`„${a.vehicle.nickname}“`, photos].filter(Boolean).join(' · ');
   const time = shortTime(a.createdAt);
-  const cardBg = custom ? purple.bg : dark ? c.surface : c.bg;
+  const cardBg = custom ? purple.bg : c.surface;
   const border = urgent && !done ? c.urgent : custom ? purple.border : c.border;
   const boxBg = urgent ? c.dangerBg : custom ? purple.box : c.infoBg;
   const iconColor = urgent ? c.urgent : custom ? purple.icon : c.primary;
