@@ -4,6 +4,11 @@
  * the dispatcher asks for the sound only where the device reported a new enough `app_version`.
  */
 export const ALERT_SOUND_MIN_VERSION = '1.4.0';
+/**
+ * The short chime (owner request 2026-12-19: hard to miss, about one second) is bundled from app 1.6.0 on,
+ * on Android with its own channel `alerts_v3`.
+ */
+export const ALARM_SOUND_MIN_VERSION = '1.6.0';
 
 /** Longer than any real app version: the device sends `app_version`, so it is capped before parsing. */
 const MAX_VERSION_LENGTH = 32;
@@ -31,7 +36,8 @@ export function appVersionAtLeast(v: string | null | undefined, min: string): bo
 export function alertSoundFor(
   appVersion: string | null | undefined,
   alertType: string | null | undefined,
-): 'alert' | undefined {
+): 'alarm' | 'alert' | undefined {
   if (alertType === 'waiting') return undefined;
+  if (appVersionAtLeast(appVersion, ALARM_SOUND_MIN_VERSION)) return 'alarm';
   return appVersionAtLeast(appVersion, ALERT_SOUND_MIN_VERSION) ? 'alert' : undefined;
 }

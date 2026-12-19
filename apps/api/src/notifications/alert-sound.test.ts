@@ -65,6 +65,19 @@ describe('the alert push and our sound', () => {
     expect(m.apns.payload.aps.sound).toBe('ps_alert.wav');
   });
 
+  it('app 1.6.0: the chime (channel alerts_v3, ps_alarm), owner request 2026-12-19', async () => {
+    const m = await alertTo('1.6.0');
+    expect(m.android.notification.channel_id).toBe('alerts_v3');
+    expect(m.android.notification.sound).toBe('ps_alarm');
+    expect(m.apns.payload.aps.sound).toBe('ps_alarm.wav');
+  });
+
+  it('app 1.5.0 keeps the 1.4.0 sound (its build has no chime file)', async () => {
+    const m = await alertTo('1.5.0');
+    expect(m.android.notification.channel_id).toBe('alerts_v2');
+    expect(m.apns.payload.aps.sound).toBe('ps_alert.wav');
+  });
+
   it('app 1.3.0: the channel alerts and the default sound', async () => {
     const m = await alertTo('1.3.0');
     expect(m.android.notification.channel_id).toBe('alerts');

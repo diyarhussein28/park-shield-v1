@@ -93,7 +93,7 @@ export interface AppPushMessage {
    * Our own alert sound (design 2026-12-15 §B): Android channel `alerts_v2`, file `ps_alert`. Only for
    * app builds that bundle it (the dispatcher checks the device's app version).
    */
-  sound?: 'alert';
+  sound?: 'alert' | 'alarm';
 }
 
 export type AppPushResult =

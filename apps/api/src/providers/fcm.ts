@@ -53,9 +53,11 @@ export function fcmBody(msg: AppPushMessage) {
         ...(msg.collapseKey ? { collapse_key: msg.collapseKey } : {}),
         notification: {
           // Our own sound has its own channel: Android never changes a channel's sound (2026-12-15).
-          ...(msg.sound === 'alert'
-            ? { channel_id: 'alerts_v2', sound: 'ps_alert' }
-            : { channel_id: 'alerts' }),
+          ...(msg.sound === 'alarm'
+            ? { channel_id: 'alerts_v3', sound: 'ps_alarm' }
+            : msg.sound === 'alert'
+              ? { channel_id: 'alerts_v2', sound: 'ps_alert' }
+              : { channel_id: 'alerts' }),
           ...(msg.collapseKey ? { tag: msg.collapseKey } : {}),
           // Never `click_action` (the category is iOS only): on Android it is the intent action of the
           // tap, and no activity of the app handles „PS_ALERT“, so a tap opened nothing (2026-12-03).
@@ -72,7 +74,12 @@ export function fcmBody(msg: AppPushMessage) {
         },
         payload: {
           aps: {
-            sound: msg.sound === 'alert' ? 'ps_alert.wav' : 'default',
+            sound:
+              msg.sound === 'alarm'
+                ? 'ps_alarm.wav'
+                : msg.sound === 'alert'
+                  ? 'ps_alert.wav'
+                  : 'default',
             // Critical Alerts need a special Apple entitlement and are not used.
             'interruption-level': msg.urgent ? 'time-sensitive' : 'active',
             ...(msg.category ? { category: msg.category } : {}),

@@ -21,6 +21,15 @@ describe('fcmBody and our own alert sound (design 2026-12-15 §B)', () => {
     expect(b.message.apns.payload.aps.sound).toBe('ps_alert.wav');
   });
 
+  it('sound alarm: Android channel alerts_v3 with ps_alarm, iOS ps_alarm.wav (2026-12-19)', () => {
+    const b = fcmBody({ ...base, sound: 'alarm' });
+    expect(b.message.android.notification).toMatchObject({
+      channel_id: 'alerts_v3',
+      sound: 'ps_alarm',
+    });
+    expect(b.message.apns.payload.aps.sound).toBe('ps_alarm.wav');
+  });
+
   it('without a sound: the channel alerts and the default sound, as before', () => {
     const b = fcmBody(base);
     expect(b.message.android.notification.channel_id).toBe('alerts');

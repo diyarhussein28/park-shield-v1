@@ -4,6 +4,9 @@ import { api } from './api';
 import {
   ACK_ACTION,
   ALERT_CATEGORY,
+  ALARM_SOUND,
+  ALARM_SOUND_CHANNEL,
+  ALARM_SOUND_MIN_VERSION,
   ALERT_CHANNEL,
   ALERT_SOUND,
   ALERT_SOUND_CHANNEL,
@@ -26,6 +29,18 @@ export type PushPermission = 'granted' | 'denied' | 'undetermined';
  * (high importance) and the iOS category with the „Ich komme" action. The push itself carries only a
  * generic text and ids (FCM is a Google service); the app loads the details from our API.
  */
+/** `v >= min`, numerically per part (`1.10.0` > `1.6.0`). */
+function versionAtLeast(v: string, min: string): boolean {
+  const a = v.split('.').map(Number);
+  const b = min.split('.').map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return x > y;
+  }
+  return true;
+}
+
 export async function configureNotifications(): Promise<void> {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -45,12 +60,25 @@ export async function configureNotifications(): Promise<void> {
       sound: 'default',
       vibrationPattern: [0, 250, 150, 250],
     });
-    await Notifications.setNotificationChannelAsync(ALERT_SOUND_CHANNEL, {
-      name: lang() === 'en' ? 'Alerts' : 'Warnungen',
-      importance: Notifications.AndroidImportance.MAX,
-      sound: ALERT_SOUND,
-      vibrationPattern: [0, 250, 150, 250],
-    });
+    if (versionAtLeast(APP_VERSION, ALARM_SOUND_MIN_VERSION)) {
+      // 1.6.0+: the chime on alerts_v3; alerts_v2 is not used any more, so „Warnungen“ is listed once.
+      await Notifications.setNotificationChannelAsync(ALARM_SOUND_CHANNEL, {
+        name: lang() === 'en' ? 'Alerts' : 'Warnungen',
+        importance: Notifications.AndroidImportance.MAX,
+        sound: ALARM_SOUND,
+        vibrationPattern: [0, 250, 150, 250],
+      });
+      await Notifications.deleteNotificationChannelAsync(ALERT_SOUND_CHANNEL).catch(
+        () => undefined,
+      );
+    } else {
+      await Notifications.setNotificationChannelAsync(ALERT_SOUND_CHANNEL, {
+        name: lang() === 'en' ? 'Alerts' : 'Warnungen',
+        importance: Notifications.AndroidImportance.MAX,
+        sound: ALERT_SOUND,
+        vibrationPattern: [0, 250, 150, 250],
+      });
+    }
     await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
       name: t('reminderChannel'),
       importance: Notifications.AndroidImportance.DEFAULT,

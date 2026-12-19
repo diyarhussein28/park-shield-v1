@@ -47,6 +47,13 @@ export const REMINDER_CHANNEL = 'reminders';
  */
 export const ALERT_SOUND_CHANNEL = 'alerts_v2';
 export const ALERT_SOUND = 'ps_alert.wav';
+/**
+ * The short chime (owner request 2026-12-19, about one second, hard to miss): bundled from 1.6.0 on, with its
+ * own Android channel because a channel never changes its sound. The API sends alerts there for 1.6.0+.
+ */
+export const ALARM_SOUND_CHANNEL = 'alerts_v3';
+export const ALARM_SOUND = 'ps_alarm.wav';
+export const ALARM_SOUND_MIN_VERSION = '1.6.0';
 
 /** „Bin gleich zurück“ ends in 1 min: category with „+5 Min“ and „Beenden“ (API: APP_BRB_CATEGORY). */
 export const BRB_CATEGORY = 'PS_BRB';

@@ -31,7 +31,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: 'parkshield',
   // EAS (builds, secrets, registered devices) belongs to the team account, not a personal one.
   owner: 'and2rows-team',
-  version: '1.5.0',
+  version: '1.6.0',
   // EAS Update (2026-11-29, docs/handover.md §37): JavaScript-only changes reach installed apps
   // without a store build. A build only takes updates of its own channel (eas.json: `preview` for
   // test builds, `production` for the stores) and its own runtime version. The runtime version is
@@ -133,7 +133,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         defaultChannel: 'alerts',
         // Our own alert sound (design 2026-12-15 §B): bundled into the native app (iOS bundle, Android
         // res/raw); the API names it per push, Android plays it through the channel alerts_v2.
-        sounds: ['./assets/sounds/ps_alert.wav'],
+        sounds: ['./assets/sounds/ps_alert.wav', './assets/sounds/ps_alarm.wav'],
         enableBackgroundRemoteNotifications: false,
       },
     ],
