@@ -103,12 +103,14 @@ State before this work (checked 2026-12-19):
   storage that iOS deletes with the app** (not the Keychain, which survives a reinstall), so it lives exactly as
   long as Firebase's own collection setting and every new install is a new first launch that asks again. **Kept on
   „Abmelden“** like the language (a device choice, not an account choice).
-- **When asked:** once per install, on iOS, on the **first launch of this install** (no `adMeasurement` value and
-  no install marker in that same app storage; the Keychain `onboarded` flag is not used for this because it
-  survives a reinstall and is cleared on sign-out), as its own screen right before the welcome slides (route e.g.
-  `/messung`, added to the public routes and to `gateTarget()` in `src/app/_layout.tsx`). Users who already use the
-  app are **not asked** (their install is long past, measuring them has no ad value): analytics stays off for them
-  unless they switch it on themselves.
+- **When asked:** on iOS, when no `adMeasurement` value is stored, nobody is signed in and the Keychain
+  `onboarded` flag is not set, as its own screen right before the welcome slides (route `/messung`, added to the
+  public routes and to `gateTarget()` in `src/app/_layout.tsx`). Users who already use the app are **not asked**
+  (they are signed in or onboarded; their install is long past, measuring them has no ad value): analytics stays
+  off for them unless they switch it on themselves. Refined while planning: app storage alone cannot tell an
+  update from 1.6.x apart from a reinstall, so the Keychain flag decides; a reinstall on the same iPhone (the
+  Keychain survives it) is therefore not asked, and someone who signs out without ever having chosen is asked once
+  on the next onboarding.
 - **Changing the choice without an account** (our call, after the builder check): `/messung` is a public screen
   reachable at any time, also without signing in, through a small link „Datenschutz-Einstellungen“ on the welcome
   slides and on the sign-in screen. Signed-in users also have the switch in Konto → Daten. Withdrawing is therefore
