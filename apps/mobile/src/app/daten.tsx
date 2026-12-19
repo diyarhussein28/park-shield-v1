@@ -2,9 +2,11 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Check } from '@/components/form';
 import { Banner, Button, Card, P, Screen, Title } from '@/components/ui';
+import { getAdChoice, HAS_ANALYTICS, type AdChoice } from '@/lib/ad-measurement';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { downloadAndShare, errorText } from '@/lib/portal';
+import { t } from '@/lib/i18n';
 import { pt } from '@/lib/portal-i18n';
 
 /**
@@ -20,12 +22,15 @@ export default function Privacy() {
   const [confirm, setConfirm] = useState(false);
   const [deletedAt, setDeletedAt] = useState<Date | null>(null);
   const [letter, setLetter] = useState(false);
+  // Ad measurement on iOS (2026-12-19): read again whenever the screen comes back from /messung.
+  const [measure, setMeasure] = useState<AdChoice | undefined | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       void api<{ welcomeLetter: boolean }>('/v1/portal/documents')
         .then((r) => setLetter(r.welcomeLetter))
         .catch(() => setLetter(false));
+      if (HAS_ANALYTICS) void getAdChoice().then(setMeasure);
     }, []),
   );
 
@@ -101,6 +106,28 @@ export default function Privacy() {
                 variant="secondary"
                 busy={busy === 'letter'}
                 onPress={() => void download('letter')}
+              />
+            </Card>
+          )}
+          {HAS_ANALYTICS && (
+            <Card>
+              <Title>{t('measureSettingsTitle')}</Title>
+              {measure !== null && (
+                <P>
+                  {t(
+                    measure === 'granted'
+                      ? 'measureNowGranted'
+                      : measure === 'denied'
+                        ? 'measureNowDenied'
+                        : 'measureNowNone',
+                  )}
+                </P>
+              )}
+              <Button
+                label={t('measureChange')}
+                variant="secondary"
+                onPress={() => router.push({ pathname: '/messung', params: { from: 'settings' } })}
+                testID="measure-change"
               />
             </Card>
           )}

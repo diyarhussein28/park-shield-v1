@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import SignIn from '@/app/anmelden';
+import DataScreen from '@/app/daten';
 import Measure from '@/app/messung';
 import Welcome from '@/app/willkommen';
 import { WEBSITE_URL } from '@/lib/config';
@@ -13,14 +14,20 @@ let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace, push: mockPush, back: mockBack }),
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) =>
+    (require('react') as typeof import('react')).useEffect(cb, [cb]),
   Stack: { Screen: () => null },
+}));
+jest.mock('@/lib/api', () => ({
+  api: async () => ({ welcomeLetter: false }),
+  ApiError: class ApiError extends Error {},
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('@/lib/auth', () => ({
-  useAuth: () => ({ signedIn: false, consume: jest.fn() }),
+  useAuth: () => ({ signedIn: false, consume: jest.fn(), signOut: jest.fn() }),
   tokenFromLink: () => null,
 }));
 
@@ -111,5 +118,27 @@ describe('„Datenschutz-Einstellungen“ without an account', () => {
     expect(screen.queryByTestId('measure-link')).toBeNull();
     await render(<SignIn />);
     expect(screen.queryByTestId('measure-link')).toBeNull();
+  });
+});
+
+describe('Konto → Daten (2026-12-19)', () => {
+  it('shows the current choice and opens /messung to change it', async () => {
+    mockChoice = 'granted';
+    await render(<DataScreen />);
+    expect(screen.getByText(t('measureSettingsTitle'))).toBeTruthy();
+    expect(await screen.findByText(t('measureNowGranted'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('measure-change'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/messung', params: { from: 'settings' } });
+  });
+
+  it('says when nothing was chosen yet', async () => {
+    await render(<DataScreen />);
+    expect(await screen.findByText(t('measureNowNone'))).toBeTruthy();
+  });
+
+  it('is not shown where nothing is measured', async () => {
+    mockHas = false;
+    await render(<DataScreen />);
+    expect(screen.queryByText(t('measureSettingsTitle'))).toBeNull();
   });
 });
