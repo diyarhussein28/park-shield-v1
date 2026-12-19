@@ -159,7 +159,6 @@ export default function Plans() {
           </View>
         ))}
       </View>
-      <P muted>{t('paywallIntro')}</P>
       {/* First try it: the real app, read-only, with the demo data (2026-12-18). */}
       {demoOn && (
         <Button
@@ -173,7 +172,10 @@ export default function Plans() {
         />
       )}
       {/* After the payment: how to be alerted (push, then the optional SMS number), 2026-12-18. */}
-      <CheckoutForm onPaid={() => router.replace('/benachrichtigung-einrichten')} />
+      <CheckoutForm
+        showFeatures={false}
+        onPaid={() => router.replace('/benachrichtigung-einrichten')}
+      />
       {newAccount && (
         <Button
           label={t('paywallLater')}
@@ -189,7 +191,7 @@ export default function Plans() {
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   headTitle: { flex: 1, flexShrink: 1 },
-  sticker: { width: 84, height: 84, transform: [{ rotate: '7deg' }] },
+  sticker: { width: 96, height: 96, transform: [{ rotate: '7deg' }] },
   stickerImage: { width: '100%', height: '100%' },
   benefits: { gap: space.sm },
   benefit: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },

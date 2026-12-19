@@ -244,7 +244,14 @@ export type CheckoutState =
 /** iOS after Apple's code sheet: when the app checks for the purchase by itself (first at once). */
 export const IOS_RECHECK_MS = [0, 3_000, 6_000];
 
-export function CheckoutForm({ onPaid: paidDone }: { onPaid: () => void }) {
+export function CheckoutForm({
+  onPaid: paidDone,
+  showFeatures = true,
+}: {
+  onPaid: () => void;
+  /** The plan's feature list in the card; the paywall shows its own four benefits instead. */
+  showFeatures?: boolean;
+}) {
   const c = useTheme();
   const store = isStoreBillingAvailable();
   const [promo, setPromo] = useState('');
@@ -675,10 +682,10 @@ export function CheckoutForm({ onPaid: paidDone }: { onPaid: () => void }) {
           BGB needs directly above the buttons, then both buttons. */}
       <View
         testID="plan-card"
-        style={[s.card, { backgroundColor: c.surface, borderColor: c.accent }]}
+        style={[s.card, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
       >
         <PlanHeader price={price} />
-        <PlanFeatures />
+        {showFeatures && <PlanFeatures />}
         <View style={[s.rule, { backgroundColor: c.border }]} />
         {/* Price, term and renewal stay visible directly above „Zahlungspflichtig bestellen“. */}
         <View style={s.facts} testID="pay-facts">
@@ -1021,7 +1028,7 @@ const s = StyleSheet.create({
   info: { gap: 4 },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   form: { gap: 12 },
-  card: { borderRadius: radius.lg, borderWidth: 2, padding: space.lg, gap: space.md },
+  card: { borderRadius: 22, borderWidth: 1, padding: space.lg, gap: space.md },
   rule: { height: StyleSheet.hairlineWidth },
   facts: { gap: 4 },
   price: { fontSize: 40, lineHeight: 46 },

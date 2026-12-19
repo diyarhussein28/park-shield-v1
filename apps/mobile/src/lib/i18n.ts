@@ -382,7 +382,7 @@ const de = {
   planRow: 'Abo und Rechnungen',
   planNone: 'Noch kein Abo',
   appLanguage: 'Sprache',
-  paywallTitle: 'Ihr Schutz für ein Jahr',
+  paywallTitle: 'Schützen Sie Ihr Auto.',
   paywallIntro:
     'Ein Jahr, ein fester Preis. Keine Werbung, kein Tracking ohne Ihre Einwilligung, Server in Deutschland.',
   subscribeReminder1: 'Ihr Auto ist noch nicht geschützt. In 2 Minuten ist es erreichbar.',
@@ -391,7 +391,7 @@ const de = {
   subscribeReminder3:
     '{price} im Jahr – ein Aufkleber, und Sie sind erreichbar, ohne Ihre Nummer zu zeigen.',
   subscribeReminder4: 'Letzte Erinnerung: Schützen Sie Ihr Auto mit ParkShield.',
-  paywallTitleHighlight: 'Schutz',
+  paywallTitleHighlight: 'Ihr Auto.',
   paywallBenefit1: 'Sofort Bescheid per Push – Erinnerung nach 10 Minuten',
   paywallBenefit2: 'Antworten mit einem Tipp, live mit dem Finder',
   paywallBenefit3: 'Scannen oder Handy anhalten (NFC) – Aufkleber gratis per Post',
@@ -1179,7 +1179,7 @@ const en: Record<Key, string> = {
   planRow: 'Plan and invoices',
   planNone: 'No plan yet',
   appLanguage: 'Language',
-  paywallTitle: 'Your protection for one year',
+  paywallTitle: 'Protect your car.',
   paywallIntro:
     'One year, one fixed price. No ads, no tracking without your consent, servers in Germany.',
   subscribeReminder1: 'Your car is not protected yet. It takes 2 minutes to make it reachable.',
@@ -1188,7 +1188,7 @@ const en: Record<Key, string> = {
   subscribeReminder3:
     '{price} a year – one decal, and you are reachable without showing your number.',
   subscribeReminder4: 'Last reminder: protect your car with ParkShield.',
-  paywallTitleHighlight: 'protection',
+  paywallTitleHighlight: 'your car.',
   paywallBenefit1: 'Instant push alert – a reminder after 10 minutes',
   paywallBenefit2: 'Reply with one tap, live with the finder',
   paywallBenefit3: 'Scan or hold your phone to it (NFC) – decal free by post',

@@ -281,6 +281,13 @@ describe('the paywall in the new look (Task 7)', () => {
       expect(screen.getByText(t(k))).toBeTruthy();
   });
 
+  it('shows no feature list and no intro line on the paywall', async () => {
+    await render(<Plans />);
+    await screen.findByTestId('pay');
+    expect(screen.queryByTestId('plan-features')).toBeNull();
+    expect(screen.queryByText(t('paywallIntro'))).toBeNull();
+  });
+
   it('shows the close button in the sign-up (no way back)', async () => {
     mockParams = { flow: 'signup' };
     await render(<Plans />);

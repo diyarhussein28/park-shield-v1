@@ -21,7 +21,7 @@ import Vehicles from '@/app/(tabs)/fahrzeuge';
 import { HistoryList as History } from '@/components/history-list';
 import Cancel from '@/app/kuendigen';
 import Account from '@/app/abo';
-import { ContractCard, SubscriptionInfo } from '@/components/subscription';
+import { CheckoutForm, ContractCard, SubscriptionInfo } from '@/components/subscription';
 import Notifications from '@/app/benachrichtigungen';
 import PrintScreen from '@/app/fahrzeug/drucken/[id]';
 import PaidNewCode from '@/app/fahrzeug/neuer-code/[id]';
@@ -748,7 +748,7 @@ describe('subscription and checkout in the app', () => {
     // One card like the website's (owner 2026-11-28): the plan, the § 312j facts, the declaration and
     // both buttons all inside it, the buttons after the facts and the declaration.
     const card = screen.getByTestId('plan-card');
-    for (const id of ['price-line', 'plan-features', 'pay-facts', 'immediate-start', 'pay'])
+    for (const id of ['price-line', 'pay-facts', 'immediate-start', 'pay'])
       expect(within(card).getByTestId(id)).toBeTruthy();
     expect(within(card).getByTestId('pay-lifetime')).toBeTruthy();
     const at = (id: string) => treeIndex(card, id);
@@ -756,17 +756,9 @@ describe('subscription and checkout in the app', () => {
     expect(at('immediate-start')).toBeLessThan(at('pay'));
     expect(at('pay')).toBeLessThan(at('pay-lifetime'));
     expect(screen.getByText(pt('landing.planFor'))).toBeTruthy();
-    for (const k of [
-      'planF1',
-      'planF2',
-      'planF3',
-      'planF4',
-      'planF5',
-      'planF6',
-      'planF7',
-    ] as const) {
-      expect(screen.getByText(t(k))).toBeTruthy();
-    }
+    // The paywall shows its four benefits, not the feature list (the Abo screen keeps the list).
+    expect(within(card).queryByTestId('plan-features')).toBeNull();
+    expect(screen.getByText(t('paywallBenefit1'))).toBeTruthy();
     expect(screen.queryByText(/Premium|Plus\b/)).toBeNull();
     expect(screen.getByText(t('paySecure'))).toBeTruthy();
     // The immediate-start declaration (§ 356 BGB) is kept.
@@ -774,6 +766,17 @@ describe('subscription and checkout in the app', () => {
     expect(screen.queryByText(pt('checkout.withdrawalLink'))).toBeNull();
     await fireEvent.press(screen.getByTestId('pay-details'));
     expect(screen.getByText(pt('checkout.withdrawalLink'))).toBeTruthy();
+  });
+
+  it('CheckoutForm keeps the plan feature list by default (Abo screen)', async () => {
+    api({
+      'GET /v1/billing/subscription': () => json({ subscription: null, hadSubscription: false }),
+      'GET /v1/legal/checkout-texts': () => json(texts),
+    });
+    await render(<CheckoutForm onPaid={() => undefined} />);
+    await screen.findByTestId('pay');
+    expect(screen.getByTestId('plan-features')).toBeTruthy();
+    for (const k of ['planF1', 'planF7'] as const) expect(screen.getByText(t(k))).toBeTruthy();
   });
 
   it('the lifetime button sits under the yearly one: true facts, § 312j label, sends term=lifetime', async () => {
