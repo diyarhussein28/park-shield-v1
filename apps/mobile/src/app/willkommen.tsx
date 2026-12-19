@@ -37,6 +37,30 @@ const SLIDES = [
   { n: 3, photo: ownerWalking, ratio: 0.64, focusY: 0.55 },
 ] as const;
 
+const HEADER_MIN = 56;
+/** How far the photo's fade reaches behind the top of the text. */
+const FADE_OVERLAP = 24;
+/** Below this the photo is dropped: a sliver of photo adds nothing and weakens the text contrast. */
+const MIN_PHOTO = 120;
+
+/**
+ * Photo height for one slide. The text sits at the bottom of the area below the header; when it
+ * needs more room than the page has, it starts right under the header. The photo ends just behind
+ * the top of the text (FADE_OVERLAP, where the fade is >= 85 % of the background) and never gets
+ * taller than `wanted`; under MIN_PHOTO it disappears (0), so nothing readable sits on a photo.
+ */
+export function welcomePhotoHeight(a: {
+  pageH: number;
+  textH?: number;
+  wanted: number;
+  headerH: number;
+}): number {
+  if (!a.textH || !a.pageH) return a.wanted;
+  const textTop = Math.max(a.headerH, a.pageH - a.textH);
+  const h = Math.min(a.wanted, textTop + FADE_OVERLAP);
+  return h < MIN_PHOTO ? 0 : h;
+}
+
 /** Headline with its highlighted part in blue; wraps and scales with Dynamic Type. */
 function Headline({ title, highlight }: { title: string; highlight: string }) {
   const c = useTheme();
@@ -73,6 +97,7 @@ export default function Welcome() {
   const [pageH, setPageH] = useState(0);
   const [textH, setTextH] = useState<Record<number, number>>({});
   const last = page === SLIDES.length - 1;
+  const headerH = insets.top + HEADER_MIN;
   // The sample notification card needs room: not on small screens or with very large text.
   const showNotif = height >= 700 && PixelRatio.getFontScale() <= 1.3;
 
@@ -110,8 +135,7 @@ export default function Welcome() {
           {SLIDES.map(({ n, photo, ratio, focusY }, i) => {
             // The photo gives way when the text needs the room (large text, small phone).
             const wanted = Math.round(height * ratio);
-            const photoH =
-              textH[i] && pageH ? Math.min(wanted, Math.max(160, pageH - textH[i] + 90)) : wanted;
+            const photoH = welcomePhotoHeight({ pageH, textH: textH[i], wanted, headerH });
             return (
               <View
                 key={n}
@@ -121,8 +145,8 @@ export default function Welcome() {
               >
                 <PhotoHero source={photo} height={photoH} focusY={focusY} />
                 <ScrollView
-                  style={s.flex}
-                  contentContainerStyle={[s.content, { paddingTop: insets.top + 64 }]}
+                  style={[s.flex, { marginTop: headerH }]}
+                  contentContainerStyle={s.content}
                   showsVerticalScrollIndicator={false}
                   bounces={false}
                 >
@@ -171,7 +195,10 @@ export default function Welcome() {
             );
           })}
         </ScrollView>
-        <View style={[s.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+        <View
+          style={[s.top, { paddingTop: insets.top + 8, height: headerH }]}
+          pointerEvents="box-none"
+        >
           <View style={s.brand} accessible accessibilityLabel="ParkShield">
             <LogoMark size={28} />
             <Wordmark size={20} maxScale={1.3} />
@@ -201,7 +228,13 @@ export default function Welcome() {
           ) : null}
         </View>
       </View>
-      <View style={[s.bottom, { paddingBottom: insets.bottom + space.lg }]}>
+      <ScrollView
+        style={[s.footer, { maxHeight: Math.round(height * 0.55) }]}
+        contentContainerStyle={[s.bottom, { paddingBottom: insets.bottom + space.lg }]}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        testID="ob-footer"
+      >
         <View
           style={s.dots}
           accessible
@@ -254,7 +287,7 @@ export default function Welcome() {
             testID="measure-link"
           />
         )}
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -289,6 +322,7 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', gap: space.sm, paddingLeft: space.xs },
   text: { gap: 14 },
   eyebrow: { textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: '700' },
+  footer: { flexGrow: 0, flexShrink: 0 },
   bottom: { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.xs },
   dots: {
     flexDirection: 'row',

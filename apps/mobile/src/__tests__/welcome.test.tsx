@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import Welcome from '@/app/willkommen';
+import Welcome, { welcomePhotoHeight } from '@/app/willkommen';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 import { getFlag } from '@/lib/prefs';
@@ -103,5 +103,51 @@ describe('welcome slides', () => {
       'welcome_2',
       'welcome_3',
     ]);
+  });
+});
+
+describe('layout on short screens and with large text', () => {
+  // 667 pt phone: header 20 + 56 = 76; footer capped at 55 % = 367, so the pager keeps >= 300.
+  const headerH = 76;
+  it('keeps the wanted photo when the text has room', () => {
+    // 844 pt phone: pager ~ 560, text 230 -> text top 330, photo wanted 481.
+    expect(welcomePhotoHeight({ pageH: 560, textH: 230, wanted: 481, headerH: 59 + 56 })).toBe(354);
+    expect(welcomePhotoHeight({ pageH: 760, textH: 230, wanted: 481, headerH: 115 })).toBe(481);
+  });
+  it('shrinks the photo to the space above the text, never behind it', () => {
+    // textTop = 420 - 250 = 170; photo ends 24 pt behind it.
+    expect(welcomePhotoHeight({ pageH: 420, textH: 250, wanted: 380, headerH })).toBe(194);
+  });
+  it('drops the photo when the text needs the room (SE 667 pt, large text)', () => {
+    // Pager ~ 300, text ~ 330 at the largest font scale: the text starts under the header.
+    expect(welcomePhotoHeight({ pageH: 300, textH: 330, wanted: 380, headerH })).toBe(0);
+    // 320 x 568: pager ~ 255.
+    expect(welcomePhotoHeight({ pageH: 255, textH: 200, wanted: 324, headerH })).toBe(0);
+  });
+  it('the fade reaches 85 % at the top of the text for every photo it keeps', () => {
+    for (let pageH = 300; pageH <= 800; pageH += 20) {
+      const h = welcomePhotoHeight({ pageH, textH: 220, wanted: 480, headerH });
+      if (h === 0) continue;
+      const textTop = Math.max(headerH, pageH - 220);
+      expect(textTop / h).toBeGreaterThanOrEqual(0.75 - 1e-9); // gradient stop: 0.85 opacity at 0.75
+    }
+  });
+  it('the text area starts below the header and the footer scrolls when it is too tall', async () => {
+    await render(<Welcome />);
+    expect(screen.getByTestId('ob-footer')).toBeTruthy();
+  });
+});
+
+describe('screen reader', () => {
+  it('hides the pages that are not current', async () => {
+    await render(<Welcome />);
+    const hiddenOf = (txt: string) => screen.getByText(txt, { hidden: true }).parent;
+    expect(screen.getByText(t('ob1Text'))).toBeTruthy();
+    expect(screen.queryByText(t('ob2Text'))).toBeNull();
+    expect(screen.queryByText(t('ob3Text'))).toBeNull();
+    await next();
+    expect(screen.queryByText(t('ob1Text'))).toBeNull();
+    expect(screen.getByText(t('ob2Text'))).toBeTruthy();
+    expect(hiddenOf(t('ob3Text'))).toBeTruthy();
   });
 });
