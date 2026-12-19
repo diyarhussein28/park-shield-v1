@@ -3566,3 +3566,11 @@ looks like a real brand model: regenerate it without a recognisable badge before
 Copy in the mock-up is new and shorter; legal texts (consent, paywall, cancel) need the lawyer before they ship.
 **Not built in the app.** Next: owner review on the canvas, then a design doc and plan for the app (and, separately,
 the „pay before e-mail“ change in the sign-up and billing flow).
+
+**Demo row added (2026-12-19, owner: „ما شفت زر انهاء الديمو والخطوات الشرحية“):** row 7 on the canvas, five screens
+of the read-only demo with a fixed **yellow demo bar** („Demo – Beispieldaten“ + dark „Demo beenden“ button) on every
+screen and the light **coach card** with the app's real texts (`coachWelcome1`…`coachTry3`, `coachReply1`…`3`,
+`coachDone`, dots, „Weiter“ / „Verstanden“): Start with 5 slides (the „Fahrzeuge“ tab gets a ring from slide 3), the
+car with a tip on „Aufkleber testen“, the finder's page `/s/DEMO` with the demo note, the alert with 3 reply slides,
+and the end card „So schützt ParkShield Ihr Auto.“ with „Jetzt schützen“ / „Weiter umsehen“. Every „Demo ansehen“ on
+the canvas now opens this row.
