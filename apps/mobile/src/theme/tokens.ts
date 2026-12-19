@@ -42,7 +42,7 @@ export interface Theme {
   /** Glass surface and its border (translucent, drawn over `bg`). */
   glass: string;
   glassBorder: string;
-  /** Highlighted word in titles (blue); the yellow one is `accent`. */
+  /** Highlighted word in titles (blue); the yellow one is `highlightYellow`. */
   highlight: string;
   /** Yellow highlighted word in titles (same value as the logo's `brandYellow`). */
   highlightYellow: string;

@@ -102,14 +102,28 @@ it('a title highlights one word', async () => {
   expect(style(screen.getByText('Auto')).color).toBe('#facc15');
 });
 
-it('a long highlighted title wraps at the largest text size', async () => {
+it('a highlighted title can grow with large text: no line limit, no fixed height', async () => {
   const text = 'Ihr Auto ist erreichbar, auch wenn Sie nicht da sind.';
   await render(<Title highlight="erreichbar">{text}</Title>);
   const header = screen.getByRole('header');
-  expect(header.props.numberOfLines).toBeUndefined();
-  expect(header.props.allowFontScaling).not.toBe(false);
-  expect(screen.getByText('erreichbar')).toBeTruthy();
-  expect(header.props.children).toBeTruthy();
+  const word = screen.getByText('erreichbar');
+  for (const el of [header, word]) {
+    expect(el.props.numberOfLines).toBeUndefined();
+    expect(el.props.allowFontScaling).not.toBe(false);
+    const st = style(el);
+    expect(st.height).toBeUndefined();
+    expect(st.maxHeight).toBeUndefined();
+  }
+  expect(style(header).lineHeight).toBeGreaterThan(0);
+  const flat = (n: unknown): string =>
+    Array.isArray(n)
+      ? n.map(flat).join('')
+      : typeof n === 'string'
+        ? n
+        : n && typeof n === 'object' && 'props' in n
+          ? flat((n as { props: { children?: unknown } }).props.children)
+          : '';
+  expect(flat(header.props.children)).toBe(text);
 });
 
 it('a card is glass', async () => {
