@@ -15,7 +15,9 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  *                         subscription (docs/billing-unified.md). Empty, or in Expo Go: the Stripe
  *                         checkout stays as a test-only fallback. Real purchases need a dev/store build.
  *
- * No analytics or advertising SDKs. TODO [LEGAL REVIEW] App Store / Play Store privacy labels.
+ * No advertising SDKs. Analytics: Google Analytics for Firebase on iOS only, collection off and every
+ * consent denied until the user agrees on /messung (design 2026-12-19); no IDFA (withoutAdIdSupport),
+ * linked on iOS only (react-native.config.js). TODO [LEGAL REVIEW] privacy labels, LEGAL_REVIEW.md §20.
  */
 const androidFirebase = process.env.GOOGLE_SERVICES_JSON ?? './firebase/google-services.json';
 const iosFirebase = process.env.GOOGLE_SERVICE_PLIST ?? './firebase/GoogleService-Info.plist';
@@ -66,6 +68,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // German is the source language (2026-12-01): without it the App Store listed the app as
       // „Englisch“ only. `locales` below adds de.lproj / en.lproj with the permission texts.
       CFBundleDevelopmentRegion: 'de',
+      // Google's ad network id: Apple's SKAdNetwork reports app-campaign installs to Google without any
+      // device id (design 2026-12-19); Firebase registers only after consent.
+      SKAdNetworkItems: [{ SKAdNetworkIdentifier: 'cstr6suwn9.skadnetwork' }],
     },
     entitlements: {
       // Time-sensitive notifications break through Focus modes (no Critical Alerts: those need a
@@ -160,7 +165,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // only links with dynamic frameworks (static: duplicate symbols; `pod install` refuses it,
     // https://rnfirebase.io/ios-spm). Expo keeps its own modules static by itself.
     ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
-    ...(hasFirebase ? ['@react-native-firebase/app', '@react-native-firebase/messaging'] : []),
+    ...(hasFirebase
+      ? [
+          '@react-native-firebase/app',
+          '@react-native-firebase/messaging',
+          // FirebaseAnalyticsCore without the advertising id (no AdSupport, no ATT prompt).
+          ['@react-native-firebase/analytics', { ios: { withoutAdIdSupport: true } }] satisfies [
+            string,
+            object,
+          ],
+        ]
+      : []),
   ],
   // iOS languages of the bundle (App Store „Sprachen“) and the permission texts per language. The keys
   // sit under `ios` in the JSON files: at the top level Expo also wrote them into Android strings.xml,
