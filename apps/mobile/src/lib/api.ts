@@ -81,6 +81,7 @@ async function demoCall<T>(path: string, method: string, body?: unknown): Promis
 async function demoApi<T>(path: string, init: { method?: string; body?: unknown }): Promise<T> {
   const method = init.method ?? (init.body === undefined ? 'GET' : 'POST');
   const bare = path.split('?')[0]!;
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- anchored, fixed 36-char class, no nested quantifier; the path is our own
   const alert = ALERT_PATH.exec(bare);
   if (method === 'GET') {
     if (bare === '/v1/app/alerts' || bare === '/v1/app/alerts/unseen-count') {
