@@ -3407,6 +3407,11 @@ owner; he chose the rising three-tone bell and asked for about one second.
     freiwillig. • Neuer Warnton: ein kurzer, gut hörbarer Klang für ParkShield-Warnungen. • Kleine Verbesserungen
     und Fehlerbehebungen.“; a 1.6.0 paragraph on the demo appended to the App Review notes; manual release.
     **Pick build 19, never 18** (18 is the TestFlight build against the test server).
+  - **Submitted for App Review 2026-12-19, 03:42** (1.6.0 build **19**, manual release). The App Review notes got a
+    short 1.6.0 line on the demo (the field had only ~250 characters left); its item 5 still says sign-up needs a
+    German mobile number, which is no longer true: shorten the old notes before the next version.
+    Google Play: a production release draft is open in the Play Console; the owner drags
+    `ParkShield-1.6.0-20-production.aab` into it, adds the same release notes and sends it for review.
   - App Privacy labels need no change: name, phone and address were already declared as collected; optional
     collection is still collection, and the anonymous step counts are not linked to anyone.
   - After approval (§49): Release, tag `app-v1.6.0` = `6653e96`, raise `version` to `1.7.0` on `main`.
