@@ -43,6 +43,7 @@ export default function SignUp() {
       <EmailCode
         emailTitle={t('signUpEmailTitle')}
         emailIntro={t('signUpEmailIntro')}
+        emailHighlight={t('signUpEmailTitleHl')}
         onEmailStep={setOnEmail}
       />
       {onEmail && (

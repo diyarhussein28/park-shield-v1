@@ -40,11 +40,12 @@ export default function SignIn() {
   return (
     <Screen>
       <View style={s.brand}>
-        <LogoMark size={56} />
+        <LogoMark size={72} />
       </View>
       <EmailCode
         emailTitle={t('signInTitle')}
         emailIntro={t('signInIntro')}
+        emailHighlight={t('signInTitle')}
         error={error}
         onEmailStep={setOnEmail}
       />
@@ -81,5 +82,5 @@ export default function SignIn() {
 }
 
 const s = StyleSheet.create({
-  brand: { alignItems: 'center', paddingTop: 8 },
+  brand: { alignItems: 'center', paddingTop: 24, paddingBottom: 4 },
 });

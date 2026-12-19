@@ -25,6 +25,7 @@ const de = {
   pushDeniedBanner:
     'Mitteilungen sind ausgeschaltet. Ohne Mitteilungen erfahren Sie nicht sofort von Problemen an Ihrem Fahrzeug.',
   // Opt-in ad measurement on iOS (design 2026-12-19). TODO [LEGAL REVIEW] final wording (LEGAL_REVIEW.md §23).
+  measureTitleHl: 'Werbung',
   measureTitle: 'Dürfen wir unsere Werbung messen?',
   measureText:
     'Wir möchten sehen, ob unsere Anzeigen bei Google funktionieren. Wenn Sie zustimmen, meldet die App Google Analytics für Firebase, dass sie installiert wurde und wie sie genutzt wird (Öffnen, Sitzungen, Käufe im App Store, Öffnen von Mitteilungen) – ohne Ihren Namen, Ihre E-Mail-Adresse, Ihr Kennzeichen oder eine Werbe-ID. Sie können Ihre Wahl jederzeit in der App ändern: unter „Datenschutz-Einstellungen“ oder, wenn Sie angemeldet sind, unter Konto → Ihre Daten.',
@@ -244,6 +245,7 @@ const de = {
   decalGuideStep3: 'Mit „Aufkleber testen“ einmal selbst scannen. Fertig.',
   appVersion: 'Version {version}',
   sendCode: 'Code senden',
+  codeTitleHl: 'Code',
   codeTitle: 'Code eingeben',
   codeIntro:
     'Wir haben Ihnen einen 6-stelligen Code an {email} geschickt. Er ist 15 Minuten gültig.',
@@ -313,6 +315,7 @@ const de = {
   stickerAttachTitle: 'Aufkleber anbringen und testen',
   stickerAttachInfo:
     'Kleben Sie ihn innen an die Windschutzscheibe und tippen Sie auf „Aufkleber testen“. Erst dann ist alles eingerichtet.',
+  signUpEmailTitleHl: 'E-Mail-Adresse',
   signUpEmailTitle: 'Ihre E-Mail-Adresse',
   signUpEmailIntro:
     'Wir schicken Ihnen einen 6-stelligen Code. So wissen wir, dass die Adresse Ihnen gehört.',
@@ -829,6 +832,7 @@ const en: Record<Key, string> = {
   pushLater: 'Later',
   pushDeniedBanner:
     'Notifications are off. Without notifications you do not learn about problems with your vehicle right away.',
+  measureTitleHl: 'advertising',
   measureTitle: 'May we measure our advertising?',
   measureText:
     'We would like to see whether our ads on Google work. If you agree, the app tells Google Analytics for Firebase that it was installed and how it is used (opening, sessions, App Store purchases, opening notifications) – without your name, e-mail address, licence plate or an advertising ID. You can change your choice in the app at any time: under “Privacy settings” or, when signed in, under Account → Your data.',
@@ -1033,6 +1037,7 @@ const en: Record<Key, string> = {
   decalGuideStep3: 'Scan it once yourself with “Test the decal”. Done.',
   appVersion: 'Version {version}',
   sendCode: 'Send code',
+  codeTitleHl: 'code',
   codeTitle: 'Enter code',
   codeIntro: 'We sent a 6-digit code to {email}. It is valid for 15 minutes.',
   codeLabel: 'Sign-in code',
@@ -1098,6 +1103,7 @@ const en: Record<Key, string> = {
   stickerAttachTitle: 'Stick on and test the sticker',
   stickerAttachInfo:
     'Stick it inside the windscreen and tap “Test the decal”. Only then is everything set up.',
+  signUpEmailTitleHl: 'e-mail address',
   signUpEmailTitle: 'Your e-mail address',
   signUpEmailIntro: 'We send you a 6-digit code, so we know the address is yours.',
   signUpNameTitle: 'What is your name?',

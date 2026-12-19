@@ -59,7 +59,12 @@ export default function LockOffer() {
   return (
     <Screen>
       <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
-      <View style={[s.icon, { backgroundColor: c.infoBg }]}>
+      <View
+        style={[
+          s.icon,
+          { backgroundColor: 'rgba(37,99,235,0.18)', borderColor: 'rgba(96,165,250,0.35)' },
+        ]}
+      >
         <Icon
           name={
             info?.kind === 'fingerprint' || info?.kind === 'touchId'
@@ -68,11 +73,11 @@ export default function LockOffer() {
                 ? 'lock'
                 : 'faceId'
           }
-          size={56}
-          color={c.primary}
+          size={74}
+          color="#bfdbfe"
         />
       </View>
-      <Title>{t('lockOfferTitle', { method })}</Title>
+      <Title highlight={method}>{t('lockOfferTitle', { method })}</Title>
       <P muted>{t('lockOfferText', { method, minutes })}</P>
       {/* In the sign-up the plan comes next (2026-11-29). */}
       {next === 'tarif' && !free && (
@@ -103,11 +108,12 @@ export default function LockOffer() {
 const s = StyleSheet.create({
   icon: {
     alignSelf: 'center',
-    width: 112,
-    height: 112,
-    borderRadius: 32,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 12,
+    marginVertical: 20,
   },
 });

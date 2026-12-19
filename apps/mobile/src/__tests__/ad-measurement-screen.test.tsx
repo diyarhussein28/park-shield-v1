@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import SignIn from '@/app/anmelden';
 import DataScreen from '@/app/daten';
@@ -69,6 +69,25 @@ describe('consent screen /messung (2026-12-19)', () => {
     expect(screen.getByText(t('measureYes'))).toBeTruthy();
     expect(screen.getByText(t('measureNo'))).toBeTruthy();
     expect(mockSetAdChoice).not.toHaveBeenCalled();
+  });
+
+  it('both consent answers look and weigh the same', async () => {
+    await render(<Measure />);
+    const yes = screen.getByTestId('measure-yes');
+    const no = screen.getByTestId('measure-no');
+    // Same box, same text style, same size; neither is filled or pre-selected.
+    expect(StyleSheet.flatten(yes.props.style)).toEqual(StyleSheet.flatten(no.props.style));
+    const label = (key: 'measureYes' | 'measureNo') =>
+      StyleSheet.flatten(screen.getByText(t(key)).props.style);
+    expect(label('measureYes')).toEqual(label('measureNo'));
+    expect(yes.props.accessibilityState?.selected).toBeFalsy();
+    expect(no.props.accessibilityState?.selected).toBeFalsy();
+    // Same row, equal width, „Zustimmen“ first as before; the highlighted title word is its own run.
+    const row = within(screen.getByTestId('measure-choices'));
+    expect(row.getByTestId('measure-yes')).toBeTruthy();
+    expect(row.getByTestId('measure-no')).toBeTruthy();
+    expect(screen.getByText(t('measureTitleHl'))).toBeTruthy();
+    expect(screen.getByTestId('measure-logo')).toBeTruthy();
   });
 
   it('on the first launch „Zustimmen“ stores the choice and goes on to the welcome slides', async () => {

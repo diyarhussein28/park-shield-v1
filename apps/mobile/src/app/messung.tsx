@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ShieldArt } from '@/components/art';
-import { Button, P, Screen, Title } from '@/components/ui';
+import { StyleSheet, View } from 'react-native';
+import { LogoMark, Wordmark } from '@/components/icons';
+import { Button, Card, P, Screen, Title } from '@/components/ui';
 import { getAdChoice, peekAdChoice, setAdChoice, type AdChoice } from '@/lib/ad-measurement';
 import { WEBSITE_URL } from '@/lib/config';
 import { t, type Key } from '@/lib/i18n';
@@ -39,24 +40,36 @@ export default function Measure() {
 
   return (
     <Screen>
-      <ShieldArt size={96} />
-      <Title>{t('measureTitle')}</Title>
-      <P>{t('measureText')}</P>
+      <View testID="measure-logo" style={s.brand}>
+        <LogoMark size={30} />
+        <Wordmark size={20} />
+      </View>
+      <Title highlight={t('measureTitleHl')}>{t('measureTitle')}</Title>
+      <Card>
+        <P>{t('measureText')}</P>
+      </Card>
       {from && current !== null && <P muted>{t(NOW[current ?? 'none'])}</P>}
-      <Button
-        label={t('measureYes')}
-        variant="secondary"
-        disabled={busy}
-        onPress={() => void choose('granted')}
-        testID="measure-yes"
-      />
-      <Button
-        label={t('measureNo')}
-        variant="secondary"
-        disabled={busy}
-        onPress={() => void choose('denied')}
-        testID="measure-no"
-      />
+      {/* Equal buttons side by side: same style, same width, neither pre-selected. */}
+      <View testID="measure-choices" style={s.choices}>
+        <View style={s.choice}>
+          <Button
+            label={t('measureYes')}
+            variant="secondary"
+            disabled={busy}
+            onPress={() => void choose('granted')}
+            testID="measure-yes"
+          />
+        </View>
+        <View style={s.choice}>
+          <Button
+            label={t('measureNo')}
+            variant="secondary"
+            disabled={busy}
+            onPress={() => void choose('denied')}
+            testID="measure-no"
+          />
+        </View>
+      </View>
       <Button
         label={t('measurePrivacy')}
         variant="ghost"
@@ -66,3 +79,9 @@ export default function Measure() {
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  choices: { flexDirection: 'row', gap: 10 },
+  choice: { flex: 1 },
+});

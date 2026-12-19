@@ -67,6 +67,20 @@ describe('sign-in with the 6-digit code', () => {
     });
   });
 
+  it('the code boxes are six, the current one outlined', async () => {
+    api({ '/v1/auth/email/request': () => ({ status: 202, body: { ok: true } }) });
+    await ask();
+    const box = (i: number) =>
+      StyleSheet.flatten(screen.getByTestId(`code-box-${i}`, { hidden: true }).props.style);
+    expect(screen.queryByTestId('code-box-6', { hidden: true })).toBeNull();
+    for (let i = 0; i < 6; i++) expect(box(i)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(t('codeLabel')), '48');
+    // Two digits in: box 2 is the current one (thick outline), the others are thin.
+    expect(box(2).borderWidth).toBeGreaterThan(box(0).borderWidth as number);
+    expect(box(2).borderColor).not.toEqual(box(0).borderColor);
+    expect(box(3).borderWidth).toEqual(box(0).borderWidth);
+  });
+
   it('six digits sign in by themselves (P17) and keep the session in the Keychain', async () => {
     api({
       '/v1/auth/email/request': () => ({ status: 202, body: { ok: true } }),

@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { digitsOnly } from '@/lib/text';
-import { radius, space, useTheme } from '@/theme/tokens';
+import { space, useTheme } from '@/theme/tokens';
 
 export const CODE_LENGTH = 6;
 
@@ -47,12 +47,13 @@ export function CodeInput({
           return (
             <View
               key={i}
+              testID={`code-box-${i}`}
               style={[
                 s.box,
                 {
-                  backgroundColor: c.bg,
-                  borderColor: error ? c.urgent : active ? c.primary : c.borderStrong,
-                  borderWidth: active || error ? 2.5 : 1.5,
+                  backgroundColor: c.glass,
+                  borderColor: error ? c.urgent : active ? c.highlight : c.glassBorder,
+                  borderWidth: active || error ? 2 : 1,
                 },
               ]}
             >
@@ -88,7 +89,7 @@ const s = StyleSheet.create({
     flex: 1,
     maxWidth: 52,
     aspectRatio: 0.82,
-    borderRadius: radius.md,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },

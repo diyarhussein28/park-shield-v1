@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { t } from '@/lib/i18n';
 import { CodeInput } from './code-input';
 import { Field } from './form';
-import { Banner, Button, P, Title } from './ui';
+import { Icon } from './icons';
+import { Banner, Button, P, Title, useTheme } from './ui';
 
 const RESEND_SECONDS = 60;
 
@@ -15,15 +17,19 @@ const RESEND_SECONDS = 60;
 export function EmailCode({
   emailTitle,
   emailIntro,
+  emailHighlight,
   error: outerError,
   onEmailStep,
 }: {
   emailTitle: string;
   emailIntro: string;
+  /** The part of `emailTitle` drawn in the highlight colour. */
+  emailHighlight?: string;
   error?: string | null;
   /** Called with true while the e-mail is asked for, false on the code step. */
   onEmailStep?: (onEmail: boolean) => void;
 }) {
+  const c = useTheme();
   const { requestCode, verifyCode } = useAuth();
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -85,7 +91,7 @@ export function EmailCode({
   if (!sentTo)
     return (
       <>
-        <Title>{emailTitle}</Title>
+        <Title highlight={emailHighlight}>{emailTitle}</Title>
         <P muted>{emailIntro}</P>
         <Field
           label={t('email')}
@@ -113,7 +119,10 @@ export function EmailCode({
 
   return (
     <>
-      <Title>{t('codeTitle')}</Title>
+      <View style={[s.mail, { backgroundColor: c.glass, borderColor: c.glassBorder }]}>
+        <Icon name="mail" size={30} color={c.highlight} />
+      </View>
+      <Title highlight={t('codeTitleHl')}>{t('codeTitle')}</Title>
       <P muted>{t('codeIntro', { email: sentTo })}</P>
       <CodeInput
         label={t('codeLabel')}
@@ -158,3 +167,14 @@ export function EmailCode({
     </>
   );
 }
+
+const s = StyleSheet.create({
+  mail: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
