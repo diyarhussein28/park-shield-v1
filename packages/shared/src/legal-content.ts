@@ -9,7 +9,8 @@ type Locale = 'de' | 'en';
 // purchases (Apple/Google), RevenueCat in the privacy policy (Part A/B of the billing task).
 // 2026-12-18: e-mail-only sign-up; mobile number optional (consent), name and address only for a sticker
 // order, anonymous sign-up step counts (owner decision, approved by the lawyer).
-export const LEGAL_DOC_VERSION = '2026-12-18';
+// 2026-12-19: opt-in ad measurement in the iPhone app (Google Analytics for Firebase, LEGAL_REVIEW.md §23).
+export const LEGAL_DOC_VERSION = '2026-12-19';
 
 /** What the texts depend on at runtime (app_settings), so a switch needs no code change. */
 export interface LegalContext {
@@ -128,7 +129,7 @@ const de = (ctx: LegalContext): Record<LegalSlug, LegalDoc> => ({
           'E-Mail-Adressen, die einen Anmeldelink angefordert, aber nie bestätigt haben, löschen wir nach 24 Stunden.',
         ],
       },
-      // TODO [LEGAL REVIEW] Opt-in ad measurement in the iOS app (2026-12-19, LEGAL_REVIEW.md §20).
+      // TODO [LEGAL REVIEW] Opt-in ad measurement in the iOS app (2026-12-19, LEGAL_REVIEW.md §23).
       {
         id: 'werbemessung',
         heading: '4. Werbemessung in der iPhone-App (nur mit Ihrer Einwilligung)',
@@ -342,7 +343,7 @@ const en = (ctx: LegalContext): Record<LegalSlug, LegalDoc> => ({
           'If you subscribe in our iPhone or Android app, you buy from Apple (App Store) or Google (Google Play), who process your payment data as sellers. To know whether your subscription is active we use RevenueCat (RevenueCat, Inc., USA) as our processor; it receives only a random customer ID (UUID) and the store purchase data, never your e-mail address, name or advertising ID. The transfer to the USA is based on EU Standard Contractual Clauses and a data processing agreement.',
         ],
       },
-      // TODO [LEGAL REVIEW] Opt-in ad measurement in the iOS app (2026-12-19, LEGAL_REVIEW.md §20).
+      // TODO [LEGAL REVIEW] Opt-in ad measurement in the iOS app (2026-12-19, LEGAL_REVIEW.md §23).
       {
         id: 'werbemessung',
         heading: 'Ad measurement in the iPhone app (only with your consent)',

@@ -17,7 +17,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  *
  * No advertising SDKs. Analytics: Google Analytics for Firebase on iOS only, collection off and every
  * consent denied until the user agrees on /messung (design 2026-12-19); no IDFA (withoutAdIdSupport),
- * linked on iOS only (react-native.config.js). TODO [LEGAL REVIEW] privacy labels, LEGAL_REVIEW.md §20.
+ * linked on iOS only (react-native.config.js). TODO [LEGAL REVIEW] privacy labels, LEGAL_REVIEW.md §23.
  */
 const androidFirebase = process.env.GOOGLE_SERVICES_JSON ?? './firebase/google-services.json';
 const iosFirebase = process.env.GOOGLE_SERVICE_PLIST ?? './firebase/GoogleService-Info.plist';

@@ -26,7 +26,9 @@ the car sees the reply live. Trusted/emergency contacts were removed on 2026-11-
 - **Lifetime** (owner decision 2026-11-26): the same plan paid **once, 29,99 €** (no renewal, nothing to
   cancel): `subscriptions.interval = 'lifetime'`, Stripe one-time Checkout or a store non-consumable.
   One button under the yearly pay button (`docs/handover.md` §25).
-- Privacy is the product: servers in Germany/EU, no ads, no tracking, data minimisation by design.
+- Privacy is the product: servers in Germany/EU, no ads, no tracking without consent, data minimisation by
+  design. The only analytics: Google Analytics for Firebase in the **iOS** app, off until the user agrees on
+  `/messung` (2026-12-19, for the Google Ads iOS campaign; `LEGAL_REVIEW.md` §23).
 
 The full specification (requirements with IDs such as `SC-`, `OW-`, `NT-`, `AD-`, `US-`) is in
 [`docs/`](docs/README.md). `docs/03-user-stories.md` has the sprint plan and acceptance criteria.

@@ -24,7 +24,7 @@ const de = {
   pushLater: 'Später',
   pushDeniedBanner:
     'Mitteilungen sind ausgeschaltet. Ohne Mitteilungen erfahren Sie nicht sofort von Problemen an Ihrem Fahrzeug.',
-  // Opt-in ad measurement on iOS (design 2026-12-19). TODO [LEGAL REVIEW] final wording (LEGAL_REVIEW.md §20).
+  // Opt-in ad measurement on iOS (design 2026-12-19). TODO [LEGAL REVIEW] final wording (LEGAL_REVIEW.md §23).
   measureTitle: 'Dürfen wir unsere Werbung messen?',
   measureText:
     'Wir möchten sehen, ob unsere Anzeigen bei Google funktionieren. Wenn Sie zustimmen, meldet die App Google Analytics für Firebase, dass sie installiert und geöffnet wurde – ohne Ihren Namen, Ihre E-Mail-Adresse, Ihr Kennzeichen oder eine Werbe-ID. Sie können Ihre Wahl jederzeit in der App ändern: unter „Datenschutz-Einstellungen“ oder, wenn Sie angemeldet sind, unter Konto → Daten.',

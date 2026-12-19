@@ -59,7 +59,7 @@ the app – without anyone seeing your number.
 > • Aufkleber innen an die Windschutzscheibe kleben und mit „Aufkleber testen“ prüfen
 >
 > PRIVATSPHÄRE ZUERST
-> • Server in Deutschland, keine Werbung, kein Tracking
+> • Server in Deutschland, keine Werbung, kein Tracking ohne Ihre Einwilligung
 > • Missbrauch melden, Absender blockieren, Ruhezeiten einstellen
 > • Code jederzeit sperren, wenn der Aufkleber verloren geht
 >
@@ -92,7 +92,7 @@ the app – without anyone seeing your number.
 > • Stick it inside the windscreen and check it with „Test sticker“
 >
 > PRIVACY FIRST
-> • Servers in Germany, no ads, no tracking
+> • Servers in Germany, no ads, no tracking without your consent
 > • Report abuse, block a sender, set quiet hours
 > • Lock the code at any time if the sticker gets lost
 >
@@ -152,6 +152,20 @@ coupon if you want to see it.“
 Tracking: **No**. Data used to track you: none. Every type below is **linked to the user**, purpose **App
 Functionality** only (contract, alerts, shipping the sticker), never advertising or analytics.
 
+**From iOS 1.7.0 (opt-in ad measurement, 2026-12-19, `LEGAL_REVIEW.md` §23):** Google Analytics for Firebase
+runs only after „Zustimmen“ (no IDFA, no ATT, no user id, no custom data). Add in App Store Connect before
+submitting 1.7.0, checked against Firebase's guidance
+(https://firebase.google.com/docs/ios/app-store-data-collection) and Google's
+(https://support.google.com/analytics/answer/10285841):
+
+| Data type | Purposes | Linked | Tracking |
+| --- | --- | --- | --- |
+| Identifiers → Device ID | add **Analytics** and **Developer's Advertising or Marketing** to the existing App Functionality (push token) | yes (because of the push token) | no |
+| Usage Data → Product Interaction | Analytics, Developer's Advertising or Marketing (install and app-open events) | no | no |
+| Location → Coarse Location | Analytics (country/region Google derives from the IP address) | no | no |
+
+Google Play is unchanged: the Android app links no analytics module.
+
 | Data type | Collected | Notes |
 | --- | --- | --- |
 | Contact Info → Name | yes (optional) | only for a sticker order (shipping and welcome letter) or „Ihre Angaben“ |
@@ -161,7 +175,7 @@ Functionality** only (contract, alerts, shipping the sticker), never advertising
 | Purchases → Purchase History | yes | subscription and sticker orders |
 | User Content → Other User Content | yes | chat messages and replies with the person at the car |
 | Identifiers → Device ID | yes | the push token (FCM) to deliver alerts |
-| Location, Health, Financial Info, Contacts, Browsing/Search History, Usage Data, Diagnostics, Sensitive Info | no | no analytics or crash SDK; Face ID and the car photo stay on the device. The anonymous sign-up step counts (2026-12-18) carry no identifier and are not linked to anyone, so Apple does not count them as collected data |
+| Location, Health, Financial Info, Contacts, Browsing/Search History, Usage Data, Diagnostics, Sensitive Info | no (until 1.7.0, see above) | no analytics or crash SDK before iOS 1.7.0; Face ID and the car photo stay on the device. The anonymous sign-up step counts (2026-12-18) carry no identifier and are not linked to anyone, so Apple does not count them as collected data |
 | User Content → Photos | no (at launch) | alert photos are off (`ALERT_PHOTOS_ENABLED=false`); add it when they go on |
 
 Google Play „Data safety“: the same types; data is encrypted in transit; users can request deletion (in the app:

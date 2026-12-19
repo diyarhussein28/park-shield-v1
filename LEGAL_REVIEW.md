@@ -720,3 +720,33 @@ not wait for the lawyer's answer (owner decision the same day). What changed, so
   Art. 6 Abs. 1 lit. b DSGVO (step taken at the visitor's request before a contract). **Question for the
   lawyer:** is lit. b right, or should the permission tap count as consent (lit. a) with its own wording?
 - Store labels: the push token is already declared for the app (device ID / push); no new category expected.
+
+## 23. Opt-in ad measurement in the iOS app (2026-12-19, app 1.7.0)
+
+Owner decision 2026-12-19 (design `docs/superpowers/specs/2026-12-19-ios-google-ads-design.md`): the two small
+store-ad campaigns stop and one Google Ads app campaign for iPhones (8 €/day) replaces them. Google can only
+optimise it with an install signal from the app, so the iOS app gets Google Analytics for Firebase. The owner
+reports that the lawyer approved adding the analytics library in advance (2026-12-19); the owner chose to ask
+for consent. What changed, so a review finds it:
+
+- iOS only: the Android app links no analytics module; the website has none.
+- Nothing is collected before consent: Firebase starts with collection off and every consent signal denied
+  (`apps/mobile/firebase.json`). A fresh install asks once, before the welcome slides, on the screen „Dürfen wir
+  unsere Werbung messen?“ with two equal buttons „Zustimmen“ / „Ablehnen“, no pre-selection (`/messung`).
+  People who already use the app are not asked; measurement stays off for them.
+- On „Zustimmen“: consent `analytics_storage`, `ad_storage`, `ad_user_data` granted, `ad_personalization`
+  denied; collection on. Sent: app-instance id, install and app-open events, device model, iOS/app version,
+  coarse location Google derives from the IP, attribution to a Google ad click; SKAdNetwork registration.
+- Never sent: IDFA (built without the AdSupport framework, no ATT prompt), IDFV, user id, user properties,
+  custom events, name, e-mail, plate, account or alert data. A test fails if the app adds any of these.
+- Withdrawal as easy as consent: „Datenschutz-Einstellungen“ on the welcome slides and the sign-in screen
+  (no account needed) and Konto → Daten. „Ablehnen“ switches collection off, denies every consent signal and
+  deletes the analytics data on the phone (`resetAnalyticsData`).
+- Anonymous counts of the answer (`measure_yes` / `measure_no`, the existing daily step counter, no identifier).
+- Texts: Datenschutz new §4 „Werbemessung in der iPhone-App (nur mit Ihrer Einwilligung)“ (de + en,
+  anchor `#werbemessung`), Google Ireland Limited added to the recipients (§5); claims „Kein Tracking“ →
+  „Kein Tracking ohne Ihre Einwilligung“ on the website, in the app and in the App Store description;
+  `LEGAL_DOC_VERSION` = `2026-12-19`. GA4 retention 2 months, Google signals off.
+- **Open for the lawyer:** confirm the final consent-screen text (`apps/mobile/src/lib/i18n.ts`
+  `measureTitle` / `measureText`) and the §4 paragraph; confirm that Google may be listed under the Google Ads
+  data processing terms; App Store privacy labels for 1.7.0 (`docs/store-listing.md`).

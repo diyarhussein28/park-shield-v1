@@ -3431,3 +3431,51 @@ owner; he chose the rising three-tone bell and asked for about one second.
   - App Privacy labels need no change: name, phone and address were already declared as collected; optional
     collection is still collection, and the anonymous step counts are not linked to anyone.
   - After approval (§49): Release, tag `app-v1.6.0` = `6653e96`, raise `version` to `1.7.0` on `main`.
+
+## 85. iOS Google Ads campaign with opt-in install measurement (2026-12-19, app 1.7.0)
+
+**Owner decision 2026-12-19:** stop the 3 €/day Google Android campaign and the 5 €/day Apple Ads campaign and put
+the 8 € into **one Google Ads app campaign for iPhones**, built properly (best videos and images by Google's own
+asset ratings, iPhone screenshots, new texts). Google needs an install signal from the app, so the iOS app gets
+Google Analytics for Firebase, **only after consent** (owner: „mit Sammlung der Einwilligung“; the lawyer approved
+the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ads-design.md`, plan
+`docs/superpowers/plans/2026-12-19-ios-google-ads.md`, legal notes `LEGAL_REVIEW.md` §23.
+
+**Done 2026-12-19:**
+- Google Ads (Chrome `authuser=2`, account of `fplcopilot.review`): „DE – Android – Installationen“ (3 €/day,
+  12 installs for 7,55 €) **paused**. Apple Ads „DE – Suche – Allgemein“ (5 €/day, 6 installs for 8,03 €) **still
+  running on purpose** until the Google iOS campaign starts, so iPhones are never without ads.
+- Code on `main` (version still 1.6.0; 1.6.0 (19) is in App Review):
+  - `apps/mobile/src/lib/ad-measurement.ts`: the only place that talks to Firebase Analytics; choice stored in
+    the app's own files (deleted with the app); „Zustimmen“ → consent granted (ad personalisation denied) +
+    collection on; „Ablehnen“ → off, denied, `resetAnalyticsData`. Test guard: no other file imports the
+    package, no user id / properties / events (fallback `ad_consent` behind `CONSENT_EVENT_FALLBACK`, off).
+  - `/messung` (`apps/mobile/src/app/messung.tsx`): asked once on a fresh iOS install before the welcome slides
+    (routing `gateTarget` `askMeasure`); reachable later from „Datenschutz-Einstellungen“ (welcome slides,
+    sign-in) and Konto → Daten (card „Werbemessung (Google)“ → „Ändern“).
+  - Native: `@react-native-firebase/analytics` 27.1.1, plugin option `ios.withoutAdIdSupport` (FirebaseAnalyticsCore,
+    no AdSupport, no ATT), linked on **iOS only** (`apps/mobile/react-native.config.js`), `firebase.json`
+    collection off + all consent defaults denied + SKAdNetwork registration, `SKAdNetworkItems`
+    `cstr6suwn9.skadnetwork` in `app.config.ts`.
+  - API/shared: funnel steps `measure_yes` / `measure_no` (anonymous counts on the ops dashboard).
+  - Privacy policy new §4 `#werbemessung` (de/en), Google in the recipients, „kein Tracking“ → „kein Tracking ohne
+    Ihre Einwilligung“ (website, app, App Store description), `LEGAL_DOC_VERSION` 2026-12-19. App Store privacy
+    labels for 1.7.0 listed in `docs/store-listing.md`.
+
+**Next steps (in this order):**
+1. Deploy `main` to the test server (funnel steps, privacy text); later a production tag before 1.7.0 goes live.
+2. Firebase console (Google account and2222row, `/u/9/`, project `parkshield-f4861`): enable Google Analytics →
+   property „ParkShield App“ (Germany, EUR, Berlin); retention 2 months, Google signals off, granular
+   location/device data off. Download the new `GoogleService-Info.plist` (analytics enabled) → EAS secret file
+   and `apps/mobile/firebase/`.
+3. **Owner step:** give one Google account admin rights on both the Firebase project and the Google Ads account.
+4. Link Firebase → Google Ads; import iOS `first_open` as Primary conversion.
+5. After 1.6.0 is released: tag `app-v1.6.0` = `6653e96`, `version` 1.7.0, TestFlight build
+   (`--profile testflight`) and the checks: no request before consent, `first_open` after „Zustimmen“ (else
+   `CONSENT_EVENT_FALLBACK = true`), nothing after „Ablehnen“, no ATT prompt, no AdSupport in the binary,
+   `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO` in the built Info.plist.
+6. App Store Connect: privacy labels + description, production build 1.7.0, submit with manual release.
+7. Campaign „DE – iOS – Installationen“: assets from the paused Android campaign's asset report, images from the
+   iPhone screenshots, 5 headlines ≤ 30 / 5 descriptions ≤ 90 characters, Germany, German, 8 €/day, start =
+   release day. Launch day: release 1.7.0, campaign starts, **pause Apple Ads**. Day 7: installs, cost per
+   install, consent rate (`measure_yes` / `measure_no`).
