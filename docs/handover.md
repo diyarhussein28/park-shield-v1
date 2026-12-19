@@ -3473,8 +3473,17 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
    (it still says `IS_ANALYTICS_ENABLED false`, a legacy key the runtime does not use; collection is controlled by
    `FIREBASE_ANALYTICS_COLLECTION_ENABLED` / `setAnalyticsCollectionEnabled`), so neither the EAS secret file nor
    `apps/mobile/firebase/` changed. Step 5 proves it on the TestFlight build.
-3. **Owner step:** give one Google account admin rights on both the Firebase project and the Google Ads account.
-4. Link Firebase → Google Ads; import iOS `first_open` as Primary conversion.
+3. ~~**Owner step:** admin rights on both sides~~ — **done 2026-12-19:** the owner invited the Firebase account
+   „dodo“ as Admin in Google Ads `673-601-8891` (account „ParkShield“; in Chrome the Ads session needs
+   `https://ads.google.com/nav/selectaccount?authuser=<dodo index>`).
+4. ~~Link~~ — **done 2026-12-19:** GA4 property `571066423` ↔ Google Ads `673-601-8891` (Analytics → Admin →
+   Product links → Google Ads links; personalised ads **off**, access to Analytics features in Ads on, linked by
+   dodo). **The iOS `first_open` import is still open:** Google Ads' conversion wizard („Conversions in einer
+   App“) only offers the account's existing app, the Android one (its source must stay Google Play: the wizard
+   swaps it to Google Analytics if saved — do not save it there). Import the iOS event when the iOS app is chosen
+   in the campaign wizard (step 7) or under Goals once the iOS stream (`16587012641`) has sent its first data
+   from the 1.7.0 TestFlight build (step 5). The Android conversion „de.parkshield.app (Android) installs …“
+   (Google Play) stayed unchanged.
 5. ~~After 1.6.0 is released: tag `app-v1.6.0` = `6653e96`, `version` 1.7.0~~ (done 2026-12-19: iOS 1.6.0 (19)
    „Ready for Distribution“). TestFlight build
    (`--profile testflight`) and the checks: no request before consent, `first_open` after „Zustimmen“ (else
