@@ -38,8 +38,8 @@ export function DemoBar({ topInset = 0 }: { topInset?: number }) {
         onPress={() => leaveDemo(router, Boolean(account))}
         style={({ pressed }) => [s.pill, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}
       >
-        <Icon name="close" size={16} color="#ffffff" />
-        <Text style={[typeScale.label, s.pillText, { color: '#ffffff' }]} numberOfLines={1}>
+        <Icon name="close" size={16} color={c.actionFg} />
+        <Text style={[typeScale.label, s.pillText, { color: c.actionFg }]} numberOfLines={1}>
           {t('demoExit')}
         </Text>
       </Pressable>

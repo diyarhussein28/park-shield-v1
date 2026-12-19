@@ -101,7 +101,8 @@ export function gateTarget(s: {
   return s.lockEnabled ? ('/' as Href) : { pathname: '/app-sperre', params: { next: 'home' } };
 }
 
-function Gate() {
+/** The app shell (exported for the demo-bar mount test). */
+export function Gate() {
   const c = useTheme();
   const { signedIn, account } = useAuth();
   const demo = useDemo().active;

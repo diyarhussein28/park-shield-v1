@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { DEMO_VEHICLE_ID } from '@parkshield/shared/demo';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { Coach } from '@/components/coach';
 import { DemoBar } from '@/components/demo-end';
 import { api } from '@/lib/api';
@@ -18,7 +19,10 @@ import {
 } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
 import { errorText, type PortalVehicle } from '@/lib/portal';
-import { gateTarget } from '@/app/_layout';
+import { Gate, gateTarget } from '@/app/_layout';
+import { AlertsProvider } from '@/lib/alerts-store';
+import { LockProvider } from '@/lib/lock';
+import { ProfileProvider } from '@/lib/profile';
 import { barTop } from '@/components/tab-bar';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { handleResponse } from '@/lib/push';
@@ -29,14 +33,25 @@ import { clearSession, getSession, setSession } from '@/lib/session';
  * „Aufkleber testen“ opens the real scanner page through a demo session, and the real push of the demo
  * alert opens the real alert screen.
  */
-let mockPathname = '/';
+let mockSegments: string[] = ['(tabs)'];
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+/* eslint-disable @typescript-eslint/no-require-imports -- lazy requires inside the jest.mock factory */
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => ({}),
-  Stack: { Screen: () => null },
-  usePathname: () => mockPathname,
+  Stack: Object.assign(
+    ({ children }: { children?: unknown }) =>
+      require('react').createElement(
+        require('react-native').View,
+        { testID: 'stack-child' },
+        children,
+      ),
+    { Screen: () => null },
+  ),
+  usePathname: () => '/',
+  useSegments: () => mockSegments,
 }));
+/* eslint-enable @typescript-eslint/no-require-imports */
 jest.mock('@/lib/funnel', () => ({ track: jest.fn() }));
 jest.mock('@/lib/push', () => ({
   ...jest.requireActual('@/lib/push'),
@@ -389,21 +404,40 @@ describe('the redesigned demo bar and coach card', () => {
     startDemo();
     await render(<Coach account={false} tabBarTop={barTop(34)} />);
     const wrap = flat(screen.getByTestId('coach').parent as never);
-    expect(wrap.paddingBottom).toBeGreaterThanOrEqual(barTop(34) - 34);
+    expect(wrap.paddingBottom).toBe(barTop(34));
   });
 
-  it.each(['/', '/alerts', '/fahrzeuge', '/konto'])(
-    'the demo bar is the same on the %s tab (it is mounted above the navigator)',
-    async (route) => {
-      mockPathname = route;
+  it.each([
+    ['Start', ['(tabs)']],
+    ['Warnungen', ['(tabs)', 'alerts']],
+    ['Fahrzeuge', ['(tabs)', 'fahrzeuge']],
+    ['Konto', ['(tabs)', 'konto']],
+  ])(
+    'the app shell mounts the demo bar once above the navigator on the %s tab',
+    async (_name, segments) => {
+      mockSegments = segments as string[];
       await clearSession();
       startDemo();
       await render(
-        <AuthProvider>
-          <DemoBar />
-        </AuthProvider>,
+        <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>
+          <AuthProvider>
+            <ProfileProvider>
+              <LockProvider>
+                <AlertsProvider>
+                  <Gate />
+                </AlertsProvider>
+              </LockProvider>
+            </ProfileProvider>
+          </AuthProvider>
+        </SafeAreaInsetsContext.Provider>,
       );
-      expect(screen.getByLabelText(t('demoExit'))).toBeTruthy();
+      expect(screen.getAllByTestId('demo-bar')).toHaveLength(1);
+      expect(screen.getAllByTestId('demo-end')).toHaveLength(1);
+      const stack = screen.getByTestId('stack-child');
+      // the bar and the navigator share one container, the bar first
+      expect(stack.parent).toBe(screen.getByTestId('demo-bar').parent);
+      const kids = stack.parent!.children as unknown[];
+      expect(kids.indexOf(screen.getByTestId('demo-bar'))).toBeLessThan(kids.indexOf(stack));
     },
   );
 });
