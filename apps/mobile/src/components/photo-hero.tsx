@@ -1,0 +1,54 @@
+import { Image, type ImageSource } from 'expo-image';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { useTheme } from '@/theme/tokens';
+
+/**
+ * A cover photo that fades into the screen background at the bottom (redesign 2027). The top has a
+ * light scrim so a header over the photo stays readable. Purely decorative: hidden from VoiceOver.
+ * `focusY` (0 to 1) is the part of the photo kept when it is cropped; the fade uses an SVG gradient
+ * because the app has no gradient or blur library.
+ */
+export function PhotoHero({
+  source,
+  height,
+  focusY = 0.5,
+}: {
+  source: ImageSource | number;
+  height: number;
+  focusY?: number;
+}) {
+  const c = useTheme();
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[s.box, { height }]}
+      testID="photo-hero"
+    >
+      <Image
+        source={source}
+        contentFit="cover"
+        contentPosition={{ left: '50%', top: `${Math.round(focusY * 100)}%` }}
+        style={StyleSheet.absoluteFill}
+        accessible={false}
+      />
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="photoFade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={c.bg} stopOpacity={0.6} />
+            <Stop offset="0.24" stopColor={c.bg} stopOpacity={0} />
+            <Stop offset="0.6" stopColor={c.bg} stopOpacity={0.05} />
+            <Stop offset="1" stopColor={c.bg} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#photoFade)" />
+      </Svg>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  box: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
+});

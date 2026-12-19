@@ -131,6 +131,10 @@ describe('consent screen /messung (2026-12-19)', () => {
 describe('„Datenschutz-Einstellungen“ without an account', () => {
   it('is on the welcome slides and the sign-in screen and opens /messung', async () => {
     await render(<Welcome />);
+    // Only on the last slide (frame 1.3).
+    expect(screen.queryByTestId('measure-link')).toBeNull();
+    await fireEvent.press(screen.getByTestId('ob-next'));
+    await fireEvent.press(screen.getByTestId('ob-next'));
     await fireEvent.press(screen.getByTestId('measure-link'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/messung', params: { from: 'link' } });
     await render(<SignIn />);
