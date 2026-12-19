@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, type Key } from '@/lib/i18n';
-import { space, type as typeScale, useTheme } from '@/theme/tokens';
+import { type as typeScale, useTheme } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 
 /** The four tabs (owner decision 2026-11-20), in order: route name → label and icon. */
@@ -10,6 +10,16 @@ export const TABS: Record<string, { label: Key; icon: IconName }> = {
   fahrzeuge: { label: 'tabVehicles', icon: 'car' },
   konto: { label: 'tabAccount', icon: 'user' },
 };
+
+/** Bar height and the gap below it (`ps.css` `.tabbar`). */
+const BAR_HEIGHT = 70;
+const BAR_MARGIN = 22;
+/**
+ * Bottom content padding for tab screens so the last row scrolls above the floating bar. The bottom
+ * safe area is added by the screen (or the bar's own offset), not here.
+ */
+export const TAB_BAR_SPACE = BAR_HEIGHT + BAR_MARGIN;
+const ACTIVE_TINT = 'rgba(96,165,250,0.16)';
 
 /** What expo-router 58 hands a custom tab bar (only the parts this bar uses). */
 export interface BrandTabBarProps {
@@ -36,7 +46,8 @@ export function BrandTabBar({ state, emitter, navigateToTab, insets, badges }: B
       accessibilityRole="tablist"
       style={[
         s.bar,
-        { backgroundColor: c.bg, borderTopColor: c.border, paddingBottom: insets.bottom },
+        // Solid-ish navy instead of the design's backdrop blur (no blur library in the app).
+        { backgroundColor: 'rgba(15,23,42,0.96)', bottom: Math.max(insets.bottom, BAR_MARGIN) },
       ]}
     >
       {state.routes.map((route, i) => {
@@ -46,7 +57,7 @@ export function BrandTabBar({ state, emitter, navigateToTab, insets, badges }: B
         const label = t(tab.label);
         const count = badges?.[route.name] ?? 0;
         const badge = count > 99 ? '99+' : count > 0 ? String(count) : null;
-        const color = focused ? c.primary : c.muted;
+        const color = focused ? '#dbeafe' : '#a5b4c8';
         return (
           <Pressable
             key={route.key}
@@ -61,16 +72,17 @@ export function BrandTabBar({ state, emitter, navigateToTab, insets, badges }: B
               });
               if (!focused && !e.defaultPrevented) navigateToTab(route.key);
             }}
-            style={({ pressed }) => [s.tab, { opacity: pressed ? 0.85 : 1 }]}
+            style={({ pressed }) => [
+              s.tab,
+              focused && { backgroundColor: ACTIVE_TINT },
+              { opacity: pressed ? 0.85 : 1 },
+            ]}
           >
             <View>
-              <Icon name={tab.icon} size={24} color={color} />
+              <Icon name={tab.icon} size={22} color={color} />
               {badge && (
-                <View
-                  testID="tab-badge"
-                  style={[s.badge, { backgroundColor: c.urgent, borderColor: c.bg }]}
-                >
-                  <Text maxFontSizeMultiplier={1.4} style={[s.badgeText, { color: c.dangerFg }]}>
+                <View testID="tab-badge" style={[s.badge, { backgroundColor: c.highlightYellow }]}>
+                  <Text maxFontSizeMultiplier={1.4} style={[s.badgeText, { color: '#422006' }]}>
                     {badge}
                   </Text>
                 </View>
@@ -94,24 +106,40 @@ export function BrandTabBar({ state, emitter, navigateToTab, insets, badges }: B
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
+  bar: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    height: BAR_HEIGHT,
+    borderRadius: 35,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 12,
+  },
   tab: {
     flex: 1,
-    minHeight: 56,
+    height: 58,
+    borderRadius: 29,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    paddingTop: space.sm,
+    gap: 4,
   },
   badge: {
     position: 'absolute',
     top: -6,
-    left: 14,
+    left: 12,
     minWidth: 20,
     minHeight: 20,
-    borderRadius: 999,
-    borderWidth: 2,
-    paddingHorizontal: 4,
+    borderRadius: 10,
+    paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },

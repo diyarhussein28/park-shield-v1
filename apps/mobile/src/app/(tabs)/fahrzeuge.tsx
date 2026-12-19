@@ -93,7 +93,7 @@ export default function Vehicles() {
 
   const printable = vehicles?.find((v) => v.decal && v.decal.status !== 'revoked') ?? null;
   return (
-    <Screen>
+    <Screen tabBar>
       {printable && showWelcomePrintCta({ includedAvailable: welcomeFree, hasDecal: true }) && (
         <WelcomePrintCta vehicleId={printable.id} />
       )}

@@ -1,3 +1,4 @@
+import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -145,7 +146,7 @@ export default function Home() {
     : '';
 
   return (
-    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['left', 'right']}>
+    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['left', 'right', 'bottom']}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={s.body}
@@ -360,7 +361,7 @@ export default function Home() {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { padding: space.lg, gap: space.lg, paddingBottom: space.xxxl },
+  body: { padding: space.lg, gap: space.lg, paddingBottom: TAB_BAR_SPACE },
   hero: {
     borderWidth: 1,
     borderRadius: radius.lg + 4,

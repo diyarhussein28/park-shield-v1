@@ -12,11 +12,21 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radius, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
+import { TAB_BAR_SPACE } from './tab-bar';
 import { Illustration, type IllustrationName } from './illustration';
 
 export { useTheme, type Theme } from '@/theme/tokens';
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({
+  children,
+  scroll = true,
+  tabBar = false,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  /** A tab screen: leave room below the content for the floating tab bar. */
+  tabBar?: boolean;
+}) {
   const c = useTheme();
   const body = <View style={s.screenBody}>{children}</View>;
   return (
@@ -24,7 +34,7 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
       {scroll ? (
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={s.scroll}
+          contentContainerStyle={[s.scroll, tabBar && { paddingBottom: TAB_BAR_SPACE }]}
           // A tap on a button while the keyboard is open presses the button (not only closes it).
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"

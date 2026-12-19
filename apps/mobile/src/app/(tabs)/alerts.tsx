@@ -1,13 +1,7 @@
+import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCard } from '@/components/alert-card';
 import { HistoryList } from '@/components/history-list';
@@ -93,7 +87,10 @@ export default function Alerts() {
   const bg = c.bg;
 
   return (
-    <SafeAreaView style={[s.flex, { backgroundColor: bg }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={[s.flex, { backgroundColor: bg }]}
+      edges={['top', 'left', 'right', 'bottom']}
+    >
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={s.body}
@@ -159,7 +156,7 @@ export default function Alerts() {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { padding: space.lg, gap: space.lg },
+  body: { padding: space.lg, gap: space.lg, paddingBottom: TAB_BAR_SPACE },
   header: { gap: space.md, paddingTop: space.sm },
   brand: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: { fontSize: 34, lineHeight: 41 },

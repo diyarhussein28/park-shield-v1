@@ -1,3 +1,4 @@
+import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -71,7 +72,7 @@ export default function Account() {
       : undefined;
 
   return (
-    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['left', 'right']}>
+    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['left', 'right', 'bottom']}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.body}>
         <View
           style={s.who}
@@ -242,7 +243,7 @@ export default function Account() {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { padding: space.lg, gap: space.xl, paddingBottom: space.xxxl },
+  body: { padding: space.lg, gap: space.xl, paddingBottom: TAB_BAR_SPACE },
   who: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: {
     width: 56,
