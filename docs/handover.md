@@ -3580,3 +3580,11 @@ the canvas now opens this row.
 screens show the finder's photo as a thumbnail („1 Foto · wird nach 30 Tagen gelöscht“). In production the feature is
 still off (`ALERT_PHOTOS_ENABLED`) until the launch checklist in `docs/status.md` §4a is done (privacy section
 `/datenschutz#warnfotos`, DPIA decision).
+
+**Animated intro (2026-12-19, owner request):** new first artboard „1.0 Intro beim Öffnen“ (row 1 moved one frame to
+the right): navy screen, a blue glow opens, the real shield scales in, the QR squares pop in one by one (yellow one
+with a glow), a light sweep crosses the shield, three NFC rings spread out, then „ParkShield“ and „Ihr Auto ist
+erreichbar.“ slide up, with a thin progress line; about 2.5 s, everything stops before 5 s, and with reduced motion it
+shows the final frame at once (WCAG rule in AGENTS.md §8). Building it in the app: the native launch screen (Expo
+splash) must show the same navy and shield as the intro's first frame, so the hand-over is seamless; the animation
+then runs in JavaScript (e.g. Reanimated) and leads to `/messung` or the welcome slides.
