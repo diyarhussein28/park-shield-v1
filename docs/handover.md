@@ -3362,3 +3362,24 @@ same day by the design `docs/superpowers/specs/2026-12-18-real-demo-design.md` (
   switchable in react-native-screens), so the bar lies over that space and the screens start one bar lower.
   Checked on the iPhone simulator and the Android emulator (Start and the car screen).
 
+## 84. Short chime for alerts, app 1.6.0 (2026-12-19)
+
+Owner request after the iPhone test: an alert sound that is hard to miss. Three variants were made and sent to the
+owner; he chose the rising three-tone bell and asked for about one second.
+
+- **Sound:** `apps/mobile/assets/sounds/ps_alarm.wav` (0.94 s, mono 44.1 kHz, G5–B5–E6 bell tones), made by us
+  with a small script (no third-party audio, no licence). Deliberately no siren: a driver could take it for an
+  emergency vehicle. iOS plays it at the ringer volume; silent mode and Focus still mute it (Critical Alerts need
+  an Apple entitlement only for emergency/health apps).
+- **App 1.6.0:** the sound is native (bundled by the expo-notifications plugin), so `version` is **1.6.0** (new
+  runtime). Android channel **`alerts_v3`** with `ps_alarm.wav` (a channel never changes its sound); 1.6.0+
+  deletes `alerts_v2`, so „Warnungen“ is listed once (`lib/push.ts`, `lib/config.ts`).
+- **API:** `alertSoundFor()` sends `alarm` to app ≥ 1.6.0 (`alerts_v3` / `ps_alarm.wav`), keeps `alert` for
+  1.4.0–1.5.x (`alerts_v2` / `ps_alert.wav`) and the default for older builds (`notifications/app-version.ts`,
+  `providers/fcm.ts`). Test server deployed with it.
+- **Release order (owner 2026-12-19):** builds go to **TestFlight** (profile `testflight`, test server) and
+  **Google Play internal testing** (profile `play-internal`, AAB); production only after the owner's test.
+  The iOS 1.5.0 (16) store submission is superseded by 1.6.0 (it has neither the new sign-up JS nor the sound).
+- **iPhone push note (2026-12-19):** after a reinstall the first pushes to the new token came late; Firebase
+  (APNs key `Z22236B9W8`, team `XQBQ457KCW`, development and production) and the build were checked and correct.
+
