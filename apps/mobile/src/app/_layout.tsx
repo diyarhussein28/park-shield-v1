@@ -3,14 +3,14 @@ import * as Notifications from 'expo-notifications';
 import { Stack, usePathname, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { Coach } from '@/components/coach';
-import { DemoBar } from '@/components/demo-end';
+import { DEMO_BAR_HEIGHT, DemoBar } from '@/components/demo-end';
 import { LockScreen } from '@/components/lock-screen';
 import { Loading } from '@/components/ui';
 import { AlertsProvider } from '@/lib/alerts-store';
@@ -182,8 +182,6 @@ function Gate() {
       screenOptions={{
         ...stackOptions(c),
         headerBackTitle: t('back'),
-        // Under the demo bar the native Android header must not reserve the status bar again.
-        ...(demo ? { headerTopInsetEnabled: false } : {}),
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('homeTitle') }} />
@@ -221,9 +219,18 @@ function Gate() {
   );
   return (
     <>
-      {demo ? (
-        // The read-only demo (2026-12-19): one fixed bar above the navigation, the same on every screen.
-        // It takes the status bar area; the screens below it get no top inset of their own.
+      {demo && Platform.OS === 'android' ? (
+        // The read-only demo (2026-12-19): one fixed bar at the top, the same on every screen. Android's
+        // native headers always keep the status bar free (edge-to-edge since SDK 35), so the bar lies
+        // over that free space and the screens start one bar height lower.
+        <View style={{ flex: 1, backgroundColor: c.bg }}>
+          <View style={{ flex: 1, paddingTop: DEMO_BAR_HEIGHT }}>{stack}</View>
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+            <DemoBar topInset={insets.top} />
+          </View>
+        </View>
+      ) : demo ? (
+        // iOS: the bar takes the status bar area; the screens below it get no top inset of their own.
         <View style={{ flex: 1, backgroundColor: c.bg }}>
           <DemoBar topInset={insets.top} />
           <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>

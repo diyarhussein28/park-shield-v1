@@ -12,6 +12,9 @@ import { Icon } from './icons';
  * button was squeezed differently on every iOS screen). Left „Demo“, right a filled „Demo beenden“: back
  * to the sign-up, or to the paywall for an account without a plan.
  */
+/** Height of the bar below the status bar. */
+export const DEMO_BAR_HEIGHT = 52;
+
 export function DemoBar({ topInset = 0 }: { topInset?: number }) {
   const c = useTheme();
   const router = useRouter();
@@ -19,7 +22,10 @@ export function DemoBar({ topInset = 0 }: { topInset?: number }) {
   return (
     <View
       testID="demo-bar"
-      style={[s.bar, { paddingTop: topInset + space.xs, backgroundColor: c.infoBg }]}
+      style={[
+        s.bar,
+        { paddingTop: topInset, height: topInset + DEMO_BAR_HEIGHT, backgroundColor: c.infoBg },
+      ]}
     >
       <Text style={[typeScale.label, s.label, { color: c.infoFg }]} numberOfLines={1}>
         {t('demoBarLabel')}
@@ -48,7 +54,6 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.sm,
     paddingHorizontal: space.md,
-    paddingBottom: space.xs,
   },
   label: { flexShrink: 1, fontWeight: '700' },
   pill: {
