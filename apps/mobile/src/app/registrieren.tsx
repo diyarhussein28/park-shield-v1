@@ -6,13 +6,8 @@ import { Button, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
+import { SIGNUP_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
 import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
-
-/**
- * Total sign-up steps since 2026-12-18 (owner decision: e-mail only): the e-mail with its code, then
- * the plan. The Face ID offer in between is no counted step.
- */
-export const SIGNUP_STEPS = 2;
 
 /**
  * Sign-up, step 1 (§6, owner decision: before payment): the e-mail, verified with the 6-digit code.
@@ -35,9 +30,9 @@ export default function SignUp() {
   return (
     <Screen>
       <StepProgress
-        step={1}
+        step={SIGNUP_STEP.email}
         total={SIGNUP_STEPS}
-        label={t('signUpStep', { step: 1, total: SIGNUP_STEPS })}
+        label={t('signUpStep', { step: SIGNUP_STEP.email, total: SIGNUP_STEPS })}
         next={t('signUpNext4')}
       />
       <EmailCode

@@ -234,10 +234,10 @@ describe('the paywall header and the sign-up steps (device test 2026-12-15)', ()
     expect(mockHeader.headerRight).toBeUndefined();
   });
 
-  it('„Schritt 2 von 2“ only in the sign-up (e-mail-only sign-up, 2026-12-18)', async () => {
+  it('„Schritt 2 von 3“ only in the sign-up (e-mail-only sign-up, 2026-12-18)', async () => {
     mockParams = { flow: 'signup' };
     await render(<Plans />);
-    expect(await screen.findByLabelText(t('signUpStep', { step: 2, total: 2 }))).toBeTruthy();
+    expect(await screen.findByLabelText(t('signUpStep', { step: 2, total: 3 }))).toBeTruthy();
   });
 
   it('the Face ID offer in the sign-up opens the paywall as the sign-up step', async () => {
@@ -250,7 +250,7 @@ describe('the paywall header and the sign-up steps (device test 2026-12-15)', ()
   it('no step bar when the paywall is opened later (Start, „Jetzt schützen“)', async () => {
     await render(<Plans />);
     await screen.findByTestId('paywall-later');
-    expect(screen.queryByLabelText(t('signUpStep', { step: 2, total: 2 }))).toBeNull();
+    expect(screen.queryByLabelText(t('signUpStep', { step: 2, total: 3 }))).toBeNull();
   });
 });
 

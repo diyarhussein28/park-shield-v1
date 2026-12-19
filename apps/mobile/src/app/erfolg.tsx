@@ -4,7 +4,6 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { CarArt } from '@/components/art';
 import { Celebration, useReducedMotion } from '@/components/celebration';
 import { LogoMark } from '@/components/icons';
-import { StepProgress } from '@/components/list';
 import { Banner, Button, Card, P, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
@@ -24,8 +23,12 @@ function PulsingLogo() {
   const reduced = useReducedMotion();
   const ring = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
-    if (reduced) return;
-    Animated.loop(
+    if (reduced) {
+      ring.stopAnimation();
+      ring.setValue(0);
+      return;
+    }
+    const anim = Animated.loop(
       Animated.timing(ring, {
         toValue: 1,
         duration: 1800,
@@ -33,7 +36,9 @@ function PulsingLogo() {
         useNativeDriver: true,
       }),
       { iterations: 2 },
-    ).start();
+    );
+    anim.start();
+    return () => anim.stop();
   }, [reduced, ring]);
   return (
     <View testID="success-logo" style={s.logo} accessible={false}>
@@ -152,10 +157,6 @@ export default function Success() {
       <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
       {paid ? (
         <>
-          {/* Step 3 of 3 of the first-run path (frame 2.7); not for the complimentary access. */}
-          {kind !== 'free' && (
-            <StepProgress step={3} total={3} label={t('signUpStep', { step: 3, total: 3 })} />
-          )}
           <View style={s.hero}>
             <PulsingLogo />
             <View style={s.center}>

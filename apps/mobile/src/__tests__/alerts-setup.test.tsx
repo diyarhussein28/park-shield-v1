@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { t } from '@/lib/i18n';
+import { SIGNUP_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
 import AlertsSetup from '@/app/benachrichtigung-einrichten';
 
 /**
@@ -43,7 +45,7 @@ it('asks for notifications first, then offers the SMS number with „Ohne SMS we
   mockRequest.mockResolvedValue('granted');
   await render(<AlertsSetup />);
   expect(screen.getByText(t('alertsSetupTitle'))).toBeTruthy();
-  expect(screen.getByLabelText(t('alertsSetupStep', { step: 2 }))).toBeTruthy();
+  expect(screen.getByLabelText(t('alertsSetupStep', { step: 3 }))).toBeTruthy();
   await fireEvent.press(screen.getByTestId('setup-allow-push'));
   expect(await screen.findByText(t('alertsSetupSmsTitle'))).toBeTruthy();
   expect(mockTrack).toHaveBeenCalledWith('push_allowed');
@@ -134,4 +136,29 @@ it('the SMS step: „Freiwillig“ chip, headline and the skip button; consent t
   expect(screen.getByTestId('setup-skip-sms')).toBeTruthy();
   expect(screen.getByLabelText(t('phoneConsent'))).toBeTruthy();
   expect(t('alertsSetupSmsTitle')).toBe('Zusätzlich per SMS?');
+});
+
+it('the sign-up sequence is one: e-mail 1, plan 2, notifications 3, total 3', async () => {
+  expect(SIGNUP_STEPS).toBe(3);
+  expect(SIGNUP_STEP).toEqual({ email: 1, plan: 2, alerts: 3 });
+  await render(<AlertsSetup />);
+  const bar = screen.getByRole('progressbar');
+  expect(bar.props.accessibilityValue).toMatchObject({ now: 3, max: 3 });
+  expect(bar.props.accessibilityLabel).toBe(t('signUpStep', { step: 3, total: 3 }));
+});
+
+it('Reduce Motion that resolves after the first render leaves the card visible in place', async () => {
+  const resolvers: ((v: boolean) => void)[] = [];
+  jest
+    .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+    .mockImplementation(() => new Promise<boolean>((r) => resolvers.push(r)));
+  await render(<AlertsSetup />);
+  await act(async () => resolvers.forEach((r) => r(true)));
+  await waitFor(() => {
+    const card = screen.getByTestId('push-preview-new', { includeHiddenElements: true });
+    const style = JSON.stringify(card.props.style);
+    // no animated offset or fade left on the card: it sits at its final place
+    expect(style).not.toContain('translateY');
+    expect(style).not.toContain('"opacity":0');
+  });
 });

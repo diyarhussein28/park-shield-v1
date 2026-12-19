@@ -14,7 +14,7 @@ import { setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
 import { declineReminders, reminderChoice, startReminders } from '@/lib/subscribe-reminders';
 import { space, type as typeScale, useTheme } from '@/theme/tokens';
-import { SIGNUP_STEPS } from './registrieren';
+import { SIGNUP_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
 import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 
 /**
@@ -129,9 +129,9 @@ export default function Plans() {
       />
       {newAccount && signup && (
         <StepProgress
-          step={SIGNUP_STEPS}
+          step={SIGNUP_STEP.plan}
           total={SIGNUP_STEPS}
-          label={t('signUpStep', { step: SIGNUP_STEPS, total: SIGNUP_STEPS })}
+          label={t('signUpStep', { step: SIGNUP_STEP.plan, total: SIGNUP_STEPS })}
           next={t('signUpNext5')}
         />
       )}

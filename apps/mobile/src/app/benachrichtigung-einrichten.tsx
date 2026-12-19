@@ -11,13 +11,10 @@ import { t } from '@/lib/i18n';
 import { setFlag } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
 import { permission, requestPermission } from '@/lib/push';
+import { SIGNUP_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
 import { space, useTheme } from '@/theme/tokens';
 
 type Step = 'push' | 'sms';
-
-/** The frame's three-step bar: sign-up and payment are step 1, how we reach you is step 2, the welcome is 3. */
-const STEP = 2;
-const STEPS = 3;
 
 /**
  * One example notification (frame 2.5): app icon, „ParkShield · jetzt“, title and optional line. An
@@ -37,12 +34,18 @@ function NotifPreview({
   slideIn?: boolean;
 }) {
   const reduced = useReducedMotion();
-  const y = useState(() => new Animated.Value(slideIn && !reduced ? -22 : 0))[0];
-  const o = useState(() => new Animated.Value(slideIn && !reduced ? 0 : 1))[0];
+  const y = useState(() => new Animated.Value(slideIn ? -22 : 0))[0];
+  const o = useState(() => new Animated.Value(slideIn ? 0 : 1))[0];
   useEffect(() => {
-    if (!slideIn || reduced) return;
+    if (!slideIn) return;
+    if (reduced) {
+      // Reduce Motion (also when it resolves after the first render): final state at once.
+      y.setValue(0);
+      o.setValue(1);
+      return;
+    }
     // One short slide-in (0.8 s), no loop.
-    Animated.parallel([
+    const anim = Animated.parallel([
       Animated.timing(y, {
         toValue: 0,
         duration: 800,
@@ -50,14 +53,17 @@ function NotifPreview({
         useNativeDriver: true,
       }),
       Animated.timing(o, { toValue: 1, duration: 500, useNativeDriver: true }),
-    ]).start();
+    ]);
+    anim.start();
+    return () => anim.stop();
   }, [slideIn, reduced, y, o]);
   return (
     <Animated.View
+      testID={slideIn ? 'push-preview-new' : 'push-preview-old'}
       style={[
         n.card,
         faded && { opacity: 0.72, transform: [{ scale: 0.95 }], marginTop: -4 },
-        slideIn && { opacity: o, transform: [{ translateY: y }] },
+        slideIn && !reduced && { opacity: o, transform: [{ translateY: y }] },
       ]}
     >
       <View style={n.appIcon}>
@@ -119,7 +125,11 @@ export default function AlertsSetup() {
   return (
     <Screen>
       <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
-      <StepProgress step={STEP} total={STEPS} label={t('alertsSetupStep', { step: STEP })} />
+      <StepProgress
+        step={SIGNUP_STEP.alerts}
+        total={SIGNUP_STEPS}
+        label={t('alertsSetupStep', { step: SIGNUP_STEP.alerts })}
+      />
       {step === 'push' ? (
         <>
           {/* Illustration only: hidden from screen readers, they get the headline and the text. */}

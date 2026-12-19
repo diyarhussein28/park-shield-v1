@@ -35,7 +35,8 @@ it('the welcome screen shows the real logo and three next steps', async () => {
   expect(t('successStep2')).toBe('Aufkleber bestellen');
   expect(t('successStep3')).toBe('Aufkleber testen');
   expect(screen.getByText(t('successStep1Text'))).toBeTruthy();
-  expect(screen.getByLabelText(t('signUpStep', { step: 3, total: 3 }))).toBeTruthy();
+  // the finish, not a counted step
+  expect(screen.queryByRole('progressbar')).toBeNull();
 });
 
 it('the button still adds the car', async () => {
