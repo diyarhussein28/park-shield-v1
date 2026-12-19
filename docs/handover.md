@@ -3512,7 +3512,7 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
    release day. Launch day: release 1.7.0, campaign starts, **pause Apple Ads**. Day 7: installs, cost per
    install, consent rate (`measure_yes` / `measure_no`).
 
-## 86. Design review of the app's first screens (2026-12-19, nothing changed yet)
+## 86. App redesign 2027 (2026-12-19/20, being built on `main` for 1.7.0)
 
 **Why:** about 117 downloads, 14 sign-up starts, no real payment (§82). The owner compared the app with a QR-scanner
 app that sells 9,99 €/week and feels ours looks old, plain and „unprofessional“, the car on Start most of all.
@@ -3598,3 +3598,37 @@ open alert › „Bin gleich zurück“ › next set-up step › „Alles ruhig�
 deep link, app lock); 1.7.0 ships as tested and the redesign follows as EAS Updates; the hero car is regenerated without
 a brand badge before Phase 3. Separate projects, not planned: paying before the e-mail (options A/B/C in the doc) and
 the scanner page redesign. Nothing built yet.
+
+**Release change (owner, 2026-12-19, late):** everything ships in **1.7.0**: the redesign (all phases), the native
+navy splash and `userInterfaceStyle: 'dark'` (plan Task 18, no longer 1.8.0), the iOS ad-measurement consent (§85) and
+pay before e-mail. No EAS Update to `production` between phases; one new 1.7.0 build for TestFlight and Play internal
+testing → owner test → production server deploy → production store builds → review. The iOS Google Ads campaign starts
+with this 1.7.0. Spec §7 and the plan were updated (`3ccc4c1`). Built subagent-driven: one implementer and one
+independent reviewer per task; progress ledger (git-ignored) in `.superpowers/sdd/2026-12-19-app-redesign-2027/`.
+
+**Phase 1 built (2026-12-20, `2d27adf`…`7213e2a`, app tests 43 suites / 359 green, typecheck clean):**
+- Task 1: always dark (`useTheme()` returns `dark`; the alerts list and alert card no longer read the system scheme);
+  app-only tokens `action` #2563eb, `actionFg`, `glass`, `glassBorder`, `highlight` #60a5fa, `highlightYellow`
+  #facc15, `blend()`; status bar light. `userInterfaceStyle` stays `automatic` until Task 18.
+- Task 2: pill buttons (56 pt, large 58), glass cards (radius 22), `Title` with a highlighted word, `Chip` with a dot.
+- Task 3: `ListRow` with icon tile (blue/yellow/green/red), value and chevron (≥ 60 pt); `Segmented` in glass;
+  `StepProgress` shows „1 von 3“ with an optional back button. **New key for the owner's OK:** `stepCount`
+  („{step} von {total}“ / „{step} of {total}“).
+- Task 4: floating tab bar (pill, radius 35, height 70, yellow badge); tab screens pad by `TAB_BAR_SPACE` (108), so the
+  last row clears the bar by 16 pt (no bottom inset) or 38 pt (home indicator).
+- Task 5: yellow demo bar (#facc15, text #422006, exit pill #0b1220), light coach card (#f8fafc, text #0f172a, dots and
+  buttons #1d4ed8), above the floating tab bar; still no ring or spotlight.
+Not checked on a device yet (the release test covers every screen on several sizes).
+
+**Unbranded hero car (2026-12-20):** regenerated in the owner's Gemini from the old photo (same street, blue hour), the
+car now has no emblem; goes into the app with plan Task 9.
+
+**Pay before e-mail designed (2026-12-20):** `docs/superpowers/specs/2026-12-20-pay-first-design.md`. Provisional
+account (nullable e-mail), 403 `account_not_secured` for everything else, the mandatory „Konto sichern“ step forced by
+server state (lawyer: e-mail right after the payment), contract confirmation exactly once after the code, guard so an
+existing customer's reinstall purchase never ends their contract (`store_held_by`), and `run_retention()` must stop
+deleting paid unverified accounts. **The owner accepted all five recommendations (§12):** „Später“ opens the e-mail
+sign-up; ships in 1.7.0 behind `signup.pay_first` (off), switched on after a sandbox run and the lawyer's answers to
+§10 Q1–Q3, then 14 days of funnel comparison; an address that already has an account with history joins it
+automatically after the code; Lifetime buyers who never verify are kept. Plan: `docs/superpowers/plans/2026-12-20-pay-first.md`
+(executes after redesign Task 18).
