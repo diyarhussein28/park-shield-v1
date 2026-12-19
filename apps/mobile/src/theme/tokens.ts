@@ -1,4 +1,4 @@
-import { useColorScheme, type TextStyle } from 'react-native';
+import type { TextStyle } from 'react-native';
 
 /**
  * Design tokens of the app: the website's colour roles 1:1 (packages/ui/src/theme.css, light and dark;
@@ -36,6 +36,14 @@ export interface Theme {
   accentFg: string;
   accentSubtle: string;
   accentSubtleFg: string;
+  /** Redesign 2027 (app-only): filled primary button and its text. */
+  action: string;
+  actionFg: string;
+  /** Glass surface and its border (translucent, drawn over `bg`). */
+  glass: string;
+  glassBorder: string;
+  /** Highlighted word in titles (blue); the yellow one is `accent`. */
+  highlight: string;
 }
 
 export const light: Theme = {
@@ -67,6 +75,11 @@ export const light: Theme = {
   accentFg: '#422006',
   accentSubtle: '#fefce8',
   accentSubtleFg: '#713f12',
+  action: '#2563eb',
+  actionFg: '#ffffff',
+  glass: 'rgba(255,255,255,0.055)',
+  glassBorder: 'rgba(255,255,255,0.09)',
+  highlight: '#60a5fa',
 };
 
 export const dark: Theme = {
@@ -98,9 +111,29 @@ export const dark: Theme = {
   accentFg: '#422006',
   accentSubtle: '#2b2410',
   accentSubtleFg: '#fde68a',
+  action: '#2563eb',
+  actionFg: '#ffffff',
+  glass: 'rgba(255,255,255,0.055)',
+  glassBorder: 'rgba(255,255,255,0.09)',
+  highlight: '#60a5fa',
 };
 
-export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);
+/** The app is always dark (redesign 2027): the system setting is ignored. `light` stays for the website mirror. */
+export const useTheme = (): Theme => dark;
+
+/** Composites an `rgba(r,g,b,a)` colour over a `#rrggbb` one; returns `#rrggbb` (contrast checks, SVG fades). */
+export function blend(rgba: string, over: string): string {
+  const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(rgba);
+  if (!m) throw new Error(`blend: not an rgba colour: ${rgba}`);
+  const a = m[4] === undefined ? 1 : Number(m[4]);
+  const fg = [m[1], m[2], m[3]].map(Number);
+  const hex = [1, 3, 5].map((i) => {
+    const base = parseInt(over.slice(i, i + 2), 16);
+    const v = Math.round(fg[(i - 1) / 2]! * a + base * (1 - a));
+    return v.toString(16).padStart(2, '0');
+  });
+  return `#${hex.join('')}`;
+}
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;

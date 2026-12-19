@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dark, light, type Theme } from './tokens';
+import { renderHook } from '@testing-library/react-native';
+import * as RN from 'react-native';
+import { blend, dark, light, useTheme, type Theme } from './tokens';
 
 /* The app's colours are the website's: parsed from packages/ui/src/theme.css, light and dark. */
 const css = readFileSync(join(__dirname, '../../../../packages/ui/src/theme.css'), 'utf8');
@@ -65,4 +67,45 @@ it('every text/background pair meets WCAG AA in both themes', () => {
       expect([fg, bg, contrast(theme[fg], theme[bg]) >= 4.5]).toEqual([fg, bg, true]);
     }
   }
+});
+
+/* The redesign's own colours (app-only, not part of the website mirror). Contrast is checked on the
+   dark theme, the only one the app renders; `light` carries the same values to stay a complete Theme. */
+const APP_PAIRS: [keyof Theme, keyof Theme][] = [
+  ['actionFg', 'action'],
+  ['highlight', 'bg'],
+];
+
+it('is always dark', async () => {
+  const spy = jest.spyOn(RN, 'useColorScheme').mockReturnValue('light');
+  const { result } = await renderHook(() => useTheme());
+  expect(result.current.bg).toBe(dark.bg);
+  spy.mockRestore();
+});
+
+it('new app tokens have the canvas values', () => {
+  for (const theme of [light, dark]) {
+    expect(theme.action).toBe('#2563eb');
+    expect(theme.actionFg).toBe('#ffffff');
+    expect(theme.highlight).toBe('#60a5fa');
+    expect(theme.glass).toBe('rgba(255,255,255,0.055)');
+    expect(theme.glassBorder).toBe('rgba(255,255,255,0.09)');
+  }
+});
+
+it('the redesign text pairs meet WCAG AA on the dark theme', () => {
+  for (const [fg, bg] of APP_PAIRS) {
+    expect([fg, bg, contrast(dark[fg], dark[bg]) >= 4.5]).toEqual([fg, bg, true]);
+  }
+});
+
+it('blend composites an rgba colour over a hex colour', () => {
+  expect(blend('rgba(255,255,255,0.5)', '#000000')).toBe('#808080');
+  expect(blend('rgba(255,255,255,1)', '#0b1220')).toBe('#ffffff');
+});
+
+it('text on glass meets AA', () => {
+  const glass = blend(dark.glass, dark.bg);
+  expect(contrast(dark.fg, glass)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(dark.muted, glass)).toBeGreaterThanOrEqual(4.5);
 });

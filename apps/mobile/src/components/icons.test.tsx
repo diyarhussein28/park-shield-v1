@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render, screen } from '@testing-library/react-native';
+import { dark } from '../theme/tokens';
 import { alertTypeIcon, ICON_PATHS, LogoMark, Wordmark } from './icons';
 
 it('maps every alert type to an icon of the website set', () => {
@@ -47,7 +48,7 @@ it('draws the website logo: the shield and the yellow QR square', async () => {
 it('the wordmark reads ParkShield, „Shield“ in the primary colour', async () => {
   await render(<Wordmark />);
   expect(screen.getByText('Shield').props.style).toEqual(
-    expect.arrayContaining([expect.objectContaining({ color: '#1d4ed8' })]),
+    expect.arrayContaining([expect.objectContaining({ color: dark.primary })]),
   );
   expect(screen.getByLabelText('ParkShield')).toBeTruthy();
 });

@@ -299,7 +299,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="auto" />
+        <StatusBar style="light" />
         <ProfileProvider>
           <LockProvider>
             <AlertsProvider>
