@@ -3507,3 +3507,40 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
    iPhone screenshots, 5 headlines ≤ 30 / 5 descriptions ≤ 90 characters, Germany, German, 8 €/day, start =
    release day. Launch day: release 1.7.0, campaign starts, **pause Apple Ads**. Day 7: installs, cost per
    install, consent rate (`measure_yes` / `measure_no`).
+
+## 86. Design review of the app's first screens (2026-12-19, nothing changed yet)
+
+**Why:** about 117 downloads, 14 sign-up starts, no real payment (§82). The owner compared the app with a QR-scanner
+app that sells 9,99 €/week and feels ours looks old, plain and „unprofessional“, the car on Start most of all.
+Owner decision the same day: **no free trial** (fear of codes copied onto cheap sticker paper).
+
+**Looked at** (iPhone simulators, Expo Go, test server): the five welcome slides, sign-in, the demo Start screen and
+the paywall, light and dark.
+
+**Findings (most important first):**
+
+1. **Clip-art illustrations** (`components/art.tsx`: `CarArt`, `OnboardingArt`): flat shapes, black outlines, a
+   pale circle behind. The car on Start is the hero of the app and looks like a children's book. Ads, store
+   screenshots and the website already use realistic photos/videos and the dark navy look (§28, §65–69, §78, §81);
+   the app opens white and flat, so the ad promises more than the app shows.
+2. **No mood or depth:** white background (dark only with the system setting), no gradient, glow, shadow or motion.
+   The competitor uses dark navy with a soft radial glow behind a tilted phone, and the picture animates.
+3. **Too much text:** every slide has a centred headline plus 4–6 grey lines; the price slide carries the contract
+   renewal text. The competitor shows one big left-aligned headline with one coloured word and one short line.
+4. **The flow reads like work:** 5 slides, one of them a 4-step to-do list (account, plan, order, glue, test), then
+   e-mail, code, Face ID offer and the paywall. The competitor: 2 slides, paywall, app.
+5. **Start screen looks like an admin panel:** one bordered card with many equal-weight parts (pills „Geschützt“ and
+   „aktiv“, grey plate, small sticker, outlined button), no single focus.
+6. **Dated controls:** flat tab bar and thick outlined secondary buttons; the competitor uses a floating glass tab
+   bar and pill buttons with an arrow.
+
+**Keep:** contrast and accessibility, the brand colours, honest texts, the demo.
+
+**Proposed direction (not approved):** dark navy as the app's look (at least welcome, paywall and Start), realistic
+car/sticker imagery or a short looped video instead of `CarArt`/`OnboardingArt` (the owner's own car photo stays the
+first choice on Start), one headline and one line per slide, three slides at most (the 4 steps move after the
+payment), a Start hero with one clear status and one action. Next step: a visual mock-up for the owner before any
+code change.
+
+**Dev config:** `.claude/launch.json` → `mobile-metro-test` runs Metro with the API on the test server, so a
+simulator run never adds to production's anonymous step counts (`funnel_counts`).
