@@ -127,7 +127,7 @@ new look through the shared components only.
 - Sequence (≈ 2.5 s, all motion ends before 5 s): blue glow opens, the real shield scales in, the QR squares pop in
   one by one (yellow last with a glow), a light sweep crosses the shield, three NFC rings spread, „ParkShield“ and the
   tagline slide up, a thin progress line fills.
-- Built with React Native's `Animated` and `react-native-svg` (no new native module, so it can ship as an EAS Update).
+- Built with React Native's `Animated` and `react-native-svg` (no new native module).
 - Shown on every cold start while the app loads; never longer than loading takes plus the animation; tapping skips
   it. With „Reduce Motion“ on it shows the final frame without motion.
 - **Never in front of an alert:** a cold start from a notification, a deep link (`/app/alerts/…`, `/auth/…`, Stripe's
@@ -155,15 +155,18 @@ lawyer approves a new one: paywall fine print and button, immediate-start consen
 cancel flow, renewal sentence. List every changed key in the PR so the owner can send them to the lawyer.
 
 ## 7. Shipping
-- The **1.7.0 store build stays as tested** (TestFlight 1.7.0, tied to the iOS Google Ads launch, handover §85); the
-  paid campaign does not wait for the redesign.
-- The redesign ships phase by phase as EAS Updates for runtime **1.7.0** (`preview` first, then `production` after the
-  owner's phone test of that phase and his OK on the changed copy). Phases: 1 foundations (theme, shared components,
-  tab bar, demo bar and coach), 2 sign-up and paywall, 3 welcome, intro and Start, 4 set-up, vehicles and alerts,
-  5 account screens. The native splash and `userInterfaceStyle: 'dark'` go into the next store build (1.8.0); until
-  then the JS intro starts from a navy screen after the native white splash.
-- After each phase: the owner tests on his phones; the anonymous step counts (`funnel_counts`) are compared week over
-  week to see whether more people reach the paywall.
+_Changed by the owner on 2026-12-19 (after the first version of this section):_
+- **Everything ships in version 1.7.0**: the redesign (all five phases), the native splash and
+  `userInterfaceStyle: 'dark'`, the iOS ad-measurement consent already on `main`, and pay before e-mail (own design
+  doc). No EAS Update to `production` between phases.
+- Order: all tasks on `main` → Claude tests every screen on several device sizes against the test server → a new
+  1.7.0 build for TestFlight and Google Play internal testing → the owner tests → production server deploy (pay before
+  e-mail needs the API first) → production store builds → store review (handover §49). The iOS Google Ads campaign
+  starts with this 1.7.0.
+- TestFlight 1.7.0 (20) (test server) stays a test build; the next build number replaces it. An EAS Update to
+  `preview` may show the owner a finished phase on build 20 before the new build exists (JS only).
+- After the release: the anonymous step counts (`funnel_counts`) are compared week over week to see whether more
+  people reach the paywall.
 
 ## 8. Left to the builder
 Exact spacing values, how to split components, animation curves within the described sequence, image compression,
