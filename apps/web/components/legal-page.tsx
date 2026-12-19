@@ -14,7 +14,7 @@ export function LegalPage({ slug, context }: { slug: LegalSlug; context?: LegalC
           {/* The lawyer approved the legal texts (2026-11-29): no draft notice any more. */}
           {locale !== 'de' && <Notice tone="info">{t('legal.courtesy')}</Notice>}
           {doc.sections.map((s) => (
-            <section key={s.heading}>
+            <section key={s.heading} id={s.id} className={s.id ? 'scroll-mt-24' : undefined}>
               <Heading level={2} className="mb-3 text-xl">
                 {s.heading}
               </Heading>

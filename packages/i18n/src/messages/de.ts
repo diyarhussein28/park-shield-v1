@@ -89,7 +89,7 @@ const de = {
     nfcReplyText:
       'Die Warnung kommt in der ParkShield-App an. Sie antworten mit einem Tipp, zum Beispiel „Ich komme“, oder über den anonymen Chat.',
     heroSecondary: 'Live-Demo ansehen',
-    trust: 'Server in Deutschland · Keine Werbung · Kein Tracking',
+    trust: 'Server in Deutschland · Keine Werbung · Kein Tracking ohne Ihre Einwilligung',
     howTitle: 'So funktioniert ParkShield',
     step1Title: 'Aufkleben',
     step1Text:
@@ -280,7 +280,7 @@ const de = {
     // Concrete privacy facts below the feature cards (2026-11-26).
     factsTitle: 'Datenschutz in Zahlen',
     facts1: 'Keine Cookies und kein Speicher auf der Scan-Seite',
-    facts2: 'Keine Werbung, keine Analyse-Tools, kein Tracking',
+    facts2: 'Keine Werbung. Analyse nur mit Ihrer Einwilligung.',
     facts3: 'Die Mitteilung aufs Handy enthält keinen Inhalt. Details lädt nur die App.',
     facts4: 'Nachrichten nach 7 Tagen gelöscht, Fotos nach 30 Tagen, Warnungen nach 90 Tagen',
     facts5: 'Daten verschlüsselt, Server in Deutschland',

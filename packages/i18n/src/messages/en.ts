@@ -87,7 +87,7 @@ const en: typeof de = {
     nfcReplyText:
       'The alert arrives in the ParkShield app. You reply with one tap, for example “I’m coming”, or through the anonymous chat.',
     heroSecondary: 'Watch the live demo',
-    trust: 'Servers in Germany · No ads · No tracking',
+    trust: 'Servers in Germany · No ads · No tracking without your consent',
     howTitle: 'How ParkShield works',
     step1Title: 'Apply it',
     step1Text:
@@ -269,7 +269,7 @@ const en: typeof de = {
     stickerAlt: 'Example of the ParkShield decal with QR code and NFC area',
     factsTitle: 'Privacy in numbers',
     facts1: 'No cookies and no storage on the scan page',
-    facts2: 'No ads, no analytics tools, no tracking',
+    facts2: 'No ads. Analytics only with your consent.',
     facts3: 'The notification on your phone carries no content. Only the app loads the details.',
     facts4: 'Messages deleted after 7 days, photos after 30 days, alerts after 90 days',
     facts5: 'Data encrypted, servers in Germany',

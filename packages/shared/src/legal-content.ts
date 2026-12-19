@@ -25,7 +25,8 @@ const SECURITY = 'contact@park-shield.de';
 
 export interface LegalDoc {
   title: string;
-  sections: { heading: string; paragraphs: string[] }[];
+  /** `id`: an anchor on the page (e.g. /datenschutz#werbemessung, linked from the app). */
+  sections: { heading: string; paragraphs: string[]; id?: string }[];
 }
 
 /** The registered business, as in the Impressum. Default company data on letters (ops can edit). */
@@ -127,20 +128,30 @@ const de = (ctx: LegalContext): Record<LegalSlug, LegalDoc> => ({
           'E-Mail-Adressen, die einen Anmeldelink angefordert, aber nie bestätigt haben, löschen wir nach 24 Stunden.',
         ],
       },
+      // TODO [LEGAL REVIEW] Opt-in ad measurement in the iOS app (2026-12-19, LEGAL_REVIEW.md §20).
       {
-        heading: '4. Empfänger und Auftragsverarbeiter',
+        id: 'werbemessung',
+        heading: '4. Werbemessung in der iPhone-App (nur mit Ihrer Einwilligung)',
         paragraphs: [
-          'Contabo GmbH (Hosting und verschlüsselte Datensicherungen, München, Deutschland); Mailjet (E-Mail ohne Öffnungs- und Klick-Tracking, Sinch Mailjet SAS, Frankreich); Twilio Ireland Limited, Irland (nur nach Ihrer Einwilligung: SMS; dabei überträgt Twilio Daten in die USA auf Grundlage des EU-US Data Privacy Framework und von EU-Standardvertragsklauseln); Stripe (Zahlungen auf der Website und gedruckte Aufkleber, Irland); RevenueCat, Inc., USA (Abo-Status bei Käufen in der App über Apple oder Google; nur Kundenkennung und Kaufdaten; EU-Standardvertragsklauseln); Friendly Captcha (Sicherheitsprüfung ohne Cookies, Deutschland); unsere Druckerei (Versand des Aufklebers, Deutschland); Sentry (Fehlerprotokolle ohne personenbezogene Daten, EU). Mit allen bestehen Verträge zur Auftragsverarbeitung.',
+          'Wir werben für die ParkShield-App bei Google. Um zu sehen, ob diese Werbung wirkt, nutzen wir in der iPhone-App Google Analytics für Firebase der Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland – aber nur, wenn Sie beim ersten Start der App oder später unter „Datenschutz-Einstellungen“ bzw. Konto → Daten auf „Zustimmen“ tippen. Ohne Ihre Zustimmung sendet die App nichts an Google. Die Android-App und diese Website enthalten kein Analyse-Werkzeug.',
+          'Mit Ihrer Zustimmung übermittelt die App eine zufällige App-Instanz-Kennung, die Ereignisse „App installiert“ und „App geöffnet“, Gerätemodell, iOS- und App-Version sowie technische Verbindungsdaten, aus denen Google ungefähr Land und Region ableitet. Google ordnet die Installation gegebenenfalls einem Klick auf eine unserer Anzeigen zu; über Apples SKAdNetwork erfährt Google zudem ohne Geräte-Kennung und nur zusammengefasst, ob eine Anzeige zu einer Installation geführt hat. Wir übermitteln keine Werbe-ID (IDFA), keinen Namen, keine E-Mail-Adresse, kein Kennzeichen, keine Kontodaten und keine Inhalte von Warnungen; die Daten werden nicht für personalisierte Werbung genutzt.',
+          'Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO; für das Speichern und Auslesen von Informationen auf Ihrem iPhone § 25 Abs. 1 TDDDG). Google Analytics speichert die Daten 2 Monate. Google kann Daten in die USA übermitteln; das geschieht auf Grundlage des EU-US Data Privacy Framework und von EU-Standardvertragsklauseln. Sie können Ihre Einwilligung jederzeit mit Wirkung für die Zukunft widerrufen: in der App unter „Datenschutz-Einstellungen“ oder Konto → Daten mit „Ablehnen“. Dann endet die Messung, und die Kennung auf Ihrem iPhone wird gelöscht.',
         ],
       },
       {
-        heading: '5. Speicherdauer',
+        heading: '5. Empfänger und Auftragsverarbeiter',
+        paragraphs: [
+          'Contabo GmbH (Hosting und verschlüsselte Datensicherungen, München, Deutschland); Mailjet (E-Mail ohne Öffnungs- und Klick-Tracking, Sinch Mailjet SAS, Frankreich); Twilio Ireland Limited, Irland (nur nach Ihrer Einwilligung: SMS; dabei überträgt Twilio Daten in die USA auf Grundlage des EU-US Data Privacy Framework und von EU-Standardvertragsklauseln); Stripe (Zahlungen auf der Website und gedruckte Aufkleber, Irland); RevenueCat, Inc., USA (Abo-Status bei Käufen in der App über Apple oder Google; nur Kundenkennung und Kaufdaten; EU-Standardvertragsklauseln); Friendly Captcha (Sicherheitsprüfung ohne Cookies, Deutschland); unsere Druckerei (Versand des Aufklebers, Deutschland); Sentry (Fehlerprotokolle ohne personenbezogene Daten, EU); Google Ireland Limited, Irland (nur nach Ihrer Einwilligung in der iPhone-App: Werbemessung mit Google Analytics für Firebase, Abschnitt 4; EU-US Data Privacy Framework und EU-Standardvertragsklauseln). Mit allen bestehen Verträge zur Auftragsverarbeitung, mit Google die Datenverarbeitungsbedingungen für Google-Werbeprodukte.',
+        ],
+      },
+      {
+        heading: '6. Speicherdauer',
         paragraphs: [
           'Warnungen und Zustellprotokolle: 90 Tage. Lieferadresse: 90 Tage nach Zustellung. Server-Logs: 14 Tage ohne vollständige IP-Adresse. Rechnungen: 8 Jahre. Gelöschte Daten verschwinden spätestens nach 35 Tagen auch aus unseren verschlüsselten Sicherungen.',
         ],
       },
       {
-        heading: '6. Ihre Rechte',
+        heading: '7. Ihre Rechte',
         paragraphs: [
           'Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15 bis 21 DSGVO) sowie auf Widerruf erteilter Einwilligungen. Ihre Daten können Sie im Konto selbst herunterladen und löschen. Sie können sich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO).',
         ],
@@ -329,6 +340,16 @@ const en = (ctx: LegalContext): Record<LegalSlug, LegalDoc> => ({
           'We process your e-mail address, channels, vehicles (licence plate encrypted) and alerts to provide the service. Push notifications travel end-to-end encrypted through your browser’s push service; unreachable devices are removed automatically. Signing up needs only your e-mail address. Your mobile number is optional: with your consent we verify it with an SMS code and use it only for one SMS when you have not reacted to an alert for 30 minutes; it is stored encrypted and you can remove it at any time. We ask for your name and postal address only when you order a sticker, to send it and your welcome letter. To improve the app we count anonymously how many installs reach each sign-up step: only a daily number per step, platform and app version, without account, device ID, IP address or cookie. If you try the app’s demo and send yourself a test alert, the app sends us your device’s push token (a technical ID from Google Firebase or Apple); we keep it encrypted, with the platform, app version and language, for at most one hour, only to send that test alert, without an account, name or e-mail address, and then delete it automatically. Two strictly necessary cookies keep you signed in securely; if you switch the language, a third one (ps_lang, one year, no personal data) remembers your choice. Unverified sign-ups are deleted after 24 h; deleted data leaves our encrypted backups within 35 days.',
           // TODO [LEGAL REVIEW] RevenueCat (Part A, 2026-11-22).
           'If you subscribe in our iPhone or Android app, you buy from Apple (App Store) or Google (Google Play), who process your payment data as sellers. To know whether your subscription is active we use RevenueCat (RevenueCat, Inc., USA) as our processor; it receives only a random customer ID (UUID) and the store purchase data, never your e-mail address, name or advertising ID. The transfer to the USA is based on EU Standard Contractual Clauses and a data processing agreement.',
+        ],
+      },
+      // TODO [LEGAL REVIEW] Opt-in ad measurement in the iOS app (2026-12-19, LEGAL_REVIEW.md §20).
+      {
+        id: 'werbemessung',
+        heading: 'Ad measurement in the iPhone app (only with your consent)',
+        paragraphs: [
+          'We advertise the ParkShield app on Google. To see whether these ads work, the iPhone app uses Google Analytics for Firebase by Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland – but only if you tap “Agree” on the app’s first start or later under “Privacy settings” or Account → Data. Without your consent the app sends nothing to Google. The Android app and this website contain no analytics tool.',
+          'With your consent the app sends a random app-instance ID, the events “app installed” and “app opened”, device model, iOS and app version and technical connection data from which Google derives your approximate country and region. Google may match the install to a click on one of our ads; through Apple’s SKAdNetwork Google also learns, without a device ID and only in aggregate, whether an ad led to an install. We never send the advertising ID (IDFA), your name, e-mail address, licence plate, account data or alert content, and the data is not used for personalised ads.',
+          'The legal basis is your consent (Art. 6(1)(a) GDPR; for storing and reading information on your iPhone § 25(1) TDDDG). Google Analytics keeps the data for 2 months. Google may transfer data to the USA under the EU-US Data Privacy Framework and EU Standard Contractual Clauses. You can withdraw your consent at any time with effect for the future: in the app under “Privacy settings” or Account → Data with “Decline”. Measuring then stops and the ID on your iPhone is deleted.',
         ],
       },
       {

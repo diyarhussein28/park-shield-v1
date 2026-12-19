@@ -2,6 +2,7 @@ import { LIFETIME_PRICE_CENTS, lifetimeCheaperFromYear, yearlyTotalCents } from 
 import { describe, expect, it } from 'vitest';
 import { ALERT_TYPE_CODES, ALERT_TYPE_DEFAULTS } from './alert-types';
 import { PERMISSIONS, ROLE_PERMISSIONS, STAFF_ROLES } from './permissions';
+import { legalDoc } from './legal-content';
 import { isValidVehicleLabel } from './vehicle-label';
 
 describe('alert type defaults', () => {
@@ -95,5 +96,28 @@ describe('lifetime plan comparison (2026-11-26)', () => {
     expect(lifetimeCheaperFromYear(1999, 3998)).toBe(3); // exactly two years is not cheaper yet
     expect(lifetimeCheaperFromYear(1999, 4999)).toBe(3);
     expect(yearlyTotalCents(5, 1999) - LIFETIME_PRICE_CENTS).toBe(6996);
+  });
+});
+
+describe('privacy policy: opt-in ad measurement in the iOS app (2026-12-19)', () => {
+  const words = {
+    de: ['Google Analytics für Firebase', 'Art. 6 Abs. 1 lit. a DSGVO', '§ 25 Abs. 1 TDDDG'],
+    en: ['Google Analytics for Firebase', 'Art. 6(1)(a) GDPR', '§ 25(1) TDDDG'],
+  } as const;
+
+  it.each(['de', 'en'] as const)(
+    '%s: a section #werbemessung names the tool and the legal basis',
+    (locale) => {
+      const section = legalDoc(locale, 'datenschutz').sections.find((s) => s.id === 'werbemessung');
+      const text = section?.paragraphs.join(' ') ?? '';
+      for (const w of [...words[locale], 'Google Ireland Limited']) expect(text).toContain(w);
+    },
+  );
+
+  it('the German list of recipients names Google Ireland Limited', () => {
+    const recipients = legalDoc('de', 'datenschutz').sections.find((s) =>
+      s.heading.includes('Empfänger'),
+    );
+    expect(recipients?.paragraphs.join(' ')).toContain('Google Ireland Limited');
   });
 });

@@ -273,7 +273,7 @@ const de = {
     'Sie bekommen sofort eine Mitteilung in der App und antworten mit einem Tipp. Reagieren Sie nicht, erinnern wir Sie nach 10 Minuten – und wenn Sie möchten, kommt nach 30 Minuten eine SMS.',
   ob3Title: 'Ihre Daten bleiben privat',
   ob3Text:
-    'Niemand sieht Ihre Telefonnummer, Ihren Namen oder Ihr Kennzeichen. Server in Deutschland, keine Werbung, kein Tracking.',
+    'Niemand sieht Ihre Telefonnummer, Ihren Namen oder Ihr Kennzeichen. Server in Deutschland, keine Werbung, kein Tracking ohne Ihre Einwilligung.',
   ob4Title: 'Alles drin für {price} im Jahr',
   ob4Text:
     'Ein Tarif für ein Fahrzeug, inkl. MwSt.: Warnungen, Erinnerung, SMS auf Wunsch, Chat und ein gedruckter Aufkleber mit Versand. Der Vertrag verlängert sich um ein Jahr, wenn Sie nicht vor Ende der Laufzeit kündigen.',
@@ -373,7 +373,8 @@ const de = {
   planNone: 'Noch kein Abo',
   appLanguage: 'Sprache',
   paywallTitle: 'Ihr Schutz für ein Jahr',
-  paywallIntro: 'Ein Jahr, ein fester Preis. Keine Werbung, kein Tracking, Server in Deutschland.',
+  paywallIntro:
+    'Ein Jahr, ein fester Preis. Keine Werbung, kein Tracking ohne Ihre Einwilligung, Server in Deutschland.',
   subscribeReminder1: 'Ihr Auto ist noch nicht geschützt. In 2 Minuten ist es erreichbar.',
   subscribeReminder2:
     'Was passiert, wenn jemand Ihr Licht bemerkt? Mit ParkShield erfahren Sie es sofort.',
@@ -1058,7 +1059,7 @@ const en: Record<Key, string> = {
     'You get a notification in the app at once and reply with one tap. If you do not react, we remind you after 10 minutes – and, if you like, an SMS follows after 30 minutes.',
   ob3Title: 'Your data stays private',
   ob3Text:
-    'Nobody sees your phone number, your name or your plate. Servers in Germany, no ads, no tracking.',
+    'Nobody sees your phone number, your name or your plate. Servers in Germany, no ads, no tracking without your consent.',
   ob4Title: 'Everything included for {price} a year',
   ob4Text:
     'One plan for one vehicle, incl. VAT: alerts, reminder, optional SMS, chat and one printed decal with shipping. The contract renews for one year unless you cancel before the end of the term.',
@@ -1154,7 +1155,8 @@ const en: Record<Key, string> = {
   planNone: 'No plan yet',
   appLanguage: 'Language',
   paywallTitle: 'Your protection for one year',
-  paywallIntro: 'One year, one fixed price. No ads, no tracking, servers in Germany.',
+  paywallIntro:
+    'One year, one fixed price. No ads, no tracking without your consent, servers in Germany.',
   subscribeReminder1: 'Your car is not protected yet. It takes 2 minutes to make it reachable.',
   subscribeReminder2:
     'What if someone notices your lights are on? With ParkShield you know at once.',
