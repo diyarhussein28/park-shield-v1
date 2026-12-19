@@ -3231,6 +3231,17 @@ days“ so the total stays inside the 40,05 € credit: **13 €/day, end date m
 Google's „Confirm it's you“ step, skipped for now; it can only be skipped **until 2026-12-30**, so the owner must
 confirm his identity in Google Ads before then. After 2026-12-20: read installs and cost per install.
 
+**Two Google Ads accounts advertise the app (checked 2026-12-19):** besides the credit-funded campaign above
+(Ads account 205-243-7146: 2026-12-18 12 installs / 13,25 €, 2026-12-19 12 installs / 17,44 € by 10 am, then
+throttled; about 8 € left of the ≈ 39 € cap for 2026-12-20), a **second Google Ads account of the owner** runs the
+App campaign „DE – Android – Installationen“ (3 €/day, started 2026-12-16, **no end date**, paid by direct debit, no
+credit). It did well alone (2026-12-17: 8 installs for ≈ 5,60 €) and almost stopped once the 13 € campaign began
+(2026-12-18: 1 install / 0,49 €; 2026-12-19: 0,16 €): both bid on the same app and audience, and the stronger
+campaign wins. Owner decision 2026-12-19: leave both as they are; the 13 € campaign ends by itself after 2026-12-20
+and the 3 € one then runs alone. Next: from 2026-12-21 read its cost per install and decide on its budget (5–7 €/day
+suggested). Keep the app in **one** account only from then on (Google's „Unfair advantage“ policy), and remember
+the second campaign keeps charging the bank account until it is paused.
+
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
 built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
 `eas build -p ios --profile production --auto-submit-with-profile=testflight` (EAS build `3178d5f2`, submission
