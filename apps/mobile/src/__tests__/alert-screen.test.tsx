@@ -226,7 +226,7 @@ it('urgent actions come first, in order: „Ich komme“, the chat, then the two
       ? coming.props.style({ pressed: false })
       : coming.props.style,
   );
-  expect(flat.minHeight).toBe(56);
+  expect(flat.minHeight).toBe(58);
 });
 
 it('„Missbrauch melden“ under the photos asks once more, deletes them and says so', async () => {

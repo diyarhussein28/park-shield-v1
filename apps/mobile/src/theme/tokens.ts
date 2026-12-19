@@ -44,6 +44,8 @@ export interface Theme {
   glassBorder: string;
   /** Highlighted word in titles (blue); the yellow one is `accent`. */
   highlight: string;
+  /** Yellow highlighted word in titles (same value as the logo's `brandYellow`). */
+  highlightYellow: string;
 }
 
 export const light: Theme = {
@@ -80,6 +82,7 @@ export const light: Theme = {
   glass: 'rgba(255,255,255,0.055)',
   glassBorder: 'rgba(255,255,255,0.09)',
   highlight: '#60a5fa',
+  highlightYellow: '#facc15',
 };
 
 export const dark: Theme = {
@@ -116,6 +119,7 @@ export const dark: Theme = {
   glass: 'rgba(255,255,255,0.055)',
   glassBorder: 'rgba(255,255,255,0.09)',
   highlight: '#60a5fa',
+  highlightYellow: '#facc15',
 };
 
 /** The app is always dark (redesign 2027): the system setting is ignored. `light` stays for the website mirror. */
@@ -167,4 +171,4 @@ export const type = {
 } as const;
 
 /** Minimum touch target, button height, and the alert's „Ich komme“ button. */
-export const touch = { min: 48, button: 52, primaryAction: 56 } as const;
+export const touch = { min: 48, button: 56, primaryAction: 58 } as const;

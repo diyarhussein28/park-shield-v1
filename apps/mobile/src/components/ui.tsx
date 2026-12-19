@@ -39,11 +39,34 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
   );
 }
 
-export function Title({ children }: { children: ReactNode }) {
+/**
+ * Screen title. With `highlight` (a substring of `children`) that part is drawn in the highlight
+ * colour (blue, or yellow with `tone="yellow"`); the text still wraps and scales with Dynamic Type.
+ */
+export function Title({
+  children,
+  highlight,
+  tone = 'blue',
+}: {
+  children: ReactNode;
+  highlight?: string;
+  tone?: 'blue' | 'yellow';
+}) {
   const c = useTheme();
+  const at = typeof children === 'string' && highlight ? children.indexOf(highlight) : -1;
   return (
     <Text accessibilityRole="header" style={[typeScale.title, { color: c.fg }]}>
-      {children}
+      {at >= 0 && typeof children === 'string' && highlight ? (
+        <>
+          {children.slice(0, at)}
+          <Text style={{ color: tone === 'yellow' ? c.highlightYellow : c.highlight }}>
+            {highlight}
+          </Text>
+          {children.slice(at + highlight.length)}
+        </>
+      ) : (
+        children
+      )}
     </Text>
   );
 }
@@ -63,7 +86,7 @@ export function P({
 
 /**
  * Primary · secondary · ghost · danger · accent (the logo's yellow, the paywall's order button like the
- * website's); 52 pt high, `lg` 56 pt (the alert's „Ich komme“).
+ * website's); 56 pt high pills, `lg` 58 pt (the alert's „Ich komme“).
  */
 export function Button({
   label,
@@ -87,20 +110,24 @@ export function Button({
   const c = useTheme();
   const bg =
     variant === 'primary'
-      ? c.primary
+      ? c.action
       : variant === 'danger'
         ? c.danger
         : variant === 'accent'
           ? c.accent
-          : 'transparent';
+          : variant === 'secondary'
+            ? c.glass
+            : 'transparent';
   const fg =
     variant === 'primary'
-      ? c.primaryFg
+      ? c.actionFg
       : variant === 'danger'
         ? c.dangerFg
         : variant === 'accent'
           ? c.accentFg
-          : c.primary;
+          : variant === 'secondary'
+            ? c.fg
+            : c.highlight;
   return (
     <Pressable
       testID={testID}
@@ -117,7 +144,7 @@ export function Button({
           backgroundColor: bg,
           opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
         },
-        variant === 'secondary' && { borderWidth: 2, borderColor: c.primary },
+        variant === 'secondary' && { borderWidth: 1, borderColor: c.glassBorder },
       ]}
     >
       {busy ? (
@@ -167,11 +194,11 @@ export function Banner({
   );
 }
 
-/** Surface, 1 px border, radius 16, padding 16, a whisper of shadow (the website's card). */
+/** Glass surface, 1 px glass border, radius 22, padding 16. */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const c = useTheme();
   return (
-    <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }, style]}>
+    <View style={[s.card, { backgroundColor: c.glass, borderColor: c.glassBorder }, style]}>
       {children}
     </View>
   );
@@ -207,9 +234,12 @@ export function Section({
 export function Chip({
   children,
   tone = 'info',
+  dot,
 }: {
   children: string;
   tone?: 'info' | 'ok' | 'warn' | 'urgent' | 'neutral';
+  /** An 8 pt live dot before the text. */
+  dot?: boolean;
 }) {
   const c = useTheme();
   const [bg, fg] = {
@@ -221,6 +251,7 @@ export function Chip({
   }[tone];
   return (
     <View style={[s.chip, { backgroundColor: bg }]}>
+      {dot ? <View testID="chip-dot" style={[s.chipDot, { backgroundColor: fg }]} /> : null}
       <Text style={[typeScale.caption, { color: fg, fontWeight: '700' }]}>{children}</Text>
     </View>
   );
@@ -283,7 +314,7 @@ const s = StyleSheet.create({
   scroll: { flexGrow: 1 },
   screenBody: { flex: 1, padding: space.lg, gap: space.md },
   button: {
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     paddingHorizontal: space.lg,
     alignItems: 'center',
     justifyContent: 'center',
@@ -291,27 +322,21 @@ const s = StyleSheet.create({
   buttonText: { fontWeight: '700', textAlign: 'center' },
   banner: { borderRadius: radius.md, padding: space.md + 2, gap: space.sm },
   card: {
-    borderRadius: radius.lg,
+    borderRadius: 22,
     borderWidth: 1,
     padding: space.lg,
     gap: space.sm,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0f172a',
-        shadowOpacity: 0.05,
-        shadowRadius: 6,
-        shadowOffset: { width: 0, height: 2 },
-      },
-      android: { elevation: 1 },
-      default: {},
-    }),
   },
   chip: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderRadius: radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 3,
   },
+  chipDot: { width: 8, height: 8, borderRadius: 4 },
   empty: {
     alignItems: 'center',
     gap: space.md,

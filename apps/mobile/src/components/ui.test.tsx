@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Field, ListRow, Segmented } from './form';
-import { Button, Chip, EmptyState, ProgressBar, Section } from './ui';
+import { Button, Card, Chip, EmptyState, ProgressBar, Section, Title } from './ui';
 
 type AnyStyle = Parameters<typeof StyleSheet.flatten>[0];
 const style = (el: { props: { style?: unknown } }) =>
@@ -11,7 +11,7 @@ const style = (el: { props: { style?: unknown } }) =>
       : el.props.style) as AnyStyle,
   ) as Record<string, unknown>;
 
-it('buttons are 52 pt, the large one 56; ghost has no border', async () => {
+it('buttons are 56 pt pills, the large one 58; ghost has no border', async () => {
   await render(
     <>
       <Button label="Normal" onPress={() => {}} />
@@ -19,8 +19,9 @@ it('buttons are 52 pt, the large one 56; ghost has no border', async () => {
       <Button label="Leise" variant="ghost" onPress={() => {}} />
     </>,
   );
-  expect(style(screen.getByLabelText('Normal')).minHeight).toBe(52);
-  expect(style(screen.getByLabelText('Ich komme')).minHeight).toBe(56);
+  expect(style(screen.getByLabelText('Normal')).minHeight).toBe(56);
+  expect(style(screen.getByLabelText('Ich komme')).minHeight).toBe(58);
+  expect(style(screen.getByLabelText('Normal')).borderRadius).toBe(999);
   expect(style(screen.getByLabelText('Leise')).borderWidth ?? 0).toBe(0);
 });
 
@@ -88,4 +89,37 @@ it('sections have a header; chips and inputs use the website roles', async () =>
   expect(screen.getByText('Dringend')).toBeTruthy();
   // Input outline: the website's border-strong (3:1 for UI boundaries), not the faint card border.
   expect(style(screen.getByLabelText('E-Mail')).borderColor).toBe('#64748b');
+});
+
+it('a title highlights one word', async () => {
+  await render(<Title highlight="erreichbar">Ihr Auto ist erreichbar.</Title>);
+  expect(style(screen.getByText('erreichbar')).color).toBe('#60a5fa');
+  await render(
+    <Title highlight="Auto" tone="yellow">
+      Ihr Auto
+    </Title>,
+  );
+  expect(style(screen.getByText('Auto')).color).toBe('#facc15');
+});
+
+it('a long highlighted title wraps at the largest text size', async () => {
+  const text = 'Ihr Auto ist erreichbar, auch wenn Sie nicht da sind.';
+  await render(<Title highlight="erreichbar">{text}</Title>);
+  const header = screen.getByRole('header');
+  expect(header.props.numberOfLines).toBeUndefined();
+  expect(header.props.allowFontScaling).not.toBe(false);
+  expect(screen.getByText('erreichbar')).toBeTruthy();
+  expect(header.props.children).toBeTruthy();
+});
+
+it('a card is glass', async () => {
+  await render(
+    <Card>
+      <Chip dot>Live</Chip>
+    </Card>,
+  );
+  const card = screen.getByText('Live').parent!.parent!;
+  expect(style(card).backgroundColor).toBe('rgba(255,255,255,0.055)');
+  expect(style(card).borderRadius).toBe(22);
+  expect(screen.getByTestId('chip-dot')).toBeTruthy();
 });
