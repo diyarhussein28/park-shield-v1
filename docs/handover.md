@@ -3574,3 +3574,9 @@ screen and the light **coach card** with the app's real texts (`coachWelcome1`�
 car with a tip on „Aufkleber testen“, the finder's page `/s/DEMO` with the demo note, the alert with 3 reply slides,
 and the end card „So schützt ParkShield Ihr Auto.“ with „Jetzt schützen“ / „Weiter umsehen“. Every „Demo ansehen“ on
 the canvas now opens this row.
+
+**Alert photos in the mock-up (2026-12-19, owner request):** the finder's page has the photo row (one photo added,
+„Foto 2“ tile, the real notice „Nur das Auto – keine Personen oder fremden Kennzeichen“), and the owner's alert
+screens show the finder's photo as a thumbnail („1 Foto · wird nach 30 Tagen gelöscht“). In production the feature is
+still off (`ALERT_PHOTOS_ENABLED`) until the launch checklist in `docs/status.md` §4a is done (privacy section
+`/datenschutz#warnfotos`, DPIA decision).
