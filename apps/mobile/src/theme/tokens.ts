@@ -46,6 +46,12 @@ export interface Theme {
   highlight: string;
   /** Yellow highlighted word in titles (same value as the logo's `brandYellow`). */
   highlightYellow: string;
+  /** Demo coach card (light card on the dark screen): background, text, active dot / button, inactive dot, quiet button. */
+  coachBg: string;
+  coachFg: string;
+  coachAccent: string;
+  coachDot: string;
+  coachAlt: string;
 }
 
 export const light: Theme = {
@@ -83,6 +89,11 @@ export const light: Theme = {
   glassBorder: 'rgba(255,255,255,0.09)',
   highlight: '#60a5fa',
   highlightYellow: '#facc15',
+  coachBg: '#f8fafc',
+  coachFg: '#0f172a',
+  coachAccent: '#1d4ed8',
+  coachDot: '#cbd5e1',
+  coachAlt: '#e2e8f0',
 };
 
 export const dark: Theme = {
@@ -120,6 +131,11 @@ export const dark: Theme = {
   glassBorder: 'rgba(255,255,255,0.09)',
   highlight: '#60a5fa',
   highlightYellow: '#facc15',
+  coachBg: '#f8fafc',
+  coachFg: '#0f172a',
+  coachAccent: '#1d4ed8',
+  coachDot: '#cbd5e1',
+  coachAlt: '#e2e8f0',
 };
 
 /** The app is always dark (redesign 2027): the system setting is ignored. `light` stays for the website mirror. */

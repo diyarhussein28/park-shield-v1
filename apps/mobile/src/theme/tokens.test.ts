@@ -74,6 +74,10 @@ it('every text/background pair meets WCAG AA in both themes', () => {
 const APP_PAIRS: [keyof Theme, keyof Theme][] = [
   ['actionFg', 'action'],
   ['highlight', 'bg'],
+  ['accentFg', 'accent'],
+  ['coachFg', 'coachBg'],
+  ['actionFg', 'coachAccent'],
+  ['coachFg', 'coachAlt'],
 ];
 
 it('is always dark', async () => {

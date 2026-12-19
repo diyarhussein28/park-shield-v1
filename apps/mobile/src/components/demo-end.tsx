@@ -24,10 +24,10 @@ export function DemoBar({ topInset = 0 }: { topInset?: number }) {
       testID="demo-bar"
       style={[
         s.bar,
-        { paddingTop: topInset, height: topInset + DEMO_BAR_HEIGHT, backgroundColor: c.infoBg },
+        { paddingTop: topInset, height: topInset + DEMO_BAR_HEIGHT, backgroundColor: c.accent },
       ]}
     >
-      <Text style={[typeScale.label, s.label, { color: c.infoFg }]} numberOfLines={1}>
+      <Text style={[typeScale.label, s.label, { color: c.accentFg }]} numberOfLines={1}>
         {t('demoBarLabel')}
       </Text>
       <Pressable
@@ -36,10 +36,10 @@ export function DemoBar({ topInset = 0 }: { topInset?: number }) {
         testID="demo-end"
         hitSlop={6}
         onPress={() => leaveDemo(router, Boolean(account))}
-        style={({ pressed }) => [s.pill, { backgroundColor: pressed ? c.primaryHover : c.primary }]}
+        style={({ pressed }) => [s.pill, { backgroundColor: c.bg, opacity: pressed ? 0.85 : 1 }]}
       >
-        <Icon name="close" size={16} color={c.primaryFg} />
-        <Text style={[typeScale.label, s.pillText, { color: c.primaryFg }]} numberOfLines={1}>
+        <Icon name="close" size={16} color="#ffffff" />
+        <Text style={[typeScale.label, s.pillText, { color: '#ffffff' }]} numberOfLines={1}>
           {t('demoExit')}
         </Text>
       </Pressable>

@@ -19,6 +19,7 @@ import {
 import { t } from '@/lib/i18n';
 import { errorText, type PortalVehicle } from '@/lib/portal';
 import { gateTarget } from '@/app/_layout';
+import { barTop } from '@/components/tab-bar';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { handleResponse } from '@/lib/push';
 import { clearSession, getSession, setSession } from '@/lib/session';
@@ -28,11 +29,13 @@ import { clearSession, getSession, setSession } from '@/lib/session';
  * „Aufkleber testen“ opens the real scanner page through a demo session, and the real push of the demo
  * alert opens the real alert screen.
  */
+let mockPathname = '/';
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => ({}),
   Stack: { Screen: () => null },
+  usePathname: () => mockPathname,
 }));
 jest.mock('@/lib/funnel', () => ({ track: jest.fn() }));
 jest.mock('@/lib/push', () => ({
@@ -330,4 +333,77 @@ describe('the coach and leaving the demo', () => {
       }),
     ).toBeNull();
   });
+});
+
+describe('the redesigned demo bar and coach card', () => {
+  const flat = (el: { props: { style?: unknown } }) =>
+    Object.assign({}, ...[el.props.style].flat(3).filter(Boolean));
+
+  it('the demo bar is yellow with a dark exit button', async () => {
+    await clearSession();
+    startDemo();
+    await render(
+      <AuthProvider>
+        <DemoBar />
+      </AuthProvider>,
+    );
+    expect(flat(screen.getByTestId('demo-bar')).backgroundColor).toBe('#facc15');
+    const exit = screen.getByLabelText(t('demoExit'));
+    expect(flat(exit).backgroundColor).toBe('#0b1220');
+    expect(flat(screen.getByText(t('demoBarLabel'))).color).toBe('#422006');
+    expect(flat(screen.getByText(t('demoExit'))).color).toBe('#ffffff');
+  });
+
+  it('the coach card is light with dots and Weiter/Verstanden', async () => {
+    startDemo();
+    await render(<Coach account={false} />);
+    const card = flat(screen.getByTestId('coach'));
+    expect(card.backgroundColor).toBe('#f8fafc');
+    expect(flat(screen.getByText(t('coachWelcome1'))).color).toBe('#0f172a');
+    expect(flat(screen.getByTestId('coach-next')).backgroundColor).toBe('#1d4ed8');
+    expect(screen.getByText(t('coachNext'))).toBeTruthy();
+    const dots = screen.getByLabelText(t('coachSlide', { n: 1, total: 5 })).children;
+    expect(flat(dots[0] as never).backgroundColor).toBe('#1d4ed8');
+    expect(flat(dots[1] as never).backgroundColor).not.toBe('#1d4ed8');
+  });
+
+  it('the last slide has the blue Verstanden button', async () => {
+    startDemo();
+    setCoach('reply');
+    await render(<Coach account={false} />);
+    await fireEvent.press(screen.getByTestId('coach-next'));
+    await fireEvent.press(screen.getByTestId('coach-next'));
+    expect(screen.getByText(t('coachOk'))).toBeTruthy();
+    expect(flat(screen.getByTestId('coach-ok')).backgroundColor).toBe('#1d4ed8');
+  });
+
+  it('shows no ring, spotlight or highlight frame', async () => {
+    startDemo();
+    await render(<Coach account={false} />);
+    expect(screen.queryByTestId('coach-ring')).toBeNull();
+    expect(screen.queryByTestId('coach-spotlight')).toBeNull();
+    expect(screen.queryByTestId('coach-highlight')).toBeNull();
+  });
+
+  it('the coach card floats above the tab bar, so both stay visible', async () => {
+    startDemo();
+    await render(<Coach account={false} tabBarTop={barTop(34)} />);
+    const wrap = flat(screen.getByTestId('coach').parent as never);
+    expect(wrap.paddingBottom).toBeGreaterThanOrEqual(barTop(34) - 34);
+  });
+
+  it.each(['/', '/alerts', '/fahrzeuge', '/konto'])(
+    'the demo bar is the same on the %s tab (it is mounted above the navigator)',
+    async (route) => {
+      mockPathname = route;
+      await clearSession();
+      startDemo();
+      await render(
+        <AuthProvider>
+          <DemoBar />
+        </AuthProvider>,
+      );
+      expect(screen.getByLabelText(t('demoExit'))).toBeTruthy();
+    },
+  );
 });

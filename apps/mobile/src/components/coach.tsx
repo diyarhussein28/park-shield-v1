@@ -2,6 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  Pressable,
   Animated,
   Easing,
   PanResponder,
@@ -12,9 +13,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { coachNext, leaveDemo, setCoach, useDemo, type CoachStep } from '@/lib/demo-mode';
 import { t, type Key } from '@/lib/i18n';
-import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
+import { space, type as typeScale, useTheme } from '@/theme/tokens';
 import { useReducedMotion } from './celebration';
-import { Button } from './ui';
 
 /** Each card is a short deck of slides (owner request 2026-12-19): little text per slide. */
 const SLIDES: Record<Exclude<CoachStep, null>, Key[]> = {
@@ -37,7 +37,16 @@ interface Router {
  * „Verstanden“. No spotlight, no ring; the screen stays usable around it. The last card leads to the
  * sign-up (or the paywall) or lets the visitor keep looking around.
  */
-export function Coach({ account, router }: { account: boolean; router?: Router }) {
+export function Coach({
+  account,
+  router,
+  tabBarTop,
+}: {
+  account: boolean;
+  router?: Router;
+  /** Distance of the floating tab bar's upper edge from the screen bottom; the card sits above it. */
+  tabBarTop?: number;
+}) {
   const c = useTheme();
   const nav = useRouter();
   const reduced = useReducedMotion();
@@ -86,20 +95,24 @@ export function Coach({ account, router }: { account: boolean; router?: Router }
   const shift = enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] });
   return (
     <SafeAreaView
-      edges={['bottom']}
+      edges={tabBarTop === undefined ? ['bottom'] : []}
       pointerEvents="box-none"
-      style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}
+      style={[
+        StyleSheet.absoluteFill,
+        { justifyContent: 'flex-end' },
+        tabBarTop !== undefined && { paddingBottom: tabBarTop },
+      ]}
     >
       <View
         testID="coach"
         {...swipe.panHandlers}
-        style={[s.card, { backgroundColor: c.bg, borderColor: c.border, shadowColor: '#000' }]}
+        style={[s.card, { backgroundColor: c.coachBg, shadowColor: '#000' }]}
       >
         <Animated.View
           accessibilityLiveRegion="polite"
           style={{ opacity: enter, transform: [{ translateX: shift }] }}
         >
-          <Text style={[typeScale.body, { color: c.fg }]}>{text}</Text>
+          <Text style={[typeScale.body, { color: c.coachFg }]}>{text}</Text>
         </Animated.View>
         {slides.length > 1 && (
           <View
@@ -113,8 +126,8 @@ export function Coach({ account, router }: { account: boolean; router?: Router }
                 style={[
                   s.dot,
                   i === index
-                    ? { backgroundColor: c.primary, width: 18 }
-                    : { backgroundColor: c.border },
+                    ? { backgroundColor: c.coachAccent, width: 24 }
+                    : { backgroundColor: c.coachDot },
                 ]}
               />
             ))}
@@ -122,36 +135,74 @@ export function Coach({ account, router }: { account: boolean; router?: Router }
         )}
         {coach === 'done' ? (
           <>
-            <Button
+            <CoachButton
               label={t('coachProtect')}
               onPress={() => leaveDemo(router ?? nav, account)}
               testID="coach-protect"
             />
-            <Button
+            <CoachButton
               label={t('coachStay')}
-              variant="secondary"
+              quiet
               onPress={() => setCoach(null)}
               testID="coach-stay"
             />
           </>
         ) : last ? (
-          <Button label={t('coachOk')} onPress={coachNext} testID="coach-ok" />
+          <CoachButton label={t('coachOk')} onPress={coachNext} testID="coach-ok" />
         ) : (
-          <Button label={t('coachNext')} onPress={() => go(1)} testID="coach-next" />
+          <CoachButton label={t('coachNext')} onPress={() => go(1)} testID="coach-next" />
         )}
       </View>
     </SafeAreaView>
   );
 }
 
+/** The card's pill button (`.cbtn`): blue with white text, or the quiet grey one (`.cbtn.alt`). */
+function CoachButton({
+  label,
+  onPress,
+  quiet,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  quiet?: boolean;
+  testID: string;
+}) {
+  const c = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.button,
+        { backgroundColor: quiet ? c.coachAlt : c.coachAccent, opacity: pressed ? 0.85 : 1 },
+      ]}
+    >
+      <Text style={[typeScale.label, s.buttonText, { color: quiet ? c.coachFg : c.actionFg }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
+  button: {
+    minHeight: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+  },
+  buttonText: { fontWeight: '700', textAlign: 'center' },
   card: {
     marginHorizontal: space.md,
     marginBottom: space.md,
     padding: space.md,
     gap: space.sm,
-    borderWidth: 1,
-    borderRadius: radius.lg,
+    borderRadius: 26,
     shadowOpacity: 0.25,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },

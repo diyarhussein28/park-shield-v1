@@ -11,6 +11,7 @@ import {
 } from 'react-native-safe-area-context';
 import { Coach } from '@/components/coach';
 import { DEMO_BAR_HEIGHT, DemoBar } from '@/components/demo-end';
+import { barTop } from '@/components/tab-bar';
 import { LockScreen } from '@/components/lock-screen';
 import { Loading } from '@/components/ui';
 import {
@@ -277,7 +278,10 @@ function Gate() {
       ) : (
         stack
       )}
-      <Coach account={Boolean(account)} />
+      <Coach
+        account={Boolean(account)}
+        tabBarTop={segments[0] === '(tabs)' ? barTop(insets.bottom) : undefined}
+      />
       {showLock && <LockScreen />}
     </>
   );
