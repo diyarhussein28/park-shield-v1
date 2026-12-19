@@ -282,6 +282,7 @@ const de = {
   newAccount: 'Neu hier? Konto erstellen',
   signUpTitle: 'Konto erstellen',
   signUpStep: 'Schritt {step} von {total}',
+  stepCount: '{step} von {total}',
   // The way to protection, explained once on the intro slides and then step by step (2026-11-29).
   obStepsTitle: 'In 4 Schritten geschützt',
   obStep1: 'Konto anlegen und Tarif wählen',
@@ -1068,6 +1069,7 @@ const en: Record<Key, string> = {
   newAccount: 'New here? Create an account',
   signUpTitle: 'Create account',
   signUpStep: 'Step {step} of {total}',
+  stepCount: '{step} of {total}',
   obStepsTitle: 'Protected in 4 steps',
   obStep1: 'Create your account and choose the plan',
   obStep2: 'Add your car – its QR code is ready at once',

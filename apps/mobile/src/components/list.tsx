@@ -204,38 +204,56 @@ export function Collapsible({
   );
 }
 
-/** Thin progress bar with „Schritt 2 von 4“ for the sign-up steps. */
+/**
+ * Back button (only with `onBack`), a thin progress line and „1 von 3“ for the sign-up steps
+ * (canvas frame 3.1). `label` („Schritt 2 von 4“) stays the progress bar's accessibility label.
+ */
 export function StepProgress({
   step,
   total,
   label,
   next,
+  onBack,
 }: {
   step: number;
   total: number;
   label: string;
   /** What comes after this step („Als Nächstes: …“, 2026-11-29). */
   next?: string;
+  onBack?: () => void;
 }) {
   const c = useTheme();
+  const pct = Math.max(0, Math.min(1, step / Math.max(total, 1)));
   return (
     <View style={s.progress}>
-      <View
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={label}
-        accessibilityValue={{ min: 1, max: total, now: step }}
-        style={s.progress}
-      >
-        <Text style={[typeScale.caption, { color: c.muted }]}>{label}</Text>
-        <View style={s.progressTrack}>
-          {Array.from({ length: total }, (_, i) => (
-            <View
-              key={i}
-              style={[s.progressDash, { backgroundColor: i < step ? c.primary : c.secondary }]}
-            />
-          ))}
+      <View style={s.stepsRow}>
+        {onBack && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('back')}
+            onPress={onBack}
+            hitSlop={4}
+            style={[s.backBtn, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
+          >
+            <View style={{ transform: [{ scaleX: -1 }] }}>
+              <Icon name="arrowRight" size={20} color={c.fg} />
+            </View>
+          </Pressable>
+        )}
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={label}
+          accessibilityValue={{ min: 1, max: total, now: step }}
+          style={[s.progressTrack, { backgroundColor: 'rgba(255,255,255,0.1)' }]}
+        >
+          <View
+            style={[s.progressFill, { width: `${pct * 100}%`, backgroundColor: c.highlight }]}
+          />
         </View>
+        <Text style={[typeScale.caption, { color: c.muted }]}>
+          {t('stepCount', { step, total })}
+        </Text>
       </View>
       {next && (
         <Text testID="next-hint" style={[typeScale.caption, { color: c.muted }]}>
@@ -267,6 +285,15 @@ const s = StyleSheet.create({
   collapsibleHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   collapsibleBody: { gap: space.sm, paddingBottom: space.sm },
   progress: { gap: space.xs },
-  progressTrack: { flexDirection: 'row', gap: 6 },
-  progressDash: { flex: 1, height: 5, borderRadius: radius.pill },
+  stepsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3 },
 });

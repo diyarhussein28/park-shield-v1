@@ -164,49 +164,77 @@ export function Check({
   );
 }
 
+type RowTone = 'blue' | 'yellow' | 'green' | 'red';
+
+/** Icon tile colours (canvas `.ic`, `.ic.y`, `.ic.g`, `.ic.r`): a translucent tint behind a light icon. */
+const TILE: Record<RowTone, { bg: string; fg: string }> = {
+  blue: { bg: 'rgba(96,165,250,0.14)', fg: '#93c5fd' },
+  yellow: { bg: 'rgba(250,204,21,0.14)', fg: '#facc15' },
+  green: { bg: 'rgba(74,222,128,0.14)', fg: '#86efac' },
+  red: { bg: 'rgba(248,113,113,0.14)', fg: '#fca5a5' },
+};
+
 /** A row that opens another screen (the portal's navigation and quick links). */
 export function ListRow({
   icon,
+  iconTone = 'blue',
   title,
   text,
+  value,
   onPress,
   badge,
 }: {
   icon?: IconName;
+  iconTone?: RowTone;
   title: string;
   text?: string;
+  /** Current setting shown before the chevron („Deutsch“). */
+  value?: string;
   onPress: () => void;
   badge?: ReactNode;
 }) {
   const c = useTheme();
+  const tone = TILE[iconTone];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={text ? `${title}, ${text}` : title}
+      accessibilityLabel={[title, text, value].filter(Boolean).join(', ')}
       onPress={onPress}
       style={({ pressed }) => [
         s.row,
-        { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 },
+        { backgroundColor: c.glass, borderColor: c.glassBorder, opacity: pressed ? 0.85 : 1 },
       ]}
     >
       {icon && (
-        <View style={[s.rowIcon, { backgroundColor: c.infoBg }]}>
-          <Icon name={icon} size={20} color={c.primary} />
+        <View testID="row-icon-tile" style={[s.rowIcon, { backgroundColor: tone.bg }]}>
+          <Icon name={icon} size={20} color={tone.fg} />
         </View>
       )}
       <View style={s.optionText}>
-        <Text style={[type.body, { color: c.fg, fontWeight: '700' }]}>{title}</Text>
+        <Text
+          style={[
+            type.body,
+            { color: iconTone === 'red' ? tone.fg : c.fg, fontWeight: '600', fontSize: 16 },
+          ]}
+        >
+          {title}
+        </Text>
         {text ? (
           <Text style={[type.label, { color: c.muted, fontWeight: '400' }]}>{text}</Text>
         ) : null}
       </View>
+      {value ? (
+        <Text style={[type.label, { color: c.muted, fontWeight: '400' }]}>{value}</Text>
+      ) : null}
       {badge}
-      <Icon name="arrowRight" size={20} color={c.muted} />
+      <View testID="row-chevron">
+        <Icon name="chevronRight" size={18} color={c.muted} />
+      </View>
     </Pressable>
   );
 }
 
-/** Two or three short options side by side (e-mail language, plan period …). */
+/** Two or three short options side by side (e-mail language, plan period …), glass look. */
 export function Segmented<T extends string>({
   legend,
   options,
@@ -227,7 +255,7 @@ export function Segmented<T extends string>({
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={legend}
-        style={[s.segments, { backgroundColor: c.secondary }]}
+        style={[s.segments, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
       >
         {options.map((o) => {
           const on = o === value;
@@ -238,12 +266,14 @@ export function Segmented<T extends string>({
               accessibilityLabel={label(o)}
               accessibilityState={{ checked: on }}
               onPress={() => onChange(o)}
-              style={[
-                s.segment,
-                on && { backgroundColor: c.bg, borderColor: c.primary, borderWidth: 2 },
-              ]}
+              style={[s.segment, on && { backgroundColor: 'rgba(255,255,255,0.12)' }]}
             >
-              <Text style={[type.label, { color: on ? c.primary : c.fg, textAlign: 'center' }]}>
+              <Text
+                style={[
+                  type.label,
+                  { color: on ? c.fg : c.muted, textAlign: 'center', fontWeight: '600' },
+                ]}
+              >
                 {label(o)}
               </Text>
             </Pressable>
@@ -268,17 +298,17 @@ export const Badge = Chip;
 
 const s = StyleSheet.create({
   rowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segments: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4 },
+  segments: { flexDirection: 'row', borderRadius: 16, borderWidth: 1, padding: 4, gap: 4 },
   segment: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
@@ -326,13 +356,13 @@ const s = StyleSheet.create({
   },
   checkText: { flex: 1, fontSize: 17, lineHeight: 24 },
   row: {
-    minHeight: 60,
+    minHeight: 62,
     borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 14,
   },
 });

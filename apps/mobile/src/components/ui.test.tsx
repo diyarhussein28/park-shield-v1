@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Field, ListRow, Segmented } from './form';
+import { StepProgress } from './list';
 import { Button, Card, Chip, EmptyState, ProgressBar, Section, Title } from './ui';
 
 type AnyStyle = Parameters<typeof StyleSheet.flatten>[0];
@@ -136,4 +137,28 @@ it('a card is glass', async () => {
   expect(style(card).backgroundColor).toBe('rgba(255,255,255,0.055)');
   expect(style(card).borderRadius).toBe(22);
   expect(screen.getByTestId('chip-dot')).toBeTruthy();
+});
+
+it('a row is at least 60 pt and shows its icon tile and value', async () => {
+  await render(
+    <ListRow icon="bell" iconTone="yellow" title="Sprache" value="Deutsch" onPress={() => {}} />,
+  );
+  const row = screen.getByRole('button');
+  expect(style(row).minHeight).toBeGreaterThanOrEqual(60);
+  expect(screen.getByText('Deutsch')).toBeTruthy();
+  const tile = screen.getByTestId('row-icon-tile');
+  expect(style(tile).width).toBe(40);
+  expect(style(tile).height).toBe(40);
+  expect(style(tile).borderRadius).toBe(12);
+  expect(screen.getByTestId('row-chevron')).toBeTruthy();
+});
+
+it('step progress shows a back button only with onBack', async () => {
+  const back = jest.fn();
+  const view = await render(<StepProgress step={1} total={3} label="Schritt 1 von 3" />);
+  expect(screen.queryByLabelText('Zurück')).toBeNull();
+  expect(screen.getByText('1 von 3')).toBeTruthy();
+  await view.rerender(<StepProgress step={1} total={3} label="Schritt 1 von 3" onBack={back} />);
+  await fireEvent.press(screen.getByLabelText('Zurück'));
+  expect(back).toHaveBeenCalled();
 });
