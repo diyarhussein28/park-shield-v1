@@ -3464,10 +3464,15 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
 
 **Next steps (in this order):**
 1. Deploy `main` to the test server (funnel steps, privacy text); later a production tag before 1.7.0 goes live.
-2. Firebase console (Google account and2222row, `/u/9/`, project `parkshield-f4861`): enable Google Analytics →
-   property „ParkShield App“ (Germany, EUR, Berlin); retention 2 months, Google signals off, granular
-   location/device data off. Download the new `GoogleService-Info.plist` (analytics enabled) → EAS secret file
-   and `apps/mobile/firebase/`.
+2. ~~Firebase console: enable Google Analytics~~ — **done 2026-12-19** (owner accepted the terms): GA4 property
+   `571066423` (account „Default Account for Firebase“, location Germany, iOS stream `16587012641`; the Android
+   stream exists but the Android app sends nothing). Data sharing all off, event and user data retention
+   **2 months** (reset on new activity off), Google signals off, granular location and device data off, marketing
+   e-mails off. In Chrome the Firebase account „dodo“ was `/u/3/` that day (the index moves; pick it in the
+   account switcher). The `GoogleService-Info.plist` downloaded after enabling is **identical** to the one in use
+   (it still says `IS_ANALYTICS_ENABLED false`, a legacy key the runtime does not use; collection is controlled by
+   `FIREBASE_ANALYTICS_COLLECTION_ENABLED` / `setAnalyticsCollectionEnabled`), so neither the EAS secret file nor
+   `apps/mobile/firebase/` changed. Step 5 proves it on the TestFlight build.
 3. **Owner step:** give one Google account admin rights on both the Firebase project and the Google Ads account.
 4. Link Firebase → Google Ads; import iOS `first_open` as Primary conversion.
 5. ~~After 1.6.0 is released: tag `app-v1.6.0` = `6653e96`, `version` 1.7.0~~ (done 2026-12-19: iOS 1.6.0 (19)
