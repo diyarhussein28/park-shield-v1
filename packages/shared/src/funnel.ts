@@ -28,6 +28,9 @@ export const FUNNEL_STEPS = [
   'sms_linked',
   'sms_skipped',
   'sticker_order_done',
+  // iOS ad measurement (2026-12-19): the answer on the consent screen, counted without any identifier.
+  'measure_yes',
+  'measure_no',
 ] as const;
 
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];

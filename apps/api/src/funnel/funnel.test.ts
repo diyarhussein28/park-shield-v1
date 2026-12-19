@@ -33,6 +33,21 @@ describe('anonymous sign-up steps (2026-12-18)', () => {
     ]);
   });
 
+  it('counts the ad-measurement choice of the iOS app (2026-12-19)', async () => {
+    for (const step of ['measure_yes', 'measure_no']) {
+      expect((await post({ step, platform: 'ios', appVersion: '1.7.0' })).statusCode).toBe(204);
+    }
+    const rows = await h.db
+      .selectFrom('funnel_counts')
+      .select(['step', 'platform', 'app_version', 'count'])
+      .orderBy('step')
+      .execute();
+    expect(rows).toEqual([
+      { step: 'measure_no', platform: 'ios', app_version: '1.7.0', count: 1 },
+      { step: 'measure_yes', platform: 'ios', app_version: '1.7.0', count: 1 },
+    ]);
+  });
+
   it('rejects an unknown step, a bad platform and a bad version and stores nothing', async () => {
     const ok = { step: 'register_open', platform: 'ios', appVersion: '1.5.0' };
     for (const bad of [

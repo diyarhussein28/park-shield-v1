@@ -1284,6 +1284,8 @@ const de = {
     funnel_sms_linked: 'SMS-Nummer bestätigt',
     funnel_sms_skipped: 'SMS übersprungen',
     funnel_sticker_order_done: 'Aufkleber bestellt',
+    funnel_measure_yes: 'Werbemessung: Zustimmen',
+    funnel_measure_no: 'Werbemessung: Ablehnen',
     title: 'ParkShield Ops',
     vpnOnly: 'Nur über VPN erreichbar. Jeder Zugriff wird protokolliert.',
     apiStatus: 'Status der Ops-API',

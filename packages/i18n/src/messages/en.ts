@@ -1221,6 +1221,8 @@ const en: typeof de = {
     funnel_sms_linked: 'SMS number confirmed',
     funnel_sms_skipped: 'SMS skipped',
     funnel_sticker_order_done: 'Sticker ordered',
+    funnel_measure_yes: 'Ad measurement: agreed',
+    funnel_measure_no: 'Ad measurement: declined',
     title: 'ParkShield Ops',
     vpnOnly: 'Reachable via VPN only. Every access is logged.',
     apiStatus: 'Ops API status',
