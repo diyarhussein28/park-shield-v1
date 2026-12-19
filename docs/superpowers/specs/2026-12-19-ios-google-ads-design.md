@@ -124,8 +124,9 @@ State before this work (checked 2026-12-19):
 - **On „Zustimmen“:** `setConsent({ analytics_storage: granted, ad_storage: granted, ad_user_data: granted,
   ad_personalization: denied })`, then `setAnalyticsCollectionEnabled(true)`.
 - **On „Ablehnen“ or unset:** collection stays off; nothing is sent.
-- **Konto → Daten** (`src/app/daten.tsx`), iOS only: a switch „Werbemessung (Google)“ with one explaining line.
-  Off → collection disabled, consent denied, `resetAnalyticsData()` (deletes the app instance id on the device).
+- **Konto → Daten** (`src/app/daten.tsx`), iOS only: a row „Werbemessung (Google)“ with the current choice and
+  „Ändern“, which opens `/messung` (one screen for every change). „Ablehnen“ → collection disabled, consent denied,
+  `resetAnalyticsData()` (deletes the app instance id on the device).
 - **Anonymous consent counts** (our call): two new funnel steps `measure_yes` / `measure_no` in
   `packages/shared/src/funnel.ts` (existing anonymous daily counters, no identifier), so we know the consent rate
   without analytics.
