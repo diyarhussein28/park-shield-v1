@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Auto anlegen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ps glow" style="width: 390px; height: 844px">
+  <div class="scr">
+    <div class="steps" style="min-height: 44px">
+      <a class="iconbtn" href="Erfolg.dc.html" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg></a>
+      <div class="progress"><i style="width: 33%"></i></div>
+      <span class="small" style="white-space: nowrap">1 von 3</span>
+    </div>
+
+    <h1 class="h2" style="margin-top: 22px">Ihr <span class="hl">Auto</span></h1>
+    <p class="small" style="margin-top: 6px">Ein Foto macht die App persönlich. Es bleibt nur auf Ihrem Handy.</p>
+
+    <a href="AutoFoto.dc.html" style="position: relative; display: block; height: 210px; margin-top: 18px; border-radius: 24px; overflow: hidden; border: 1px solid rgba(255,255,255,.1)" aria-label="Foto ändern">
+      <img class="photo" src="/_blob/cc6d357fc4913b88b5b1d6f9b1aac68e" alt="" style="object-position: 50% 70%">
+      <span class="chip" style="position: absolute; right: 12px; bottom: 12px; background: rgba(15,23,42,.8); backdrop-filter: blur(10px)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"></path><circle cx="12" cy="13.5" r="3.5"></circle></svg>Foto ändern</span>
+    </a>
+
+    <div class="field" style="margin-top: 22px">
+      <label for="name">Name</label>
+      <input class="input" id="name" type="text" value="Mein Auto">
+    </div>
+    <div class="field" style="margin-top: 16px">
+      <label for="plate">Kennzeichen (freiwillig)</label>
+      <input class="input focus" id="plate" type="text" value="B-PS 2026" autocapitalize="characters">
+    </div>
+    <p class="fine" style="margin-top: 8px">Nur für Sie sichtbar – nie auf dem Aufkleber und nie für den Finder.</p>
+
+    <div class="grow"></div>
+    <a class="btn" href="AufkleberBestellen.dc.html">Weiter <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

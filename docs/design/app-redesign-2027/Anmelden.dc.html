@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Anmelden</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ps glow" style="width: 390px; height: 844px">
+  <div class="scr">
+    <div class="top">
+      <a class="iconbtn" href="Willkommen3.dc.html" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg></a>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 44px">
+      <svg viewBox="0 0 32 32" width="72" height="72" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"></stop><stop offset="1" stop-color="#1d4ed8"></stop></linearGradient></defs><path d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z" fill="url(#lg)"></path><rect x="10" y="10" width="5" height="5" rx="1" fill="#fff"></rect><rect x="17" y="10" width="5" height="5" rx="1" fill="#facc15"></rect><rect x="10" y="17" width="5" height="5" rx="1" fill="#fff"></rect><rect x="17.5" y="17.5" width="2" height="2" fill="#fff"></rect><rect x="20.5" y="20.5" width="2" height="2" fill="#fff"></rect></svg>
+      <h1 class="h2 center">Willkommen <span class="hl">zurück</span></h1>
+      <p class="lead center">Geben Sie Ihre E-Mail-Adresse ein. Wir schicken Ihnen einen Code – kein Passwort nötig.</p>
+    </div>
+
+    <div class="field" style="margin-top: 34px">
+      <label for="mail">E-Mail-Adresse</label>
+      <input class="input focus" id="mail" type="email" value="sie@beispiel.de" autocomplete="email">
+    </div>
+
+    <a class="btn" href="Code.dc.html" style="margin-top: 18px">Code senden</a>
+
+    <div class="grow"></div>
+
+    <a class="link" href="Tarif.dc.html">Neu hier? Auto schützen</a>
+    <a class="link" href="DemoStart.dc.html" style="padding-top: 0">Demo ansehen</a>
+    <a class="link" href="Messung.dc.html" style="padding-top: 0; padding-bottom: 0; font-size: 13.5px; color: #a5b4c8">Datenschutz-Einstellungen</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mitteilung auf dem Sperrbildschirm</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.act{display:flex;align-items:center;justify-content:space-between;padding:0 18px;height:52px;color:#f8fafc;text-decoration:none;font:600 16px/1 Inter,sans-serif}
+.act+.act{border-top:1px solid rgba(255,255,255,.1)}
+.act svg{width:20px;height:20px}</style>
+</helmet>
+<div class="ps" style="width: 390px; height: 844px; background: #000">
+  <img class="photo" src="/_blob/cc6d357fc4913b88b5b1d6f9b1aac68e" alt="" style="object-position: 50% 62%; filter: brightness(.55) saturate(1.1)">
+  <div class="scr" style="align-items: stretch">
+    <p class="center" style="margin-top: 30px; font: 600 19px/1 Inter, sans-serif; color: rgba(255,255,255,.85)">Freitag, 19. Dezember</p>
+    <p class="center" style="margin-top: 6px; font: 800 88px/1 'Plus Jakarta Sans', sans-serif; letter-spacing: -.03em; color: rgba(255,255,255,.92)">21:47</p>
+
+    <div class="grow"></div>
+
+    <a class="notif slidein" href="Warnung.dc.html" style="text-decoration: none">
+      <div class="appic"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z" fill="#2563eb"></path><rect x="10" y="10" width="5" height="5" rx="1" fill="#fff"></rect><rect x="17" y="10" width="5" height="5" rx="1" fill="#facc15"></rect><rect x="10" y="17" width="5" height="5" rx="1" fill="#fff"></rect></svg></div>
+      <div class="t">
+        <div class="app"><span>ParkShield</span><span>jetzt</span></div>
+        <b>Neue Warnung zu Ihrem Fahrzeug</b>
+        <span>Tippen Sie, um zu antworten.</span>
+      </div>
+    </a>
+    <div style="margin-top: 10px; border-radius: 20px; overflow: hidden; background: rgba(30,41,59,.82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.12)">
+      <a class="act" href="Warnung.dc.html">Ich komme <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+      <a class="act" href="Warnung.dc.html">Öffnen <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+    </div>
+    <p class="fine center" style="margin-top: 14px; color: rgba(255,255,255,.75)">Mit eigenem ParkShield-Ton – auch bei leiser Umgebung gut hörbar.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

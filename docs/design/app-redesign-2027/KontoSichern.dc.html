@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Konto sichern</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ps glow" style="width: 390px; height: 844px">
+  <div class="scr">
+    <div class="steps" style="min-height: 44px">
+      <span class="small" style="white-space: nowrap">Schritt 1 von 3</span>
+      <div class="progress"><i style="width: 33%"></i></div>
+    </div>
+
+    <span class="chip ok" style="align-self: flex-start; margin-top: 26px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Zahlung erfolgreich</span>
+
+    <h1 class="h1" style="margin-top: 18px">Fast geschafft. <span class="hl">Sichern</span> Sie Ihren Schutz.</h1>
+    <p class="lead" style="margin-top: 14px">Mit Ihrer E-Mail-Adresse melden Sie sich auf jedem Handy wieder an und bekommen Ihre Rechnungen.</p>
+
+    <div class="field" style="margin-top: 28px">
+      <label for="mail">E-Mail-Adresse</label>
+      <input class="input focus" id="mail" type="email" placeholder="name@beispiel.de" autocomplete="email">
+    </div>
+    <p class="fine" style="margin-top: 10px">Kein Passwort. Keine Werbung an diese Adresse.</p>
+
+    <div class="grow"></div>
+    <a class="btn" href="Code.dc.html">Code senden <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

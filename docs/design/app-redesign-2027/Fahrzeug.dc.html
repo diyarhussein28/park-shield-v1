@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mein Auto – Aufkleber und Einstellungen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ps glow-mid" style="width: 390px; height: 844px">
+  <div class="scr">
+    <div class="top">
+      <a class="iconbtn" href="Fahrzeuge.dc.html" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg></a>
+      <span class="navt">Mein Auto</span>
+      <span style="width: 44px"></span>
+    </div>
+
+    <img class="decal" src="/_blob/99ba6cf29f741c73ed1e70eff9f0b6be" alt="Ihr Aufkleber mit QR-Code" style="align-self: center; width: 196px; height: 196px; margin-top: 18px; border-radius: 20px">
+    <div style="display: flex; gap: 8px; justify-content: center; margin-top: 14px">
+      <span class="chip ok"><span class="livedot"></span>QR aktiv</span>
+      <span class="chip ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.5a8 8 0 0 1 0 7M9.5 6a12 12 0 0 1 0 12M13 4a16 16 0 0 1 0 16"></path></svg>NFC aktiv</span>
+      <span class="chip">PS-000123</span>
+    </div>
+
+    <div class="list" style="margin-top: 18px">
+      <a class="row" href="AufkleberTesten.dc.html"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path></svg></span><span class="t"><b>Aufkleber testen</b></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+      <a class="row" href="Drucken.dc.html"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg></span><span class="t"><b>Drucken &amp; bestellen</b></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+      <a class="row" href="BinGleichZurueck.dc.html"><span class="ic y"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span><span class="t"><b>Bin gleich zurück</b></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+      <a class="row" href="AutoFoto.dc.html"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"></path><circle cx="12" cy="13.5" r="3.5"></circle></svg></span><span class="t"><b>Foto ändern</b></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+      <div class="row"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3 3.6M6.6 6.6A17 17 0 0 0 3 12s4 6 9 6a9.6 9.6 0 0 0 4.4-1.1"></path></svg></span><span class="t"><b>Geschützter Modus</b><span>Freitext nur von geprüften Absendern</span></span><button class="switch off" type="button" role="switch" aria-checked="false" aria-label="Geschützter Modus"></button></div>
+      <a class="row red" href="NeuerCode.dc.html"><span class="ic r"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg></span><span class="t"><b>Code sperren</b></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

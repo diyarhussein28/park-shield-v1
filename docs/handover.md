@@ -3588,3 +3588,13 @@ erreichbar.“ slide up, with a thin progress line; about 2.5 s, everything stop
 shows the final frame at once (WCAG rule in AGENTS.md §8). Building it in the app: the native launch screen (Expo
 splash) must show the same navy and shield as the intro's first frame, so the hand-over is seamless; the animation
 then runs in JavaScript (e.g. Reanimated) and leads to `/messung` or the welcome slides.
+
+**Design doc and plan written (2026-12-19, owner: „Yes, write the plan“):**
+`docs/superpowers/specs/2026-12-19-app-redesign-2027-design.md` and `docs/superpowers/plans/2026-12-19-app-redesign-2027.md`
+(18 tasks in 5 phases plus the 1.8.0 splash). The canvas sources and photos are in `docs/design/app-redesign-2027/`.
+Owner decisions: today's two paywall buttons stay (no radio cards); the demo has no ring or spotlight (§83). Calls made
+in the doc: always dark; the alert screen shows a type tile instead of a stock photo; Start's one status card picks
+open alert › „Bin gleich zurück“ › next set-up step › „Alles ruhig“; the intro never runs before an alert (notification,
+deep link, app lock); 1.7.0 ships as tested and the redesign follows as EAS Updates; the hero car is regenerated without
+a brand badge before Phase 3. Separate projects, not planned: paying before the e-mail (options A/B/C in the doc) and
+the scanner page redesign. Nothing built yet.

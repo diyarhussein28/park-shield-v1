@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Aufkleber kleben und testen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.num{width:26px;height:26px;border-radius:13px;background:rgba(96,165,250,.18);color:#bfdbfe;font:700 13px/26px Inter,sans-serif;text-align:center;flex:none}</style>
+</helmet>
+<div class="ps glow" style="width: 390px; height: 844px">
+  <div class="scr">
+    <div class="steps" style="min-height: 44px">
+      <a class="iconbtn" href="Bestellt.dc.html" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg></a>
+      <div class="progress"><i style="width: 100%"></i></div>
+      <span class="small" style="white-space: nowrap">3 von 3</span>
+    </div>
+
+    <div style="position: relative; height: 250px; margin-top: 16px; border-radius: 24px; overflow: hidden; border: 1px solid rgba(255,255,255,.1)">
+      <img class="photo" src="/_blob/ab5372bb141239e7fa20b4831e3c068e" alt="Eine Hand klebt den ParkShield-Aufkleber innen an die Windschutzscheibe" style="object-position: 50% 52%">
+    </div>
+
+    <h1 class="h2" style="margin-top: 16px">Kleben und <span class="hl">testen</span></h1>
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px">
+      <div style="display: flex; gap: 12px"><span class="num">1</span><p class="small" style="color: #e2e8f0">Innen an die Windschutzscheibe, unten auf der Beifahrerseite.</p></div>
+      <div style="display: flex; gap: 12px"><span class="num">2</span><p class="small" style="color: #e2e8f0">Testen Sie beide Wege: QR-Code scannen und Handy an „NFC“ halten.</p></div>
+    </div>
+
+    <sc-if value="{{ tested }}" hint-placeholder-val="{{ false }}">
+      <div class="card slidein" style="margin-top: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; border-color: rgba(74,222,128,.35); background: rgba(34,197,94,.1)">
+        <div class="ic"><svg viewBox="0 0 32 32" aria-hidden="true" style="width: 26px; height: 26px"><path d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z" fill="#3b82f6"></path><rect x="10" y="10" width="5" height="5" rx="1" fill="#fff"></rect><rect x="17" y="10" width="5" height="5" rx="1" fill="#facc15"></rect><rect x="10" y="17" width="5" height="5" rx="1" fill="#fff"></rect><rect x="17.5" y="17.5" width="2" height="2" fill="#fff"></rect><rect x="20.5" y="20.5" width="2" height="2" fill="#fff"></rect></svg></div>
+        <div style="flex: 1 1 auto"><b style="display: block">Test erfolgreich</b><span class="small">{{ testedText }}</span></div>
+      </div>
+    </sc-if>
+
+    <div class="grow"></div>
+    <sc-if value="{{ notTested }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; gap: 10px">
+        <button class="btn" type="button" onClick="{{ testQr }}" style="flex: 1 1 0; font-size: 15px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path></svg>QR testen</button>
+        <button class="btn" type="button" onClick="{{ testNfc }}" style="flex: 1 1 0; font-size: 15px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.5a8 8 0 0 1 0 7M9.5 6a12 12 0 0 1 0 12M13 4a16 16 0 0 1 0 16"></path></svg>NFC testen</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ tested }}" hint-placeholder-val="{{ false }}">
+      <a class="btn" href="Start.dc.html">Fertig</a>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tested: null };
+  }
+  renderVals() {
+    const t = this.state.tested;
+    return {
+      tested: t !== null,
+      notTested: t === null,
+      testedText: t === 'nfc' ? 'Der NFC-Chip funktioniert. Ihr Auto ist erreichbar.' : 'Der QR-Code funktioniert. Ihr Auto ist erreichbar.',
+      testQr: () => this.setState({ tested: 'qr' }),
+      testNfc: () => this.setState({ tested: 'nfc' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

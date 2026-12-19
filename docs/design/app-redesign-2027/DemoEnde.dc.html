@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Demo – Ende</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.finder{display:flex;gap:10px;align-items:center;margin-top:12px;padding:12px 14px;border-radius:16px;background:#e0e7ff;color:#1e3a8a;font:600 14.5px/1.35 Inter,sans-serif}
+.finder svg{width:20px;height:20px;flex:none}</style>
+</helmet>
+<div class="ps" style="width: 390px; height: 844px">
+  <img class="photo" src="/_blob/c742062884e066a4fe55ef805faa6735" alt="" style="height: 420px; object-position: 50% 70%">
+  <div style="position: absolute; left: 0; right: 0; top: 0; height: 422px; background: linear-gradient(180deg, rgba(7,12,24,.3) 0%, rgba(7,12,24,0) 35%, rgba(7,12,24,.05) 60%, #070c18 100%)"></div>
+
+  <div class="demobar">
+    <span class="dl"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Demo – Beispieldaten</span>
+    <a class="demoend" href="Main.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>Demo beenden</a>
+  </div>
+
+  <div class="scr" style="padding-top: 116px">
+    <div class="grow"></div>
+    <span class="chip ok" style="align-self: flex-start"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Ihre Antwort: Ich komme</span>
+    <h1 class="h1" style="margin-top: 10px">Licht brennt noch</h1>
+    <div style="height: 330px"></div>
+  </div>
+
+  <div class="scrim" style="z-index: 7; background: rgba(2,6,14,.45)"></div>
+
+  <div class="coach slidein" role="dialog" aria-label="Demo beendet">
+    <span class="ctag">Demo geschafft</span>
+    <p style="font: 800 24px/1.2 'Plus Jakarta Sans', sans-serif">So schützt ParkShield Ihr Auto.</p>
+    <div class="finder"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>Der Finder sieht jetzt: „Der Fahrzeughalter ist unterwegs.“</span></div>
+    <a class="cbtn" href="Tarif.dc.html" style="margin-top: 16px">Jetzt schützen</a>
+    <a class="cbtn alt" href="DemoStart.dc.html">Weiter umsehen</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

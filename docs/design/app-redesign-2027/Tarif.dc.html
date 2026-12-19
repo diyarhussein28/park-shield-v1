@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Tarif wählen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ps glow" style="width: 390px; height: 844px">
+  <div class="scr">
+    <div class="top">
+      <button class="textbtn" type="button">Käufe wiederherstellen</button>
+      <a class="iconbtn" href="StartOhneTarif.dc.html" aria-label="Schließen – später entscheiden"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+    </div>
+
+    <div style="position: relative; margin-top: 10px; min-height: 96px">
+      <img class="decal" src="/_blob/99ba6cf29f741c73ed1e70eff9f0b6be" alt="" style="position: absolute; right: 0; top: 0; width: 96px; height: 96px; transform: rotate(7deg)">
+      <h1 class="h1" style="font-size: 32px; max-width: 230px">Schützen Sie <span class="hl">Ihr Auto.</span></h1>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">
+      <div class="check"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>Sofort Bescheid per Push – Erinnerung nach 10 Minuten</span></div>
+      <div class="check"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>Antworten mit einem Tipp, live mit dem Finder</span></div>
+      <div class="check"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>Scannen oder Handy anhalten (NFC) – Aufkleber gratis per Post</span></div>
+      <div class="check"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>Server in Deutschland, keine Werbung</span></div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px">
+      <button class="{{ yearClass }}" type="button" aria-pressed="{{ yearPressed }}" onClick="{{ pickYear }}">
+        <span class="radio" aria-hidden="true"></span>
+        <span style="flex: 1 1 auto">
+          <b style="display: block; font-size: 16px">Jährlich · 19,99 €</b>
+          <span class="small">nur 1,67 € im Monat</span>
+        </span>
+        <span class="chip y">Beliebt</span>
+      </button>
+      <button class="{{ lifeClass }}" type="button" aria-pressed="{{ lifePressed }}" onClick="{{ pickLife }}">
+        <span class="radio" aria-hidden="true"></span>
+        <span style="flex: 1 1 auto">
+          <b style="display: block; font-size: 16px">Lifetime · 29,99 €</b>
+          <span class="small">einmal zahlen, kein Abo</span>
+        </span>
+      </button>
+    </div>
+
+    <a class="btn" href="KontoSichern.dc.html" style="margin-top: 16px; height: 64px; border-radius: 32px; flex-direction: column; gap: 4px">
+      <span>Zahlungspflichtig bestellen</span>
+      <span style="font: 600 13px/1 Inter, sans-serif; opacity: .9">{{ ctaSub }}</span>
+    </a>
+    <p class="fine center" style="margin-top: 12px">{{ fineText }} <a href="#">AGB</a> · <a href="#">Datenschutz</a> · <a href="#">Widerruf</a></p>
+
+    <div class="grow"></div>
+    <a class="link" href="DemoStart.dc.html" style="padding-bottom: 0">Erst ausprobieren: Demo ansehen</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { plan: 'year' };
+  }
+  renderVals() {
+    const year = this.state.plan === 'year';
+    return {
+      yearClass: year ? 'opt on' : 'opt',
+      lifeClass: year ? 'opt' : 'opt on',
+      yearPressed: year ? 'true' : 'false',
+      lifePressed: year ? 'false' : 'true',
+      pickYear: () => this.setState({ plan: 'year' }),
+      pickLife: () => this.setState({ plan: 'life' }),
+      ctaSub: year ? '19,99 € pro Jahr' : '29,99 € einmalig',
+      fineText: year
+        ? 'Verlängert sich jährlich, jederzeit in der App kündbar.'
+        : 'Einmalzahlung für ein Fahrzeug, kein Abo.',
+    };
+  }
+}
+</script>
+</body>
+</html>

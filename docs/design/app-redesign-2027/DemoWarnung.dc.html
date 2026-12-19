@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Demo – Warnung kommt an</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ps" style="width: 390px; height: 844px">
+  <img class="photo" src="/_blob/c742062884e066a4fe55ef805faa6735" alt="" style="height: 420px; object-position: 50% 70%">
+  <div style="position: absolute; left: 0; right: 0; top: 0; height: 422px; background: linear-gradient(180deg, rgba(7,12,24,.3) 0%, rgba(7,12,24,0) 35%, rgba(7,12,24,.05) 60%, #070c18 100%)"></div>
+
+  <div class="demobar">
+    <span class="dl"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Demo – Beispieldaten</span>
+    <a class="demoend" href="Main.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>Demo beenden</a>
+  </div>
+
+  <div class="scr" style="padding-top: 116px">
+    <div class="grow"></div>
+    <span class="small">Mein Auto · gerade eben · per QR-Code</span>
+    <h1 class="h1" style="margin-top: 6px">Licht brennt <span class="hly">noch</span></h1>
+    <div class="card" style="margin-top: 14px; padding: 10px; display: flex; gap: 12px; align-items: center">
+      <button type="button" aria-label="Foto des Finders vergrößern" style="width: 56px; height: 56px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; flex: none; cursor: pointer"><img src="/_blob/c742062884e066a4fe55ef805faa6735" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block"></button>
+      <div style="flex: 1 1 auto; min-width: 0">
+        <p class="small" style="color: #e2e8f0">„Vorne links ist das Licht an.“</p>
+        <p class="fine" style="margin-top: 2px">1 Foto vom Finder</p>
+      </div>
+    </div>
+    <a class="btn" href="DemoEnde.dc.html" style="margin-top: 16px">Ich komme</a>
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 10px">
+      <a class="btn alt sm" href="DemoEnde.dc.html">In ca. 30 Min</a>
+      <a class="btn alt sm" href="DemoEnde.dc.html">Bin nicht in der Nähe</a>
+    </div>
+  </div>
+
+  <sc-if value="{{ showCoach }}" hint-placeholder-val="{{ true }}">
+    <div class="coach slidein" role="dialog" aria-label="Erklärung zur Demo">
+      <span class="ctag">{{ tag }}</span>
+      <p>{{ text }}</p>
+      <div class="cdots" aria-hidden="true">
+        <sc-for list="{{ dots }}" as="d" hint-placeholder-count="3"><i class="{{ d.cls }}"></i></sc-for>
+      </div>
+      <button class="cbtn" type="button" onClick="{{ next }}">{{ btn }}</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { i: 0, done: false };
+  }
+  renderVals() {
+    const slides = [
+      'So kommt eine Warnung bei Ihnen an.',
+      'Antworten Sie mit einem Tipp, zum Beispiel „Ich komme“.',
+      'Die Person am Auto sieht Ihre Antwort sofort.',
+    ];
+    const i = this.state.i;
+    const last = i === slides.length - 1;
+    return {
+      showCoach: !this.state.done,
+      tag: 'Demo · ' + (i + 1) + ' von ' + slides.length,
+      text: slides[i],
+      dots: slides.map((_, k) => ({ cls: k === i ? 'on' : '' })),
+      btn: last ? 'Verstanden' : 'Weiter',
+      next: () => (last ? this.setState({ done: true }) : this.setState({ i: i + 1 })),
+    };
+  }
+}
+</script>
+</body>
+</html>

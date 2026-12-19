@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Code sperren</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.fact{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45;color:#e2e8f0}
+.fact svg{width:20px;height:20px;flex:none;color:#93c5fd;margin-top:1px}</style>
+</helmet>
+<div class="ps glow-mid" style="width: 390px; height: 844px">
+  <img class="decal" src="/_blob/99ba6cf29f741c73ed1e70eff9f0b6be" alt="" style="position: absolute; left: 97px; top: 110px; width: 196px; height: 196px; border-radius: 20px">
+  <div class="scrim"></div>
+
+  <div class="sheet" role="dialog" aria-labelledby="nc-title">
+    <div class="grabber"></div>
+    <div class="ic big r"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg></div>
+    <h1 class="h2" id="nc-title" style="margin-top: 16px">Code sperren?</h1>
+
+    <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px">
+      <div class="fact"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>Wer den alten Aufkleber scannt, erreicht Sie nicht mehr.</span></div>
+      <div class="fact"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>Sperren ist kostenlos und gilt sofort.</span></div>
+      <div class="fact"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>Neuer Code: einmal im Jahr kostenlos, sonst 3 € inklusive gedrucktem Aufkleber.</span></div>
+    </div>
+
+    <a class="btn danger" href="Fahrzeug.dc.html" style="margin-top: 24px">Jetzt sperren</a>
+    <a class="btn alt" href="Fahrzeug.dc.html" style="margin-top: 10px">Abbrechen</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

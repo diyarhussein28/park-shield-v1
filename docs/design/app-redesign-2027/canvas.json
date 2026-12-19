@@ -1,0 +1,82 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-12-19T21:40:00Z" },
+  "title": "ParkShield App – Redesign 2027",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Splash.dc.html": { "x": 0, "y": 0, "w": 390, "h": 844, "title": "1.0 Intro beim Öffnen (animiert)", "radius": 44, "is_interactive": true },
+    "Messung.dc.html": { "x": 470, "y": 0, "w": 390, "h": 844, "title": "1.0a Werbemessung (iOS, einmal)", "radius": 44, "is_interactive": true },
+    "Main.dc.html": { "x": 940, "y": 0, "w": 390, "h": 844, "title": "1.1 Willkommen", "radius": 44, "is_interactive": true },
+    "Willkommen2.dc.html": { "x": 1410, "y": 0, "w": 390, "h": 844, "title": "1.2 So funktioniert's", "radius": 44, "is_interactive": true },
+    "Willkommen3.dc.html": { "x": 1880, "y": 0, "w": 390, "h": 844, "title": "1.3 Privat", "radius": 44, "is_interactive": true },
+    "Anmelden.dc.html": { "x": 2350, "y": 0, "w": 390, "h": 844, "title": "1.4 Anmelden (Konto vorhanden)", "radius": 44, "is_interactive": true },
+
+    "Tarif.dc.html": { "x": 0, "y": 1244, "w": 390, "h": 844, "title": "2.1 Tarif", "radius": 44, "is_interactive": true },
+    "KontoSichern.dc.html": { "x": 470, "y": 1244, "w": 390, "h": 844, "title": "2.2 Konto sichern", "radius": 44, "is_interactive": true },
+    "Code.dc.html": { "x": 940, "y": 1244, "w": 390, "h": 844, "title": "2.3 Code", "radius": 44, "is_interactive": true },
+    "FaceID.dc.html": { "x": 1410, "y": 1244, "w": 390, "h": 844, "title": "2.4 Face ID", "radius": 44, "is_interactive": true },
+    "Mitteilungen.dc.html": { "x": 1880, "y": 1244, "w": 390, "h": 844, "title": "2.5 Mitteilungen", "radius": 44, "is_interactive": true },
+    "SMS.dc.html": { "x": 2350, "y": 1244, "w": 390, "h": 844, "title": "2.6 SMS (freiwillig)", "radius": 44, "is_interactive": true },
+    "Erfolg.dc.html": { "x": 2820, "y": 1244, "w": 390, "h": 844, "title": "2.7 Willkommen", "radius": 44, "is_interactive": true },
+
+    "AutoAnlegen.dc.html": { "x": 0, "y": 2488, "w": 390, "h": 844, "title": "3.1 Auto anlegen", "radius": 44, "is_interactive": true },
+    "AutoFoto.dc.html": { "x": 470, "y": 2488, "w": 390, "h": 844, "title": "3.2 Auto-Foto", "radius": 44, "is_interactive": true },
+    "AufkleberBestellen.dc.html": { "x": 940, "y": 2488, "w": 390, "h": 844, "title": "3.3 Aufkleber bestellen", "radius": 44, "is_interactive": true },
+    "Bestellt.dc.html": { "x": 1410, "y": 2488, "w": 390, "h": 844, "title": "3.4 Bestellt", "radius": 44, "is_interactive": true },
+    "AufkleberTesten.dc.html": { "x": 1880, "y": 2488, "w": 390, "h": 844, "title": "3.5 Aufkleber testen", "radius": 44, "is_interactive": true },
+
+    "Start.dc.html": { "x": 0, "y": 3732, "w": 390, "h": 844, "title": "4.1 Start", "radius": 44, "is_interactive": true },
+    "Mitteilung.dc.html": { "x": 470, "y": 3732, "w": 390, "h": 844, "title": "4.2 Mitteilung", "radius": 44, "is_interactive": true },
+    "Warnung.dc.html": { "x": 940, "y": 3732, "w": 390, "h": 844, "title": "4.3 Warnung", "radius": 44, "is_interactive": true },
+    "Chat.dc.html": { "x": 1410, "y": 3732, "w": 390, "h": 844, "title": "4.4 Chat", "radius": 44, "is_interactive": true },
+    "Warnungen.dc.html": { "x": 1880, "y": 3732, "w": 390, "h": 844, "title": "4.5 Warnungen", "radius": 44, "is_interactive": true },
+    "BinGleichZurueck.dc.html": { "x": 2350, "y": 3732, "w": 390, "h": 844, "title": "4.6 Bin gleich zurück", "radius": 44, "is_interactive": true },
+    "StartOhneTarif.dc.html": { "x": 2820, "y": 3732, "w": 390, "h": 844, "title": "4.7 Start ohne Tarif", "radius": 44, "is_interactive": true },
+
+    "Fahrzeuge.dc.html": { "x": 0, "y": 4976, "w": 390, "h": 844, "title": "5.1 Fahrzeuge", "radius": 44, "is_interactive": true },
+    "Fahrzeug.dc.html": { "x": 470, "y": 4976, "w": 390, "h": 844, "title": "5.2 Fahrzeug", "radius": 44, "is_interactive": true },
+    "NeuerCode.dc.html": { "x": 940, "y": 4976, "w": 390, "h": 844, "title": "5.3 Code sperren", "radius": 44, "is_interactive": true },
+    "Drucken.dc.html": { "x": 1410, "y": 4976, "w": 390, "h": 844, "title": "5.4 Drucken & bestellen", "radius": 44, "is_interactive": true },
+
+    "Konto.dc.html": { "x": 0, "y": 6220, "w": 390, "h": 1080, "title": "6.1 Konto", "radius": 44, "is_interactive": true },
+    "Abo.dc.html": { "x": 470, "y": 6220, "w": 390, "h": 844, "title": "6.2 Abo & Rechnungen", "radius": 44, "is_interactive": true },
+    "Benachrichtigungen.dc.html": { "x": 940, "y": 6220, "w": 390, "h": 844, "title": "6.3 Benachrichtigungen", "radius": 44, "is_interactive": true },
+    "Angaben.dc.html": { "x": 1410, "y": 6220, "w": 390, "h": 844, "title": "6.4 Ihre Angaben", "radius": 44, "is_interactive": true },
+    "Daten.dc.html": { "x": 1880, "y": 6220, "w": 390, "h": 844, "title": "6.5 Daten & Datenschutz", "radius": 44, "is_interactive": true },
+    "Hilfe.dc.html": { "x": 2350, "y": 6220, "w": 390, "h": 844, "title": "6.6 Hilfe", "radius": 44, "is_interactive": true },
+    "Kuendigen.dc.html": { "x": 2820, "y": 6220, "w": 390, "h": 844, "title": "6.7 Kündigen", "radius": 44, "is_interactive": true },
+
+    "DemoStart.dc.html": { "x": 0, "y": 7700, "w": 390, "h": 844, "title": "7.1 Demo – Start mit Erklärung", "radius": 44, "is_interactive": true },
+    "DemoFahrzeug.dc.html": { "x": 470, "y": 7700, "w": 390, "h": 844, "title": "7.2 Demo – Aufkleber testen", "radius": 44, "is_interactive": true },
+    "DemoScan.dc.html": { "x": 940, "y": 7700, "w": 390, "h": 844, "title": "7.3 Demo – Seite des Finders", "radius": 44, "is_interactive": true },
+    "DemoWarnung.dc.html": { "x": 1410, "y": 7700, "w": 390, "h": 844, "title": "7.4 Demo – Warnung kommt an", "radius": 44, "is_interactive": true },
+    "DemoEnde.dc.html": { "x": 1880, "y": 7700, "w": 390, "h": 844, "title": "7.5 Demo – Ende", "radius": 44, "is_interactive": true }
+  },
+  "order": [
+    "Splash.dc.html", "Messung.dc.html", "Main.dc.html", "Willkommen2.dc.html", "Willkommen3.dc.html", "Anmelden.dc.html",
+    "Tarif.dc.html", "KontoSichern.dc.html", "Code.dc.html", "FaceID.dc.html", "Mitteilungen.dc.html", "SMS.dc.html", "Erfolg.dc.html",
+    "AutoAnlegen.dc.html", "AutoFoto.dc.html", "AufkleberBestellen.dc.html", "Bestellt.dc.html", "AufkleberTesten.dc.html",
+    "Start.dc.html", "Mitteilung.dc.html", "Warnung.dc.html", "Chat.dc.html", "Warnungen.dc.html", "BinGleichZurueck.dc.html", "StartOhneTarif.dc.html",
+    "Fahrzeuge.dc.html", "Fahrzeug.dc.html", "NeuerCode.dc.html", "Drucken.dc.html",
+    "Konto.dc.html", "Abo.dc.html", "Benachrichtigungen.dc.html", "Angaben.dc.html", "Daten.dc.html", "Hilfe.dc.html", "Kuendigen.dc.html",
+    "DemoStart.dc.html", "DemoFahrzeug.dc.html", "DemoScan.dc.html", "DemoWarnung.dc.html", "DemoEnde.dc.html"
+  ],
+  "notes": {
+    "t0": { "x": 0, "y": -250, "text": "1 · Erster Eindruck", "kind": "title1", "maxW": 2740 },
+    "t1": { "x": 0, "y": 994, "text": "2 · Schutz aktivieren – erst bezahlen, dann E-Mail", "kind": "title1", "maxW": 3210 },
+    "t2": { "x": 0, "y": 2238, "text": "3 · Auto einrichten", "kind": "title1", "maxW": 2270 },
+    "t3": { "x": 0, "y": 3482, "text": "4 · Alltag: Warnung, Antwort, Chat", "kind": "title1", "maxW": 3210 },
+    "t4": { "x": 0, "y": 4726, "text": "5 · Fahrzeuge & Aufkleber", "kind": "title1", "maxW": 1800 },
+    "t5": { "x": 0, "y": 5970, "text": "6 · Konto", "kind": "title1", "maxW": 3210 },
+    "t6": { "x": 0, "y": 7450, "text": "7 · Demo – die echte App mit Beispieldaten", "kind": "title1", "maxW": 2270 },
+    "s6": { "x": -640, "y": 7700, "w": 520, "size": "l", "fill": "orange", "text": "العرض التجريبي: شريط أصفر ثابت فوق كل الشاشات وفيه زر إنهاء العرض واضح. بطاقة شرح فاتحة بتطلع بخطوات قصيرة: نقطة، وزر التالي، وبآخر شي فهمت. المستخدم بيجرب الملصق بنفسه، بتوصله تنبيهة حقيقية، بيرد، وبالآخر بيختار: احمِ سيارتك هلق أو كمّل تفرّج." },
+    "s0": { "x": -640, "y": 0, "w": 520, "size": "l", "fill": "blue", "text": "أول لحظة: بيفتح التطبيق بمقدمة قصيرة متحركة، أقل من ثلاث ثواني: الدرع بيكبر، ومربعات الكود بتطلع وحدة وحدة، وموجات الـ NFC بتنتشر، وبعدها الاسم والجملة. بعدها على الآيفون سؤال الخصوصية عن قياس الإعلانات، والزرين بنفس الشكل والوزن. بعدها ثلاث شرائح بس، بكل وحدة عنوان كبير وسطر واحد وصورة حقيقية من جيمناي. العرض التجريبي ظاهر من أول شاشة." },
+    "s1": { "x": -640, "y": 1244, "w": 520, "size": "l", "fill": "blue", "text": "شاشة الدفع أول شي، وبعدها الإيميل لتأمين الحساب. كل شاشة فيها خطوة وحدة وزر واحد واضح، وزر الإغلاق ظاهر وصادق." },
+    "s2": { "x": -640, "y": 2488, "w": 520, "size": "l", "fill": "blue", "text": "تجهيز السيارة بعد الدفع: الخطوات صارت هون مع شريط تقدّم، والملصق الأول مجاني. الصور فيها ملصقنا الحقيقي، والتجربة بطريقتين: مسح الكود أو تقريب التلفون من شريحة الـ NFC." },
+    "s3": { "x": -640, "y": 3732, "w": 520, "size": "l", "fill": "blue", "text": "الاستعمال اليومي: الشاشة الرئيسية فيها صورة كبيرة وحالة واضحة. التحذير بيوصل كتنبيهة، والرد بضغطة وحدة." },
+    "s4": { "x": -640, "y": 4976, "w": 520, "size": "l", "fill": "blue", "text": "السيارات: ملصقنا الحقيقي بالواجهة مع حالة الكود وحالة شريحة الـ NFC، وكل الأوامر بقائمة مرتبة. الإيقاف مجاني وفوري." },
+    "s5": { "x": -640, "y": 6220, "w": 520, "size": "l", "fill": "blue", "text": "الحساب: قائمة مجمّعة وبسيطة. الإلغاء واضح وسهل متل ما بيطلب القانون." }
+  },
+  "designSystems": []
+}

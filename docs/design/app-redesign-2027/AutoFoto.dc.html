@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Foto Ihres Autos</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.shutter{width:78px;height:78px;border-radius:39px;border:4px solid #fff;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.shutter span{width:62px;height:62px;border-radius:31px;background:#fff}</style>
+</helmet>
+<div class="ps" style="width: 390px; height: 844px; background: #000">
+  <img class="photo" src="/_blob/cc6d357fc4913b88b5b1d6f9b1aac68e" alt="" style="object-position: 50% 60%">
+  <div class="fade-top"></div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 230px; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.78))"></div>
+  <div class="viewfinder" style="position: absolute; left: 22px; right: 22px; top: 210px; height: 360px; border-radius: 0">
+    <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+  </div>
+  <div class="scr">
+    <div class="top">
+      <a class="iconbtn" href="AutoAnlegen.dc.html" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+      <span class="navt">Foto Ihres Autos</span>
+      <span style="width: 44px"></span>
+    </div>
+    <div class="grow"></div>
+    <span class="chip" style="align-self: center; background: rgba(15,23,42,.8); backdrop-filter: blur(10px); height: 34px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Bleibt nur auf Ihrem Handy</span>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 26px; padding: 0 12px">
+      <a class="textbtn" href="AutoAnlegen.dc.html" style="color: #f1f5f9">Fotos</a>
+      <a class="shutter" href="AutoAnlegen.dc.html" aria-label="Foto aufnehmen"><span></span></a>
+      <a class="textbtn" href="AutoAnlegen.dc.html" style="color: #f1f5f9">Später</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

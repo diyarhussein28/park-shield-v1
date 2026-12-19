@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Abo und Rechnungen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.amt{font:700 15px/1 Inter,sans-serif;color:#f1f5f9;white-space:nowrap}</style>
+</helmet>
+<div class="ps glow" style="width: 390px; height: 844px">
+  <div class="scr">
+    <div class="top">
+      <a class="iconbtn" href="Konto.dc.html" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg></a>
+      <span class="navt">Abo &amp; Rechnungen</span>
+      <span style="width: 44px"></span>
+    </div>
+
+    <div class="card pad" style="margin-top: 20px; border-color: rgba(96,165,250,.35); background: linear-gradient(160deg, rgba(37,99,235,.22), rgba(255,255,255,.04))">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span class="eyebrow">ParkShield · Jährlich</span>
+        <span class="chip ok"><span class="livedot"></span>Aktiv</span>
+      </div>
+      <p style="margin-top: 12px; font: 800 40px/1 'Plus Jakarta Sans', sans-serif">19,99 €<span style="font: 600 16px/1 Inter, sans-serif; color: #a5b4c8"> / Jahr</span></p>
+      <p class="small" style="margin-top: 10px">Verlängert sich am 19.12.2027 · bezahlt über den App Store</p>
+    </div>
+
+    <div class="card pad" style="margin-top: 12px; border-color: rgba(250,204,21,.3)">
+      <div style="display: flex; gap: 12px; align-items: center">
+        <span class="ic y"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"></path></svg></span>
+        <div style="flex: 1 1 auto"><b style="display: block">Lifetime – einmal 29,99 €</b><span class="small">Nie wieder verlängern</span></div>
+      </div>
+      <a class="btn y sm" href="#" style="margin-top: 14px">Zu Lifetime wechseln</a>
+    </div>
+
+    <p class="sec" style="margin-top: 22px">Rechnungen</p>
+    <div class="list">
+      <a class="row" href="#"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path></svg></span><span class="t"><b>Jahresabo</b><span>19.12.2026</span></span><span class="amt">19,99 €</span></a>
+      <a class="row" href="#"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path></svg></span><span class="t"><b>Aufkleber</b><span>19.12.2026 · erster gratis</span></span><span class="amt">0,00 €</span></a>
+    </div>
+
+    <div class="grow"></div>
+    <a class="link" href="Kuendigen.dc.html" style="padding-bottom: 4px">Abo kündigen</a>
+    <a class="link" href="#" style="padding-top: 4px; padding-bottom: 0; font-size: 13.5px; color: #a5b4c8">Vertrag widerrufen</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

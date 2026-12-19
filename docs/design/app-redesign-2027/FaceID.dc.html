@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>App mit Face ID schützen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ps glow-mid" style="width: 390px; height: 844px">
+  <div class="scr">
+    <div class="steps" style="min-height: 44px">
+      <span class="small" style="white-space: nowrap">Schritt 1 von 3</span>
+      <div class="progress"><i style="width: 45%"></i></div>
+    </div>
+
+    <div class="grow"></div>
+    <div style="align-self: center; position: relative; width: 150px; height: 150px; border-radius: 75px; background: rgba(37,99,235,.18); border: 1px solid rgba(96,165,250,.35); display: flex; align-items: center; justify-content: center; color: #bfdbfe">
+      <svg class="i" viewBox="0 0 24 24" width="74" height="74" aria-hidden="true" style="stroke-width: 1.6"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"></path><path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9.5 15.5a4 4 0 0 0 5 0"></path></svg>
+    </div>
+    <h1 class="h2 center" style="margin-top: 34px">App mit <span class="hl">Face ID</span> schützen?</h1>
+    <p class="lead center" style="margin-top: 12px">Ihre Warnungen und Ihr Aufkleber bleiben privat – auch wenn jemand anderes Ihr Handy in der Hand hat.</p>
+    <p class="fine center" style="margin-top: 12px">Warnungen aus einer Mitteilung öffnen sich trotzdem sofort.</p>
+    <div class="grow"></div>
+
+    <a class="btn" href="Mitteilungen.dc.html">Face ID aktivieren</a>
+    <a class="link" href="Mitteilungen.dc.html" style="padding-bottom: 0">Später</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

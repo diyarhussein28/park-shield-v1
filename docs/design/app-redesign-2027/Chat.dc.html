@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Chat mit dem Finder</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.send{width:50px;height:50px;border-radius:25px;background:#2563eb;border:0;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.send svg{width:20px;height:20px}
+.time{font:600 11.5px/1 Inter,sans-serif;color:#8d9cb5}</style>
+</helmet>
+<div class="ps glow" style="width: 390px; height: 844px">
+  <div class="scr">
+    <div class="top" style="gap: 12px">
+      <a class="iconbtn" href="Warnung.dc.html" aria-label="Zurück zur Warnung"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg></a>
+      <div style="flex: 1 1 auto; min-width: 0">
+        <p class="navt">Licht brennt noch</p>
+        <p class="fine" style="margin-top: 3px">Anonymer Chat mit dem Finder</p>
+      </div>
+      <span class="chip ok"><span class="livedot"></span>Live</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 26px">
+      <span class="sys">Sie haben geantwortet: Ich komme · 21:48</span>
+      <div class="bubble them">Danke! Ich warte kurz hier am Auto.</div>
+      <span class="time" style="align-self: flex-start; margin: -4px 0 4px 6px">21:48</span>
+      <div class="bubble me">Bin in 5 Minuten da – danke fürs Bescheidsagen!</div>
+      <span class="time" style="align-self: flex-end; margin: -4px 6px 4px 0">21:49 · gelesen</span>
+      <div class="bubble them">Gerne, schönen Abend noch.</div>
+    </div>
+
+    <div class="grow"></div>
+    <p class="fine center" style="margin-bottom: 12px">Der Finder sieht nie Ihre Nummer, Ihren Namen oder Ihr Kennzeichen.</p>
+    <div style="display: flex; gap: 10px; align-items: center">
+      <label for="msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Nachricht</label>
+      <input class="input" id="msg" type="text" placeholder="Nachricht schreiben" style="border-radius: 25px; height: 50px">
+      <button class="send" type="button" aria-label="Senden"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"></path></svg></button>
+    </div>
+    <a class="link" href="Start.dc.html" style="padding-bottom: 0">Chat beenden</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

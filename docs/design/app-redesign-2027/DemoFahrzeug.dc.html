@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Demo – Aufkleber testen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.tip{position:relative;padding:12px 14px;border-radius:18px;background:#f8fafc;color:#0f172a;font-size:15px;line-height:1.4;box-shadow:0 18px 40px -14px rgba(0,0,0,.7)}
+.tip::after{content:"";position:absolute;left:34px;bottom:-8px;width:16px;height:16px;background:#f8fafc;transform:rotate(45deg)}
+.tip b{color:#1d4ed8}</style>
+</helmet>
+<div class="ps glow-mid" style="width: 390px; height: 844px">
+  <div class="demobar">
+    <span class="dl"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Demo – Beispieldaten</span>
+    <a class="demoend" href="Main.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>Demo beenden</a>
+  </div>
+
+  <div class="scr" style="padding-top: 116px">
+    <div class="top">
+      <a class="iconbtn" href="DemoStart.dc.html" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg></a>
+      <span class="navt">Mein Auto</span>
+      <span style="width: 44px"></span>
+    </div>
+
+    <img class="decal" src="/_blob/99ba6cf29f741c73ed1e70eff9f0b6be" alt="Beispiel-Aufkleber mit QR-Code und NFC" style="align-self: center; width: 160px; height: 160px; margin-top: 14px; border-radius: 16px">
+    <div style="display: flex; gap: 8px; justify-content: center; margin-top: 12px">
+      <span class="chip ok"><span class="livedot"></span>QR aktiv</span>
+      <span class="chip ok"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.5a8 8 0 0 1 0 7M9.5 6a12 12 0 0 1 0 12M13 4a16 16 0 0 1 0 16"></path></svg>NFC aktiv</span>
+    </div>
+
+    <div class="tip slidein" style="margin-top: 18px">Tippen Sie auf <b>„Aufkleber testen“</b> – dann sehen Sie, was der Finder sieht.</div>
+
+    <div class="list" style="margin-top: 14px">
+      <a class="row" href="DemoScan.dc.html"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"></path></svg></span><span class="t"><b>Aufkleber testen</b><span>Seite des Finders öffnen</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+      <div class="row" style="opacity: .55"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><path d="M7 14h10v7H7z"></path></svg></span><span class="t"><b>Drucken &amp; bestellen</b><span>In der Demo nicht möglich</span></span></div>
+      <div class="row" style="opacity: .55"><span class="ic r"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg></span><span class="t"><b>Code sperren</b><span>In der Demo nicht möglich</span></span></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

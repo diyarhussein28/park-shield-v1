@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Intro beim Öffnen der App</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+@keyframes sp-glow{from{opacity:0;transform:translate(-50%,-50%) scale(.45)}}
+@keyframes sp-shield{0%{opacity:0;transform:scale(.5) translateY(18px)}65%{opacity:1;transform:scale(1.07) translateY(0)}100%{transform:scale(1)}}
+@keyframes sp-pop{0%{opacity:0;transform:scale(0)}75%{opacity:1;transform:scale(1.3)}100%{transform:scale(1)}}
+@keyframes sp-ring{from{opacity:.75;transform:scale(.75)}to{opacity:0;transform:scale(2)}}
+@keyframes sp-sweep{from{transform:translateX(0) skewX(-20deg)}}
+@keyframes sp-up{from{opacity:0;transform:translateY(18px)}}
+@keyframes sp-bar{from{transform:scaleX(0)}}
+.sp-glow{position:absolute;left:195px;top:360px;width:600px;height:600px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(37,99,235,.55),rgba(37,99,235,.18) 45%,rgba(37,99,235,0));animation:sp-glow 1.3s cubic-bezier(.2,.8,.2,1) backwards}
+.sp-shield{position:absolute;left:120px;top:285px;width:150px;height:150px;animation:sp-shield .9s cubic-bezier(.2,.9,.25,1.15) .1s backwards}
+.sp-shield svg{width:150px;height:150px;overflow:visible;filter:drop-shadow(0 18px 40px rgba(37,99,235,.55))}
+.sq{transform-box:fill-box;transform-origin:center;animation:sp-pop .5s cubic-bezier(.2,.9,.3,1.3) backwards}
+.sweep{transform:translateX(60px) skewX(-20deg);animation:sp-sweep .9s ease-in-out 1.35s backwards}
+.sp-ring{position:absolute;left:105px;top:270px;width:180px;height:180px;border-radius:50%;border:2px solid rgba(96,165,250,.7);opacity:0;animation:sp-ring 1.8s ease-out 1s 2}
+.sp-word{position:absolute;left:0;right:0;top:478px;text-align:center;font:800 38px/1 'Plus Jakarta Sans',sans-serif;letter-spacing:-.02em;color:#f8fafc;animation:sp-up .7s cubic-bezier(.2,.8,.2,1) 1.2s backwards}
+.sp-word b{color:#60a5fa;font-weight:800}
+.sp-tag{position:absolute;left:0;right:0;top:530px;text-align:center;font-size:17px;color:#a5b4c8;animation:sp-up .7s cubic-bezier(.2,.8,.2,1) 1.45s backwards}
+.sp-tag span{color:#facc15}
+.sp-track{position:absolute;left:135px;bottom:110px;width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
+.sp-fill{display:block;width:100%;height:100%;border-radius:2px;background:linear-gradient(90deg,#3b82f6,#facc15);transform-origin:left center;animation:sp-bar 2.4s cubic-bezier(.4,0,.2,1) .2s backwards}
+.sp-next{position:absolute;inset:0;z-index:3}
+.sp-replay{position:absolute;z-index:4;right:18px;top:56px}
+@media (prefers-reduced-motion:reduce){.sp-glow,.sp-shield,.sq,.sweep,.sp-ring,.sp-word,.sp-tag,.sp-fill{animation:none}}</style>
+</helmet>
+<div class="ps" style="width: 390px; height: 844px">
+  <sc-if value="{{ run }}" hint-placeholder-val="{{ true }}">
+    <div class="sp-glow" aria-hidden="true"></div>
+    <div class="sp-ring" aria-hidden="true"></div>
+    <div class="sp-ring" aria-hidden="true" style="animation-delay: 1.45s"></div>
+    <div class="sp-ring" aria-hidden="true" style="animation-delay: 1.9s"></div>
+    <div class="sp-shield">
+      <svg viewBox="0 0 32 32" role="img" aria-label="ParkShield">
+        <defs>
+          <linearGradient id="spg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"></stop><stop offset="1" stop-color="#1d4ed8"></stop></linearGradient>
+          <clipPath id="spc"><path d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z"></path></clipPath>
+        </defs>
+        <path d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z" fill="url(#spg)"></path>
+        <rect class="sq" x="10" y="10" width="5" height="5" rx="1" fill="#fff" style="animation-delay: .7s"></rect>
+        <rect class="sq" x="17" y="10" width="5" height="5" rx="1" fill="#facc15" style="animation-delay: .85s; filter: drop-shadow(0 0 1.2px #facc15)"></rect>
+        <rect class="sq" x="10" y="17" width="5" height="5" rx="1" fill="#fff" style="animation-delay: 1s"></rect>
+        <rect class="sq" x="17.5" y="17.5" width="2" height="2" fill="#fff" style="animation-delay: 1.12s"></rect>
+        <rect class="sq" x="20.5" y="20.5" width="2" height="2" fill="#fff" style="animation-delay: 1.2s"></rect>
+        <g clip-path="url(#spc)"><rect class="sweep" x="-10" y="-2" width="6" height="36" fill="#fff" opacity=".35"></rect></g>
+      </svg>
+    </div>
+    <p class="sp-word">Park<b>Shield</b></p>
+    <p class="sp-tag">Ihr Auto ist <span>erreichbar.</span></p>
+    <div class="sp-track" aria-hidden="true"><span class="sp-fill"></span></div>
+  </sc-if>
+
+  <a class="sp-next" href="Messung.dc.html" aria-label="Weiter zur App"></a>
+  <button class="iconbtn sp-replay" type="button" onClick="{{ replay }}" aria-label="Animation erneut abspielen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"></path></svg></button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { run: true };
+  }
+  renderVals() {
+    return {
+      run: this.state.run,
+      replay: () => {
+        this.setState({ run: false });
+        setTimeout(() => this.setState({ run: true }), 60);
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>

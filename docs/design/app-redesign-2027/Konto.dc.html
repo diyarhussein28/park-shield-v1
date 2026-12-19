@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Konto</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.avatar{width:56px;height:56px;border-radius:28px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);display:flex;align-items:center;justify-content:center;font:800 20px/1 'Plus Jakarta Sans',sans-serif;color:#fff;flex:none}
+.val{font-size:14px;color:#a5b4c8;white-space:nowrap}</style>
+</helmet>
+<div class="ps glow" style="width: 390px; height: 1080px">
+  <div class="scr" style="padding-bottom: 116px">
+    <div class="top"><h1 class="h1">Konto</h1></div>
+
+    <div class="card" style="margin-top: 20px; padding: 16px; display: flex; gap: 14px; align-items: center">
+      <span class="avatar" aria-hidden="true">AM</span>
+      <div style="flex: 1 1 auto; min-width: 0">
+        <b style="display: block; font-size: 17px">Alex Muster</b>
+        <span class="small">sie@beispiel.de</span>
+        <span class="chip ok" style="margin-top: 8px; height: 26px; font-size: 12px"><span class="livedot"></span>Geschützt bis 19.12.2027</span>
+      </div>
+    </div>
+
+    <p class="sec" style="margin-top: 22px">Tarif</p>
+    <div class="list">
+      <a class="row" href="Abo.dc.html"><span class="ic y"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6.5A7 7 0 1 0 17 17.5M4 10h9M4 14h9"></path></svg></span><span class="t"><b>Abo &amp; Rechnungen</b><span>Jährlich · 19,99 €</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+    </div>
+
+    <p class="sec" style="margin-top: 22px">Einstellungen</p>
+    <div class="list">
+      <a class="row" href="Benachrichtigungen.dc.html"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"></path></svg></span><span class="t"><b>Benachrichtigungen</b><span>Push an · SMS an · Ruhezeiten</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+      <div class="row"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"></path><path d="M9 9v1.5M15 9v1.5M12 9v4h-1M9.5 15.5a4 4 0 0 0 5 0"></path></svg></span><span class="t"><b>Face ID</b><span>App beim Öffnen schützen</span></span><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Face ID"></button></div>
+      <a class="row" href="#"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></span><span class="t"><b>Sprache</b></span><span class="val">Deutsch</span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+    </div>
+
+    <p class="sec" style="margin-top: 22px">Ihre Daten</p>
+    <div class="list">
+      <a class="row" href="Angaben.dc.html"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></span><span class="t"><b>Ihre Angaben</b><span>Name, Lieferadresse, E-Mail</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+      <a class="row" href="Daten.dc.html"><span class="ic"><svg viewBox="0 0 32 32" aria-hidden="true" style="width: 24px; height: 24px"><path d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z" fill="#3b82f6"></path><rect x="10" y="10" width="5" height="5" rx="1" fill="#fff"></rect><rect x="17" y="10" width="5" height="5" rx="1" fill="#facc15"></rect><rect x="10" y="17" width="5" height="5" rx="1" fill="#fff"></rect><rect x="17.5" y="17.5" width="2" height="2" fill="#fff"></rect><rect x="20.5" y="20.5" width="2" height="2" fill="#fff"></rect></svg></span><span class="t"><b>Datenschutz-Einstellungen</b><span>Werbemessung, Export, Konto löschen</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+    </div>
+
+    <p class="sec" style="margin-top: 22px">Hilfe</p>
+    <div class="list">
+      <a class="row" href="Hilfe.dc.html"><span class="ic"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.6 2.6 0 0 1 5 1c0 1.7-2.5 2.2-2.5 4"></path><path d="M12 17.5h.01"></path></svg></span><span class="t"><b>Hilfe &amp; Kontakt</b><span>Antwort meist am selben Tag</span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></a>
+    </div>
+
+    <a class="link red" href="Main.dc.html" style="margin-top: 8px">Abmelden</a>
+  </div>
+
+  <nav class="tabbar" aria-label="Hauptnavigation">
+    <a class="tab" href="Start.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Start</a>
+    <a class="tab" href="Warnungen.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"></path></svg>Warnungen</a>
+    <a class="tab" href="Fahrzeuge.dc.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11"></path><rect x="3" y="11" width="18" height="6" rx="2"></rect><path d="M6 17v2M18 17v2"></path></svg>Fahrzeuge</a>
+    <a class="tab on" href="Konto.dc.html" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Konto</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

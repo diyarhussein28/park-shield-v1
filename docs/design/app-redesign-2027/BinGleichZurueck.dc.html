@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bin gleich zurück</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ps.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap">
+<style>body{margin:0}
+.dur{flex:1 1 0;height:44px;border-radius:14px;border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font:600 14px/1 Inter,sans-serif;cursor:pointer}
+.dur.on{border-color:#facc15;background:rgba(250,204,21,.14);color:#fde68a}</style>
+</helmet>
+<div class="ps" style="width: 390px; height: 844px">
+  <img class="photo" src="/_blob/cc6d357fc4913b88b5b1d6f9b1aac68e" alt="" style="height: 440px; object-position: 50% 75%">
+  <div class="scrim"></div>
+
+  <div class="sheet" role="dialog" aria-labelledby="bgz-title">
+    <div class="grabber"></div>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span class="ic y"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+      <h1 class="h2" id="bgz-title">Bin gleich zurück</h1>
+    </div>
+    <p class="small" style="margin-top: 10px">Wer Ihren Aufkleber scannt, sieht zuerst diese Nachricht – und kann „Ich warte“ tippen.</p>
+
+    <p class="sec" style="margin: 18px 4px 10px">Wie lange?</p>
+    <div style="display: flex; gap: 8px" role="group" aria-label="Dauer">
+      <sc-for list="{{ durations }}" as="d" hint-placeholder-count="4">
+        <button class="{{ d.cls }}" type="button" aria-pressed="{{ d.pressed }}" onClick="{{ d.pick }}">{{ d.label }}</button>
+      </sc-for>
+    </div>
+
+    <div class="field" style="margin-top: 16px">
+      <label for="msg">Ihre Nachricht</label>
+      <textarea class="input" id="msg">Bin in ein paar Minuten zurück. Danke fürs Warten!</textarea>
+    </div>
+
+    <div class="card" style="margin-top: 14px; padding: 12px 14px; display: flex; gap: 10px; align-items: center">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px; color: #93c5fd; flex: none"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      <p class="small">Der Finder sieht: „Bin gleich zurück · noch {{ remaining }}“</p>
+    </div>
+
+    <a class="btn y" href="Start.dc.html" style="margin-top: 16px">Status setzen</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { dur: '30 Min' };
+  }
+  renderVals() {
+    const opts = ['15 Min', '30 Min', '1 Std', '2 Std'];
+    return {
+      durations: opts.map((label) => ({
+        label,
+        cls: this.state.dur === label ? 'dur on' : 'dur',
+        pressed: this.state.dur === label ? 'true' : 'false',
+        pick: () => this.setState({ dur: label }),
+      })),
+      remaining: this.state.dur,
+    };
+  }
+}
+</script>
+</body>
+</html>
