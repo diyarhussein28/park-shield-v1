@@ -3355,4 +3355,10 @@ same day by the design `docs/superpowers/specs/2026-12-18-real-demo-design.md` (
   swipe, „Verstanden“ only on the last slide); „Vertrag, Verlängerung und Widerruf“ on the paywall is centred.
   Preview updates published; checked on the Android emulator (the centred paywall title by its unit test, the
   demo account has a plan and shows no checkout).
+- **Demo bar (2026-12-19):** „Demo beenden“ looked different on every iOS screen inside the native headers, so it
+  is now one fixed bar above the navigation („Demo – Beispieldaten“ + the filled button), the same everywhere
+  (`components/demo-end.tsx`, `app/_layout.tsx`). iOS: the bar takes the status bar area and the screens get no
+  top inset. Android: native headers always keep the status bar free (edge-to-edge since SDK 35, not
+  switchable in react-native-screens), so the bar lies over that space and the screens start one bar lower.
+  Checked on the iPhone simulator and the Android emulator (Start and the car screen).
 
