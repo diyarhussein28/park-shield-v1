@@ -3463,7 +3463,9 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
     labels for 1.7.0 listed in `docs/store-listing.md`.
 
 **Next steps (in this order):**
-1. Deploy `main` to the test server (funnel steps, privacy text); later a production tag before 1.7.0 goes live.
+1. ~~Deploy `main` to the test server~~ — **done 2026-12-19: test server runs `86f5313`** (two tries hung while the
+   server pulled the new `node:24-slim` base layer from Docker Hub; a separate `docker pull` on the server fixed it).
+   Still open: a production tag with the funnel steps and the privacy text before 1.7.0 goes live.
 2. ~~Firebase console: enable Google Analytics~~ — **done 2026-12-19** (owner accepted the terms): GA4 property
    `571066423` (account „Default Account for Firebase“, location Germany, iOS stream `16587012641`; the Android
    stream exists but the Android app sends nothing). Data sharing all off, event and user data retention
