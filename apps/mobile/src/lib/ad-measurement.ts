@@ -86,28 +86,39 @@ type AnalyticsApi = {
   logEvent: (a: unknown, name: 'ad_consent') => Promise<void>;
 };
 
-async function apply(c: AdChoice): Promise<void> {
+const CONSENT = (on: boolean): ConsentSettings => ({
+  analytics_storage: on,
+  ad_storage: on,
+  ad_user_data: on,
+  ad_personalization: false,
+});
+
+/** Brings Firebase in line with the choice; `reset` also deletes the analytics data on the phone. */
+async function apply(c: AdChoice, reset: boolean): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const m = require('@react-native-firebase/analytics') as AnalyticsApi;
   const analytics = m.getAnalytics();
   if (c === 'granted') {
-    await m.setConsent(analytics, {
-      analytics_storage: true,
-      ad_storage: true,
-      ad_user_data: true,
-      ad_personalization: false,
-    });
+    await m.setConsent(analytics, CONSENT(true));
     await m.setAnalyticsCollectionEnabled(analytics, true);
-    if (CONSENT_EVENT_FALLBACK) await m.logEvent(analytics, 'ad_consent');
+    if (CONSENT_EVENT_FALLBACK && reset) await m.logEvent(analytics, 'ad_consent');
   } else {
     await m.setAnalyticsCollectionEnabled(analytics, false);
-    await m.setConsent(analytics, {
-      analytics_storage: false,
-      ad_storage: false,
-      ad_user_data: false,
-      ad_personalization: false,
-    });
-    await m.resetAnalyticsData(analytics);
+    await m.setConsent(analytics, CONSENT(false));
+    if (reset) await m.resetAnalyticsData(analytics);
+  }
+}
+
+async function applyAndCount(c: AdChoice, change: boolean): Promise<void> {
+  try {
+    await apply(c, change);
+  } catch {
+    // Firebase keeps its last state; syncAdChoice() applies the stored choice again on the next start
+  }
+  try {
+    track(c === 'granted' ? 'measure_yes' : 'measure_no');
+  } catch {
+    // the counter is best effort; the funnel sends a step once per install and retries later calls
   }
 }
 
@@ -117,16 +128,17 @@ export async function setAdChoice(c: AdChoice): Promise<void> {
   choice = c;
   loaded = true;
   if (!HAS_ANALYTICS) return;
-  try {
-    await apply(c);
-  } catch {
-    // Firebase keeps its last state; the stored choice is applied again on the next change
-  }
-  try {
-    track(c === 'granted' ? 'measure_yes' : 'measure_no');
-  } catch {
-    // the counter is best effort
-  }
+  await applyAndCount(c, true);
+}
+
+/**
+ * On every start (review 2026-12-19): applies the stored choice again, in case the app was closed or offline
+ * between storing and applying it, and counts it again (the funnel sends a step only once per install).
+ * Never resets or sends the fallback event a second time. Call after getAdChoice().
+ */
+export async function syncAdChoice(): Promise<void> {
+  if (!HAS_ANALYTICS || !loaded || choice === undefined) return;
+  await applyAndCount(choice, false);
 }
 
 /**

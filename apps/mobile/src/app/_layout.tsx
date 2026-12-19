@@ -18,6 +18,7 @@ import {
   HAS_ANALYTICS,
   peekAdChoice,
   shouldAskAdMeasurement,
+  syncAdChoice,
   type AdChoice,
 } from '@/lib/ad-measurement';
 import { AlertsProvider } from '@/lib/alerts-store';
@@ -116,7 +117,10 @@ function Gate() {
   useEffect(() => {
     void configureNotifications().catch(() => undefined);
     void getFlag('onboarded').then(setOnboarded);
-    void getAdChoice().then(setAdChoiceRead);
+    void getAdChoice().then((c) => {
+      setAdChoiceRead(c);
+      void syncAdChoice();
+    });
   }, []);
 
   useEffect(() => {

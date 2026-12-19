@@ -163,6 +163,11 @@ submitting 1.7.0, checked against Firebase's guidance
 | Identifiers → Device ID | add **Analytics** and **Developer's Advertising or Marketing** to the existing App Functionality (push token) | yes (because of the push token) | no |
 | Usage Data → Product Interaction | Analytics, Developer's Advertising or Marketing (install and app-open events) | no | no |
 | Location → Coarse Location | Analytics (country/region Google derives from the IP address) | no | no |
+| Purchases → Purchase History | add **Analytics** to the existing App Functionality (Firebase logs App Store purchases by itself) | yes (existing) | no |
+
+Before submitting, compare this list with every event the 1.7.0 TestFlight build sends in Firebase DebugView
+(expected: `first_open`, `session_start`, `user_engagement`, `app_update`, `os_update`, `in_app_purchase`,
+`notification_*`, plus `ad_consent` only if the fallback is on).
 
 Google Play is unchanged: the Android app links no analytics module.
 

@@ -5,7 +5,7 @@ import DataScreen from '@/app/daten';
 import Measure from '@/app/messung';
 import Welcome from '@/app/willkommen';
 import { WEBSITE_URL } from '@/lib/config';
-import { t } from '@/lib/i18n';
+import { messages, t } from '@/lib/i18n';
 
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
@@ -140,5 +140,14 @@ describe('Konto → Daten (2026-12-19)', () => {
     mockHas = false;
     await render(<DataScreen />);
     expect(screen.queryByText(t('measureSettingsTitle'))).toBeNull();
+  });
+});
+
+describe('consent text (review 2026-12-19)', () => {
+  it('names what is measured and the real place to change the choice', () => {
+    for (const w of ['Sitzungen', 'Käufe im App Store', 'Mitteilungen', 'Konto → Ihre Daten'])
+      expect(messages.de.measureText).toContain(w);
+    for (const w of ['sessions', 'App Store purchases', 'notifications', 'Account → Your data'])
+      expect(messages.en.measureText).toContain(w);
   });
 });

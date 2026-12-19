@@ -27,7 +27,7 @@ const de = {
   // Opt-in ad measurement on iOS (design 2026-12-19). TODO [LEGAL REVIEW] final wording (LEGAL_REVIEW.md §23).
   measureTitle: 'Dürfen wir unsere Werbung messen?',
   measureText:
-    'Wir möchten sehen, ob unsere Anzeigen bei Google funktionieren. Wenn Sie zustimmen, meldet die App Google Analytics für Firebase, dass sie installiert und geöffnet wurde – ohne Ihren Namen, Ihre E-Mail-Adresse, Ihr Kennzeichen oder eine Werbe-ID. Sie können Ihre Wahl jederzeit in der App ändern: unter „Datenschutz-Einstellungen“ oder, wenn Sie angemeldet sind, unter Konto → Daten.',
+    'Wir möchten sehen, ob unsere Anzeigen bei Google funktionieren. Wenn Sie zustimmen, meldet die App Google Analytics für Firebase, dass sie installiert wurde und wie sie genutzt wird (Öffnen, Sitzungen, Käufe im App Store, Öffnen von Mitteilungen) – ohne Ihren Namen, Ihre E-Mail-Adresse, Ihr Kennzeichen oder eine Werbe-ID. Sie können Ihre Wahl jederzeit in der App ändern: unter „Datenschutz-Einstellungen“ oder, wenn Sie angemeldet sind, unter Konto → Ihre Daten.',
   measureYes: 'Zustimmen',
   measureNo: 'Ablehnen',
   measurePrivacy: 'Mehr in der Datenschutzerklärung',
@@ -830,7 +830,7 @@ const en: Record<Key, string> = {
     'Notifications are off. Without notifications you do not learn about problems with your vehicle right away.',
   measureTitle: 'May we measure our advertising?',
   measureText:
-    'We would like to see whether our ads on Google work. If you agree, the app tells Google Analytics for Firebase that it was installed and opened – without your name, e-mail address, licence plate or an advertising ID. You can change your choice in the app at any time: under “Privacy settings” or, when signed in, under Account → Data.',
+    'We would like to see whether our ads on Google work. If you agree, the app tells Google Analytics for Firebase that it was installed and how it is used (opening, sessions, App Store purchases, opening notifications) – without your name, e-mail address, licence plate or an advertising ID. You can change your choice in the app at any time: under “Privacy settings” or, when signed in, under Account → Your data.',
   measureYes: 'Agree',
   measureNo: 'Decline',
   measurePrivacy: 'More in the privacy policy',

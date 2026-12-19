@@ -735,8 +735,10 @@ for consent. What changed, so a review finds it:
   unsere Werbung messen?“ with two equal buttons „Zustimmen“ / „Ablehnen“, no pre-selection (`/messung`).
   People who already use the app are not asked; measurement stays off for them.
 - On „Zustimmen“: consent `analytics_storage`, `ad_storage`, `ad_user_data` granted, `ad_personalization`
-  denied; collection on. Sent: app-instance id, install and app-open events, device model, iOS/app version,
-  coarse location Google derives from the IP, attribution to a Google ad click; SKAdNetwork registration.
+  denied; collection on. Sent: app-instance id and the events Google Analytics records by itself (first open,
+  sessions and engagement time, app/iOS updates, App Store purchases with product and price, opening
+  notifications), device model, iOS/app version, coarse location Google derives from the IP, attribution to a
+  Google ad click; SKAdNetwork registration. The final list comes from DebugView on the 1.7.0 test build.
 - Never sent: IDFA (built without the AdSupport framework, no ATT prompt), IDFV, user id, user properties,
   custom events, name, e-mail, plate, account or alert data. A test fails if the app adds any of these.
 - Withdrawal as easy as consent: „Datenschutz-Einstellungen“ on the welcome slides and the sign-in screen
@@ -747,6 +749,10 @@ for consent. What changed, so a review finds it:
   anchor `#werbemessung`), Google Ireland Limited added to the recipients (§5); claims „Kein Tracking“ →
   „Kein Tracking ohne Ihre Einwilligung“ on the website, in the app and in the App Store description;
   `LEGAL_DOC_VERSION` = `2026-12-19`. GA4 retention 2 months, Google signals off.
+- **Open for the owner and the lawyer:** whether Apple counts importing the install into Google Ads (an install
+  matched to a Google ad click) as „tracking“ — then the ATT prompt and „Used to track you“ would be needed;
+  the design assumes not (no IDFA, data not linked, Google's own guidance says linking Google Ads may need more
+  disclosures). Decide before submitting 1.7.0.
 - **Open for the lawyer:** confirm the final consent-screen text (`apps/mobile/src/lib/i18n.ts`
   `measureTitle` / `measureText`) and the §4 paragraph; confirm that Google may be listed under the Google Ads
   data processing terms; App Store privacy labels for 1.7.0 (`docs/store-listing.md`).

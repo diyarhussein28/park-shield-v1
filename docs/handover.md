@@ -3473,7 +3473,9 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
 5. After 1.6.0 is released: tag `app-v1.6.0` = `6653e96`, `version` 1.7.0, TestFlight build
    (`--profile testflight`) and the checks: no request before consent, `first_open` after „Zustimmen“ (else
    `CONSENT_EVENT_FALLBACK = true`), nothing after „Ablehnen“, no ATT prompt, no AdSupport in the binary,
-   `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO` in the built Info.plist.
+   `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO` in the built Info.plist, and **every event in DebugView**
+   compared with the privacy texts and labels (`docs/store-listing.md`). Before submitting: the owner/lawyer
+   question whether the Google Ads install import counts as Apple „tracking“ (`LEGAL_REVIEW.md` §23).
 6. App Store Connect: privacy labels + description, production build 1.7.0, submit with manual release.
 7. Campaign „DE – iOS – Installationen“: assets from the paused Android campaign's asset report, images from the
    iPhone screenshots, 5 headlines ≤ 30 / 5 descriptions ≤ 90 characters, Germany, German, 8 €/day, start =

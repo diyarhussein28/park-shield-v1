@@ -165,17 +165,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // only links with dynamic frameworks (static: duplicate symbols; `pod install` refuses it,
     // https://rnfirebase.io/ios-spm). Expo keeps its own modules static by itself.
     ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
-    ...(hasFirebase
-      ? [
-          '@react-native-firebase/app',
-          '@react-native-firebase/messaging',
-          // FirebaseAnalyticsCore without the advertising id (no AdSupport, no ATT prompt).
-          ['@react-native-firebase/analytics', { ios: { withoutAdIdSupport: true } }] satisfies [
-            string,
-            object,
-          ],
-        ]
-      : []),
+    ...(hasFirebase ? ['@react-native-firebase/app', '@react-native-firebase/messaging'] : []),
+    // Always, also without the Firebase files: the module is autolinked on iOS from package.json alone, and
+    // only this Podfile flag keeps it on FirebaseAnalyticsCore (no advertising id, no AdSupport, no ATT).
+    ['@react-native-firebase/analytics', { ios: { withoutAdIdSupport: true } }],
   ],
   // iOS languages of the bundle (App Store „Sprachen“) and the permission texts per language. The keys
   // sit under `ios` in the JSON files: at the top level Expo also wrote them into Android strings.xml,

@@ -114,6 +114,39 @@ describe('privacy policy: opt-in ad measurement in the iOS app (2026-12-19)', ()
     },
   );
 
+  const section = (locale: 'de' | 'en') =>
+    legalDoc(locale, 'datenschutz')
+      .sections.find((s) => s.id === 'werbemessung')
+      ?.paragraphs.join(' ') ?? '';
+
+  it('de: names what Firebase collects by itself, where to withdraw, and not that nothing goes to Google', () => {
+    const text = section('de');
+    for (const w of [
+      'Sitzungen',
+      'Käufe im App Store',
+      'Mitteilungen',
+      'keine Analyse- oder Messdaten',
+      'Konto → Ihre Daten',
+    ])
+      expect(text).toContain(w);
+    expect(text).not.toContain('sendet die App nichts an Google');
+    expect(text).not.toContain('Konto → Daten');
+  });
+
+  it('en: the same in English', () => {
+    const text = section('en');
+    for (const w of [
+      'sessions',
+      'App Store purchases',
+      'notifications',
+      'no analytics or measurement data',
+      'Account → Your data',
+    ])
+      expect(text).toContain(w);
+    expect(text).not.toContain('sends nothing to Google');
+    expect(text).not.toContain('Account → Data');
+  });
+
   it('the German list of recipients names Google Ireland Limited', () => {
     const recipients = legalDoc('de', 'datenschutz').sections.find((s) =>
       s.heading.includes('Empfänger'),

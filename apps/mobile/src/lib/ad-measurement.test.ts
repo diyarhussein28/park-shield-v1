@@ -177,3 +177,43 @@ test('only this module reaches Firebase Analytics, and it sends no user id, prop
     if (!/^logEvent\(\s*analytics\s*,\s*'ad_consent'\s*\)$/.test(call)) offenders.push(call);
   expect(offenders).toEqual([]);
 });
+
+test('syncAdChoice counts a choice made offline again on the next start and re-applies it', async () => {
+  await load().setAdChoice('granted');
+  jest.clearAllMocks();
+  const m = load();
+  await m.getAdChoice();
+  await m.syncAdChoice();
+  expect(mockTrack).toHaveBeenCalledWith('measure_yes'); // the funnel sends a step once, so this is safe
+  expect(mockAnalytics.setAnalyticsCollectionEnabled).toHaveBeenCalledWith('analytics', true);
+});
+
+test('a withdrawal that did not reach Firebase is applied on the next start, without a second reset', async () => {
+  mockAnalytics.setAnalyticsCollectionEnabled.mockRejectedValueOnce(new Error('app killed'));
+  await load().setAdChoice('denied');
+  jest.clearAllMocks();
+  const m = load();
+  await m.getAdChoice();
+  await m.syncAdChoice();
+  expect(mockAnalytics.setAnalyticsCollectionEnabled).toHaveBeenCalledWith('analytics', false);
+  expect(mockAnalytics.setConsent).toHaveBeenCalledWith('analytics', {
+    analytics_storage: false,
+    ad_storage: false,
+    ad_user_data: false,
+    ad_personalization: false,
+  });
+  expect(mockAnalytics.resetAnalyticsData).not.toHaveBeenCalled();
+  expect(mockTrack).toHaveBeenCalledWith('measure_no');
+});
+
+test('syncAdChoice does nothing without a stored choice or without analytics', async () => {
+  const fresh = load();
+  await fresh.getAdChoice();
+  await fresh.syncAdChoice();
+  await load({ os: 'android' }).setAdChoice('granted');
+  const android = load({ os: 'android' });
+  await android.getAdChoice();
+  await android.syncAdChoice();
+  for (const fn of Object.values(mockAnalytics)) expect(fn).not.toHaveBeenCalled();
+  expect(mockTrack).not.toHaveBeenCalled();
+});
