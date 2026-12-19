@@ -3382,4 +3382,8 @@ owner; he chose the rising three-tone bell and asked for about one second.
   The iOS 1.5.0 (16) store submission is superseded by 1.6.0 (it has neither the new sign-up JS nor the sound).
 - **iPhone push note (2026-12-19):** after a reinstall the first pushes to the new token came late; Firebase
   (APNs key `Z22236B9W8`, team `XQBQ457KCW`, development and production) and the build were checked and correct.
+- **Builds 1.6.0 (2026-12-19), test server, channel `preview`:** iOS **1.6.0 (18)** EAS `a7c9c6d9`, profile
+  `testflight`, auto-submitted; in TestFlight („Ready to Submit“, internal group „Team (Expo)“). Android
+  **1.6.0 (19)** EAS `4d33b37d`, profile `play-internal` (AAB); the owner uploads it to Play **internal testing**
+  by hand (a draft release was opened in the Play Console; the browser upload tool takes at most 10 MB).
 
