@@ -21,3 +21,17 @@ test('the analytics module is built without the advertising id even when the Fir
     process.env = env;
   }
 });
+
+it('bundles the redesign images', () => {
+  const files = [
+    'hero-car.jpg',
+    'owner-walking.jpg',
+    'nfc-tap.jpg',
+    'sticker-apply.jpg',
+    'sticker-envelope.jpg',
+    'sticker-80x80.png',
+  ];
+  for (const f of files) {
+    expect(() => require(`../../assets/images/${f}`)).not.toThrow();
+  }
+});

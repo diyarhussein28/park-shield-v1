@@ -15,7 +15,7 @@ The frames reference uploaded canvas assets as `/_blob/<id>`. The same images, r
 
 | `/_blob/…` id (prefix) | File | Made with | Used in frames |
 | --- | --- | --- | --- |
-| `cc6d357f` | `images/hero-car.jpg` | Gemini (Nano Banana 3) | 1.1, 3.1, 3.2, 4.1, 4.6, 4.7, 5.1, 7.1 — **regenerate unbranded before shipping** |
+| `cc6d357f` | `images/hero-car.jpg` | Gemini (Nano Banana 3) | 1.1, 3.1, 3.2, 4.1, 4.6, 4.7, 5.1, 7.1 (unbranded version, no emblem) |
 | `c7420628` | `images/headlights-on.jpg` | Gemini | 4.3, 7.4, 7.5, finder photo thumbnails |
 | `6aeb06f2` | `images/owner-walking.jpg` | Gemini | 1.3 |
 | `2b5310a7` | `images/nfc-tap.jpg` | Gemini, real sticker as reference | 1.2 |
