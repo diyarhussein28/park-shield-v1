@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/icons';
 import { StepProgress } from '@/components/list';
 import { CheckoutForm } from '@/components/subscription';
@@ -13,7 +13,7 @@ import type { SubscriptionSummary } from '@/lib/portal';
 import { setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
 import { declineReminders, reminderChoice, startReminders } from '@/lib/subscribe-reminders';
-import { useTheme } from '@/theme/tokens';
+import { space, type as typeScale, useTheme } from '@/theme/tokens';
 import { SIGNUP_STEPS } from './registrieren';
 import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 
@@ -23,6 +23,15 @@ import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
  * the immediate-start declaration (`CheckoutForm`). No plan choice, no upgrade. After the payment: the welcome moment, then
  * straight to „Auto anlegen“.
  */
+// Task 9 re-renders this same file as the real 80 × 80 sticker, so the paywall shows it automatically.
+const STICKER = require('../../assets/sample-decal.png');
+const BENEFITS = [
+  'paywallBenefit1',
+  'paywallBenefit2',
+  'paywallBenefit3',
+  'paywallBenefit4',
+] as const;
+
 export default function Plans() {
   const router = useRouter();
   const demoOn = useDemoEnabled();
@@ -126,7 +135,30 @@ export default function Plans() {
           next={t('signUpNext5')}
         />
       )}
-      <Title>{t('paywallTitle')}</Title>
+      {/* Header of frame 2.1: the title with the real sticker tilted beside it (it wraps, never
+          overlaps, at large text and 320 pt), then the four benefits. */}
+      <View style={s.head}>
+        <View style={s.headTitle}>
+          <Title highlight={t('paywallTitleHighlight')}>{t('paywallTitle')}</Title>
+        </View>
+        <View testID="paywall-sticker" style={s.sticker}>
+          <Image
+            source={STICKER}
+            style={s.stickerImage}
+            resizeMode="contain"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        </View>
+      </View>
+      <View style={s.benefits} testID="paywall-benefits">
+        {BENEFITS.map((k) => (
+          <View key={k} style={s.benefit}>
+            <Icon name="check" size={18} color={c.highlight} />
+            <Text style={[typeScale.body, s.benefitText, { color: c.fg }]}>{t(k)}</Text>
+          </View>
+        ))}
+      </View>
       <P muted>{t('paywallIntro')}</P>
       {/* First try it: the real app, read-only, with the demo data (2026-12-18). */}
       {demoOn && (
@@ -153,3 +185,13 @@ export default function Plans() {
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  headTitle: { flex: 1, flexShrink: 1 },
+  sticker: { width: 84, height: 84, transform: [{ rotate: '7deg' }] },
+  stickerImage: { width: '100%', height: '100%' },
+  benefits: { gap: space.sm },
+  benefit: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  benefitText: { flex: 1, flexShrink: 1 },
+});

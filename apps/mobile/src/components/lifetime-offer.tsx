@@ -185,10 +185,10 @@ const s = StyleSheet.create({
   button: {
     minHeight: touch.button + 8,
     borderWidth: 2,
-    borderRadius: radius.lg,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.lg,
     paddingVertical: space.sm,
     gap: 2,
     overflow: 'hidden',

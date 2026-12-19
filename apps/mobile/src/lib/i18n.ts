@@ -391,6 +391,11 @@ const de = {
   subscribeReminder3:
     '{price} im Jahr – ein Aufkleber, und Sie sind erreichbar, ohne Ihre Nummer zu zeigen.',
   subscribeReminder4: 'Letzte Erinnerung: Schützen Sie Ihr Auto mit ParkShield.',
+  paywallTitleHighlight: 'Schutz',
+  paywallBenefit1: 'Sofort Bescheid per Push – Erinnerung nach 10 Minuten',
+  paywallBenefit2: 'Antworten mit einem Tipp, live mit dem Finder',
+  paywallBenefit3: 'Scannen oder Handy anhalten (NFC) – Aufkleber gratis per Post',
+  paywallBenefit4: 'Server in Deutschland, keine Werbung',
   paywallLater: 'Später',
   remindAskTitle: 'Sollen wir Sie erinnern?',
   remindAskText:
@@ -1183,6 +1188,11 @@ const en: Record<Key, string> = {
   subscribeReminder3:
     '{price} a year – one decal, and you are reachable without showing your number.',
   subscribeReminder4: 'Last reminder: protect your car with ParkShield.',
+  paywallTitleHighlight: 'protection',
+  paywallBenefit1: 'Instant push alert – a reminder after 10 minutes',
+  paywallBenefit2: 'Reply with one tap, live with the finder',
+  paywallBenefit3: 'Scan or hold your phone to it (NFC) – decal free by post',
+  paywallBenefit4: 'Servers in Germany, no ads',
   paywallLater: 'Later',
   remindAskTitle: 'Shall we remind you?',
   remindAskText:

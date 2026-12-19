@@ -6,6 +6,9 @@ import LockOffer from '@/app/app-sperre';
 import Plans from '@/app/tarif';
 import { AlertsProvider } from '@/lib/alerts-store';
 import { t } from '@/lib/i18n';
+import { LIFETIME_PRICE_CENTS } from '@parkshield/shared/plans';
+import { planPrice } from '@/components/subscription';
+import { euro } from '@/lib/portal';
 import { clearAccountFlags, getValue, setValue } from '@/lib/prefs';
 import { setSession } from '@/lib/session';
 import * as reminders from '@/lib/subscribe-reminders';
@@ -248,6 +251,41 @@ describe('the paywall header and the sign-up steps (device test 2026-12-15)', ()
     await render(<Plans />);
     await screen.findByTestId('paywall-later');
     expect(screen.queryByLabelText(t('signUpStep', { step: 2, total: 2 }))).toBeNull();
+  });
+});
+
+describe('the paywall in the new look (Task 7)', () => {
+  it('keeps both order buttons with their exact labels', async () => {
+    await render(<Plans />);
+    const pay = await screen.findByTestId('pay');
+    expect(pay.props.accessibilityLabel).toBe(t('payButton', { price: planPrice() }));
+    expect(pay.props.accessibilityLabel).toMatch(
+      /^Zahlungspflichtig bestellen – .*19,99.* \/ Jahr$/,
+    );
+    const life = screen.getByTestId('pay-lifetime');
+    expect(life.props.accessibilityLabel).toContain(
+      t('lifetimePayButton', { price: euro(LIFETIME_PRICE_CENTS, 'de') }),
+    );
+  });
+
+  it('shows the sticker and the four benefits', async () => {
+    await render(<Plans />);
+    await screen.findByTestId('pay');
+    expect(screen.getByTestId('paywall-sticker')).toBeTruthy();
+    for (const k of [
+      'paywallBenefit1',
+      'paywallBenefit2',
+      'paywallBenefit3',
+      'paywallBenefit4',
+    ] as const)
+      expect(screen.getByText(t(k))).toBeTruthy();
+  });
+
+  it('shows the close button in the sign-up (no way back)', async () => {
+    mockParams = { flow: 'signup' };
+    await render(<Plans />);
+    await screen.findByTestId('paywall-later');
+    expect(mockHeader.headerRight).toBeDefined();
   });
 });
 
