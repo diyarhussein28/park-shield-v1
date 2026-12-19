@@ -3387,3 +3387,26 @@ owner; he chose the rising three-tone bell and asked for about one second.
   **1.6.0 (19)** EAS `4d33b37d`, profile `play-internal` (AAB); the owner uploads it to Play **internal testing**
   by hand (a draft release was opened in the Play Console; the browser upload tool takes at most 10 MB).
 
+- **Production release 1.6.0 (2026-12-19, owner instruction „send to production“):**
+  - CI was red since the demo (Semgrep `regex_dos` on the demo alert path in `apps/mobile/src/lib/api.ts`, a
+    false positive: anchored, fixed 36-character class). Suppressed with a reason above the line where the finding
+    starts (`617e097`); CI fully green.
+  - Extra production backup by hand before the deploy (restore check ok, 76 tables).
+  - **`park-shield.de` runs `v1.0.19` (= `617e097`)**: §82 (funnel counters, e-mail-only sign-up, welcome letter
+    only with a sticker order), §83 (read-only demo, `/s/DEMO`, `/v1/app/demo/*`, `/v1/demo/decal.svg`) and §84
+    (alarm chime for app ≥ 1.6.0). Migration `20261219000000_funnel_counts` applied; `/v1/ready`, home page,
+    `/s/DEMO`, demo status (`enabled: true`), demo decal and the Apple app-site file answer 200; no errors in the
+    API and worker logs.
+  - **Store builds 1.6.0 from `6653e96`** (profile `production`, server `park-shield.de`, channel `production`; the
+    app is the same as `617e097` but for a comment): iOS **1.6.0 (19)** EAS `3237009c`, uploaded with `eas submit
+    --profile testflight`; Android **1.6.0 (20)** EAS `17700792` (AAB, `~/Downloads/ParkShield-1.6.0-20-production.aab`
+    on the owner's Mac), uploaded by hand to Play **production** (Germany).
+  - App Store Connect: version **1.6.0** created (1.5.0 was already live), German „What's New“: „• Erst
+    ausprobieren: Die Demo zeigt die echte App mit Beispieldaten – mit einer echten Test-Warnung auf Ihr Handy.
+    • Schneller starten: Die Anmeldung braucht nur noch Ihre E-Mail-Adresse. Die Handynummer für die SMS ist
+    freiwillig. • Neuer Warnton: ein kurzer, gut hörbarer Klang für ParkShield-Warnungen. • Kleine Verbesserungen
+    und Fehlerbehebungen.“; a 1.6.0 paragraph on the demo appended to the App Review notes; manual release.
+    **Pick build 19, never 18** (18 is the TestFlight build against the test server).
+  - App Privacy labels need no change: name, phone and address were already declared as collected; optional
+    collection is still collection, and the anonymous step counts are not linked to anyone.
+  - After approval (§49): Release, tag `app-v1.6.0` = `6653e96`, raise `version` to `1.7.0` on `main`.
