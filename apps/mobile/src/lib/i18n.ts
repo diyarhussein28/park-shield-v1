@@ -4,6 +4,8 @@ const de = {
   offline: 'Keine Verbindung. Wir versuchen es weiter …',
   back: 'Zurück',
   // sign-in
+  signInHeadline: 'Willkommen zurück',
+  signInHeadlineHl: 'zurück',
   signInTitle: 'Anmelden',
   signInIntro:
     'Melden Sie sich mit der E-Mail-Adresse Ihres ParkShield-Kontos an. Wir schicken Ihnen einen 6-stelligen Code.',
@@ -341,6 +343,10 @@ const de = {
   lockSetting: 'Mit {method} schützen',
   lockSettingHint:
     'Nach {minutes} Min. im Hintergrund fragt die App erneut. Warnungen aus Mitteilungen öffnen sich immer sofort.',
+  lockOfferHeadline: 'App mit {method} schützen?',
+  lockOfferBody:
+    'Ihre Warnungen und Ihr Aufkleber bleiben privat – auch wenn jemand anderes Ihr Handy in der Hand hat.',
+  lockOfferFine: 'Warnungen aus einer Mitteilung öffnen sich trotzdem sofort.',
   lockOfferTitle: 'Mit {method} schützen?',
   lockOfferText:
     'Sie bleiben auf diesem Handy angemeldet. Nach {minutes} Minuten Pause fragt die App nach {method}, damit niemand sonst Ihr Konto sieht. Warnungen öffnen sich trotzdem sofort.',
@@ -814,6 +820,8 @@ const en: Record<Key, string> = {
   error: 'That did not work. Please try again.',
   offline: 'No connection. Still trying …',
   back: 'Back',
+  signInHeadline: 'Welcome back',
+  signInHeadlineHl: 'back',
   signInTitle: 'Sign in',
   signInIntro:
     'Sign in with the e-mail address of your ParkShield account. We send you a 6-digit code.',
@@ -1128,6 +1136,10 @@ const en: Record<Key, string> = {
   lockSetting: 'Protect with {method}',
   lockSettingHint:
     'After {minutes} min in the background the app asks again. Alerts from notifications always open at once.',
+  lockOfferHeadline: 'Protect the app with {method}?',
+  lockOfferBody:
+    'Your alerts and your sticker stay private – even when someone else is holding your phone.',
+  lockOfferFine: 'Alerts opened from a notification still open at once.',
   lockOfferTitle: 'Protect with {method}?',
   lockOfferText:
     'You stay signed in on this phone. After a {minutes}-minute break the app asks for {method}, so nobody else sees your account. Alerts still open at once.',

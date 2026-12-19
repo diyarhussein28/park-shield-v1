@@ -49,7 +49,7 @@ export default function Measure() {
         <P>{t('measureText')}</P>
       </Card>
       {from && current !== null && <P muted>{t(NOW[current ?? 'none'])}</P>}
-      {/* Equal buttons side by side: same style, same width, neither pre-selected. */}
+      {/* Equal buttons, stacked full width (never truncate at large text): same style, neither pre-selected. */}
       <View testID="measure-choices" style={s.choices}>
         <View style={s.choice}>
           <Button
@@ -82,6 +82,6 @@ export default function Measure() {
 
 const s = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  choices: { flexDirection: 'row', gap: 10 },
-  choice: { flex: 1 },
+  choices: { flexDirection: 'column', gap: 10 },
+  choice: { alignSelf: 'stretch' },
 });

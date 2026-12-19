@@ -119,7 +119,11 @@ export function EmailCode({
 
   return (
     <>
-      <View style={[s.mail, { backgroundColor: c.glass, borderColor: c.glassBorder }]}>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[s.mail, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
+      >
         <Icon name="mail" size={30} color={c.highlight} />
       </View>
       <Title highlight={t('codeTitleHl')}>{t('codeTitle')}</Title>

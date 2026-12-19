@@ -82,8 +82,14 @@ describe('consent screen /messung (2026-12-19)', () => {
     expect(label('measureYes')).toEqual(label('measureNo'));
     expect(yes.props.accessibilityState?.selected).toBeFalsy();
     expect(no.props.accessibilityState?.selected).toBeFalsy();
-    // Same row, equal width, „Zustimmen“ first as before; the highlighted title word is its own run.
+    // Stacked full width, „Zustimmen“ first as before; the highlighted title word is its own run.
     const row = within(screen.getByTestId('measure-choices'));
+    const choices = StyleSheet.flatten(screen.getByTestId('measure-choices').props.style);
+    expect(choices.flexDirection).toBe('column');
+    for (const id of ['measure-yes', 'measure-no'])
+      expect(StyleSheet.flatten(screen.getByTestId(id).parent?.props.style).alignSelf).toBe(
+        'stretch',
+      );
     expect(row.getByTestId('measure-yes')).toBeTruthy();
     expect(row.getByTestId('measure-no')).toBeTruthy();
     expect(screen.getByText(t('measureTitleHl'))).toBeTruthy();

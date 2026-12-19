@@ -43,9 +43,9 @@ export default function SignIn() {
         <LogoMark size={72} />
       </View>
       <EmailCode
-        emailTitle={t('signInTitle')}
+        emailTitle={t('signInHeadline')}
         emailIntro={t('signInIntro')}
-        emailHighlight={t('signInTitle')}
+        emailHighlight={t('signInHeadlineHl')}
         error={error}
         onEmailStep={setOnEmail}
       />

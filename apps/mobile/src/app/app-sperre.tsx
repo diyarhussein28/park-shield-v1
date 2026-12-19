@@ -18,7 +18,7 @@ import type { SubscriptionSummary } from '@/lib/portal';
 export default function LockOffer() {
   const router = useRouter();
   const { next } = useLocalSearchParams<{ next?: string }>();
-  const { setEnabled, lockAfterSeconds } = useLock();
+  const { setEnabled } = useLock();
   const [info, setInfo] = useState<BiometricInfo | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,7 +43,6 @@ export default function LockOffer() {
             { pathname: '/tarif', params: { flow: 'signup' } }) as Href,
     );
   const method = biometricName(info?.kind ?? 'deviceCode');
-  const minutes = Math.max(1, Math.round(lockAfterSeconds / 60));
 
   const enable = async () => {
     setBusy(true);
@@ -75,8 +74,9 @@ export default function LockOffer() {
           color="#bfdbfe"
         />
       </View>
-      <Title highlight={method}>{t('lockOfferTitle', { method })}</Title>
-      <P muted>{t('lockOfferText', { method, minutes })}</P>
+      <Title highlight={method}>{t('lockOfferHeadline', { method })}</Title>
+      <P muted>{t('lockOfferBody')}</P>
+      <P muted>{t('lockOfferFine')}</P>
       {/* In the sign-up the plan comes next (2026-11-29). */}
       {next === 'tarif' && !free && (
         <Banner testID="lock-next-hint">{t('nextHint', { text: t('signUpNext4') })}</Banner>
