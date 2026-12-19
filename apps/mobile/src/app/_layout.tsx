@@ -13,6 +13,13 @@ import { Coach } from '@/components/coach';
 import { DEMO_BAR_HEIGHT, DemoBar } from '@/components/demo-end';
 import { LockScreen } from '@/components/lock-screen';
 import { Loading } from '@/components/ui';
+import {
+  getAdChoice,
+  HAS_ANALYTICS,
+  peekAdChoice,
+  shouldAskAdMeasurement,
+  type AdChoice,
+} from '@/lib/ad-measurement';
 import { AlertsProvider } from '@/lib/alerts-store';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { openDemoPush, useDemo } from '@/lib/demo-mode';
@@ -44,7 +51,18 @@ export const unstable_settings = { anchor: '(tabs)' };
 
 /** Screens without a session: onboarding, sign-in, sign-up and the link landings. */
 /** `demo`: the demo with its tour works without an account (2026-12-18). */
-const PUBLIC = new Set(['willkommen', 'anmelden', 'registrieren', 'app', 'auth', 'demo']);
+/** `messung`: the ad-measurement choice (iOS, 2026-12-19) is open to everyone, also without an account. */
+const PUBLIC = new Set([
+  'willkommen',
+  'anmelden',
+  'registrieren',
+  'app',
+  'auth',
+  'demo',
+  'messung',
+]);
+/** Where the ad-measurement question never interrupts: the screen itself and link landings. */
+const NO_MEASURE_DETOUR = new Set(['messung', 'app', 'auth']);
 
 /**
  * Where a session-less user belongs, or null to stay. Pure, so the routing rules are unit-tested:
@@ -62,9 +80,12 @@ export function gateTarget(s: {
   lockEnabled: boolean | undefined;
   /** The read-only demo runs (2026-12-18): it may show every screen. */
   demo?: boolean;
+  /** A fresh iOS install that was never asked about ad measurement (shouldAskAdMeasurement). */
+  askMeasure?: boolean;
 }): Href | null {
   if (s.demo) return null;
   if (!s.signedIn) {
+    if (s.askMeasure && !NO_MEASURE_DETOUR.has(s.first)) return '/messung';
     if (PUBLIC.has(s.first)) return null;
     return s.onboarded ? '/anmelden' : '/willkommen';
   }
@@ -89,25 +110,36 @@ function Gate() {
   const pathname = usePathname();
   const router = useRouter();
   const [onboarded, setOnboarded] = useState<boolean | undefined>(undefined);
+  // null until read; undefined = never asked (ad measurement, iOS 2026-12-19)
+  const [adChoice, setAdChoiceRead] = useState<AdChoice | undefined | null>(null);
 
   useEffect(() => {
     void configureNotifications().catch(() => undefined);
     void getFlag('onboarded').then(setOnboarded);
+    void getAdChoice().then(setAdChoiceRead);
   }, []);
 
   useEffect(() => {
-    if (signedIn === undefined || onboarded === undefined) return;
+    if (signedIn === undefined || onboarded === undefined || adChoice === null) return;
+    // Sign-out clears the flag in this run: the next stop is the first onboarding slide.
+    const isOnboarded = peekFlag('onboarded') ?? onboarded;
     const target = gateTarget({
       signedIn,
       first: segments[0] ?? '',
-      // Sign-out clears the flag in this run: the next stop is the first onboarding slide.
-      onboarded: peekFlag('onboarded') ?? onboarded,
+      onboarded: isOnboarded,
       newAccount,
       lockEnabled: lock.enabled,
       demo,
+      // The choice made on /messung in this run is read synchronously, like the onboarded flag.
+      askMeasure: shouldAskAdMeasurement({
+        hasAnalytics: HAS_ANALYTICS,
+        choice: peekAdChoice() ?? adChoice,
+        signedIn,
+        onboarded: isOnboarded,
+      }),
     });
     if (target) router.replace(target);
-  }, [signedIn, onboarded, newAccount, lock.enabled, segments, router, demo]);
+  }, [signedIn, onboarded, adChoice, newAccount, lock.enabled, segments, router, demo]);
 
   // The demo's test alert (2026-12-18): its push opens the demo alert, with or without an account, also
   // when it started the app (the session id is kept on the phone for one hour).
@@ -175,7 +207,7 @@ function Gate() {
     };
   }, [signedIn, router, allowAlert]);
 
-  if (signedIn === undefined || onboarded === undefined) return <Loading />;
+  if (signedIn === undefined || onboarded === undefined || adChoice === null) return <Loading />;
   const showLock = Boolean(signedIn) && lock.locked && !allowedWhileLocked(pathname, lock.pass);
   const stack = (
     <Stack
@@ -186,6 +218,7 @@ function Gate() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('homeTitle') }} />
       <Stack.Screen name="willkommen" options={{ headerShown: false }} />
+      <Stack.Screen name="messung" options={{ title: '' }} />
       {/* The screen carries its own title; the header stays empty (P5). */}
       <Stack.Screen name="anmelden" options={{ title: '', headerBackVisible: false }} />
       <Stack.Screen name="registrieren" options={{ title: '', headerBackVisible: false }} />

@@ -16,6 +16,7 @@ import { OnboardingArt } from '@/components/art';
 import { useReducedMotion } from '@/components/celebration';
 import { LogoMark, Wordmark } from '@/components/icons';
 import { appPlanPrice } from '@/components/subscription';
+import { HAS_ANALYTICS } from '@/lib/ad-measurement';
 import { Button } from '@/components/ui';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
@@ -193,6 +194,15 @@ export default function Welcome() {
               />
             )}
           </>
+        )}
+        {/* Ad measurement can be changed without an account (iOS, 2026-12-19). */}
+        {HAS_ANALYTICS && (
+          <Button
+            label={t('measureLink')}
+            variant="ghost"
+            onPress={() => router.push({ pathname: '/messung', params: { from: 'link' } })}
+            testID="measure-link"
+          />
         )}
       </View>
     </SafeAreaView>

@@ -24,6 +24,19 @@ const de = {
   pushLater: 'Später',
   pushDeniedBanner:
     'Mitteilungen sind ausgeschaltet. Ohne Mitteilungen erfahren Sie nicht sofort von Problemen an Ihrem Fahrzeug.',
+  // Opt-in ad measurement on iOS (design 2026-12-19). TODO [LEGAL REVIEW] final wording (LEGAL_REVIEW.md §20).
+  measureTitle: 'Dürfen wir unsere Werbung messen?',
+  measureText:
+    'Wir möchten sehen, ob unsere Anzeigen bei Google funktionieren. Wenn Sie zustimmen, meldet die App Google Analytics für Firebase, dass sie installiert und geöffnet wurde – ohne Ihren Namen, Ihre E-Mail-Adresse, Ihr Kennzeichen oder eine Werbe-ID. Sie können Ihre Wahl jederzeit in der App ändern: unter „Datenschutz-Einstellungen“ oder, wenn Sie angemeldet sind, unter Konto → Daten.',
+  measureYes: 'Zustimmen',
+  measureNo: 'Ablehnen',
+  measurePrivacy: 'Mehr in der Datenschutzerklärung',
+  measureLink: 'Datenschutz-Einstellungen',
+  measureNowGranted: 'Ihre Wahl: zugestimmt',
+  measureNowDenied: 'Ihre Wahl: abgelehnt',
+  measureNowNone: 'Ihre Wahl: noch nicht gewählt',
+  measureSettingsTitle: 'Werbemessung (Google)',
+  measureChange: 'Ändern',
   pushOpenSettings: 'Einstellungen öffnen',
   pushNoFirebase:
     'Diese Version der App kann keine Mitteilungen empfangen (Entwicklungsversion ohne Firebase).',
@@ -814,6 +827,18 @@ const en: Record<Key, string> = {
   pushLater: 'Later',
   pushDeniedBanner:
     'Notifications are off. Without notifications you do not learn about problems with your vehicle right away.',
+  measureTitle: 'May we measure our advertising?',
+  measureText:
+    'We would like to see whether our ads on Google work. If you agree, the app tells Google Analytics for Firebase that it was installed and opened – without your name, e-mail address, licence plate or an advertising ID. You can change your choice in the app at any time: under “Privacy settings” or, when signed in, under Account → Data.',
+  measureYes: 'Agree',
+  measureNo: 'Decline',
+  measurePrivacy: 'More in the privacy policy',
+  measureLink: 'Privacy settings',
+  measureNowGranted: 'Your choice: agreed',
+  measureNowDenied: 'Your choice: declined',
+  measureNowNone: 'Your choice: not chosen yet',
+  measureSettingsTitle: 'Ad measurement (Google)',
+  measureChange: 'Change',
   pushOpenSettings: 'Open settings',
   pushNoFirebase:
     'This version of the app cannot receive notifications (development build without Firebase).',

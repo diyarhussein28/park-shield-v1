@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { EmailCode } from '@/components/email-code';
 import { LogoMark } from '@/components/icons';
 import { Button, Screen } from '@/components/ui';
+import { HAS_ANALYTICS } from '@/lib/ad-measurement';
 import { ApiError } from '@/lib/api';
 import { tokenFromLink, useAuth } from '@/lib/auth';
 import { t } from '@/lib/i18n';
@@ -65,6 +66,14 @@ export default function SignIn() {
             router.replace('/');
           }}
           testID="auth-demo"
+        />
+      )}
+      {HAS_ANALYTICS && (
+        <Button
+          label={t('measureLink')}
+          variant="ghost"
+          onPress={() => router.push({ pathname: '/messung', params: { from: 'link' } })}
+          testID="measure-link"
         />
       )}
     </Screen>

@@ -159,6 +159,19 @@ describe('routing gate (e-mail-only sign-up, 2026-12-18)', () => {
     expect(gateTarget({ ...base, signedIn: false })).toBe('/anmelden');
     expect(gateTarget({ ...base, signedIn: false, first: 'registrieren' })).toBeNull();
   });
+  it('a fresh iOS install is asked about ad measurement first (2026-12-19)', () => {
+    const fresh = { ...base, signedIn: false, onboarded: false, askMeasure: true };
+    for (const first of ['', 'willkommen', 'anmelden', 'registrieren', '(tabs)'])
+      expect(gateTarget({ ...fresh, first })).toBe('/messung');
+    // the screen itself and the link landings stay where they are
+    for (const first of ['messung', 'app', 'auth'])
+      expect(gateTarget({ ...fresh, first })).toBeNull();
+    // without the question nothing changes
+    expect(gateTarget({ ...fresh, askMeasure: false })).toBe('/willkommen');
+    // signed-in people are never sent there
+    expect(gateTarget({ ...base, askMeasure: true })).toBeNull();
+    expect(gateTarget({ ...base, first: 'anmelden', askMeasure: true })).toBe('/');
+  });
   it('a new sign-up goes from the e-mail code to the Face ID offer and the paywall', () => {
     const fresh = { ...base, newAccount: true, first: 'registrieren' };
     expect(gateTarget({ ...fresh, lockEnabled: false })).toEqual({
