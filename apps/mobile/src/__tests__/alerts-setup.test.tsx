@@ -43,7 +43,7 @@ it('asks for notifications first, then offers the SMS number with „Ohne SMS we
   mockRequest.mockResolvedValue('granted');
   await render(<AlertsSetup />);
   expect(screen.getByText(t('alertsSetupTitle'))).toBeTruthy();
-  expect(screen.getByLabelText(t('alertsSetupStep', { step: 1 }))).toBeTruthy();
+  expect(screen.getByLabelText(t('alertsSetupStep', { step: 2 }))).toBeTruthy();
   await fireEvent.press(screen.getByTestId('setup-allow-push'));
   expect(await screen.findByText(t('alertsSetupSmsTitle'))).toBeTruthy();
   expect(mockTrack).toHaveBeenCalledWith('push_allowed');
@@ -108,4 +108,30 @@ it('notifications allowed and a number already confirmed: straight to the succes
   mockPhoneVerified = true;
   await render(<AlertsSetup />);
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(success));
+});
+
+it('shows two notification previews as an illustration (frame 2.5)', async () => {
+  await render(<AlertsSetup />);
+  const preview = screen.getByTestId('push-preview', { includeHiddenElements: true });
+  expect(preview).toBeTruthy();
+  expect(screen.getByText(t('notifPreview1Title'), { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.getByText(t('notifPreview1Body'), { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.getByText(t('notifPreview2Title'), { includeHiddenElements: true })).toBeTruthy();
+  // illustration only: not read out as real notifications
+  expect(screen.queryByText(t('notifPreview1Title'))).toBeNull();
+  // the real push stays generic: nothing about the alert type
+  expect(t('notifPreview1Title')).toBe('Neue Warnung zu Ihrem Fahrzeug');
+  expect(screen.getByText(t('alertsSetupAllow'))).toBeTruthy();
+  expect(screen.getByText(t('pushLater'))).toBeTruthy();
+});
+
+it('the SMS step: „Freiwillig“ chip, headline and the skip button; consent text unchanged', async () => {
+  mockPermission.mockResolvedValue('granted');
+  await render(<AlertsSetup />);
+  expect(await screen.findByText(t('alertsSetupOptional'))).toBeTruthy();
+  expect(screen.getByText(t('alertsSetupSmsTitle'))).toBeTruthy();
+  expect(screen.getByText(t('alertsSetupSmsLead'))).toBeTruthy();
+  expect(screen.getByTestId('setup-skip-sms')).toBeTruthy();
+  expect(screen.getByLabelText(t('phoneConsent'))).toBeTruthy();
+  expect(t('alertsSetupSmsTitle')).toBe('Zusätzlich per SMS?');
 });

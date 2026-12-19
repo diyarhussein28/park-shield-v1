@@ -69,12 +69,24 @@ const de = {
   coachProtect: 'Jetzt schützen',
   coachStay: 'Weiter umsehen',
   // alert set-up after the payment (2026-12-18)
-  alertsSetupTitle: 'So erreichen wir Sie',
-  alertsSetupStep: 'Schritt {step} von 2',
+  alertsSetupTitle: 'Ohne Mitteilungen verpassen Sie Warnungen.',
+  alertsSetupTitleHl: 'verpassen',
+  alertsSetupStep: 'Schritt {step} von 3',
   alertsSetupPushText:
-    'Warnungen kommen als Mitteilung auf Ihr Handy – sofort und mit Ton. Erlauben Sie Mitteilungen, damit Sie keine Warnung verpassen.',
+    'Wir melden uns nur, wenn es um Ihr Auto geht – nie mit Werbung. Mit eigenem, gut hörbarem Ton.',
+  alertsSetupAllow: 'Mitteilungen erlauben',
+  // The two example notifications on that screen (illustration; the real push stays generic).
+  notifPreview1Title: 'Neue Warnung zu Ihrem Fahrzeug',
+  notifPreview1Body: 'Tippen Sie, um zu antworten.',
+  notifPreview1Time: 'jetzt',
+  notifPreview2Title: 'Erinnerung: Warnung noch offen',
+  notifPreview2Time: 'vor 10 Min',
   alertsSetupPushDone: 'Mitteilungen sind erlaubt.',
-  alertsSetupSmsTitle: 'SMS als Absicherung (freiwillig)',
+  alertsSetupSmsTitle: 'Zusätzlich per SMS?',
+  alertsSetupSmsTitleHl: 'SMS',
+  alertsSetupOptional: 'Freiwillig',
+  alertsSetupSmsLead:
+    'Reagieren Sie 30 Minuten nicht, schicken wir eine einzige SMS. Nie in Ihren Ruhezeiten.',
   alertsSetupSmsText:
     'Reagieren Sie 30 Minuten lang nicht auf eine Warnung, schicken wir Ihnen einmal eine SMS. Ihre Nummer sieht niemand; wir nutzen sie nur dafür und Sie können sie jederzeit wieder entfernen.',
   alertsSetupSkip: 'Ohne SMS weiter',
@@ -421,11 +433,19 @@ const de = {
   payChecking: 'Zahlung erhalten. Wir schalten Ihren Schutz frei …',
   storeConfirmFailed:
     'Ihr Kauf ist bestätigt, die Freischaltung dauert noch einen Moment. Tippen Sie gleich auf „Käufe wiederherstellen“.',
-  paySuccessTitle: 'Willkommen bei ParkShield!',
-  // The next step (add the car) is the note under it (2026-11-29).
-  paySuccessText: 'Ihr Abo läuft. Schön, dass Sie dabei sind.',
+  paySuccessTitle: 'Willkommen bei ParkShield',
+  paySuccessTitleHl: 'ParkShield',
+  // The next steps are the timeline under it (redesign 2027, frame 2.7).
+  paySuccessText:
+    'Ihr Schutz ist aktiv. Noch drei kurze Schritte, bis der Aufkleber am Auto klebt.',
   paySuccessLifetimeText:
-    'Ihr Schutz gilt dauerhaft – einmal bezahlt, kein Abo. Schön, dass Sie dabei sind.',
+    'Ihr Schutz gilt dauerhaft – einmal bezahlt, kein Abo. Noch drei kurze Schritte, bis der Aufkleber am Auto klebt.',
+  successStep1: 'Auto anlegen',
+  successStep1Text: 'Name und Foto – 30 Sekunden',
+  successStep2: 'Aufkleber bestellen',
+  successStep2Text: 'Der erste ist kostenlos',
+  successStep3: 'Aufkleber testen',
+  successStep3Text: 'Kleben, scannen, fertig',
   addCarCta: 'Auto anlegen',
   qrSuccessTitle: 'Ihr Auto ist geschützt',
   qrSuccessText:
@@ -885,12 +905,23 @@ const en: Record<Key, string> = {
   coachOk: 'Got it',
   coachProtect: 'Protect my car',
   coachStay: 'Keep looking around',
-  alertsSetupTitle: 'How we reach you',
-  alertsSetupStep: 'Step {step} of 2',
+  alertsSetupTitle: 'Without notifications you will miss alerts.',
+  alertsSetupTitleHl: 'miss',
+  alertsSetupStep: 'Step {step} of 3',
   alertsSetupPushText:
-    'Alerts arrive as a notification on your phone – at once and with a sound. Allow notifications so you never miss an alert.',
+    'We only get in touch when it is about your car – never with advertising. With our own, clearly audible sound.',
+  alertsSetupAllow: 'Allow notifications',
+  notifPreview1Title: 'New alert for your vehicle',
+  notifPreview1Body: 'Tap to reply.',
+  notifPreview1Time: 'now',
+  notifPreview2Title: 'Reminder: alert still open',
+  notifPreview2Time: '10 min ago',
   alertsSetupPushDone: 'Notifications are allowed.',
-  alertsSetupSmsTitle: 'SMS as a backup (optional)',
+  alertsSetupSmsTitle: 'Also by SMS?',
+  alertsSetupSmsTitleHl: 'SMS',
+  alertsSetupOptional: 'Optional',
+  alertsSetupSmsLead:
+    'If you do not respond for 30 minutes, we send a single SMS. Never during your quiet hours.',
   alertsSetupSmsText:
     'If you do not respond to an alert for 30 minutes, we send you one SMS. Nobody sees your number; we use it only for this and you can remove it at any time.',
   alertsSetupSkip: 'Continue without SMS',
@@ -1218,10 +1249,17 @@ const en: Record<Key, string> = {
   payChecking: 'Payment received. Activating your protection …',
   storeConfirmFailed:
     'Your purchase is confirmed; activating it takes a moment longer. Tap “Restore purchases” in a moment.',
-  paySuccessTitle: 'Welcome to ParkShield!',
-  paySuccessText: 'Your plan is active. Glad to have you with us.',
+  paySuccessTitle: 'Welcome to ParkShield',
+  paySuccessTitleHl: 'ParkShield',
+  paySuccessText: 'Your protection is active. Three short steps until the sticker is on your car.',
   paySuccessLifetimeText:
-    'You are protected for good – paid once, no subscription. Glad to have you with us.',
+    'You are protected for good – paid once, no subscription. Three short steps until the sticker is on your car.',
+  successStep1: 'Add your car',
+  successStep1Text: 'Name and photo – 30 seconds',
+  successStep2: 'Order the sticker',
+  successStep2Text: 'The first one is free',
+  successStep3: 'Test the sticker',
+  successStep3Text: 'Stick it, scan it, done',
   addCarCta: 'Add your car',
   qrSuccessTitle: 'Your car is protected',
   qrSuccessText:

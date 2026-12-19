@@ -1,14 +1,89 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { CarArt } from '@/components/art';
-import { Celebration } from '@/components/celebration';
-import { Banner, Button, Screen } from '@/components/ui';
+import { Celebration, useReducedMotion } from '@/components/celebration';
+import { LogoMark } from '@/components/icons';
+import { StepProgress } from '@/components/list';
+import { Banner, Button, Card, P, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import type { PrintOptions, SubscriptionSummary } from '@/lib/portal';
 import { getFlag } from '@/lib/prefs';
 import { permission } from '@/lib/push';
+import { space, type as typeScale, useTheme } from '@/theme/tokens';
+
+const NEXT_STEPS = [
+  ['successStep1', 'successStep1Text'],
+  ['successStep2', 'successStep2Text'],
+  ['successStep3', 'successStep3Text'],
+] as const;
+
+/** The real logo with a pulse ring that runs twice (about 3.6 s) and stops; none with reduced motion. */
+function PulsingLogo() {
+  const reduced = useReducedMotion();
+  const ring = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    if (reduced) return;
+    Animated.loop(
+      Animated.timing(ring, {
+        toValue: 1,
+        duration: 1800,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      { iterations: 2 },
+    ).start();
+  }, [reduced, ring]);
+  return (
+    <View testID="success-logo" style={s.logo} accessible={false}>
+      {!reduced && (
+        <Animated.View
+          style={[
+            s.pulse,
+            {
+              opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.85, 0] }),
+              transform: [
+                { scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.6] }) },
+              ],
+            },
+          ]}
+        />
+      )}
+      <LogoMark size={132} />
+    </View>
+  );
+}
+
+/** The three next steps as a vertical timeline (canvas `.timeline`): the first one is the current one. */
+function NextSteps() {
+  const c = useTheme();
+  return (
+    <Card>
+      {NEXT_STEPS.map(([title, text], i) => (
+        <View key={title} style={s.tl}>
+          <View style={s.dotCol}>
+            <View
+              style={[
+                s.dot,
+                i === 0
+                  ? { borderColor: c.highlight, shadowColor: c.highlight, ...s.dotNow }
+                  : { borderColor: 'rgba(255,255,255,0.22)' },
+              ]}
+            />
+            {i < NEXT_STEPS.length - 1 && <View style={s.line} />}
+          </View>
+          <View style={[s.tx, i === NEXT_STEPS.length - 1 && { paddingBottom: 0 }]}>
+            <Text style={[typeScale.label, { color: c.fg }]}>{t(title)}</Text>
+            <Text style={[typeScale.caption, { color: c.muted, fontWeight: '400' }]}>
+              {t(text)}
+            </Text>
+          </View>
+        </View>
+      ))}
+    </Card>
+  );
+}
 
 /**
  * The two success moments (§5.5, P8): after the payment („Willkommen bei ParkShield“ → add the car)
@@ -75,24 +150,35 @@ export default function Success() {
   return (
     <Screen>
       <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
-      <View style={s.body}>
-        <Celebration
-          title={paid ? t('paySuccessTitle') : t('qrSuccessTitle')}
-          text={
-            kind === 'free'
-              ? t('complimentarySuccessText')
-              : paid
-                ? t(lifetime ? 'paySuccessLifetimeText' : 'paySuccessText')
-                : t('qrSuccessText', { nickname: nickname ?? '' })
-          }
-        />
-        {/* Smaller than before (2026-11-29): with the next-step note the button must fit without scrolling. */}
-        {!paid && <CarArt width={180} protectedBadge />}
-        {/* What comes next (2026-11-29): the car after the payment, the sticker after the QR code. */}
-        <Banner testID="success-next-hint">
-          {t('nextHint', { text: paid ? t('signUpNext5') : t('qrSuccessNext') })}
-        </Banner>
-      </View>
+      {paid ? (
+        <>
+          {/* Step 3 of 3 of the first-run path (frame 2.7); not for the complimentary access. */}
+          {kind !== 'free' && (
+            <StepProgress step={3} total={3} label={t('signUpStep', { step: 3, total: 3 })} />
+          )}
+          <View style={s.hero}>
+            <PulsingLogo />
+            <View style={s.center}>
+              <Title highlight={t('paySuccessTitleHl')}>{t('paySuccessTitle')}</Title>
+            </View>
+            <P muted style={s.centerText}>
+              {kind === 'free'
+                ? t('complimentarySuccessText')
+                : t(lifetime ? 'paySuccessLifetimeText' : 'paySuccessText')}
+            </P>
+          </View>
+          <NextSteps />
+        </>
+      ) : (
+        <View style={s.body}>
+          <Celebration
+            title={t('qrSuccessTitle')}
+            text={t('qrSuccessText', { nickname: nickname ?? '' })}
+          />
+          <CarArt width={180} protectedBadge />
+          <Banner testID="success-next-hint">{t('nextHint', { text: t('qrSuccessNext') })}</Banner>
+        </View>
+      )}
       <Button
         label={paid ? t('addCarCta') : freeSticker ? t('qrSuccessCtaFree') : t('qrSuccessCta')}
         onPress={() => void next()}
@@ -102,4 +188,32 @@ export default function Success() {
   );
 }
 
-const s = StyleSheet.create({ body: { flex: 1, justifyContent: 'center', gap: 16 } });
+const s = StyleSheet.create({
+  body: { flex: 1, justifyContent: 'center', gap: 16 },
+  hero: { alignItems: 'center', gap: space.md, marginTop: space.xl },
+  logo: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
+  pulse: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 66,
+    borderWidth: 2,
+    borderColor: 'rgba(96,165,250,0.7)',
+  },
+  center: { alignSelf: 'stretch', alignItems: 'center' },
+  centerText: { textAlign: 'center' },
+  tl: { flexDirection: 'row', gap: 14 },
+  dotCol: { width: 24, alignItems: 'center' },
+  dot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    backgroundColor: '#0b1220',
+  },
+  dotNow: { shadowOpacity: 0.35, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
+  line: { width: 2, flexGrow: 1, minHeight: 22, backgroundColor: 'rgba(255,255,255,0.14)' },
+  tx: { flex: 1, paddingBottom: 18 },
+});
