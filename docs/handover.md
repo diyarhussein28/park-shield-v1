@@ -3485,7 +3485,11 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
    from the 1.7.0 TestFlight build (step 5). The Android conversion „de.parkshield.app (Android) installs …“
    (Google Play) stayed unchanged.
 5. ~~After 1.6.0 is released: tag `app-v1.6.0` = `6653e96`, `version` 1.7.0~~ (done 2026-12-19: iOS 1.6.0 (19)
-   „Ready for Distribution“). TestFlight build
+   „Ready for Distribution“). **TestFlight build 1.7.0 (20)** done 2026-12-19: EAS `5a527a36` (commit `86f5313`,
+   profile `testflight`, test server), auto-submitted (submission `c4fbf308`). Checked in the EAS build log:
+   `FirebaseAnalyticsCore` / `GoogleAppMeasurementCore` linked, **no AdSupport, no IdentitySupport**, and the
+   built Info.plist has `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO`. Still open on a real iPhone: the checks
+   below. TestFlight build
    (`--profile testflight`) and the checks: no request before consent, `first_open` after „Zustimmen“ (else
    `CONSENT_EVENT_FALLBACK = true`), nothing after „Ablehnen“, no ATT prompt, no AdSupport in the binary,
    `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO` in the built Info.plist, and **every event in DebugView**
