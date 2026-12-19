@@ -3491,7 +3491,12 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
    profile `testflight`, test server), auto-submitted (submission `c4fbf308`). Checked in the EAS build log:
    `FirebaseAnalyticsCore` / `GoogleAppMeasurementCore` linked, **no AdSupport, no IdentitySupport**, and the
    built Info.plist has `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO`. Still open on a real iPhone: the checks
-   below. TestFlight build
+   below. **On-device check 1 (owner's iPhone, 2026-12-19): passed** — after „Abmelden“ and the update the
+   consent screen came first; after „Zustimmen“ GA4 Realtime showed `first_open` (key event), `session_start`
+   and `user_engagement` only (no `screen_view`, no `ad_consent`), so **`first_open` arrives after delayed
+   consent and `CONSENT_EVENT_FALLBACK` stays `false`**. `measure_yes` was not counted on the test server at
+   first (the consent was probably given before the deploy finished, so the old API answered 400); the next
+   app start re-sends it (`syncAdChoice`). TestFlight build
    (`--profile testflight`) and the checks: no request before consent, `first_open` after „Zustimmen“ (else
    `CONSENT_EVENT_FALLBACK = true`), nothing after „Ablehnen“, no ATT prompt, no AdSupport in the binary,
    `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO` in the built Info.plist, and **every event in DebugView**
