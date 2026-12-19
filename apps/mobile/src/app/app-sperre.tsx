@@ -9,7 +9,6 @@ import { biometricInfo, biometricName, type BiometricInfo } from '@/lib/biometri
 import { t } from '@/lib/i18n';
 import { useLock } from '@/lib/lock';
 import type { SubscriptionSummary } from '@/lib/portal';
-import { useTheme } from '@/theme/tokens';
 
 /**
  * After sign-up or the first sign-in (§6): offer Face ID (iPhone; Touch ID on older ones) or what the
@@ -17,7 +16,6 @@ import { useTheme } from '@/theme/tokens';
  * switched on later under Konto.
  */
 export default function LockOffer() {
-  const c = useTheme();
   const router = useRouter();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { setEnabled, lockAfterSeconds } = useLock();
