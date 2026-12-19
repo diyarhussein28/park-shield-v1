@@ -11,14 +11,21 @@ export const TABS: Record<string, { label: Key; icon: IconName }> = {
   konto: { label: 'tabAccount', icon: 'user' },
 };
 
-/** Bar height and the gap below it (`ps.css` `.tabbar`). */
+/** Bar height, its minimum distance from the screen bottom, and the gap kept above it (`ps.css` `.tabbar`). */
 const BAR_HEIGHT = 70;
 const BAR_MARGIN = 22;
+const CONTENT_GAP = 16;
 /**
- * Bottom content padding for tab screens so the last row scrolls above the floating bar. The bottom
- * safe area is added by the screen (or the bar's own offset), not here.
+ * Bottom content padding of a tab screen. The screen's SafeAreaView adds the bottom inset below its
+ * scroll view, so `inset + TAB_BAR_SPACE` is the space under the last row.
  */
-export const TAB_BAR_SPACE = BAR_HEIGHT + BAR_MARGIN;
+export const TAB_BAR_SPACE = BAR_HEIGHT + BAR_MARGIN + CONTENT_GAP;
+/** Distance of the bar's lower edge from the screen bottom. */
+export const barBottom = (inset: number) => Math.max(inset, BAR_MARGIN);
+/** Distance of the bar's upper edge from the screen bottom. */
+export const barTop = (inset: number) => barBottom(inset) + BAR_HEIGHT;
+/** Free space between the last scrolled row and the bar's upper edge. */
+export const contentClearance = (inset: number) => inset + TAB_BAR_SPACE - barTop(inset);
 const ACTIVE_TINT = 'rgba(96,165,250,0.16)';
 
 /** What expo-router 58 hands a custom tab bar (only the parts this bar uses). */
@@ -37,7 +44,7 @@ export interface BrandTabBarProps {
 
 /**
  * The branded bottom tab bar: website icons and colours, labels on one line even at large text sizes,
- * a badge for open alerts. Each tab is ≥ 56 pt high, plus the bottom safe area.
+ * a badge for open alerts. It floats above the content (absolute, 70 pt high, radius 35), clear of the bottom safe area.
  */
 export function BrandTabBar({ state, emitter, navigateToTab, insets, badges }: BrandTabBarProps) {
   const c = useTheme();
@@ -47,7 +54,7 @@ export function BrandTabBar({ state, emitter, navigateToTab, insets, badges }: B
       style={[
         s.bar,
         // Solid-ish navy instead of the design's backdrop blur (no blur library in the app).
-        { backgroundColor: 'rgba(15,23,42,0.96)', bottom: Math.max(insets.bottom, BAR_MARGIN) },
+        { backgroundColor: 'rgba(15,23,42,0.96)', bottom: barBottom(insets.bottom) },
       ]}
     >
       {state.routes.map((route, i) => {

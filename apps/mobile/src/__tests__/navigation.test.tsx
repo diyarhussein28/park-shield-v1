@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { BrandTabBar, TAB_BAR_SPACE } from '@/components/tab-bar';
+import { BrandTabBar, TAB_BAR_SPACE, barTop, contentClearance } from '@/components/tab-bar';
 import Account from '@/app/(tabs)/konto';
 import { setSession } from '@/lib/session';
 import { StyleSheet } from 'react-native';
@@ -175,4 +175,24 @@ it('the last row of the Konto list can scroll above the bar', async () => {
     (scroll as { props: { contentContainerStyle: never } }).props.contentContainerStyle,
   ).paddingBottom;
   expect(padding).toBeGreaterThanOrEqual(TAB_BAR_SPACE);
+});
+
+it('content clears the bar by a visible gap at insets 0, 22 and 34', () => {
+  for (const inset of [0, 22, 34]) {
+    expect([inset, contentClearance(inset) >= 12]).toEqual([inset, true]);
+    expect([inset, barTop(inset) > 0]).toEqual([inset, true]);
+  }
+});
+
+it('every tab screen applies the tab-bar space and the bottom safe-area edge', () => {
+  for (const f of ['index', 'alerts', 'konto']) {
+    const src = readFileSync(join(__dirname, '../app/(tabs)', `${f}.tsx`), 'utf8');
+    expect([f, src.includes('paddingBottom: TAB_BAR_SPACE')]).toEqual([f, true]);
+    expect([f, /edges=\{\[[^\]]*'bottom'/.test(src)]).toEqual([f, true]);
+  }
+  const veh = readFileSync(join(__dirname, '../app/(tabs)/fahrzeuge.tsx'), 'utf8');
+  expect(veh).toContain('<Screen tabBar>');
+  const ui = readFileSync(join(__dirname, '../components/ui.tsx'), 'utf8');
+  expect(ui).toContain('paddingBottom: TAB_BAR_SPACE');
+  expect(ui).toMatch(/edges=\{\['bottom'/);
 });
