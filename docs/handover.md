@@ -3412,6 +3412,11 @@ owner; he chose the rising three-tone bell and asked for about one second.
     German mobile number, which is no longer true: shorten the old notes before the next version.
     Google Play: a production release draft is open in the Play Console; the owner drags
     `ParkShield-1.6.0-20-production.aab` into it, adds the same release notes and sends it for review.
+  - **Automatic release (owner 2026-12-19):** Android 1.6.0 (20) was sent to Play review by the owner (production,
+    full rollout); **managed publishing switched off** in the Play Console (nothing else was waiting), so it goes live
+    as soon as Google approves it. iOS: switch „App Store Version Release“ to „Automatically release this version“
+    (App Store Connect session had expired; the owner signs in first). After both are live: tag `app-v1.6.0` =
+    `6653e96`, `version` 1.7.0 on `main`.
   - App Privacy labels need no change: name, phone and address were already declared as collected; optional
     collection is still collection, and the anonymous step counts are not linked to anyone.
   - After approval (§49): Release, tag `app-v1.6.0` = `6653e96`, raise `version` to `1.7.0` on `main`.
