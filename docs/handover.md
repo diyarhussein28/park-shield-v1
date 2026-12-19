@@ -3548,3 +3548,21 @@ code change.
 
 **Dev config:** `.claude/launch.json` → `mobile-metro-test` runs Metro with the API on the test server, so a
 simulator run never adds to production's anonymous step counts (`funnel_counts`).
+
+**Mock-up built (2026-12-19, owner approved the direction and „paywall first“):** a Claude Design canvas „ParkShield App
+– Redesign 2027“ (private artifact of the owner, link in the chat) with **35 phone screens** in six rows: 1 first
+impression (iOS ad-measurement consent `/messung` with two equal buttons, 3 welcome slides, sign-in), 2 paywall first
+→ e-mail + code → Face ID → notifications → optional SMS → welcome, 3 car set-up (photo, free sticker order, ordered,
+test by QR **or NFC**), 4 daily use (Start, lock-screen push, alert with one-tap replies, chat, alert list, „Bin gleich
+zurück“, Start without plan), 5 vehicles (detail with QR and NFC status, lock code, print), 6 account (Konto,
+Abo, notifications, Ihre Angaben, Datenschutz with „Werbemessung (Google)“, help, cancel with „Jetzt kündigen“).
+Dark navy, glass cards, pill buttons, floating tab bar, Plus Jakarta Sans + Inter; most screens are clickable.
+Photos made with Gemini (Nano Banana 3, owner's Gemini account): a car at blue hour, an owner walking to the car,
+headlights left on, and three shots with the **real 80 × 80 sticker** as reference (NFC tap, sticking it inside the
+windscreen, sticker with envelope). The sticker image comes from `layoutStockSticker` + `renderSvg` (format `80x80`);
+`apps/mobile/assets/sample-decal.png` and `apps/web/public/images/sticker-nfc.svg` show **older** designs and should be
+re-rendered before they reach the redesigned app. Every check-mark shield was replaced by the real logo. The hero car
+looks like a real brand model: regenerate it without a recognisable badge before using it in ads or the store.
+Copy in the mock-up is new and shorter; legal texts (consent, paywall, cancel) need the lawyer before they ship.
+**Not built in the app.** Next: owner review on the canvas, then a design doc and plan for the app (and, separately,
+the „pay before e-mail“ change in the sign-up and billing flow).
