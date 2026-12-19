@@ -3470,7 +3470,8 @@ the library in advance). Design `docs/superpowers/specs/2026-12-19-ios-google-ad
    and `apps/mobile/firebase/`.
 3. **Owner step:** give one Google account admin rights on both the Firebase project and the Google Ads account.
 4. Link Firebase → Google Ads; import iOS `first_open` as Primary conversion.
-5. After 1.6.0 is released: tag `app-v1.6.0` = `6653e96`, `version` 1.7.0, TestFlight build
+5. ~~After 1.6.0 is released: tag `app-v1.6.0` = `6653e96`, `version` 1.7.0~~ (done 2026-12-19: iOS 1.6.0 (19)
+   „Ready for Distribution“). TestFlight build
    (`--profile testflight`) and the checks: no request before consent, `first_open` after „Zustimmen“ (else
    `CONSENT_EVENT_FALLBACK = true`), nothing after „Ablehnen“, no ATT prompt, no AdSupport in the binary,
    `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO` in the built Info.plist, and **every event in DebugView**
