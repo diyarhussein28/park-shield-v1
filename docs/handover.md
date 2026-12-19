@@ -3632,3 +3632,31 @@ sign-up; ships in 1.7.0 behind `signup.pay_first` (off), switched on after a san
 §10 Q1–Q3, then 14 days of funnel comparison; an address that already has an account with history joins it
 automatically after the code; Lifetime buyers who never verify are kept. Plan: `docs/superpowers/plans/2026-12-20-pay-first.md`
 (executes after redesign Task 18).
+
+**Phase 2 built (2026-12-20, `1eaa233`…`d6e4136`, app tests 44 suites / 373 green, typecheck clean):**
+- Task 6: ad-measurement consent, sign-in, e-mail, code and Face ID offer in the new look. The consent text and its two
+  equal buttons are unchanged and stay stacked (same size at every text size); the consent bullets and the „Nur
+  einmal“ chip of the canvas were not built (consent copy stays as approved). Six code boxes, the current one outlined.
+- Task 7: paywall header with the sticker and four benefits; **the two order buttons and every legal sentence are
+  unchanged**; the 7-row feature list is hidden on the paywall only (the Abo screen keeps it); plan card in glass.
+- Task 8: notification step with two example notifications (in-app illustration only, the real push stays generic),
+  optional SMS step („Ohne SMS weiter“ stays above the form, device test §82), welcome screen with the real logo and
+  the three next steps. One sign-up sequence for all screens: `src/lib/signup-steps.ts` (e-mail 1, paywall 2,
+  notifications 3 „von 3“); animations stop at once with „Bewegung reduzieren“.
+- Follow-up, not built: „Mail-App öffnen“ on the code step (canvas 2.3).
+
+**Changed German keys of Phases 1–2 for the owner's OK** (English has the same keys): `stepCount` „{step} von
+{total}“; highlight words `measureTitleHl` „Werbung“, `codeTitleHl` „Code“, `signUpEmailTitleHl` „E-Mail-Adresse“;
+`signInHeadline` „Willkommen zurück“ (+ `signInHeadlineHl` „zurück“); `lockOfferHeadline` „App mit {method}
+schützen?“, `lockOfferBody` „Ihre Warnungen und Ihr Aufkleber bleiben privat – auch wenn jemand anderes Ihr Handy in
+der Hand hat.“, `lockOfferFine` „Warnungen aus einer Mitteilung öffnen sich trotzdem sofort.“ (the old line about
+asking again after N minutes is no longer shown); `paywallTitle` „Schützen Sie Ihr Auto.“ (was „Ihr Schutz für ein
+Jahr“, + `paywallTitleHighlight`), `paywallBenefit1`–`4` (canvas 2.1), `paywallIntro` no longer shown;
+`alertsSetupTitle`, `alertsSetupStep`, `alertsSetupPushText`, `alertsSetupSmsTitle`, `paySuccessTitle` (no „!“),
+`paySuccessText`, `paySuccessLifetimeText` (canvas 2.5–2.7). None of them is a legal text.
+
+**Pay-first plan written (2026-12-20):** `docs/superpowers/plans/2026-12-20-pay-first.md`, 14 tasks (API 1–8 deployable
+with the switch off, app 9–13, docs 14); its „Decisions“ section lists where it settles gaps in the spec (e.g. a
+provisional account that holds an existing customer's contract is never deleted; the paywall without a session shows
+the fixed store prices until the purchase starts). Runs after redesign Task 18.
+
