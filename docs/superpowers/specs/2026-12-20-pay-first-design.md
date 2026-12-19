@@ -1,6 +1,6 @@
 # Pay first, e-mail right after — design
 
-Date: 2026-12-20. Status: design, nothing built. Owner approved option A of
+Date: 2026-12-20. Status: design approved by the owner (§12), nothing built. Owner approved option A of
 `docs/superpowers/specs/2026-12-19-app-redesign-2027-design.md` §9.1 (provisional account, e-mail after payment).
 Binding rule (owner relaying the lawyer, 2026-12-19): **the e-mail is mandatory right after the payment**, so the
 contract confirmation can be sent; no skip, the app stays on „Konto sichern“ until the e-mail is verified with the
@@ -413,6 +413,11 @@ confirms (§10).
    by law for the confirmation — Apple guideline 5.1.1(v) risk).
 
 ## 12. Open questions for the owner
+
+**Decided by the owner on 2026-12-20: all five recommendations below are accepted** („Später“ opens the e-mail
+sign-up; ship in 1.7.0 behind `signup.pay_first` (off), switch on after the sandbox run and the lawyer's answers to
+§10 Q1–Q3, then compare the funnel for 14 days; E3 joins automatically after the code; Lifetime buyers who never
+verify are kept indefinitely).
 
 1. **What does „Später“ on the paywall do without an account?** Recommended: open today's e-mail sign-up
    (`/registrieren`), so browsing without a plan and the subscribe reminders keep working; no provisional account.
