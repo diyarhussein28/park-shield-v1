@@ -23,19 +23,20 @@ import {
   Title,
   FIELD_GAP,
   FOCUS_POLL_MS,
+  OWN_TOLERANCE,
   SETTLE_MS,
   focusScrollDelta,
-  ownsField,
   keyboardLift,
+  revealTarget,
   keyboardOverlap,
   scrollEndPadding,
 } from './ui';
 
 /**
  * Where the screen's frame sits in the window (what `measureInWindow` answers): `'none'` = it cannot be
- * measured, a height of 0 = an unusable answer.
+ * measured, `'throw'` = measuring throws, a height of 0 = an unusable answer.
  */
-let mockFrame: { y: number; height: number } | 'none' = { y: 0, height: 923 };
+let mockFrame: { y: number; height: number } | 'none' | 'throw' = { y: 0, height: 923 };
 // The safe area as plain views with their props (edges), on an iPhone with a home indicator.
 jest.mock('react-native-safe-area-context', () => {
   const React = jest.requireActual<typeof ReactTypes>('react');
@@ -47,6 +48,8 @@ jest.mock('react-native-safe-area-context', () => {
           ? {}
           : {
               measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => {
+                if (mockFrame === 'throw')
+                  throw new Error('Cannot convert undefined value to object');
                 if (mockFrame !== 'none') cb(0, mockFrame.y, 411, mockFrame.height);
               },
             },
@@ -408,19 +411,29 @@ describe('the keyboard on Android (simulator screen test 2026-12-20, D10)', () =
 });
 
 describe('the focused field on Android (simulator screen test 2026-12-20, D10 round 3)', () => {
-  /** The Screen's scroll view (its host element) and what lies between it and a field. */
-  const scrollHost = { nodeName: 'RN:ScrollView', parentNode: null };
-  let between: { nodeName: string }[] = [];
-  /** A focused field at `y` (window), 48 dp high, inside the Screen's content (unless `between` says). */
-  const field = (y: number) => ({
-    nodeName: 'RN:AndroidTextInput',
-    parentNode: [{ nodeName: 'RN:View' }, ...between].reduceRight<object>(
-      (parent, n) => ({ ...n, parentNode: parent }),
-      { nodeName: 'RN:View', parentNode: scrollHost },
-    ),
-    measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) =>
-      cb(24, y, 363, 48),
-  });
+  /** This screen's scroll content (what getInnerViewRef answers). */
+  const content = { name: 'content' };
+  /**
+   * A focused field: `top` in this screen's content, `windowY` in the window (by default where the
+   * content puts it: frame top + top − offset). Its methods use `this`, like Fabric's elements, so an
+   * unbound call fails (the crash of 9cac033).
+   */
+  class Field {
+    constructor(
+      public top: number,
+      public windowY: number,
+      public fail: 'layout' | 'window' | 'outside' | null = null,
+    ) {}
+    measureLayout(rel: unknown, ok: (...a: number[]) => void, fail: () => void) {
+      if (this.fail === 'layout') throw new Error('Cannot convert undefined value to object');
+      if (rel !== content || this.fail === 'outside') return fail();
+      ok(24, this.top, 363, 48);
+    }
+    measureInWindow(cb: (...a: number[]) => void) {
+      if (this.fail === 'window') throw new Error('Cannot convert undefined value to object');
+      cb(24, this.windowY, 363, 48);
+    }
+  }
   const keyboard = (event: 'keyboardDidShow' | 'keyboardDidHide', screenY = 923, height = 0) =>
     act(() => {
       DeviceEventEmitter.emit(event, {
@@ -431,23 +444,20 @@ describe('the focused field on Android (simulator screen test 2026-12-20, D10 ro
     act(() => {
       jest.advanceTimersByTime(ms);
     });
-  let focused: ReturnType<typeof field> | null;
+  let focused: unknown;
   let scrollTo: jest.SpyInstance;
   let os: { restore: () => void };
   beforeEach(() => {
     jest.useFakeTimers();
     DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { height: 0, screenY: 923 } });
     mockFrame = { y: 0, height: 923 };
-    between = [];
-    focused = field(600);
+    focused = new Field(600, 600);
     jest
       .spyOn(TextInput.State, 'currentlyFocusedInput')
       .mockImplementation(
-        () => focused as unknown as ReturnType<typeof TextInput.State.currentlyFocusedInput>,
+        () => focused as ReturnType<typeof TextInput.State.currentlyFocusedInput>,
       );
-    jest
-      .spyOn(ScrollView.prototype, 'getNativeScrollRef')
-      .mockImplementation(() => scrollHost as never);
+    jest.spyOn(ScrollView.prototype, 'getInnerViewRef').mockImplementation(() => content as never);
     // The preset's ScrollView mock shares one jest.fn per method across tests: start with no calls.
     scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
     scrollTo.mockClear();
@@ -463,6 +473,12 @@ describe('the focused field on Android (simulator screen test 2026-12-20, D10 ro
       <Screen>
         <Text>Inhalt</Text>
       </Screen>,
+    );
+  const scrolled = (y: number) =>
+    act(() =>
+      fireEvent.scroll(screen.getByTestId('screen-scroll'), {
+        nativeEvent: { contentOffset: { x: 0, y } },
+      }),
     );
 
   it('focusScrollDelta: nothing while the field is visible with its gap, else the overlap plus the gap', () => {
@@ -481,14 +497,32 @@ describe('the focused field on Android (simulator screen test 2026-12-20, D10 ro
     expect(FIELD_GAP).toBe(16);
   });
 
+  it('revealTarget: scrolls by the overlap plus the gap only for a field of this screen', () => {
+    const base = { fieldHeight: 48, frameTop: 88, frameHeight: 835, keyboardTop: 628 };
+    // In the content at 612, scrolled 100: in the window at 88 + 612 − 100 = 600 → 36 more.
+    expect(revealTarget({ ...base, fieldTop: 612, fieldWindowY: 600, offset: 100 })).toBe(136);
+    // Visible: leave it.
+    expect(revealTarget({ ...base, fieldTop: 412, fieldWindowY: 400, offset: 100 })).toBeNull();
+    // Small differences (rounding, a scroll still settling) are tolerated …
+    expect(
+      revealTarget({ ...base, fieldTop: 612, fieldWindowY: 600 + OWN_TOLERANCE, offset: 100 }),
+    ).not.toBeNull();
+    // … a field whose window place does not fit this content is not ours (a Modal's field:
+    // Fabric gives its place in the modal, which here is also its window place).
+    expect(revealTarget({ ...base, fieldTop: 600, fieldWindowY: 600, offset: 0 })).toBeNull();
+    expect(revealTarget({ ...base, fieldTop: 600, fieldWindowY: 600, offset: 300 })).toBeNull();
+    // Unusable numbers: leave it.
+    expect(revealTarget({ ...base, fieldTop: NaN, fieldWindowY: 600, offset: 0 })).toBeNull();
+    expect(
+      revealTarget({ ...base, fieldHeight: 0, fieldTop: 600, fieldWindowY: 600, offset: 0 }),
+    ).toBeNull();
+  });
+
   it('scrolls the hidden field above the keyboard once the keyboard and the margin have settled', async () => {
     await show();
-    // The user had scrolled 100 dp before tapping the field.
-    await act(() =>
-      fireEvent.scroll(screen.getByTestId('screen-scroll'), {
-        nativeEvent: { contentOffset: { x: 0, y: 100 } },
-      }),
-    );
+    // The user had scrolled 100 dp before tapping the field (content 700 → window 600).
+    await scrolled(100);
+    focused = new Field(700, 600);
     await keyboard('keyboardDidShow', 628, 247);
     expect(scrollTo).not.toHaveBeenCalled();
     await wait(SETTLE_MS);
@@ -498,7 +532,7 @@ describe('the focused field on Android (simulator screen test 2026-12-20, D10 ro
   });
 
   it('does not scroll a field that is already visible', async () => {
-    focused = field(400);
+    focused = new Field(400, 400);
     await show();
     await keyboard('keyboardDidShow', 628, 247);
     await wait(SETTLE_MS);
@@ -524,46 +558,69 @@ describe('the focused field on Android (simulator screen test 2026-12-20, D10 ro
   });
 
   it('a field that gets the focus while the keyboard stays open is brought into view too', async () => {
-    focused = field(400);
+    focused = new Field(400, 400);
     await show();
     await keyboard('keyboardDidShow', 628, 247);
     await wait(SETTLE_MS);
     expect(scrollTo).not.toHaveBeenCalled();
     // The next field (no keyboard event: same keyboard).
-    focused = field(700);
+    focused = new Field(700, 700);
     await wait(FOCUS_POLL_MS + SETTLE_MS);
     expect(scrollTo).toHaveBeenCalledWith({ y: 136, animated: true });
   });
 
-  it("ownsField: the first scroll view or modal above the field must be this screen's", () => {
-    const own = { nodeName: 'RN:ScrollView' };
-    const chain = (...names: string[]) =>
-      names.reduceRight<{ nodeName: string; parentNode: unknown }>(
-        (parent, n) => ({ nodeName: n, parentNode: parent }),
-        own as never,
-      );
-    expect(ownsField(own, { parentNode: chain('RN:View', 'RN:View') as never })).toBe(true);
-    // The „Bin gleich zurück“ sheet: a modal with its own scroll view inside this screen's content.
-    expect(
-      ownsField(own, {
-        parentNode: chain('RN:View', 'RN:ScrollView', 'RN:ModalHostView', 'RN:View') as never,
-      }),
-    ).toBe(false);
-    expect(ownsField(own, { parentNode: chain('RN:View', 'RN:ModalHostView') as never })).toBe(
-      false,
-    );
-    // Another screen's field: this scroll view is never met.
-    expect(ownsField(own, { parentNode: { nodeName: 'RN:View', parentNode: null } as never })).toBe(
-      false,
-    );
-  });
-
-  it('leaves a field alone that is not inside this screen (a sheet or a screen above it)', async () => {
-    between = [{ nodeName: 'RN:ScrollView' }, { nodeName: 'RN:ModalHostView' }];
-    focused = field(600);
+  it('leaves a field of another screen alone (measureLayout fails)', async () => {
+    focused = new Field(600, 600, 'outside');
     await show();
     await keyboard('keyboardDidShow', 628, 247);
     await wait(SETTLE_MS + FOCUS_POLL_MS);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('leaves a field in a sheet alone (the „Bin gleich zurück“ Modal inside the screen)', async () => {
+    await show();
+    await scrolled(100);
+    // Fabric measures it up to the modal only: content place 600, window place 600, offset 100.
+    focused = new Field(600, 600);
+    await keyboard('keyboardDidShow', 628, 247);
+    await wait(SETTLE_MS + FOCUS_POLL_MS);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no focused field (null)', () => null],
+    ['no focused field (undefined)', () => undefined],
+    ['measureLayout throws', () => new Field(600, 600, 'layout')],
+    ["the field's measureInWindow throws", () => new Field(600, 600, 'window')],
+    ['an object that is no element', () => ({})],
+  ])('never throws and never scrolls: %s', async (_name, make) => {
+    focused = make();
+    await show();
+    await keyboard('keyboardDidShow', 628, 247);
+    await wait(SETTLE_MS + FOCUS_POLL_MS * 2);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('never throws and never scrolls when the frame cannot be measured (it throws)', async () => {
+    mockFrame = 'throw';
+    await show();
+    await keyboard('keyboardDidShow', 628, 247);
+    // The margin falls back to the reported height (247 + 34) …
+    expect(StyleSheet.flatten(screen.getByTestId('screen-scroll').props.style).marginBottom).toBe(
+      281,
+    );
+    await wait(SETTLE_MS + FOCUS_POLL_MS);
+    // … and nothing is scrolled.
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('never throws when looking for the focused field fails', async () => {
+    (TextInput.State.currentlyFocusedInput as jest.Mock).mockImplementation(() => {
+      throw new Error('gone');
+    });
+    await show();
+    await keyboard('keyboardDidShow', 628, 247);
+    await wait(SETTLE_MS + FOCUS_POLL_MS * 2);
     expect(scrollTo).not.toHaveBeenCalled();
   });
 

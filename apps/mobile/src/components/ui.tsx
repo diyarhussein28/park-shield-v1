@@ -89,27 +89,49 @@ export function focusScrollDelta(a: {
   return Math.max(0, Math.round(Math.min(hidden, a.inputTop - a.visibleTop)));
 }
 
-type Measure = (cb: (x: number, y: number, width: number, height: number) => void) => void;
-/** The parts of a host element used here (Fabric's ReactNativeElement, its DOM-like tree API). */
-export type HostLike = {
-  measureInWindow?: Measure;
-  parentNode?: HostLike | null;
-  nodeName?: string;
-};
+/**
+ * Tolerance (dp) for „the field is in this screen's content“: its place in the window must match its
+ * place in the content (measureLayout) minus the scroll offset, seen from the screen's frame.
+ */
+export const OWN_TOLERANCE = 12;
 
 /**
- * Whether the focused field is this screen's: walking up from it, the first scroll view or modal met is
- * this screen's scroll view. A field in a sheet (a Modal, often with its own scroll view, e.g. „Bin
- * gleich zurück“) or on another screen is not, so this screen never scrolls for it.
+ * Where to scroll so the focused field ends FIELD_GAP above the keyboard, or null for „leave it“.
+ * `fieldTop` is the field's place in this screen's scroll content (measureLayout against the content);
+ * `fieldWindowY`, `frameTop`/`frameHeight` and `keyboardTop` are window coordinates; `offset` is the
+ * current scroll offset. A field whose window place does not match its content place is not in this
+ * screen's content: Fabric measures a field inside a Modal (its own root, e.g. the „Bin gleich zurück“
+ * sheet rendered inside a screen) up to the modal only, so measureLayout alone does not tell.
  */
-export function ownsField(scrollHost: HostLike, input: HostLike): boolean {
-  let node = input.parentNode;
-  for (let depth = 0; node && depth < 256; depth++) {
-    if (node === scrollHost) return true;
-    if (/ScrollView|Modal/.test(node.nodeName ?? '')) return false;
-    node = node.parentNode;
+export function revealTarget(a: {
+  fieldTop: number;
+  fieldHeight: number;
+  fieldWindowY: number;
+  frameTop: number;
+  frameHeight: number;
+  keyboardTop: number;
+  offset: number;
+}): number | null {
+  if (!Object.values(a).every(Number.isFinite) || a.fieldHeight <= 0 || a.frameHeight <= 0)
+    return null;
+  const expectedY = a.frameTop + a.fieldTop - a.offset;
+  if (Math.abs(a.fieldWindowY - expectedY) > OWN_TOLERANCE) return null;
+  const delta = focusScrollDelta({
+    inputTop: a.fieldWindowY,
+    inputBottom: a.fieldWindowY + a.fieldHeight,
+    visibleTop: a.frameTop,
+    visibleBottom: Math.min(a.frameTop + a.frameHeight, a.keyboardTop),
+  });
+  return delta > 0 ? a.offset + delta : null;
+}
+
+/** Runs `fn`; any error means „do nothing“ (keyboard listeners, timers and measure callbacks never throw). */
+function safely(fn: () => void): void {
+  try {
+    fn();
+  } catch {
+    // A view that is gone or cannot be measured: leave the screen as it is.
   }
-  return false;
 }
 
 /**
@@ -143,28 +165,46 @@ function useAndroidKeyboardLift(
   /**
    * Round 3: the native scroll view brings the field only partly into view while the margin changes
    * (Pixel 9: the label at the keyboard's edge, the box under it). Once everything has settled, the
-   * focused field is measured and the scroll view scrolled by what is still hidden, plus FIELD_GAP.
-   * Only a field inside this screen: a sheet's field or one on a screen above it is not ours.
+   * focused field is measured in this screen's content and in the window, and the scroll view scrolled
+   * by what is still hidden, plus FIELD_GAP (`revealTarget`). Every measure and the scroll are guarded:
+   * a failure leaves the screen as it is.
    */
   const reveal = useCallback(() => {
     const k = keyboard.current;
-    const node = frame.current as HostLike | null;
-    const input = TextInput.State.currentlyFocusedInput() as HostLike | null;
-    const host = scroll.current?.getNativeScrollRef?.() as HostLike | null | undefined;
-    if (!k || !host || !node?.measureInWindow || !input?.measureInWindow) return;
-    if (!ownsField(host, input)) return;
-    const measureInput = input.measureInWindow;
-    node.measureInWindow((_fx, frameY, _fw, frameH) => {
-      measureInput((_ix, inputY, _iw, inputH) => {
-        if (keyboard.current !== k) return;
-        const delta = focusScrollDelta({
-          inputTop: inputY,
-          inputBottom: inputY + inputH,
-          visibleTop: frameY,
-          visibleBottom: Math.min(frameY + frameH, k.screenY),
-        });
-        if (delta > 0) scroll.current?.scrollTo({ y: offset.current + delta, animated: true });
-      });
+    if (!k) return;
+    safely(() => {
+      const view = scroll.current;
+      const content = view?.getInnerViewRef?.();
+      const node = frame.current;
+      const input = TextInput.State.currentlyFocusedInput();
+      if (!view || !content || !node || !input) return;
+      node.measureInWindow((_fx: number, frameTop: number, _fw: number, frameHeight: number) =>
+        safely(() =>
+          input.measureLayout(
+            content,
+            (_l, fieldTop, _w, fieldHeight) =>
+              safely(() =>
+                input.measureInWindow((_ix, fieldWindowY) =>
+                  safely(() => {
+                    if (keyboard.current !== k) return;
+                    const y = revealTarget({
+                      fieldTop,
+                      fieldHeight,
+                      fieldWindowY,
+                      frameTop,
+                      frameHeight,
+                      keyboardTop: k.screenY,
+                      offset: offset.current,
+                    });
+                    if (y !== null) view.scrollTo({ y, animated: true });
+                  }),
+                ),
+              ),
+            // Not in this screen's content (another screen): leave it.
+            () => undefined,
+          ),
+        ),
+      );
     });
   }, [frame, scroll]);
   /** Every keyboard event, layout pass and focus change restarts the wait: one check when all is still. */
@@ -182,13 +222,19 @@ function useAndroidKeyboardLift(
     };
     const node = frame.current;
     if (typeof node?.measureInWindow !== 'function') return fallback();
-    node.measureInWindow((_x: number, y: number, _w: number, h: number) => {
-      // The keyboard closed or changed while this was measured: its own event measures again.
-      if (keyboard.current !== k) return;
-      if (!Number.isFinite(y) || !Number.isFinite(h) || h <= 0) return fallback();
-      setLift(keyboardOverlap(y + h, k.screenY));
-      settleThenReveal();
-    });
+    try {
+      node.measureInWindow((_x: number, y: number, _w: number, h: number) =>
+        safely(() => {
+          // The keyboard closed or changed while this was measured: its own event measures again.
+          if (keyboard.current !== k) return;
+          if (!Number.isFinite(y) || !Number.isFinite(h) || h <= 0) return fallback();
+          setLift(keyboardOverlap(y + h, k.screenY));
+          settleThenReveal();
+        }),
+      );
+    } catch {
+      fallback();
+    }
   }, [android, frame, bottomInset, settleThenReveal]);
 
   useEffect(() => {
@@ -202,15 +248,21 @@ function useAndroidKeyboardLift(
     // Focus moving to another field while the keyboard stays open fires no keyboard event, and RN
     // has no focus event that bubbles to the screen: look every FOCUS_POLL_MS while it is open.
     const startLooking = () => {
-      focused.current = TextInput.State.currentlyFocusedInput();
+      safely(() => {
+        focused.current = TextInput.State.currentlyFocusedInput();
+      });
       if (poll.current) return;
-      poll.current = setInterval(() => {
-        const now = TextInput.State.currentlyFocusedInput();
-        if (now && now !== focused.current) {
-          focused.current = now;
-          settleThenReveal();
-        }
-      }, FOCUS_POLL_MS);
+      poll.current = setInterval(
+        () =>
+          safely(() => {
+            const now = TextInput.State.currentlyFocusedInput();
+            if (now && now !== focused.current) {
+              focused.current = now;
+              settleThenReveal();
+            }
+          }),
+        FOCUS_POLL_MS,
+      );
     };
     const show = Keyboard.addListener('keyboardDidShow', (e) => {
       keyboard.current = e.endCoordinates;
