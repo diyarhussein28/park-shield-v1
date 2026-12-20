@@ -192,6 +192,37 @@ describe('routing gate (e-mail-only sign-up, 2026-12-18)', () => {
       expect(gateTarget({ ...base, first })).toBeNull();
     }
   });
+  it('pay first: a sign-in intent sends a signed-out person to the sign-in with the address', () => {
+    const out = { ...base, signedIn: false, signInIntent: 'kim@example.de' };
+    const target = { pathname: '/anmelden', params: { email: 'kim@example.de' } };
+    // From any screen, also a stale one while a navigation is still queued: one target every run.
+    for (const first of [
+      'konto-sichern',
+      '(tabs)',
+      'willkommen',
+      'registrieren',
+      'tarif',
+      'app',
+      '',
+    ])
+      expect(gateTarget({ ...out, first })).toEqual(target);
+    // Before the welcome slides and the ad-measurement question too (the person has just paid).
+    expect(gateTarget({ ...out, onboarded: false })).toEqual(target);
+    expect(gateTarget({ ...out, onboarded: false, askMeasure: true })).toEqual(target);
+    expect(gateTarget({ ...out, newAccount: undefined, lockEnabled: undefined })).toEqual(target);
+    // On the sign-in itself, or the ad-measurement choice it links to (iOS): stay.
+    expect(gateTarget({ ...out, first: 'anmelden' })).toBeNull();
+    expect(gateTarget({ ...out, first: 'messung' })).toBeNull();
+    // Signed in (the sign-in worked): the intent changes nothing.
+    expect(gateTarget({ ...base, signInIntent: 'kim@example.de' })).toBeNull();
+    expect(gateTarget({ ...base, first: 'anmelden', signInIntent: 'kim@example.de' })).toBe('/');
+    // Without an intent: the rules as before.
+    expect(gateTarget({ ...out, signInIntent: null })).toBe('/anmelden');
+    expect(gateTarget({ ...out, signInIntent: '' })).toBe('/anmelden');
+    // The read-only demo still shows every screen.
+    expect(gateTarget({ ...out, demo: true })).toBeNull();
+  });
+
   it('after signing in: the Face ID offer while the lock is off, else Start', () => {
     expect(gateTarget({ ...base, first: 'anmelden', lockEnabled: false })).toEqual({
       pathname: '/app-sperre',

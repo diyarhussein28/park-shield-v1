@@ -2,7 +2,9 @@ import { act, render, waitFor } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import { Text } from 'react-native';
 import { AlertsProvider } from '@/lib/alerts-store';
+import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { peekSignInIntent, setSignInIntent } from '@/lib/pay-first';
 import { clearAccountFlags, getFlag, setFlag } from '@/lib/prefs';
 import { clearSession, getSession, getSessionKind, setSession } from '@/lib/session';
 
@@ -321,6 +323,37 @@ describe('provisional sessions (pay first, plan task 9)', () => {
     expect(await getSession()).toBe(A_TOKEN);
     expect(auth!.provisional).toBe(false);
     await waitFor(() => expect(purchases.loginPurchases).toHaveBeenCalledWith(A_ID));
+  });
+
+  it('a 401 always ends signed out, even when the Keychain delete fails', async () => {
+    const secure = jest.requireMock('expo-secure-store') as { deleteItemAsync: jest.Mock };
+    await setSession(P_TOKEN, 'provisional');
+    serve({ 'GET /v1/me': { id: P_ID, provisional: true } });
+    await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    await settle();
+    secure.deleteItemAsync.mockRejectedValueOnce(new Error('keychain busy'));
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'not_signed_in' }),
+    })) as unknown as typeof fetch;
+    await act(async () => {
+      await api('/v1/billing/store/sync', { body: {} }).catch(() => undefined);
+    });
+    await waitFor(() => expect(auth!.signedIn).toBe(false));
+    expect(auth!.account).toBe(false);
+  });
+
+  it('signing out clears the sign-in intent (pay first)', async () => {
+    await setSession(A_TOKEN);
+    serve({ 'GET /v1/me': { id: A_ID, provisional: false } });
+    await show();
+    await waitFor(() => expect(auth?.signedIn).toBe(true));
+    setSignInIntent('kim@example.de');
+    await act(() => auth!.signOut());
+    expect(peekSignInIntent()).toBeNull();
+    expect(auth!.signedIn).toBe(false);
   });
 
   it('the alerts store does not load for a provisional session', async () => {

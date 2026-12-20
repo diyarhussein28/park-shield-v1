@@ -1,12 +1,16 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { useEffect, type ReactNode } from 'react';
+// React's own act is synchronous for a synchronous callback (RNTL 14's act is always async): used where
+// the test updates state from a timer or the 401 handler, outside the test's own awaited steps.
+import { act as syncAct, useEffect, type ReactNode } from 'react';
 import { AppState, BackHandler } from 'react-native';
+import { gateTarget } from '@/app/_layout';
 import LockOffer from '@/app/app-sperre';
 import SecureAccount from '@/app/konto-sichern';
-import { setUnauthorizedHandler } from '@/lib/api';
+import { api, setUnauthorizedHandler } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
+import { clearSignInIntent, peekSignInIntent } from '@/lib/pay-first';
 import { clearAccountFlags, getFlag, setFlag } from '@/lib/prefs';
 import { clearSession, getSession, setSession } from '@/lib/session';
 import { PAY_FIRST_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
@@ -72,6 +76,8 @@ const mockAuth = {
   signedIn: true as boolean | undefined,
   account: true as boolean | undefined,
   provisional: true as boolean | undefined,
+  /** The gate's profile input (really from ProfileProvider; reset to undefined after a sign-out). */
+  newAccount: false as boolean | undefined,
   secured: jest.fn(async () => {
     order.push('secured');
   }),
@@ -106,26 +112,57 @@ jest.mock('@/lib/auth', () => ({
   },
 }));
 
-/** Where the last `router.replace` went (its path); a change re-renders the auth readers too. */
-let mockRoute = '/konto-sichern';
-function navigateTo(to: unknown) {
-  mockRoute = typeof to === 'string' ? to : (to as { pathname: string }).pathname;
-  setAuth({});
+/**
+ * expo-router 58 does not navigate synchronously: `router.replace` is queued and drained in a later
+ * commit, so `useSegments()` keeps the old screen meanwhile. Here every replace is queued and applied on
+ * a later tick (the last one wins). More than 50 navigations stop queueing, so a loop fails by assertion
+ * instead of hanging the run.
+ */
+let mockSegment = 'konto-sichern';
+let navigations = 0;
+const queued: unknown[] = [];
+const segmentOf = (to: unknown) => {
+  const path = typeof to === 'string' ? to : (to as { pathname: string }).pathname;
+  return path === '/' ? '(tabs)' : path.slice(1);
+};
+function drainNavigation() {
+  const last = queued.at(-1);
+  if (last === undefined) return;
+  queued.length = 0;
+  mockSegment = segmentOf(last);
+  syncAct(() => setAuth({}));
 }
+function navigateTo(to: unknown) {
+  if (++navigations > 50) return;
+  queued.push(to);
+  setTimeout(drainNavigation, 20);
+}
+let mockOnboarded = true;
 
 /**
- * Like the root layout's gate: a session on the sign-in screen is sent away from it, and once signed out
- * on a screen that needs a session the person goes to the welcome slides. Its effect runs after the
- * screen's (a parent's effects run after its child's).
+ * The root layout's gate with the real `gateTarget` and the sign-in intent, on the stale segment until
+ * the queue drains. Like ProfileProvider, a sign-out resets the profile (`newAccount`) in the next
+ * commit, and the gate runs once more on that, still on the old screen (review 2026-12-20).
  */
 function GateLike({ children }: { children: ReactNode }) {
-  const { account } = useAuth();
-  const path = mockRoute;
+  // Subscribed through useAuth (setAuth re-renders it); the profile input comes from the mock state.
+  const { signedIn } = useAuth();
+  const newAccount = mockAuth.newAccount;
+  const first = mockSegment;
   useEffect(() => {
-    if (account === true && path === '/anmelden') mockReplace('/');
-    else if (account === false && !['/anmelden', '/willkommen'].includes(path))
-      mockReplace('/willkommen');
-  }, [account, path]);
+    if (signedIn === false && newAccount !== undefined) setAuth({ newAccount: undefined });
+  }, [signedIn, newAccount]);
+  useEffect(() => {
+    const target = gateTarget({
+      signedIn: Boolean(signedIn),
+      first,
+      onboarded: mockOnboarded,
+      newAccount,
+      lockEnabled: true,
+      signInIntent: peekSignInIntent(),
+    });
+    if (target) mockReplace(target);
+  }, [signedIn, newAccount, first]);
   return <>{children}</>;
 }
 
@@ -179,7 +216,8 @@ async function askCode(email = 'kim@example.de') {
 }
 async function typeCode(code = '482913') {
   await fireEvent.changeText(screen.getByLabelText(t('codeLabel')), code);
-  await settle();
+  // The check, a follow-up question and the screen's answer all land inside act.
+  await settle(120);
 }
 const showScreen = async () => {
   await render(
@@ -193,6 +231,14 @@ const FACE_ID_OFFER = { pathname: '/app-sperre', params: { next: 'alerts' } };
 const SIGN_IN_KIM = { pathname: '/anmelden', params: { email: 'kim@example.de' } };
 /** The last navigation wins: where the person ends up. */
 const landedOn = () => mockReplace.mock.calls.at(-1)?.[0];
+/** Ended there: the last queued navigation, and the queue has drained onto that screen. */
+async function expectLandedOn(target: unknown) {
+  await waitFor(() => expect(landedOn()).toEqual(target));
+  await waitFor(() => expect(mockSegment).toBe(segmentOf(target)));
+  await settle(60);
+  expect(landedOn()).toEqual(target);
+  expect(navigations).toBeLessThan(10);
+}
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -200,16 +246,20 @@ beforeEach(async () => {
   mockParams = {};
   mockHeader = {};
   mockLockEnabled = false;
-  mockRoute = '/konto-sichern';
+  mockSegment = 'konto-sichern';
+  mockOnboarded = true;
+  navigations = 0;
+  queued.length = 0;
+  clearSignInIntent();
   mockReplace.mockImplementation(navigateTo);
-  setAuth({ signedIn: true, account: true, provisional: true });
+  setAuth({ signedIn: true, account: true, provisional: true, newAccount: false });
   await clearSession();
   await clearAccountFlags();
   await setSession(P_TOKEN, 'provisional');
   // Like the real AuthProvider: a 401 for the current session drops it, a few steps later.
   setUnauthorizedHandler(() => {
     void clearSession().then(() =>
-      act(() => setAuth({ signedIn: false, account: false, provisional: false })),
+      syncAct(() => setAuth({ signedIn: false, account: false, provisional: false })),
     );
   });
   purchases.loginPurchases.mockImplementation(async (id: string) => {
@@ -521,6 +571,13 @@ describe('„Konto sichern“ after the purchase (pay first)', () => {
 });
 
 describe('a failed answer after the code (carried from review)', () => {
+  /** Every gate run had the one target: never the bare sign-in or the welcome slides. */
+  const noBareSignIn = () => {
+    expect(mockReplace).not.toHaveBeenCalledWith('/anmelden');
+    expect(mockReplace).not.toHaveBeenCalledWith('/willkommen');
+    expect(mockReplace).not.toHaveBeenCalledWith('/');
+  };
+
   it('a 500 after joining an existing account leads to the sign-in with the address', async () => {
     await setFlag('mustSecure', true);
     serve({
@@ -533,22 +590,37 @@ describe('a failed answer after the code (carried from review)', () => {
     await showScreen();
     await askCode();
     await typeCode();
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(SIGN_IN_KIM));
-    // The revoked session was dropped first; the gate's own redirect does not win.
+    await expectLandedOn(SIGN_IN_KIM);
+    // Signed out, and the gate ran again on the profile reset while the queue was still on this screen.
     expect(mockAuth.account).toBe(false);
-    expect(mockReplace).toHaveBeenCalledWith('/willkommen');
-    expect(landedOn()).toEqual(SIGN_IN_KIM);
+    expect(mockAuth.newAccount).toBeUndefined();
+    noBareSignIn();
+    expect(peekSignInIntent()).toBe('kim@example.de');
     expect(await getFlag('restoreAfterSignIn')).toBe(true);
     expect(await getFlag('mustSecure')).toBe(false);
     expect(mockAuth.secured).not.toHaveBeenCalled();
     expect(mockAuth.adoptSession).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalledWith('/');
     // E3 happened: the step counts as done, with an existing account.
     expect(track).toHaveBeenCalledWith('secure_done');
     expect(track).toHaveBeenCalledWith('secure_existing');
   });
 
-  it('a retry with the revoked session (401) leads to the sign-in with the address', async () => {
+  it('the same before the first onboarding flag: never the welcome slides', async () => {
+    mockOnboarded = false;
+    serve({
+      [SYNC]: active,
+      [REQUEST]: requested,
+      [VERIFY]: () => 'network',
+      'GET /v1/me': () => ({ status: 401, body: { error: 'not_signed_in' } }),
+    });
+    await showScreen();
+    await askCode();
+    await typeCode();
+    await expectLandedOn(SIGN_IN_KIM);
+    noBareSignIn();
+  });
+
+  it('a bare 401 on the code check leads to the sign-in with the address, not counted as secured', async () => {
     serve({
       [SYNC]: active,
       [REQUEST]: requested,
@@ -557,8 +629,11 @@ describe('a failed answer after the code (carried from review)', () => {
     await showScreen();
     await askCode('kim@example.de');
     await typeCode();
-    await waitFor(() => expect(landedOn()).toEqual(SIGN_IN_KIM));
+    await expectLandedOn(SIGN_IN_KIM);
+    noBareSignIn();
     expect(await getFlag('restoreAfterSignIn')).toBe(true);
+    expect(track).not.toHaveBeenCalledWith('secure_done');
+    expect(track).not.toHaveBeenCalledWith('secure_existing');
   });
 
   it('no answer and no follow-up answer: a later 401 on a new code request leads to the sign-in with the address', async () => {
@@ -583,13 +658,14 @@ describe('a failed answer after the code (carried from review)', () => {
     await fireEvent.press(screen.getByLabelText(t('codeOtherEmail')));
     await fireEvent.changeText(screen.getByLabelText(t('email')), 'other@example.de');
     await fireEvent.press(screen.getByLabelText(t('sendCode')));
-    await waitFor(() => expect(landedOn()).toEqual(SIGN_IN_KIM));
+    await expectLandedOn(SIGN_IN_KIM);
+    noBareSignIn();
     expect(mockAuth.account).toBe(false);
     expect(await getFlag('restoreAfterSignIn')).toBe(true);
     expect(await getFlag('mustSecure')).toBe(false);
   });
 
-  it('no answer, then a new code request that the server answers: the screen carries on normally', async () => {
+  it('no answer and no follow-up answer: a 401 on a request this screen did not make leads to the sign-in with the address', async () => {
     serve({
       [SYNC]: active,
       [REQUEST]: requested,
@@ -600,15 +676,49 @@ describe('a failed answer after the code (carried from review)', () => {
     await askCode('kim@example.de');
     await typeCode();
     expect(await screen.findByText(t('error'))).toBeTruthy();
-    // The session lives (a new code was sent): a later 401 is an ordinary dead session, not E3.
+    // The gate's device registration on a return to the foreground, say: the revoked session answers 401.
+    serve({ 'POST /v1/app/devices': () => ({ status: 401, body: { error: 'not_signed_in' } }) });
+    await act(async () => {
+      await api('/v1/app/devices', { body: { token: 'fcm' } }).catch(() => undefined);
+    });
+    await expectLandedOn(SIGN_IN_KIM);
+    noBareSignIn();
+    expect(await getFlag('restoreAfterSignIn')).toBe(true);
+    expect(await getFlag('mustSecure')).toBe(false);
+    expect(track).toHaveBeenCalledWith('secure_existing');
+  });
+
+  it('a 401 on a foreign request without an unanswered code check leaves it to the gate', async () => {
+    serve({ [SYNC]: active, 'POST /v1/app/devices': () => ({ status: 401, body: {} }) });
+    await showScreen();
+    await act(async () => {
+      await api('/v1/app/devices', { body: { token: 'fcm' } }).catch(() => undefined);
+    });
+    await expectLandedOn('/anmelden');
+    expect(peekSignInIntent()).toBeNull();
+    expect(await getFlag('restoreAfterSignIn')).toBe(false);
+  });
+
+  it('no answer, then a new code request that the server answers: the store check resumes and the screen carries on', async () => {
+    serve({
+      [SYNC]: () => ({ body: { status: 'pending' } }),
+      [REQUEST]: requested,
+      [VERIFY]: () => 'network',
+      'GET /v1/me': () => 'network',
+    });
+    await showScreen();
+    await askCode('kim@example.de');
+    await typeCode();
+    expect(await screen.findByText(t('error'))).toBeTruthy();
+    const syncsBefore = count(SYNC);
+    // The session lives (a new code was sent): the store check runs again.
     await fireEvent.press(screen.getByLabelText(t('codeOtherEmail')));
     await askCode('other@example.de');
+    await waitFor(() => expect(count(SYNC)).toBe(syncsBefore + 1));
     serve({ [VERIFY]: () => ({ status: 401, body: { error: 'not_signed_in' } }) });
     await typeCode();
     // A 401 on the code check itself still means E3 for this check's address.
-    await waitFor(() =>
-      expect(landedOn()).toEqual({ pathname: '/anmelden', params: { email: 'other@example.de' } }),
-    );
+    await expectLandedOn({ pathname: '/anmelden', params: { email: 'other@example.de' } });
   });
 
   it('a lost answer after the address was attached continues as secured', async () => {

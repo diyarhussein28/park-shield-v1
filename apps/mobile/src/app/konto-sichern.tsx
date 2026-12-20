@@ -11,6 +11,7 @@ import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 import { useLock } from '@/lib/lock';
 import { setFlag } from '@/lib/prefs';
+import { setSignInIntent } from '@/lib/pay-first';
 import { useOptionalProfile } from '@/lib/profile';
 import { loginPurchases, restoreStorePurchases } from '@/lib/purchases';
 import { PAY_FIRST_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
@@ -32,6 +33,24 @@ interface VerifyAnswer {
 const isStatus = (e: unknown, status: number) => e instanceof ApiError && e.status === status;
 
 /**
+ * The provisional session is revoked: the join (E3) happened, but its answer did not arrive. The person
+ * signs in as that account with a code to the same address, and the purchase follows
+ * (restoreAfterSignIn). Never the welcome slides: the gate sends a signed-out person with this intent to
+ * `/anmelden` with the address, on every run. Set synchronously (the flags in memory at once, setFlag),
+ * so the first gate run after the sign-out already sees it. `joined`: E3 is the known cause (counted);
+ * a bare 401 on the code check is not counted.
+ */
+function signInAfterJoin(email: string, joined: boolean) {
+  setSignInIntent(email);
+  void setFlag('mustSecure', false);
+  void setFlag('restoreAfterSignIn', true);
+  if (joined) {
+    track('secure_done');
+    track('secure_existing');
+  }
+}
+
+/**
  * „Konto sichern“ (pay first, spec 2026-12-20 §6.1, §8): the store purchase is done, now the e-mail with
  * its 6-digit code. No way out while the contract has no verified address: no back arrow, ✕, „Später“,
  * demo or sign-out, no back gesture, and the Android back button is swallowed. The code decides:
@@ -47,9 +66,6 @@ export default function SecureAccount() {
   const [onEmail, setOnEmail] = useState(true);
   /** The store says the purchase belongs to another (verified) account: nothing to secure here. */
   const [owned, setOwned] = useState(false);
-  /** E3 happened without its answer: the sign-in with this address follows once the session is gone. */
-  const [signInAs, setSignInAs] = useState<string | null>(null);
-  const routedToSignIn = useRef(false);
   /** Moving on (secured, joined, or to the sign-in): nothing here starts or redirects any more. */
   const leaving = useRef(false);
   /** The code is being checked: no other request may run meanwhile (E3 revokes this session). */
@@ -81,21 +97,19 @@ export default function SecureAccount() {
     if (!onEmail && !leaving.current) track('secure_code_sent');
   }, [onEmail]);
 
-  // A full session has nothing to secure (an older flag, a link): Start.
+  // No provisional session any more. Signed out by a 401 on a request this screen did not make (the
+  // gate's device registration, say): after an unanswered code check that is the join (E3), so the
+  // sign-in with that address follows. The gate reads the intent in this same commit (its effect runs
+  // after this child's); otherwise its own rules decide. A full session has nothing to secure: Start.
   useEffect(() => {
     if (provisional !== false || leaving.current || verifying.current) return;
     leaving.current = true;
+    if (account === false) {
+      if (unknownFor.current) signInAfterJoin(unknownFor.current, true);
+      return;
+    }
     void setFlag('mustSecure', false).then(() => router.replace('/'));
-  }, [provisional, router]);
-
-  // The sign-in after an unanswered join, only once the 401 signed the revoked session out: with it still
-  // stored the gate would send a signed-in person away from /anmelden. In a microtask, so it lands after
-  // the gate's own redirect of the same commit (a parent's effects run after its child's).
-  useEffect(() => {
-    if (signInAs === null || account !== false || routedToSignIn.current) return;
-    routedToSignIn.current = true; // once, whatever re-renders follow
-    queueMicrotask(() => router.replace({ pathname: '/anmelden', params: { email: signInAs } }));
-  }, [signInAs, account, router]);
+  }, [provisional, account, router]);
 
   /**
    * `POST /v1/billing/store/sync` until the server has the purchase (or knows its real owner); true when
@@ -165,7 +179,7 @@ export default function SecureAccount() {
     if (r?.outcome === 'joined_existing') {
       if (!r.token) {
         // The provisional session is revoked: the probe's 401 signs it out, then the sign-in follows.
-        toSignIn(email);
+        toSignIn(email, true);
         await api('/v1/me').catch(() => undefined);
         return;
       }
@@ -194,26 +208,18 @@ export default function SecureAccount() {
     );
   };
 
-  /**
-   * The join with an existing account happened but its answer did not arrive (this session is revoked):
-   * the person signs in as that account with the code to the same address, and the purchase follows
-   * (restoreAfterSignIn). Never the welcome slides. The route change waits for the sign-out (effect
-   * above); both flags are set in memory at once (setFlag), before any sign-in can finish.
-   */
-  const toSignIn = (email: string) => {
+  /** This session is revoked: to the sign-in with this address (signInAfterJoin). */
+  const toSignIn = (email: string, joined: boolean) => {
     leaving.current = true;
-    setSignInAs(email.trim());
-    void setFlag('mustSecure', false);
-    void setFlag('restoreAfterSignIn', true);
-    track('secure_done');
-    track('secure_existing');
+    signInAfterJoin(email, joined);
   };
 
   /** After a failed check of the code: true when the screen moved on (the code may have worked). */
   const recovered = async (e: unknown, email: string): Promise<boolean> => {
     // This session was revoked: the join (E3) happened, for the address whose outcome was unknown if any.
+    // A bare 401 without such a check is not counted as secured (it could be an ended session too).
     if (isStatus(e, 401)) {
-      toSignIn(unknownFor.current ?? email);
+      toSignIn(unknownFor.current ?? email, unknownFor.current !== null);
       return true;
     }
     if (e instanceof ApiError && e.status < 500) {
@@ -234,7 +240,7 @@ export default function SecureAccount() {
       return true;
     } catch (p) {
       if (isStatus(p, 401)) {
-        toSignIn(email);
+        toSignIn(email, true);
         return true;
       }
       unknownFor.current = email;
@@ -246,10 +252,14 @@ export default function SecureAccount() {
     request: async (email) => {
       try {
         await api('/v1/account/secure/request', { body: { email: email.trim() } });
-        unknownFor.current = null; // the session lives: the unanswered check joined nothing
+        if (unknownFor.current) {
+          // The session lives: the unanswered check joined nothing. The store check may run again.
+          unknownFor.current = null;
+          check();
+        }
       } catch (e) {
         if (isStatus(e, 401) && unknownFor.current) {
-          toSignIn(unknownFor.current);
+          toSignIn(unknownFor.current, true);
           return;
         }
         if (isStatus(e, 409)) {

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { StyleSheet } from 'react-native';
 import { AuthProvider } from '@/lib/auth';
 import { t } from '@/lib/i18n';
+import { clearSignInIntent, peekSignInIntent, setSignInIntent } from '@/lib/pay-first';
 import { clearSession, getSession } from '@/lib/session';
 import Callback from '@/app/auth/callback';
 import SignIn from '@/app/anmelden';
@@ -46,6 +47,7 @@ const show = (el: React.ReactElement) => render(<AuthProvider>{el}</AuthProvider
 beforeEach(async () => {
   jest.clearAllMocks();
   mockParams = {};
+  clearSignInIntent();
   await clearSession();
 });
 
@@ -150,6 +152,32 @@ describe('sign-in with the 6-digit code', () => {
     expect(calls.find((c) => c.path === '/v1/auth/email/request')!.body).toMatchObject({
       email: 'kim@example.de',
     });
+  });
+
+  it('the sign-in intent (memory only) fills the address in, and a sign-in clears it', async () => {
+    api({
+      '/v1/auth/email/request': () => ({ status: 202, body: { ok: true } }),
+      '/v1/auth/email/verify-code': () => ({
+        body: { token: 'session-token-0000000000000000000009' },
+      }),
+    });
+    setSignInIntent('kim@example.de');
+    await show(<SignIn />);
+    expect(screen.getByLabelText(t('email')).props.value).toBe('kim@example.de');
+    await fireEvent.press(screen.getByLabelText(t('sendCode')));
+    await screen.findByText(t('codeTitle'));
+    await fireEvent.changeText(screen.getByLabelText(t('codeLabel')), '482913');
+    await settle();
+    expect(await getSession()).toBe('session-token-0000000000000000000009');
+    expect(peekSignInIntent()).toBeNull();
+  });
+
+  it('leaving the sign-in on purpose clears the sign-in intent', async () => {
+    setSignInIntent('kim@example.de');
+    await show(<SignIn />);
+    await fireEvent.press(screen.getByTestId('to-signup'));
+    expect(mockReplace).toHaveBeenCalledWith('/registrieren');
+    expect(peekSignInIntent()).toBeNull();
   });
 
   it('too many tries say so (429), for the code request and the code alike', async () => {

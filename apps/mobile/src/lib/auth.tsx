@@ -13,6 +13,7 @@ import { Platform } from 'react-native';
 import { demoActive, endDemo, useDemo } from './demo-mode';
 import { api, setUnauthorizedHandler } from './api';
 import { lang } from './i18n';
+import { clearSignInIntent } from './pay-first';
 import { clearAccountFlags, getFlag, setFlag } from './prefs';
 import { loginPurchases, logoutPurchases, restoreStorePurchases } from './purchases';
 import { registerDevice, unregisterDevice } from './push';
@@ -90,9 +91,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       checkSaved.current = Boolean(token);
       setKind(token ? (saved ?? 'full') : null);
     });
+    // Always ends signed out, even when the Keychain or the store SDK fails: a revoked session must never
+    // keep the app on a screen that needs it (pay first: „Konto sichern“ then goes to the sign-in).
     setUnauthorizedHandler(() => {
       void clearSession()
+        .catch(() => undefined)
         .then(() => logoutPurchases())
+        .catch(() => undefined)
         .then(() => setKind(null));
     });
   }, []);
@@ -155,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** A real sign-in (code, link): a waiting `restoreAfterSignIn` runs once RevenueCat has the account. */
   const start = useCallback(async (token: string) => {
     await setSession(token, 'full');
+    clearSignInIntent();
     checkSaved.current = false;
     setKind('full');
     await registerDevice().catch(() => false);
@@ -263,6 +269,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // nothing stored
     }
     redeemed.clear();
+    clearSignInIntent();
     setKind(null);
   }, []);
 

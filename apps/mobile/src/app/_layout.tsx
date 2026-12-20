@@ -27,6 +27,7 @@ import { AlertsProvider } from '@/lib/alerts-store';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { openDemoPush, useDemo } from '@/lib/demo-mode';
 import { onLangChange, t, type Lang } from '@/lib/i18n';
+import { peekSignInIntent } from '@/lib/pay-first';
 import { useIntroPhase, type IntroPhase } from '@/lib/intro';
 import { loadLang } from '@/lib/language';
 import { allowedWhileLocked, LockProvider, useLock } from '@/lib/lock';
@@ -86,9 +87,20 @@ export function gateTarget(s: {
   demo?: boolean;
   /** A fresh iOS install that was never asked about ad measurement (shouldAskAdMeasurement). */
   askMeasure?: boolean;
+  /**
+   * Pay first: the address to sign in with after „Konto sichern“ joined an existing account without an
+   * answer (peekSignInIntent). Signed out, it wins over every other rule, so each gate run (also a stale
+   * one while a navigation is still queued) has this one target.
+   */
+  signInIntent?: string | null;
 }): Href | null {
   if (s.demo) return null;
   if (!s.signedIn) {
+    // On the sign-in, or the ad-measurement choice it links to (iOS): stay.
+    if (s.signInIntent)
+      return s.first === 'anmelden' || s.first === 'messung'
+        ? null
+        : { pathname: '/anmelden', params: { email: s.signInIntent } };
     if (s.askMeasure && !NO_MEASURE_DETOUR.has(s.first)) return '/messung';
     if (PUBLIC.has(s.first)) return null;
     return s.onboarded ? '/anmelden' : '/willkommen';
@@ -138,6 +150,7 @@ export function Gate() {
       newAccount,
       lockEnabled: lock.enabled,
       demo,
+      signInIntent: peekSignInIntent(),
       // The choice made on /messung in this run is read synchronously, like the onboarded flag.
       askMeasure: shouldAskAdMeasurement({
         hasAnalytics: HAS_ANALYTICS,

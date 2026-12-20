@@ -80,3 +80,19 @@ export function resetSignupModeForTests(): void {
   known = undefined;
   inFlight = null;
 }
+
+/**
+ * „Konto sichern“ joined an existing account (E3) but its answer was lost, and the provisional session
+ * is revoked: the person signs in with this address, and the purchase follows (restoreAfterSignIn).
+ * Memory only, never stored (no address on the device). The gate sends a signed-out person to
+ * `/anmelden` with it, on every run (also stale ones while a navigation is still queued), and
+ * `/anmelden` fills the address in. Cleared by a sign-in, a sign-out, or leaving the sign-in on purpose.
+ */
+let signInIntent: string | null = null;
+export const setSignInIntent = (email: string): void => {
+  signInIntent = email.trim() || null;
+};
+export const peekSignInIntent = (): string | null => signInIntent;
+export const clearSignInIntent = (): void => {
+  signInIntent = null;
+};
