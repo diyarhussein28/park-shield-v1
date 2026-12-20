@@ -2,6 +2,7 @@ import type * as ReactTypes from 'react';
 import type * as RN from 'react-native';
 import {
   DeviceEventEmitter,
+  Dimensions,
   Platform,
   ScrollView,
   StyleSheet,
@@ -28,6 +29,7 @@ import {
   focusScrollDelta,
   keyboardLift,
   revealTarget,
+  snapWindowOffset,
   keyboardOverlap,
   scrollEndPadding,
 } from './ui';
@@ -37,6 +39,8 @@ import {
  * measured, `'throw'` = measuring throws, a height of 0 = an unusable answer.
  */
 let mockFrame: { y: number; height: number } | 'none' | 'throw' = { y: 0, height: 923 };
+/** The safe-area insets (an iPhone with a home indicator unless a test sets the Pixel 9's). */
+let mockInsets = { top: 62, bottom: 34, left: 0, right: 0 };
 // The safe area as plain views with their props (edges), on an iPhone with a home indicator.
 jest.mock('react-native-safe-area-context', () => {
   const React = jest.requireActual<typeof ReactTypes>('react');
@@ -56,9 +60,18 @@ jest.mock('react-native-safe-area-context', () => {
       );
       return React.createElement(View, { testID: 'safe-area', ...props });
     },
-    useSafeAreaInsets: () => ({ top: 62, bottom: 34, left: 0, right: 0 }),
+    useSafeAreaInsets: () => mockInsets,
   };
 });
+
+/** The display height RN reports as `screen` (the keyboard's screenY is measured in it). */
+const realScreen = Dimensions.get('screen');
+const setScreenHeight = (height: number) =>
+  Dimensions.set({
+    window: { ...Dimensions.get('window'), height },
+    screen: { ...realScreen, height },
+  });
+afterAll(() => Dimensions.set({ window: Dimensions.get('window'), screen: realScreen }));
 
 type AnyStyle = Parameters<typeof StyleSheet.flatten>[0];
 const style = (el: { props: { style?: unknown } }) =>
@@ -331,6 +344,9 @@ describe('the keyboard on Android (simulator screen test 2026-12-20, D10)', () =
   };
   beforeEach(() => {
     mockFrame = { y: 0, height: 923 };
+    mockInsets = { top: 62, bottom: 34, left: 0, right: 0 };
+    // Edge-to-edge window coordinates: the frame (closed keyboard) ends at the screen's bottom.
+    setScreenHeight(923);
     // RN's Keyboard module remembers an open keyboard across tests: start closed.
     DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { height: 0, screenY: 923 } });
   });
@@ -423,15 +439,16 @@ describe('the focused field on Android (simulator screen test 2026-12-20, D10 ro
       public top: number,
       public windowY: number,
       public fail: 'layout' | 'window' | 'outside' | null = null,
+      public height = 48,
     ) {}
     measureLayout(rel: unknown, ok: (...a: number[]) => void, fail: () => void) {
       if (this.fail === 'layout') throw new Error('Cannot convert undefined value to object');
       if (rel !== content || this.fail === 'outside') return fail();
-      ok(24, this.top, 363, 48);
+      ok(24, this.top, 363, this.height);
     }
     measureInWindow(cb: (...a: number[]) => void) {
       if (this.fail === 'window') throw new Error('Cannot convert undefined value to object');
-      cb(24, this.windowY, 363, 48);
+      cb(24, this.windowY, 363, this.height);
     }
   }
   const keyboard = (event: 'keyboardDidShow' | 'keyboardDidHide', screenY = 923, height = 0) =>
@@ -451,6 +468,8 @@ describe('the focused field on Android (simulator screen test 2026-12-20, D10 ro
     jest.useFakeTimers();
     DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { height: 0, screenY: 923 } });
     mockFrame = { y: 0, height: 923 };
+    mockInsets = { top: 62, bottom: 34, left: 0, right: 0 };
+    setScreenHeight(923);
     focused = new Field(600, 600);
     jest
       .spyOn(TextInput.State, 'currentlyFocusedInput')
@@ -585,6 +604,74 @@ describe('the focused field on Android (simulator screen test 2026-12-20, D10 ro
     await keyboard('keyboardDidShow', 628, 247);
     await wait(SETTLE_MS + FOCUS_POLL_MS);
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  describe('Pixel 9 in Expo Go: window coordinates start below the status bar (device log 2026-12-20)', () => {
+    // 411 × 923.4 dp screen, status bar 52 dp, navigation bar 24 dp. measureInWindow answers from
+    // below the status bar, the keyboard's screenY from the screen's top.
+    beforeEach(() => {
+      mockInsets = { top: 52, bottom: 24, left: 0, right: 0 };
+      setScreenHeight(923.4);
+      mockFrame = { y: 56, height: 813.3 };
+    });
+
+    it('snapWindowOffset: the measured gap is the status bar (or 0 on edge-to-edge window coordinates)', () => {
+      // 923.4 − (56 + 813.3) = 54.1 → the 52 dp status bar.
+      expect(snapWindowOffset(923.4 - 869.3, 52)).toBe(52);
+      expect(snapWindowOffset(0.4, 52)).toBe(0);
+      // A frame that does not reach the screen's bottom tells nothing.
+      expect(snapWindowOffset(300, 52)).toBeNull();
+      expect(snapWindowOffset(NaN, 52)).toBeNull();
+    });
+
+    it('the margin is the keyboard measured in the same coordinates (290, not 238)', async () => {
+      await show();
+      await keyboard('keyboardDidShow', 631.2, 268.2);
+      // Frame bottom 869.3 − keyboard top in window coordinates (631.2 − 52 = 579.2).
+      expect(StyleSheet.flatten(screen.getByTestId('screen-scroll').props.style).marginBottom).toBe(
+        290,
+      );
+    });
+
+    it('scrolls the field by what the keyboard really covers plus the gap (≈ 52 + 16)', async () => {
+      await show();
+      await scrolled(310.9);
+      // measureLayout 835.8 in the content, measureInWindow 581 (= 56 + 835.8 − 310.9), 50.3 high.
+      focused = new Field(835.8, 581, null, 50.3);
+      await keyboard('keyboardDidShow', 631.2, 268.2);
+      await wait(SETTLE_MS);
+      // Field bottom 631.3 + 16 − visible bottom 579.2 = 68.1 → 68, from the offset 310.9.
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo.mock.calls[0][0].y).toBeCloseTo(310.9 + 68, 5);
+      expect(scrollTo.mock.calls[0][0].animated).toBe(true);
+    });
+
+    it('still converges when Android shrinks the screen for the keyboard as well', async () => {
+      await show();
+      await keyboard('keyboardDidShow', 631.2, 268.2);
+      // The frame now ends at the keyboard's top (579.2 in window coordinates): no extra room.
+      mockFrame = { y: 56, height: 523.2 };
+      await act(() => {
+        fireEvent(screen.getByTestId('safe-area'), 'layout', {
+          nativeEvent: { layout: { x: 0, y: 0, width: 411, height: 523.2 } },
+        });
+      });
+      expect(
+        StyleSheet.flatten(screen.getByTestId('screen-scroll').props.style)?.marginBottom ?? 0,
+      ).toBe(0);
+    });
+
+    it('without a known offset (the frame never reached the bottom) it falls back and does not scroll', async () => {
+      mockFrame = { y: 56, height: 500 };
+      await show();
+      await keyboard('keyboardDidShow', 631.2, 268.2);
+      // The reported height plus the navigation bar.
+      expect(StyleSheet.flatten(screen.getByTestId('screen-scroll').props.style).marginBottom).toBe(
+        292,
+      );
+      await wait(SETTLE_MS + FOCUS_POLL_MS);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
   });
 
   it.each([

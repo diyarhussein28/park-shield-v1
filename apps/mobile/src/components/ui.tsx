@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  Dimensions,
   Keyboard,
   Platform,
   Pressable,
@@ -89,6 +90,25 @@ export function focusScrollDelta(a: {
   return Math.max(0, Math.round(Math.min(hidden, a.inputTop - a.visibleTop)));
 }
 
+/** How close (dp) a measured window/screen gap must be to 0 or the top inset to count as that. */
+export const SNAP_TOLERANCE = 12;
+
+/**
+ * Android: RN's `measureInWindow` and the keyboard's `screenY` are not always in the same coordinates.
+ * Without RN's edge-to-edge flag (Expo Go on the Pixel 9), window coordinates start below the status
+ * bar (RootViewUtil subtracts the top system-bar inset, which is the safe-area top inset), while
+ * `screenY` counts from the screen's top: about 52–54 dp apart there, which put the margin and the
+ * field's scroll short by exactly that (device log 2026-12-20). So the gap is either 0 or the top inset.
+ * It is measured while the keyboard is closed, when every stack screen's frame reaches the screen's
+ * bottom (screen height − frame bottom), and snapped to one of the two; null = it tells nothing.
+ */
+export function snapWindowOffset(raw: number, topInset: number): number | null {
+  if (!Number.isFinite(raw)) return null;
+  if (Math.abs(raw - topInset) <= SNAP_TOLERANCE) return topInset;
+  if (Math.abs(raw) <= SNAP_TOLERANCE) return 0;
+  return null;
+}
+
 /**
  * Tolerance (dp) for „the field is in this screen's content“: its place in the window must match its
  * place in the content (measureLayout) minus the scroll offset, seen from the screen's frame.
@@ -140,13 +160,15 @@ function safely(fn: () => void): void {
  * in the window against the keyboard's top, on every keyboard event and every layout pass of the frame
  * while it is open. So it converges instead of stacking, and it is 0 where Android shrank the window
  * or root for the keyboard itself (the 2× margin seen on the Pixel 9 emulator with the height-based
- * value). The reported height is only the fallback when measuring fails. iOS answers 0 (its scroll
- * view adjusts its own insets, D4); `remeasure` is then a no-op.
+ * value). The keyboard's top is converted into window coordinates first (snapWindowOffset). The
+ * reported height is only the fallback when measuring fails. iOS answers 0 (its scroll view adjusts
+ * its own insets, D4); `remeasure` is then a no-op.
  */
 function useAndroidKeyboardLift(
   frame: RefObject<ScreenFrame | null>,
   scroll: RefObject<ScrollViewInstance | null>,
   bottomInset: number,
+  topInset: number,
 ): {
   lift: number;
   remeasure: () => void;
@@ -158,6 +180,8 @@ function useAndroidKeyboardLift(
     android && Keyboard.isVisible() ? (Keyboard.metrics() ?? null) : null,
   );
   const offset = useRef(0);
+  /** Window coordinates = screen coordinates − this (see snapWindowOffset); null until measured. */
+  const windowOffset = useRef<number | null>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
   const focused = useRef<unknown>(null);
@@ -177,7 +201,10 @@ function useAndroidKeyboardLift(
       const content = view?.getInnerViewRef?.();
       const node = frame.current;
       const input = TextInput.State.currentlyFocusedInput();
-      if (!view || !content || !node || !input) return;
+      const off = windowOffset.current;
+      if (!view || !content || !node || !input || off === null) return;
+      // The keyboard's top in the same (window) coordinates as every measureInWindow here.
+      const keyboardTop = k.screenY - off;
       node.measureInWindow((_fx: number, frameTop: number, _fw: number, frameHeight: number) =>
         safely(() =>
           input.measureLayout(
@@ -193,7 +220,7 @@ function useAndroidKeyboardLift(
                       fieldWindowY,
                       frameTop,
                       frameHeight,
-                      keyboardTop: k.screenY,
+                      keyboardTop,
                       offset: offset.current,
                     });
                     if (y !== null) view.scrollTo({ y, animated: true });
@@ -213,10 +240,16 @@ function useAndroidKeyboardLift(
     settle.current = setTimeout(reveal, SETTLE_MS);
   }, [reveal]);
 
+  /**
+   * Measures the frame. Keyboard closed: learns the window/screen offset (the frame then reaches the
+   * screen's bottom). Keyboard open: the margin = frame bottom − keyboard top, both in window
+   * coordinates; the reported height is the fallback when the frame or the offset is not known.
+   */
   const remeasure = useCallback(() => {
+    if (!android) return;
     const k = keyboard.current;
-    if (!android || !k) return;
     const fallback = () => {
+      if (!k) return;
       setLift(keyboardLift(k.height, bottomInset));
       settleThenReveal();
     };
@@ -225,17 +258,26 @@ function useAndroidKeyboardLift(
     try {
       node.measureInWindow((_x: number, y: number, _w: number, h: number) =>
         safely(() => {
+          if (!Number.isFinite(y) || !Number.isFinite(h) || h <= 0) return fallback();
+          if (!k) {
+            if (keyboard.current) return; // Opened meanwhile: its own event measures again.
+            const raw = Dimensions.get('screen').height - (y + h);
+            const snapped = snapWindowOffset(raw, topInset);
+            if (snapped !== null) windowOffset.current = snapped;
+            return;
+          }
           // The keyboard closed or changed while this was measured: its own event measures again.
           if (keyboard.current !== k) return;
-          if (!Number.isFinite(y) || !Number.isFinite(h) || h <= 0) return fallback();
-          setLift(keyboardOverlap(y + h, k.screenY));
+          const off = windowOffset.current;
+          if (off === null) return fallback();
+          setLift(keyboardOverlap(y + h, k.screenY - off));
           settleThenReveal();
         }),
       );
     } catch {
       fallback();
     }
-  }, [android, frame, bottomInset, settleThenReveal]);
+  }, [android, frame, bottomInset, topInset, settleThenReveal]);
 
   useEffect(() => {
     if (!android) return;
@@ -274,11 +316,10 @@ function useAndroidKeyboardLift(
       stopLooking();
       setLift(0);
     });
-    // Opened on a screen whose keyboard was already up (no show event for it).
-    if (keyboard.current) {
-      startLooking();
-      remeasure();
-    }
+    // Learn the window/screen offset now (keyboard closed), or, on a screen opened while the
+    // keyboard was already up (no show event for it), measure the margin.
+    if (keyboard.current) startLooking();
+    remeasure();
     return () => {
       show.remove();
       hide.remove();
@@ -306,7 +347,12 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const frame = useRef<ScreenFrame>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const { lift, remeasure, onScroll } = useAndroidKeyboardLift(frame, scrollRef, insets.bottom);
+  const { lift, remeasure, onScroll } = useAndroidKeyboardLift(
+    frame,
+    scrollRef,
+    insets.bottom,
+    insets.top,
+  );
   const body = <View style={s.screenBody}>{children}</View>;
   if (!scroll)
     return (
