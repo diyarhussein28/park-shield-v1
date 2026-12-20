@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/icons';
+import { appPlanPrice } from '@/components/subscription';
 import { Button, Card, Chip, Title } from '@/components/ui';
+import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 
@@ -19,6 +21,7 @@ const STICKER = require('../../assets/images/sticker-80x80.png');
 export function NoPlanStart({ newAccount }: { newAccount: boolean }) {
   const c = useTheme();
   const router = useRouter();
+  const demoOn = useDemoEnabled();
   return (
     <>
       <View testID="home-no-plan" style={s.hero}>
@@ -51,14 +54,28 @@ export function NoPlanStart({ newAccount }: { newAccount: boolean }) {
           </View>
         </View>
         <View style={s.flex}>
-          <Text style={[typeScale.label, { color: c.fg, fontWeight: '700' }]}>
-            {t('homeNoPlanPrice')}
+          {/* The paywall's price (shared plan constant), the same line with „inkl. 19 % MwSt.“. */}
+          <Text testID="home-price" style={[typeScale.label, { color: c.fg, fontWeight: '700' }]}>
+            {t('planPriceLine', { price: appPlanPrice() })}
           </Text>
           <Text style={[typeScale.caption, { color: c.muted }]}>{t('homeNoPlanPriceSub')}</Text>
         </View>
       </Card>
 
       <Button label={t('lockedCta')} onPress={() => router.push('/tarif')} testID="home-plans" />
+      {demoOn && (
+        <Pressable
+          testID="home-demo"
+          accessibilityRole="button"
+          onPress={() => {
+            startDemo();
+            router.replace('/');
+          }}
+          style={s.demo}
+        >
+          <Text style={[typeScale.label, { color: c.highlight }]}>{t('demoOpen')}</Text>
+        </Pressable>
+      )}
 
       {newAccount && <HowItWorks />}
     </>
@@ -145,6 +162,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  demo: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   hero: { gap: space.sm, alignItems: 'flex-start' },
   priceCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   decal: {

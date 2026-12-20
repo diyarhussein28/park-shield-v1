@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import Alerts from '@/app/(tabs)/alerts';
 import Home from '@/app/(tabs)/index';
 import Account from '@/app/(tabs)/konto';
+import { appPlanPrice } from '@/components/subscription';
 import { AlertsProvider } from '@/lib/alerts-store';
 import { t } from '@/lib/i18n';
 import { clearAccountFlags, setValue } from '@/lib/prefs';
@@ -10,6 +11,7 @@ import { setSession } from '@/lib/session';
 import * as reminders from '@/lib/subscribe-reminders';
 
 const mockPush = jest.fn();
+const mockStartDemo = jest.fn();
 let mockNewAccount = true;
 
 jest.mock('expo-router', () => ({
@@ -28,6 +30,11 @@ jest.mock('expo-router', () => ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(cb, []);
   },
+}));
+jest.mock('@/lib/demo-mode', () => ({
+  ...jest.requireActual('@/lib/demo-mode'),
+  useDemoEnabled: () => true,
+  startDemo: () => mockStartDemo(),
 }));
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ signedIn: true, signOut: jest.fn() }) }));
 jest.mock('@/lib/lock', () => ({
@@ -127,6 +134,16 @@ describe('Start without a plan', () => {
     expect(t('lockedCta')).toBe('Jetzt schützen');
     await fireEvent.press(screen.getByTestId('home-plans'));
     expect(mockPush).toHaveBeenCalledWith('/tarif');
+  });
+
+  it('shows the paywall price with VAT and Demo ansehen starts the demo', async () => {
+    await inAlerts(<Home />);
+    const line = await screen.findByTestId('home-price');
+    expect(line.props.children).toBe(t('planPriceLine', { price: appPlanPrice() }));
+    expect(line.props.children).toContain('inkl. 19 % MwSt.');
+    expect(screen.queryByText(/Ab 19/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-demo'));
+    expect(mockStartDemo).toHaveBeenCalled();
   });
 
   it('a former customer sees the plain „no plan“ card only', async () => {
