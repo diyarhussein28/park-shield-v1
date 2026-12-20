@@ -10,6 +10,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { dark, type, useTheme } from '@/theme/tokens';
+import { emailInput } from '@/lib/text';
 import { Icon, type IconName } from './icons';
 import { Chip } from './ui';
 
@@ -45,6 +46,12 @@ export function Field({
 }) {
   const c = useTheme();
   const leftToRight = ltr ?? isLtrInput(input);
+  // E-mail fields drop every space while typing (emailInput): a keyboard suggestion added one.
+  const { onChangeText } = input;
+  const changeText =
+    input.keyboardType === 'email-address' && onChangeText
+      ? (v: string) => onChangeText(emailInput(v))
+      : onChangeText;
   return (
     <View style={s.field}>
       <Text style={[s.label, { color: c.fg }]}>
@@ -62,6 +69,7 @@ export function Field({
           leftToRight && s.ltr,
         ]}
         {...input}
+        onChangeText={changeText}
       />
       {hint ? <Text style={[s.hint, { color: c.muted }]}>{hint}</Text> : null}
       {error ? (

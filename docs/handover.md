@@ -3947,6 +3947,8 @@ The owner tested build 21 on his iPhone against the test server. What the API lo
 | Paywall „still like the old one“ | owner decision 2026-12-19: today's two buttons stay, new look only; the canvas radio cards were not built | none; owner decision |
 | E-mail still before payment | pay first is built but off (`signup.pay_first`) | none; switch it on on the test server for the sandbox run on the owner's word |
 
+| „Code senden“ stays grey (owner's screenshot, sign-in) | the iOS keyboard added a space after a word suggestion („name 97@…“); the address no longer matched the check, and the screen said nothing | every e-mail field (`Field` with the e-mail keyboard: sign-in, sign-up, „Konto sichern“, e-mail change, help, cancel, withdraw) drops whitespace while typing (`emailInput` in `lib/text.ts`); test `email-field.test.tsx` |
+
 Seen in the simulator, to watch on the phone: twice, right after pasting through the iOS edit menu, the first tap on
 „Code senden“ only closed the keyboard; the second tap sent. A guard that ended the demo whenever the sign-in or sign-up
 opened was tried and reverted (it ended a demo started from the sign-in at once).
