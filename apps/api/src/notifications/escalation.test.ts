@@ -215,7 +215,11 @@ describe('badge: alerts not opened yet (2026-11-22)', () => {
     const a = await alert(x.code);
     expect(await count()).toBe(1);
     // The app's „Offen“ list leaves expired alerts out; the badge must say the same.
-    await h.db.updateTable('alerts').set({ status: 'expired' }).where('id', '=', a.alertId).execute();
+    await h.db
+      .updateTable('alerts')
+      .set({ status: 'expired' })
+      .where('id', '=', a.alertId)
+      .execute();
     expect(await count()).toBe(0);
     const list = (
       await h.app.inject({ method: 'GET', url: '/v1/app/alerts', headers: x.app })
