@@ -192,9 +192,9 @@ describe('vehicle photo (on this device only)', () => {
     await fireEvent.press(await screen.findByTestId('photo-save'));
     await waitFor(() => expect(vehiclePhoto(VEHICLE)).not.toBe(first));
     expect(mockDisk.has(first)).toBe(false);
-    expect(
-      screen.getByTestId('car-photo', { includeHiddenElements: true }).props.children,
-    ).toBe(vehiclePhoto(VEHICLE));
+    expect(screen.getByTestId('car-photo', { includeHiddenElements: true }).props.children).toBe(
+      vehiclePhoto(VEHICLE),
+    );
 
     await fireEvent.press(screen.getByTestId('photo-remove'));
     expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy();
