@@ -1,8 +1,31 @@
-import { StyleSheet } from 'react-native';
+import type * as ReactTypes from 'react';
+import type * as RN from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Field, ListRow, Segmented } from './form';
 import { StepProgress } from './list';
-import { Button, Card, Chip, EmptyState, ProgressBar, Section, Title } from './ui';
+import { TAB_BAR_SPACE } from './tab-bar';
+import {
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  ProgressBar,
+  Screen,
+  Section,
+  Title,
+  scrollEndPadding,
+} from './ui';
+
+// The safe area as plain views with their props (edges), on an iPhone with a home indicator.
+jest.mock('react-native-safe-area-context', () => {
+  const React = jest.requireActual<typeof ReactTypes>('react');
+  const { View } = jest.requireActual<typeof RN>('react-native');
+  return {
+    SafeAreaView: (props: object) => React.createElement(View, { testID: 'safe-area', ...props }),
+    useSafeAreaInsets: () => ({ top: 62, bottom: 34, left: 0, right: 0 }),
+  };
+});
 
 type AnyStyle = Parameters<typeof StyleSheet.flatten>[0];
 const style = (el: { props: { style?: unknown } }) =>
@@ -161,4 +184,85 @@ it('step progress shows a back button only with onBack', async () => {
   await view.rerender(<StepProgress step={1} total={3} label="Schritt 1 von 3" onBack={back} />);
   await fireEvent.press(screen.getByLabelText('Zurück'));
   expect(back).toHaveBeenCalled();
+});
+
+describe('Screen (simulator screen test 2026-12-20)', () => {
+  it('D2: a scroll screen runs to the bottom edge, the bottom inset goes into its content', async () => {
+    await render(
+      <Screen>
+        <Text>Inhalt</Text>
+      </Screen>,
+    );
+    // No bottom edge on the frame: nothing cuts the scrolled content off above the home indicator.
+    expect(screen.getByTestId('safe-area').props.edges).toEqual(['left', 'right']);
+    const scroll = screen.getByTestId('screen-scroll');
+    // iOS adds the home-indicator inset to the content itself (automatic insets), so no double space.
+    expect(scroll.props.contentInsetAdjustmentBehavior).toBe('automatic');
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(0);
+  });
+
+  it('D2: a tab screen keeps the room for the floating tab bar', async () => {
+    await render(
+      <Screen tabBar>
+        <Text>Inhalt</Text>
+      </Screen>,
+    );
+    const scroll = screen.getByTestId('screen-scroll');
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(
+      TAB_BAR_SPACE,
+    );
+  });
+
+  it('D2: a screen that does not scroll keeps the bottom safe area', async () => {
+    await render(
+      <Screen scroll={false}>
+        <Text>Inhalt</Text>
+      </Screen>,
+    );
+    expect(screen.getByTestId('safe-area').props.edges).toEqual(['bottom', 'left', 'right']);
+    expect(screen.queryByTestId('screen-scroll')).toBeNull();
+  });
+
+  it('D4: on iOS the focused field scrolls above the keyboard; a tap on a button still presses it', async () => {
+    await render(
+      <Screen>
+        <Text>Inhalt</Text>
+      </Screen>,
+    );
+    const scroll = screen.getByTestId('screen-scroll');
+    expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+});
+
+describe('scrollEndPadding (D2)', () => {
+  it('iOS with automatic insets: the system adds the home indicator, the padding does not', () => {
+    expect(scrollEndPadding(34, {}, 'ios')).toBe(0);
+    expect(scrollEndPadding(34, { tabBar: true }, 'ios')).toBe(TAB_BAR_SPACE);
+  });
+  it('Android: the navigation bar inset is in the padding, so the last row stays above it', () => {
+    expect(scrollEndPadding(48, {}, 'android')).toBe(48);
+    expect(scrollEndPadding(48, { tabBar: true }, 'android')).toBe(48 + TAB_BAR_SPACE);
+  });
+  it('a scroll view without automatic insets carries the inset on iOS too', () => {
+    expect(scrollEndPadding(34, { autoInset: false }, 'ios')).toBe(34);
+    expect(scrollEndPadding(34, { autoInset: false, tabBar: true }, 'ios')).toBe(
+      34 + TAB_BAR_SPACE,
+    );
+  });
+});
+
+it('D8: a long chip shrinks and wraps inside its parent instead of running out of it', async () => {
+  const text = 'Aktiv · verlängert sich am 20.12.2027';
+  await render(
+    <Chip tone="ok" dot testID="long-chip">
+      {text}
+    </Chip>,
+  );
+  expect(style(screen.getByTestId('long-chip')).maxWidth).toBe('100%');
+  const label = screen.getByText(text);
+  expect(style(label).flexShrink).toBe(1);
+  expect(label.props.numberOfLines).toBeUndefined();
+  // The dot keeps its size next to the wrapped text.
+  expect(style(screen.getByTestId('chip-dot')).flexShrink ?? 0).toBe(0);
 });

@@ -1,11 +1,10 @@
-import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassList, ListRow, ListSwitchRow } from '@/components/form';
-import { LogoMark } from '@/components/icons';
-import { Banner, Card, Chip } from '@/components/ui';
+import { Icon, LogoMark } from '@/components/icons';
+import { Banner, Card, Chip, scrollEndPadding } from '@/components/ui';
 import { HAS_ANALYTICS } from '@/lib/ad-measurement';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -65,6 +64,7 @@ function planChip(
  */
 export default function Account() {
   const c = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signOut } = useAuth();
   const { data: profile, newAccount } = useProfile();
@@ -102,7 +102,8 @@ export default function Account() {
   const p = profile?.profile;
   const email = profile?.email ?? me?.email;
   const name = p ? `${p.firstName} ${p.lastName}` : (email ?? '');
-  const initials = p ? `${p.firstName[0] ?? ''}${p.lastName[0] ?? ''}`.toUpperCase() : '·';
+  // Sign-up is e-mail only: without a name the avatar shows a person, never a lone dot (screen test D6).
+  const initials = p ? `${p.firstName[0] ?? ''}${p.lastName[0] ?? ''}`.trim().toUpperCase() : '';
   const method = biometricName(kind);
   const chip = planChip(sub);
   const planDetail = sub
@@ -114,11 +115,15 @@ export default function Account() {
       : undefined;
 
   return (
-    <SafeAreaView
-      style={[s.flex, { backgroundColor: c.bg }]}
-      edges={['top', 'left', 'right', 'bottom']}
-    >
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.body}>
+    // The scroll view runs to the bottom edge; the inset is in its content (screen test D2).
+    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['top', 'left', 'right']}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[
+          s.body,
+          { paddingBottom: scrollEndPadding(insets.bottom, { tabBar: true }) },
+        ]}
+      >
         <Text accessibilityRole="header" style={[s.title, { color: c.fg }]}>
           {t('tabAccount')}
         </Text>
@@ -131,10 +136,14 @@ export default function Account() {
               .filter(Boolean)
               .join(', ')}
           >
-            <View style={[s.avatar, { backgroundColor: c.action }]}>
-              <Text style={[s.initials, { color: c.actionFg }]} maxFontSizeMultiplier={1.4}>
-                {initials}
-              </Text>
+            <View testID="account-avatar" style={[s.avatar, { backgroundColor: c.action }]}>
+              {initials ? (
+                <Text style={[s.initials, { color: c.actionFg }]} maxFontSizeMultiplier={1.4}>
+                  {initials}
+                </Text>
+              ) : (
+                <Icon name="user" size={28} color={c.actionFg} />
+              )}
             </View>
             <View style={s.whoText}>
               <Text style={[s.name, { color: c.fg }]}>{name}</Text>
@@ -299,7 +308,7 @@ export default function Account() {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { padding: space.lg, gap: 22, paddingBottom: TAB_BAR_SPACE },
+  body: { padding: space.lg, gap: 22 },
   title: { fontFamily: HEADING_FONT, fontSize: 34, lineHeight: 41, paddingTop: space.sm },
   card: { padding: space.lg },
   who: { flexDirection: 'row', alignItems: 'center', gap: 14 },

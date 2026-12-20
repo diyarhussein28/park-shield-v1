@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n';
 import { pt } from '@/lib/portal-i18n';
 import { setSession } from '@/lib/session';
 import type { AlertListItem } from '@/lib/types';
-import Home from '@/app/(tabs)/index';
+import Home, { startHero } from '@/app/(tabs)/index';
 
 const mockPush = jest.fn();
 const mockNavigate = jest.fn();
@@ -169,6 +169,50 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockPhoto.value = null;
   await setSession('session-token-0000000000000000000001');
+});
+
+describe('Start hero on small and large phones (simulator screen test 2026-12-20, D7)', () => {
+  it("large phones keep today's hero (440 pt photo, 190 pt photo space)", () => {
+    for (const h of [874, 923, 932, 1334])
+      expect(startHero(h)).toEqual({ hero: 440, photoSpace: 190 });
+  });
+
+  it('small phones get a shorter photo; everything under it moves up by as much', () => {
+    // Pixel scaled to 360 × 640 dp and iPhone SE 375 × 667 pt.
+    expect(startHero(640)).toEqual({ hero: 333, photoSpace: 83 });
+    expect(startHero(667)).toEqual({ hero: 347, photoSpace: 97 });
+    // Never shorter than the minimum, never an empty photo space.
+    expect(startHero(480).hero).toBe(300);
+    expect(startHero(480).photoSpace).toBeGreaterThanOrEqual(48);
+    // Monotonic: a taller window never gets a shorter photo.
+    for (let h = 480; h < 1000; h += 10)
+      expect(startHero(h + 10).hero).toBeGreaterThanOrEqual(startHero(h).hero);
+  });
+
+  it('the Start screen sizes its photo from the window height', async () => {
+    const { Dimensions } = jest.requireActual<typeof RN>('react-native');
+    const before = Dimensions.get('window');
+    const set = (height: number) =>
+      act(() =>
+        Dimensions.set({
+          window: { ...before, height },
+          screen: { ...before, height },
+        }),
+      );
+    try {
+      await set(640);
+      api({});
+      await show();
+      await screen.findByText('Blue');
+      const hero = screen.getByTestId('photo-hero', { includeHiddenElements: true });
+      // Insets are 0 in this file: the photo is exactly startHero(640).hero.
+      expect(hero.props.style).toEqual(
+        expect.arrayContaining([expect.objectContaining({ height: 333 })]),
+      );
+    } finally {
+      await set(before.height);
+    }
+  });
 });
 
 describe('Start (Home)', () => {

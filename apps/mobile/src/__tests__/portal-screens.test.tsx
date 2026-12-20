@@ -124,6 +124,7 @@ jest.mock('@/lib/auth', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 const SESSION = 'session-token-0000000000000000000001';
@@ -1146,7 +1147,7 @@ describe('subscription and checkout in the app', () => {
     });
   });
 
-  it('the paywall does not jump when the box is ticked and is locked while paying (QA 2026-11-25)', async () => {
+  it('the hint under the pay buttons goes once the box is ticked, leaving no gap; locked while paying', async () => {
     api({
       'GET /v1/billing/subscription': () => json({ subscription: null, hadSubscription: false }),
       'GET /v1/legal/checkout-texts': () => json(texts),
@@ -1157,13 +1158,14 @@ describe('subscription and checkout in the app', () => {
     (WebBrowser.openAuthSessionAsync as jest.Mock).mockReturnValue(new Promise(() => undefined));
     await render(<Plans />);
     const box = await screen.findByTestId('immediate-start');
-    const hint = screen.getByTestId('immediate-required');
-    expect(hint.props.style).toMatchObject({ opacity: 1 });
+    expect(screen.getByText(pt('checkout.immediateRequired'))).toBeTruthy();
     await fireEvent.press(box);
-    // Still there, only invisible and hidden from screen readers: the button below stays put.
-    const kept = screen.getByTestId('immediate-required', { includeHiddenElements: true });
-    expect(kept.props.style).toMatchObject({ opacity: 0 });
-    expect(kept.props.accessibilityElementsHidden).toBe(true);
+    // Simulator screen test 2026-12-20 (D3): gone, with no empty block of its height left in the
+    // card. It is the card's last line, under the buttons, so nothing above it moves.
+    expect(screen.queryByTestId('immediate-required', { includeHiddenElements: true })).toBeNull();
+    expect(
+      screen.queryByText(pt('checkout.immediateRequired'), { includeHiddenElements: true }),
+    ).toBeNull();
 
     await fireEvent.press(screen.getByTestId('pay'));
     await waitFor(() =>

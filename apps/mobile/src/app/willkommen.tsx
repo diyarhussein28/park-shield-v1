@@ -50,6 +50,8 @@ const MIN_PHOTO = 120;
  * needs more room than the page has, it starts right under the header. The photo ends just behind
  * the top of the text (FADE_OVERLAP, where the fade is >= 85 % of the background) and never gets
  * taller than `wanted`; under MIN_PHOTO it disappears (0), so nothing readable sits on a photo.
+ * It is never taller than the page either (screen test 2026-12-20, D1): the footer below would cut
+ * the photo off in the middle of its fade.
  */
 export function welcomePhotoHeight(a: {
   pageH: number;
@@ -57,9 +59,10 @@ export function welcomePhotoHeight(a: {
   wanted: number;
   headerH: number;
 }): number {
-  if (!a.textH || !a.pageH) return a.wanted;
+  if (!a.pageH) return a.wanted;
+  if (!a.textH) return Math.min(a.wanted, a.pageH);
   const textTop = Math.max(a.headerH, a.pageH - a.textH);
-  const h = Math.min(a.wanted, textTop + FADE_OVERLAP);
+  const h = Math.min(a.wanted, textTop + FADE_OVERLAP, a.pageH);
   return h < MIN_PHOTO ? 0 : h;
 }
 
@@ -184,7 +187,14 @@ export default function Welcome() {
                 accessibilityElementsHidden={page !== i}
                 importantForAccessibility={page === i ? 'auto' : 'no-hide-descendants'}
               >
-                <PhotoHero source={photo} height={photoH} focusY={focusY} />
+                {/* A dark scrim behind the logo row, so it stays readable over any photo on any
+                    screen size (D9: on small phones the photo moves up under the header). */}
+                <PhotoHero
+                  source={photo}
+                  height={photoH}
+                  focusY={focusY}
+                  topScrim={headerH + FADE_OVERLAP}
+                />
                 <ScrollView
                   style={[s.flex, { marginTop: headerH }]}
                   contentContainerStyle={s.content}

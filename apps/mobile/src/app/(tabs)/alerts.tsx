@@ -1,15 +1,14 @@
-import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertCard, isToday } from '@/components/alert-card';
 import { HistoryList } from '@/components/history-list';
 import { Collapsible } from '@/components/list';
 import { LockedTab } from '@/components/no-plan';
 import { isOpen } from '@/lib/open-alerts';
 import { PushOffBanner } from '@/components/push-warning';
-import { Banner, Button, EmptyState, P } from '@/components/ui';
+import { Banner, Button, EmptyState, P, scrollEndPadding } from '@/components/ui';
 import { useAlerts } from '@/lib/alerts-store';
 import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
@@ -185,6 +184,7 @@ function Group({
  */
 export default function Alerts() {
   const c = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { data, error, reload, senderChanged, version } = useAlerts();
   const [filter, setFilter] = useState<Filter>('all');
@@ -218,13 +218,14 @@ export default function Alerts() {
   );
 
   return (
-    <SafeAreaView
-      style={[s.flex, { backgroundColor: c.bg }]}
-      edges={['top', 'left', 'right', 'bottom']}
-    >
+    // The scroll view runs to the bottom edge; the inset is in its content (screen test D2).
+    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['top', 'left', 'right']}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={s.body}
+        contentContainerStyle={[
+          s.body,
+          { paddingBottom: scrollEndPadding(insets.bottom, { tabBar: true }) },
+        ]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -295,7 +296,7 @@ export default function Alerts() {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { padding: space.lg, gap: space.lg, paddingBottom: TAB_BAR_SPACE },
+  body: { padding: space.lg, gap: space.lg },
   title: { fontFamily: HEADING_FONT, fontSize: 34, lineHeight: 41, paddingTop: space.sm },
   seg: { flexDirection: 'row', borderRadius: 16, borderWidth: 1, padding: 4, gap: 4 },
   segment: {

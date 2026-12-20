@@ -187,14 +187,21 @@ it('content clears the bar by a visible gap at insets 0, 22 and 34', () => {
   }
 });
 
-it('every tab screen applies the tab-bar space and the bottom safe-area edge', () => {
+it('every tab screen scrolls to the bottom edge, with the tab-bar space and the bottom inset in its content', () => {
+  // Simulator screen test 2026-12-20 (D2): a bottom safe-area edge around a scroll view cut the
+  // content off in a hard line above the home indicator. The scroll view runs to the edge; the inset
+  // is in the content's bottom padding (scrollEndPadding), with the floating tab bar's space.
   // Fahrzeuge has its own large title since the redesign (frame 5.1), like Warnungen.
   for (const f of ['index', 'alerts', 'fahrzeuge', 'konto']) {
     const src = readFileSync(join(__dirname, '../app/(tabs)', `${f}.tsx`), 'utf8');
-    expect([f, src.includes('paddingBottom: TAB_BAR_SPACE')]).toEqual([f, true]);
-    expect([f, /edges=\{\[[^\]]*'bottom'/.test(src)]).toEqual([f, true]);
+    expect([f, /scrollEndPadding\(insets\.bottom, \{[^}]*tabBar: true/.test(src)]).toEqual([
+      f,
+      true,
+    ]);
+    expect([f, /edges=\{\[[^\]]*'bottom'/.test(src)]).toEqual([f, false]);
   }
   const ui = readFileSync(join(__dirname, '../components/ui.tsx'), 'utf8');
-  expect(ui).toContain('paddingBottom: TAB_BAR_SPACE');
-  expect(ui).toMatch(/edges=\{\['bottom'/);
+  expect(ui).toContain('scrollEndPadding(insets.bottom, { tabBar })');
+  // A screen that does not scroll keeps the bottom safe area.
+  expect(ui).toMatch(/edges=\{\['bottom', 'left', 'right'\]\}/);
 });

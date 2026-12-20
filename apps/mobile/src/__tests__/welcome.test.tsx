@@ -133,9 +133,42 @@ describe('layout on short screens and with large text', () => {
       expect(textTop / h).toBeGreaterThanOrEqual(0.75 - 1e-9); // gradient stop: 0.85 opacity at 0.75
     }
   });
+  it('never makes the photo taller than the page above the footer, so its fade stays on screen (D1)', () => {
+    // Before the text is measured (first frame) and with a short text alike: the footer never cuts
+    // the photo off in the middle of its fade.
+    expect(welcomePhotoHeight({ pageH: 500, wanted: 559, headerH: 118 })).toBe(500);
+    expect(welcomePhotoHeight({ pageH: 500, textH: 10, wanted: 559, headerH: 118 })).toBe(500);
+    for (let pageH = 300; pageH <= 800; pageH += 20)
+      for (const textH of [undefined, 30, 120, 220, 330])
+        expect(welcomePhotoHeight({ pageH, textH, wanted: 560, headerH })).toBeLessThanOrEqual(
+          pageH,
+        );
+    // Not measured yet at all: the wanted height.
+    expect(welcomePhotoHeight({ pageH: 0, wanted: 559, headerH: 118 })).toBe(559);
+  });
   it('the text area starts below the header and the footer scrolls when it is too tall', async () => {
     await render(<Welcome />);
     expect(screen.getByTestId('ob-footer')).toBeTruthy();
+  });
+});
+
+describe('header over the photos (D9)', () => {
+  /** All props objects in the rendered tree (RNTL 14 has no UNSAFE_ prop queries). */
+  type Node = { props?: Record<string, unknown>; children?: (Node | string)[] | null };
+  const allProps = (node: Node | Node[] | null): Record<string, unknown>[] => {
+    if (!node) return [];
+    if (Array.isArray(node)) return node.flatMap(allProps);
+    const kids = (node.children ?? []).filter((k): k is Node => typeof k !== 'string');
+    return [node.props ?? {}, ...kids.flatMap(allProps)];
+  };
+  it('every slide has a dark scrim behind the logo row, on every screen size', async () => {
+    await render(<Welcome />);
+    const scrims = allProps(screen.toJSON() as Node).filter(
+      (p) => p.fill === 'url(#photoTopScrim)',
+    );
+    expect(scrims).toHaveLength(3);
+    // Header = top inset (0 here) + 56; the scrim reaches past it.
+    for (const sc of scrims) expect(sc.height as number).toBeGreaterThan(56);
   });
 });
 

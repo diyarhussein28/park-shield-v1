@@ -16,8 +16,9 @@ const BAR_HEIGHT = 70;
 const BAR_MARGIN = 22;
 const CONTENT_GAP = 16;
 /**
- * Bottom content padding of a tab screen. The screen's SafeAreaView adds the bottom inset below its
- * scroll view, so `inset + TAB_BAR_SPACE` is the space under the last row.
+ * Bottom content padding of a tab screen. Its scroll view runs to the screen edge and the bottom inset
+ * is added to the content (`scrollEndPadding` in ui.tsx), so `inset + TAB_BAR_SPACE` is the space under
+ * the last row.
  */
 export const TAB_BAR_SPACE = BAR_HEIGHT + BAR_MARGIN + CONTENT_GAP;
 /** Distance of the bar's lower edge from the screen bottom. */

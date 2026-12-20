@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,13 +11,29 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { TAB_BAR_SPACE } from './tab-bar';
 import { Illustration, type IllustrationName } from './illustration';
 
 export { useTheme, type Theme } from '@/theme/tokens';
+
+/**
+ * Bottom padding of a scroll view that runs to the screen's lower edge (simulator screen test
+ * 2026-12-20, D2): the content scrolls on under the home indicator / navigation bar instead of being
+ * cut off in a hard line above it, and its last row still ends clear of them. On iOS a scroll view
+ * with `contentInsetAdjustmentBehavior="automatic"` adds the bottom safe-area inset itself; Android
+ * (and an iOS scroll view without automatic insets, `autoInset: false`) needs it in the padding. A tab
+ * screen adds the floating tab bar's space.
+ */
+export function scrollEndPadding(
+  bottomInset: number,
+  { tabBar = false, autoInset = true }: { tabBar?: boolean; autoInset?: boolean } = {},
+  os: string = Platform.OS,
+): number {
+  return (autoInset && os === 'ios' ? 0 : bottomInset) + (tabBar ? TAB_BAR_SPACE : 0);
+}
 
 export function Screen({
   children,
@@ -29,22 +46,35 @@ export function Screen({
   tabBar?: boolean;
 }) {
   const c = useTheme();
+  const insets = useSafeAreaInsets();
   const body = <View style={s.screenBody}>{children}</View>;
+  if (!scroll)
+    return (
+      <SafeAreaView
+        style={[s.screen, { backgroundColor: c.bg }]}
+        edges={['bottom', 'left', 'right']}
+      >
+        {body}
+      </SafeAreaView>
+    );
+  // No bottom edge here: the scroll view runs to the screen edge, the inset is in its content (D2).
   return (
-    <SafeAreaView style={[s.screen, { backgroundColor: c.bg }]} edges={['bottom', 'left', 'right']}>
-      {scroll ? (
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={[s.scroll, tabBar && { paddingBottom: TAB_BAR_SPACE }]}
-          // A tap on a button while the keyboard is open presses the button (not only closes it).
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-        >
-          {body}
-        </ScrollView>
-      ) : (
-        body
-      )}
+    <SafeAreaView style={[s.screen, { backgroundColor: c.bg }]} edges={['left', 'right']}>
+      <ScrollView
+        testID="screen-scroll"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[
+          s.scroll,
+          { paddingBottom: scrollEndPadding(insets.bottom, { tabBar }) },
+        ]}
+        // iOS: the focused field scrolls above the keyboard (D4; Android resizes the window itself).
+        automaticallyAdjustKeyboardInsets
+        // A tap on a button while the keyboard is open presses the button (not only closes it).
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
+        {body}
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -286,7 +316,8 @@ export function Chip({
     <View testID={testID} style={[s.chip, { backgroundColor: bg }]}>
       {dot ? <View testID="chip-dot" style={[s.chipDot, { backgroundColor: fg }]} /> : null}
       {icon ? <Icon name={icon} size={14} color={fg} /> : null}
-      <Text style={[typeScale.caption, { color: fg, fontWeight: '700' }]}>{children}</Text>
+      {/* A long text wraps inside the pill instead of running out of its card (D8, 360 dp). */}
+      <Text style={[typeScale.caption, s.chipText, { color: fg }]}>{children}</Text>
     </View>
   );
 }
@@ -363,6 +394,7 @@ const s = StyleSheet.create({
   },
   chip: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -370,6 +402,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
   },
+  chipText: { fontWeight: '700', flexShrink: 1 },
   chipDot: { width: 8, height: 8, borderRadius: 4 },
   empty: {
     alignItems: 'center',

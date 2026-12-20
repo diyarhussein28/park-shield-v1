@@ -1,0 +1,39 @@
+import { render, screen } from '@testing-library/react-native';
+import { PhotoHero } from './photo-hero';
+
+/** All props objects in the rendered tree (RNTL 14 has no UNSAFE_ prop queries). */
+type Node = { props?: Record<string, unknown>; children?: (Node | string)[] | null };
+const allProps = (node: Node | Node[] | null): Record<string, unknown>[] => {
+  if (!node) return [];
+  if (Array.isArray(node)) return node.flatMap(allProps);
+  const kids = (node.children ?? []).filter((k): k is Node => typeof k !== 'string');
+  return [node.props ?? {}, ...kids.flatMap(allProps)];
+};
+const withFill = (fill: string) => allProps(screen.toJSON() as Node).filter((p) => p.fill === fill);
+
+const photo = { uri: 'file:///hero.jpg' };
+
+describe('PhotoHero fade (simulator screen test 2026-12-20, D1)', () => {
+  it('draws the bottom fade for the box height in points, so it ends exactly at the bottom edge', async () => {
+    await render(<PhotoHero source={photo} height={412} />);
+    const [fade] = withFill('url(#photoFade)');
+    // A number, not "100%": react-native-svg caches a percentage height from an earlier size.
+    expect(fade.height).toBe(412);
+    expect(Number(fade.y ?? 0)).toBe(0);
+    const stops = allProps(screen.toJSON() as Node).filter((p) => p.offset !== undefined);
+    // The last stop of the bottom fade is the full background.
+    expect(stops.find((p) => p.offset === '1' || p.offset === 1)?.stopOpacity).toBe(1);
+  });
+
+  it('redraws the fade for the new height when the box shrinks (the welcome text arrives)', async () => {
+    const view = await render(<PhotoHero source={photo} height={559} />);
+    expect(withFill('url(#photoFade)')[0].height).toBe(559);
+    await view.rerender(<PhotoHero source={photo} height={412} />);
+    expect(withFill('url(#photoFade)')[0].height).toBe(412);
+  });
+
+  it('the top scrim is drawn for its own height in points too', async () => {
+    await render(<PhotoHero source={photo} height={300} topScrim={104} />);
+    expect(withFill('url(#photoTopScrim)')[0].height).toBe(104);
+  });
+});

@@ -13,6 +13,11 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: mockReplace, push: jest.fn(), back: jest.fn() }),
   Stack: { Screen: () => null },
 }));
+// Screen reads the bottom inset; the real provider waits for native inset events that never come in tests.
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 const mockPermission = jest.fn();
 const mockRequest = jest.fn();
 jest.mock('@/lib/push', () => ({

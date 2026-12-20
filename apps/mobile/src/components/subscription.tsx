@@ -1243,17 +1243,15 @@ export function CheckoutForm({
             disabled={busy || !immediate || Boolean(iosStep)}
           />
         )}
-        {/* QA 2026-11-25: the hint keeps its space once the box is ticked, so nothing below it jumps. */}
-        <View
-          testID="immediate-required"
-          style={{ opacity: immediate ? 0 : 1 }}
-          accessibilityElementsHidden={immediate}
-          importantForAccessibility={immediate ? 'no-hide-descendants' : 'auto'}
-        >
-          <Text style={[typeScale.caption, { color: c.muted, textAlign: 'center' }]}>
-            {pt('checkout.immediateRequired')}
-          </Text>
-        </View>
+        {/* The card's last line, under the buttons: once the box is ticked it goes without leaving an
+            empty block (simulator screen test 2026-12-20, D3); nothing above it moves. */}
+        {!immediate && (
+          <View testID="immediate-required">
+            <Text style={[typeScale.caption, { color: c.muted, textAlign: 'center' }]}>
+              {pt('checkout.immediateRequired')}
+            </Text>
+          </View>
+        )}
       </View>
       <View style={s.secure}>
         <Icon name="lock" size={16} color={c.muted} />

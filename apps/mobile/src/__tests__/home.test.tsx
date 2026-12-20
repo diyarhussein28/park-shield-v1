@@ -26,6 +26,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ signedIn: true }) }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 const OLD = '3f1e6a3c-1b2d-4c5e-8f90-1a2b3c4d5e6f';

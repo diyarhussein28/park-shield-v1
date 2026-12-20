@@ -8,6 +8,12 @@ import { useTheme } from '@/theme/tokens';
  * strong scrim so a header over the photo stays readable. Purely decorative: hidden from VoiceOver.
  * `focusY` (0 to 1) is the part of the photo kept when it is cropped; the fade uses an SVG gradient
  * because the app has no gradient or blur library.
+ *
+ * The gradients are drawn for the height in points, not "100%" (simulator screen test 2026-12-20,
+ * D1): react-native-svg caches a shape's percentage size (canvas size and path) until one of the
+ * shape's own props changes, so when the box shrank (the welcome slides measure their text after the
+ * first frame, and the last slide's footer is taller) the fade stayed stretched for the old height
+ * and the photo ended in a hard line. A new height is a new prop and a new drawing.
  */
 export function PhotoHero({
   source,
@@ -57,7 +63,7 @@ export function PhotoHero({
           style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: dim }]}
         />
       ) : null}
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height={height} style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id="photoFade" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={c.bg} stopOpacity={0.8} />
@@ -67,7 +73,7 @@ export function PhotoHero({
             <Stop offset="1" stopColor={c.bg} stopOpacity={1} />
           </LinearGradient>
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#photoFade)" />
+        <Rect x="0" y="0" width="100%" height={height} fill="url(#photoFade)" />
       </Svg>
       {topScrim ? (
         <Svg width="100%" height={topScrim} style={s.scrim}>
@@ -78,7 +84,7 @@ export function PhotoHero({
               <Stop offset="1" stopColor={c.bg} stopOpacity={0} />
             </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#photoTopScrim)" />
+          <Rect x="0" y="0" width="100%" height={topScrim} fill="url(#photoTopScrim)" />
         </Svg>
       ) : null}
     </View>

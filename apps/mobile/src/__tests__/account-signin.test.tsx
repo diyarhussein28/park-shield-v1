@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert, StyleSheet } from 'react-native';
+import { APP_ICON_PATHS } from '@/components/icons';
 import { lang, setLang, t } from '@/lib/i18n';
 import { loadLang, saveLang } from '@/lib/language';
 import { pt } from '@/lib/portal-i18n';
@@ -37,27 +38,31 @@ const mockSetEnabled = jest.fn(async () => true);
 jest.mock('@/lib/lock', () => ({
   useLock: () => ({ enabled: false, lockAfterSeconds: 300, setEnabled: mockSetEnabled }),
 }));
+const KIM = {
+  firstName: 'Kim',
+  lastName: 'Muster',
+  street: 'Ring 1',
+  postalCode: '50667',
+  city: 'Köln',
+  country: 'DE',
+  source: 'signup',
+  completedAt: '',
+};
+/** The signed-in profile; `null` = an account without a name (sign-up is e-mail only). */
+let mockName: typeof KIM | null = KIM;
 jest.mock('@/lib/profile', () => ({
   useProfile: () => ({
     data: {
       email: 'kim@example.de',
-      complete: true,
+      complete: mockName !== null,
       phone: null,
-      profile: {
-        firstName: 'Kim',
-        lastName: 'Muster',
-        street: 'Ring 1',
-        postalCode: '50667',
-        city: 'Köln',
-        country: 'DE',
-        source: 'signup',
-        completedAt: '',
-      },
+      profile: mockName,
     },
   }),
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
 
 /** All props objects in the rendered tree (RNTL 14 has no UNSAFE_ prop queries). */
@@ -71,6 +76,7 @@ const allProps = (node: Node | Node[] | null): Record<string, unknown>[] => {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockName = KIM;
   await setSession('session-token-0000000000000000000001');
   global.fetch = jest.fn(async (url: string) => ({
     ok: true,
@@ -163,6 +169,28 @@ it('Konto groups Tarif, Einstellungen, Ihre Daten, Hilfe', async () => {
   // Sign-out stays a red, full-width target at the end (≥ 44 pt).
   const out = screen.getByTestId('sign-out');
   expect(StyleSheet.flatten(out.props.style).minHeight).toBeGreaterThanOrEqual(44);
+});
+
+describe('the avatar (simulator screen test 2026-12-20, D6)', () => {
+  it('shows the initials when the profile has a name', async () => {
+    await render(<Account />);
+    await screen.findByText('Kim Muster');
+    const avatar = screen.getByTestId('account-avatar');
+    expect(within(avatar).getByText('KM')).toBeTruthy();
+    expect(allProps(avatar as unknown as Node).some((p) => p.d === APP_ICON_PATHS.user)).toBe(
+      false,
+    );
+  });
+
+  it('shows a person icon, not a dot, for an account without a name', async () => {
+    mockName = null;
+    await render(<Account />);
+    // The e-mail address stands in for the name.
+    expect(await screen.findByText('kim@example.de')).toBeTruthy();
+    const avatar = screen.getByTestId('account-avatar');
+    expect(within(avatar).queryByText('·')).toBeNull();
+    expect(allProps(avatar as unknown as Node).some((p) => p.d === APP_ICON_PATHS.user)).toBe(true);
+  });
 });
 
 describe('the plan chip (frame 6.1): plan wording, never „Geschützt“', () => {

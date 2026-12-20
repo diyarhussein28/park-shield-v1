@@ -1,7 +1,14 @@
-import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BeRightBack, useVehicleStatus } from '@/components/be-right-back';
 import { Icon, LogoMark, Wordmark } from '@/components/icons';
@@ -11,7 +18,7 @@ import { NoPlanStart } from '@/components/no-plan';
 import { PhotoHero } from '@/components/photo-hero';
 import { PushOffBanner } from '@/components/push-warning';
 import { PastDue } from '@/components/subscription';
-import { Banner, Button, Card, Chip } from '@/components/ui';
+import { Banner, Button, Card, Chip, scrollEndPadding } from '@/components/ui';
 import { api } from '@/lib/api';
 import { showWelcomePrintCta } from '@/lib/billing';
 import { stickerTestHref } from '@/lib/car-setup';
@@ -41,6 +48,22 @@ const heroCar = require('../../../assets/images/hero-car.jpg');
 const HERO_HEIGHT = 440;
 /** The photo part under the greeting: a tap on it opens the photo picker of the car. */
 const PHOTO_SPACE = 190;
+/** The shortest photo (iPhone SE and smaller) and the least photo space under the greeting. */
+const MIN_HERO = 300;
+const MIN_PHOTO_SPACE = 48;
+/** Share of the window height: 440 pt from a window of 846 pt up, so large phones keep today's look. */
+const HERO_SHARE = 0.52;
+
+/**
+ * Photo height and photo space for the window height (simulator screen test 2026-12-20, D7): on a
+ * 360 × 640 dp phone the 440 pt photo took ~70 % of the screen and pushed the status card under the
+ * tab bar. The photo shrinks with the window (never under MIN_HERO) and everything under it moves up
+ * by as much, so the car's name keeps its place on the photo's fade.
+ */
+export function startHero(windowHeight: number): { hero: number; photoSpace: number } {
+  const hero = Math.min(HERO_HEIGHT, Math.max(MIN_HERO, Math.round(windowHeight * HERO_SHARE)));
+  return { hero, photoSpace: Math.max(MIN_PHOTO_SPACE, PHOTO_SPACE - (HERO_HEIGHT - hero)) };
+}
 
 /**
  * Start (redesign 2027, frame 4.1): a photo hero (the owner's own car photo from this phone, else the
@@ -52,6 +75,7 @@ export default function Home() {
   const c = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { hero, photoSpace } = startHero(useWindowDimensions().height);
   const { data, error, reload, open } = useAlerts();
   const profile = useOptionalProfile();
   const firstName = profile?.data?.profile?.firstName?.trim();
@@ -194,9 +218,17 @@ export default function Home() {
   const photoSource = photo ? { uri: photo } : heroCar;
 
   return (
-    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['left', 'right', 'bottom']}>
+    // The scroll view runs to the bottom edge; the inset is in its content (screen test D2). No
+    // automatic insets on this scroll view (its photo starts under the status bar), so iOS needs it too.
+    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['left', 'right']}>
       <ScrollView
-        contentContainerStyle={[s.body, { paddingTop: insets.top + space.sm }]}
+        contentContainerStyle={[
+          s.body,
+          {
+            paddingTop: insets.top + space.sm,
+            paddingBottom: scrollEndPadding(insets.bottom, { tabBar: true, autoInset: false }),
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -213,7 +245,7 @@ export default function Home() {
         {/* Never an empty box: the owner's photo, else the bundled car (also with no car yet). */}
         <PhotoHero
           source={photoSource}
-          height={HERO_HEIGHT + insets.top}
+          height={hero + insets.top}
           focusY={0.75}
           imageTestID={photo ? 'car-photo' : 'hero-car'}
           // The owner's photo stays out of the image disk cache (it is deleted with „Abmelden“).
@@ -268,10 +300,10 @@ export default function Home() {
                 params: { id: first.id, nickname: first.nickname },
               })
             }
-            style={s.photoSpace}
+            style={[s.photoSpace, { height: photoSpace }]}
           />
         ) : (
-          <View style={s.photoSpace} />
+          <View style={[s.photoSpace, { height: photoSpace }]} />
         )}
 
         {sub && first && status && (
@@ -435,7 +467,7 @@ export default function Home() {
 const s = StyleSheet.create({
   flex: { flex: 1 },
   // Content sits over the photo, which is drawn absolutely at the top of the scrolling content.
-  body: { paddingHorizontal: 22, gap: space.md, paddingBottom: TAB_BAR_SPACE },
+  body: { paddingHorizontal: 22, gap: space.md },
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -451,7 +483,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photoSpace: { height: PHOTO_SPACE, marginTop: -space.sm },
+  photoSpace: { marginTop: -space.sm },
   carBlock: { gap: 6, alignItems: 'flex-start' },
   center: { textAlign: 'center' },
   centerCard: { gap: space.md, alignItems: 'center', padding: space.xl },

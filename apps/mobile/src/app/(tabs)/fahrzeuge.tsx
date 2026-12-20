@@ -3,13 +3,22 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HowItWorks } from '@/components/how-it-works';
 import { Icon } from '@/components/icons';
 import { NoCodeCard } from '@/components/no-code';
-import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { WelcomePrintCta } from '@/components/welcome-print-cta';
-import { Banner, Button, Card, Chip, EmptyState, P, Section, useTheme } from '@/components/ui';
+import {
+  Banner,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  P,
+  scrollEndPadding,
+  Section,
+  useTheme,
+} from '@/components/ui';
 import { api, authHeaders } from '@/lib/api';
 import { showWelcomePrintCta } from '@/lib/billing';
 import { newCarHref } from '@/lib/car-setup';
@@ -47,6 +56,7 @@ function cardStatus(v: PortalVehicle): { tone: 'ok' | 'warn' | 'urgent'; text: s
  */
 export default function Vehicles() {
   const c = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [vehicles, setVehicles] = useState<PortalVehicle[] | null>(null);
   const [photos, setPhotos] = useState<Record<string, string | null>>({});
@@ -91,13 +101,14 @@ export default function Vehicles() {
 
   const printable = vehicles?.find((v) => v.decal && v.decal.status !== 'revoked') ?? null;
   return (
-    <SafeAreaView
-      style={[s.flex, { backgroundColor: c.bg }]}
-      edges={['top', 'left', 'right', 'bottom']}
-    >
+    // The scroll view runs to the bottom edge; the inset is in its content (screen test D2).
+    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['top', 'left', 'right']}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={s.body}
+        contentContainerStyle={[
+          s.body,
+          { paddingBottom: scrollEndPadding(insets.bottom, { tabBar: true }) },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <Text accessibilityRole="header" style={[s.title, { color: c.fg }]}>
@@ -249,7 +260,7 @@ function VehicleCard({
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { padding: space.lg, gap: space.md, paddingBottom: TAB_BAR_SPACE },
+  body: { padding: space.lg, gap: space.md },
   title: { fontFamily: HEADING_FONT, fontSize: 34, lineHeight: 41, paddingTop: space.sm },
   card: { borderWidth: 1, borderRadius: 22, overflow: 'hidden' },
   photo: { height: 200 },

@@ -13,6 +13,11 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
 }));
 jest.mock('expo-linking', () => ({ useURL: () => null }));
+// Screen reads the bottom inset; the real provider waits for native inset events that never come in tests.
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('@/lib/auth', () => ({
   useAuth: () => ({ signedIn: false, consume: jest.fn(), requestCode: jest.fn() }),
   tokenFromLink: () => null,
