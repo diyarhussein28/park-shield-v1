@@ -7,7 +7,7 @@ import { AlertCard, isToday } from '@/components/alert-card';
 import { HistoryList } from '@/components/history-list';
 import { Collapsible } from '@/components/list';
 import { LockedTab } from '@/components/no-plan';
-import { isOpen } from '@/components/open-alert-card';
+import { isOpen } from '@/lib/open-alerts';
 import { PushOffBanner } from '@/components/push-warning';
 import { Banner, Button, EmptyState, P } from '@/components/ui';
 import { useAlerts } from '@/lib/alerts-store';

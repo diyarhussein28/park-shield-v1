@@ -6,6 +6,7 @@ import Account from '@/app/(tabs)/konto';
 import { setSession } from '@/lib/session';
 import { StyleSheet } from 'react-native';
 import { openAlertCount } from '@/lib/alerts-store';
+import { isOpen } from '@/lib/open-alerts';
 import { t } from '@/lib/i18n';
 import type { AlertListItem } from '@/lib/types';
 
@@ -51,16 +52,18 @@ const alert = (over: Partial<AlertListItem>): AlertListItem => ({
   ...over,
 });
 
-it('counts open alerts: not acknowledged and not expired', () => {
-  expect(
-    openAlertCount([
-      alert({ id: '1' }),
-      alert({ id: '2', seenAt: '2026-11-19T12:01:00Z' }),
-      alert({ id: '3', acknowledged: true }),
-      alert({ id: '4', status: 'expired' }),
-    ]),
-  ).toBe(2);
+it('counts open alerts: not acknowledged, not closed („Erledigt“) and not expired', () => {
+  const list = [
+    alert({ id: '1' }),
+    alert({ id: '2', seenAt: '2026-11-19T12:01:00Z' }),
+    alert({ id: '3', acknowledged: true }),
+    alert({ id: '4', status: 'expired' }),
+    alert({ id: '5', resolved: true }),
+  ];
+  expect(openAlertCount(list)).toBe(2);
   expect(openAlertCount([])).toBe(0);
+  // One meaning of „offen“: the store counts exactly what the Warnungen tab filters.
+  expect(list.filter(isOpen).map((a) => a.id)).toEqual(['1', '2']);
 });
 
 const routes = ['index', 'alerts', 'fahrzeuge', 'konto'].map((name) => ({

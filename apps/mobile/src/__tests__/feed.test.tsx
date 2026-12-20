@@ -186,6 +186,13 @@ describe('Start (Home)', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/alerts/[id]', params: { id: 'a1' } });
   });
 
+  it('a closed („Erledigt“) alert is not open on Start either', async () => {
+    api({ alerts: [alert({ resolved: true })] });
+    await show();
+    expect(await screen.findByTestId('home-quiet')).toBeTruthy();
+    expect(screen.queryByTestId('home-alerts-link')).toBeNull();
+  });
+
   it('several open alerts: the card leads to the Warnungen tab', async () => {
     api({ alerts: [alert(), alert({ id: 'a2' })] });
     await show();

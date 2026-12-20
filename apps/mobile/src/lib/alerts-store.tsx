@@ -12,15 +12,15 @@ import { AppState } from 'react-native';
 import { useDemo } from './demo-mode';
 import { api } from './api';
 import { useAuth } from './auth';
+import { isOpen } from './open-alerts';
 import type { AlertList, AlertListItem } from './types';
 
 /** Fallback for an older server without `unseenCount`: unopened alerts of the loaded page. */
 export const unseenOf = (alerts: AlertListItem[]): number =>
   alerts.filter((a) => !a.seenAt && !a.acknowledged && !a.resolved).length;
 
-/** Open = the owner has not answered „Ich komme“ and it has not expired (seen alone is still open). */
-export const openAlertCount = (alerts: AlertListItem[]): number =>
-  alerts.filter((a) => !a.acknowledged && a.status !== 'expired').length;
+/** The open alerts (`isOpen`: not answered, not closed, not expired; seen alone is still open). */
+export const openAlertCount = (alerts: AlertListItem[]): number => alerts.filter(isOpen).length;
 
 interface AlertsState {
   data: AlertList | null;

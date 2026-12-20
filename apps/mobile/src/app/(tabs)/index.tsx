@@ -24,6 +24,7 @@ import {
   type Protection,
   type SubscriptionSummary,
 } from '@/lib/portal';
+import { isOpen } from '@/lib/open-alerts';
 import { getFlag, getValue, setFlag, setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
 import { setupSteps, setupSummary, type SetupOrder } from '@/lib/setup';
@@ -148,7 +149,7 @@ export default function Home() {
 
   // The newest alert the owner has not answered yet (the card opens it; several: the Warnungen tab).
   const openAlerts = (data?.alerts ?? [])
-    .filter((a) => !a.acknowledged && a.status !== 'expired')
+    .filter(isOpen)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const card = startStatus({
     openAlertId: sub ? (openAlerts[0]?.id ?? null) : null,

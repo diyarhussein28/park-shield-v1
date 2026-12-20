@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { lang, t } from '@/lib/i18n';
+import { isOpen } from '@/lib/open-alerts';
 import type { AlertListItem } from '@/lib/types';
 import { space, type as typeScale, useTheme } from '@/theme/tokens';
 import {
@@ -10,7 +11,6 @@ import {
 } from './block-sender';
 import { TILE, type RowTone } from './form';
 import { Icon, alertTypeIcon } from './icons';
-import { isOpen } from './open-alert-card';
 import { Chip } from './ui';
 
 /** Done = „Ich komme“ or „Erledigt“ (resolved). */
