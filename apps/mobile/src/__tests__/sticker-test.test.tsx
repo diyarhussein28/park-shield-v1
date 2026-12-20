@@ -429,8 +429,8 @@ describe('the sticker test', () => {
     expect(screen.getByText(t('stickerTestStep2Qr'))).toBeTruthy();
   });
 
-  it('the scan page can also be opened on this phone; the window can close without a scan', async () => {
-    let window = until();
+  it('the scan page can also be opened on this phone', async () => {
+    const window = until();
     api({
       [`GET /v1/vehicles/${VEHICLE}`]: () => json(vehicle()),
       [`POST /v1/vehicles/${VEHICLE}/test-window`]: () =>
@@ -442,13 +442,28 @@ describe('the sticker test', () => {
     await fireEvent.press(await screen.findByLabelText(t('stickerTestQr')));
     await fireEvent.press(await screen.findByLabelText(pt('decalTest.openHere')));
     expect(open).toHaveBeenCalledWith('https://pkshd.de/s/K3Q9ABCDEFGH');
+    // While the window is open its card is the only action (owner test 2026-12-20: a second
+    // „QR testen“ looked dead next to „Scan-Seite auf diesem Gerät öffnen“).
+    expect(screen.queryByLabelText(t('stickerTestQr'))).toBeNull();
+    expect(screen.queryByLabelText(t('stickerTestNfc'))).toBeNull();
+  });
 
-    // Opened again with a window that is already over: no result, the app says so.
-    window = new Date(Date.now() - 1000).toISOString();
-    await fireEvent.press(screen.getByLabelText(t('stickerTestQr')));
+  it('a window that ends without a scan says so and brings the start buttons back', async () => {
+    api({
+      [`GET /v1/vehicles/${VEHICLE}`]: () => json(vehicle()),
+      [`POST /v1/vehicles/${VEHICLE}/test-window`]: () =>
+        json({
+          until: new Date(Date.now() - 1000).toISOString(),
+          scanUrl: 'https://pkshd.de/s/K3Q9ABCDEFGH',
+        }),
+    });
+    mockParams = { id: VEHICLE, test: '1' };
+    await render(<VehicleRoute />);
+    await fireEvent.press(await screen.findByLabelText(t('stickerTestQr')));
     await backInTheApp();
     expect(await screen.findByText(t('stickerTestExpired'))).toBeTruthy();
     expect(screen.queryByTestId('sticker-test-result')).toBeNull();
+    expect(screen.getByLabelText(t('stickerTestQr'))).toBeTruthy();
   });
 
   it('a successful start clears an earlier error (device test 2026-12-19, moved from the vehicle page)', async () => {
@@ -493,14 +508,14 @@ describe('the sticker test', () => {
     await render(<VehicleRoute />);
     expect(screen.queryByLabelText(t('stickerTestQr'))).toBeNull();
     expect(screen.queryByLabelText(t('stickerTestNfc'))).toBeNull();
-    // „Aufkleber testen“ opens the page itself (owner test 2026-12-20), and again on a second tap.
+    // „Aufkleber testen“ opens the page itself (owner test 2026-12-20); while the window is open the
+    // card's „Scan-Seite auf diesem Gerät öffnen“ opens it again and the start button is gone.
     await fireEvent.press(await screen.findByLabelText(pt('decalTest.button')));
     expect(open).toHaveBeenCalledWith(scanUrl);
     expect(open).toHaveBeenCalledTimes(1);
-    await fireEvent.press(await screen.findByLabelText(pt('decalTest.button')));
-    expect(open).toHaveBeenCalledTimes(2);
+    expect(screen.queryByLabelText(pt('decalTest.button'))).toBeNull();
     await fireEvent.press(await screen.findByLabelText(pt('decalTest.openHere')));
-    expect(open).toHaveBeenCalledTimes(3);
+    expect(open).toHaveBeenCalledTimes(2);
     expect(open).toHaveBeenLastCalledWith(scanUrl);
     // The demo's fixed data is no test result: its answer is the demo alert's push.
     await backInTheApp();

@@ -4018,3 +4018,8 @@ open `/tarif` for every account. `/tarif` now goes straight to Start when its fi
 non-complimentary plan (test `paywall-later.test.tsx`). Open owner decision: `fulfillment.mode` = `from_stock` (NFC +
 QR stock sticker, owner's choice 2026-12-20) on the test server only or on production too — production has 1182
 stock codes `in_stock`; from then on orders ship only after packing in ops.
+
+**Same evening, owner's screenshot of „Aufkleber testen“:** after „QR testen“ the waiting card („Scan-Seite auf diesem
+Gerät öffnen“) and the start button showed together; a second „QR testen“ only reopened the same window and looked
+dead. While the window is open the start buttons (QR, NFC, demo) are hidden; they come back when it ends
+(`sticker-test.tsx`, tests in `sticker-test.test.tsx`).

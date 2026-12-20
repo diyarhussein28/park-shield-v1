@@ -198,8 +198,12 @@ export function StickerTestScreen({ vehicleId, setup }: { vehicleId: string; set
               : pt('decalTest.never')}
           </P>
           {expired && <Banner tone="info">{t('stickerTestExpired')}</Banner>}
-          {waiting && <WaitingCard waiting={waiting} />}
-          {demo ? (
+          {/* While the window is open its card is the only action: a second „QR testen“ only reopened the
+              same window and looked dead next to „Scan-Seite auf diesem Gerät öffnen“ (owner test
+              2026-12-20). The start buttons come back when the window ends. */}
+          {waiting ? (
+            <WaitingCard waiting={waiting} />
+          ) : demo ? (
             <Button
               label={pt('decalTest.button')}
               onPress={() => void start('demo')}
