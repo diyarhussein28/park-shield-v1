@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { truncateIp } from '../core/ip';
 import { RateLimitService } from '../core/rate-limit.service';
 import { ZodPipe } from '../core/zod.pipe';
+import { appDevice } from './app-device';
 import { AuthService } from './auth.service';
 import { SkipCsrf } from './guards';
 
@@ -33,9 +34,6 @@ const VerifyLink = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{20,100}$/),
   platform: Platform,
 });
-
-const device = (platform?: 'ios' | 'android') =>
-  `ParkShield App${platform === 'ios' ? ' (iOS)' : platform === 'android' ? ' (Android)' : ''}`;
 
 /**
  * Sign-in for the native app by e-mail (AUTH.md): the e-mail carries a 6-digit code and a link to the
@@ -66,7 +64,11 @@ export class EmailAuthController {
     @Req() req: FastifyRequest,
   ) {
     await this.limits.enforce('auth.code_ip', truncateIp(req.ip));
-    const session = await this.auth.verifyEmailCode(body.email, body.code, device(body.platform));
+    const session = await this.auth.verifyEmailCode(
+      body.email,
+      body.code,
+      appDevice(body.platform),
+    );
     return { token: session.token, expiresAt: session.expiresAt };
   }
 
@@ -77,7 +79,7 @@ export class EmailAuthController {
     @Req() req: FastifyRequest,
   ) {
     await this.limits.enforce('auth.ip', truncateIp(req.ip));
-    const session = await this.auth.consumeMagicLink(body.token, device(body.platform));
+    const session = await this.auth.consumeMagicLink(body.token, appDevice(body.platform));
     if (!session) throw new UnauthorizedException({ error: 'link_invalid_or_used' });
     return { token: session.token, expiresAt: session.expiresAt };
   }

@@ -50,6 +50,13 @@ const PUBLIC: Record<string, Control> = {
   },
   'GET /v1/promo/public/:code': { kind: 'rate', limits: ['promo.public_ip'] },
   'POST /v1/app/funnel': { kind: 'rate', limits: ['funnel.ip'] },
+  // Pay first (design 2026-12-20, §5.1/§5.4): the sign-up mode before any session, and the provisional account
+  // a store purchase starts from (kill switch `signup.pay_first` answers 404 first, then both limits).
+  'GET /v1/app/signup-mode': { kind: 'static' },
+  'POST /v1/account/provisional': {
+    kind: 'rate',
+    limits: ['account_provisional.ip', 'account_provisional.global'],
+  },
   // The read-only demo (2026-12-18).
   'GET /v1/app/demo/status': { kind: 'static' },
   'POST /v1/app/demo/session': { kind: 'rate', limits: ['demo.session_ip'] },

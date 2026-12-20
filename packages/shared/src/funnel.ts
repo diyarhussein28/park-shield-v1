@@ -31,6 +31,15 @@ export const FUNNEL_STEPS = [
   // iOS ad measurement (2026-12-19): the answer on the consent screen, counted without any identifier.
   'measure_yes',
   'measure_no',
+  // Pay first (design 2026-12-20, §6.4): „Schon Kunde? Anmelden“ on the paywall, „Konto sichern“ (shown, code
+  // sent, secured, joined an existing account: E2/E3) and „Käufe wiederherstellen“. `register_*` keep counting
+  // the e-mail-first path.
+  'paywall_signin_tap',
+  'secure_view',
+  'secure_code_sent',
+  'secure_done',
+  'secure_existing',
+  'restore_tap',
 ] as const;
 
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];

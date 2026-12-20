@@ -1,6 +1,8 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import type { Logger } from 'pino';
+import { AccountController } from './account/account.controller';
+import { ProvisionalService } from './account/provisional.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { OpsComplimentaryController } from './complimentary/complimentary.controller';
@@ -174,6 +176,7 @@ const domainProviders = [
   DevicesService,
   FunnelService,
   DemoService,
+  ProvisionalService,
   AckService,
   PreferencesService,
   FairUseService,
@@ -240,6 +243,7 @@ export class PublicAppModule {
         AppAuthController,
         FunnelController,
         DemoController,
+        AccountController,
         EmailAuthController,
         AppController,
         HistoryController,

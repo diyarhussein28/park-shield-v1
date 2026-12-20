@@ -45,6 +45,9 @@ describe('profile (sign-up data)', () => {
     expect(empty.statusCode).toBe(200);
     expect(empty.json()).toEqual({
       email: 'neu@example.de',
+      // Pay first (2026-12-20), additive: a verified account is never provisional and has nothing to secure.
+      provisional: false,
+      secure: 'none',
       complete: false,
       newAccount: true,
       profile: null,

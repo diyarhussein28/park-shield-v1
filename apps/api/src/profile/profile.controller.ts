@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { secureState } from '../account/secure-state';
 import { AllowProvisional, CurrentUser, SessionGuard } from '../auth/guards';
 import type { AnyAuthContext, AuthContext } from '../auth/session.service';
 import type { Db } from '../core/core.module';
@@ -56,7 +57,11 @@ export class ProfileController {
       .limit(1)
       .executeTakeFirst();
     return {
+      // Null for a provisional account (pay first): it has no e-mail until „Konto sichern“.
       email: user.email,
+      // Pay first (design 2026-12-20, §5.3), additive: the app gates on `secure` (account/secure-state.ts).
+      provisional: user.provisional === true,
+      secure: await secureState(this.db, user.userId),
       complete: Boolean(profile),
       // Never had a contract: completing the profile is part of the sign-up (the app shows the
       // sign-up steps; the profile source becomes `signup`).

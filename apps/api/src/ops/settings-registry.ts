@@ -192,6 +192,10 @@ export const SETTINGS: Record<string, Def> = {
   // Store coupons (docs/superpowers/specs/2026-12-09-store-coupons-design.md): off = no new checks or
   // reservations; purchases already made stay valid.
   'promo.store_enabled': { group: 'general', schema: bool, default: false, killSwitch: true },
+  // Pay first (docs/superpowers/specs/2026-12-20-pay-first-design.md): the store purchase before the e-mail.
+  // Off = no new provisional accounts (404 `pay_first_off`) and the app keeps the e-mail-first order;
+  // provisional accounts that exist keep working and can still be secured.
+  'signup.pay_first': { group: 'general', schema: bool, default: false, killSwitch: true },
   'promo.reservation_minutes': { group: 'limits', schema: int(5, 1440), default: 30 },
   'promo.match_grace_minutes': { group: 'limits', schema: int(30, 10080), default: 1440 },
   'promo.apple_quota_per_quarter': {

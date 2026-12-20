@@ -2393,6 +2393,7 @@ const en: typeof de = {
     k_prices_store_lifetime_cents:
       'Lifetime price in the App Store / Google Play (cents, fallback for confirmations)',
     k_promo_store_enabled: 'Store coupons: check and reserve codes',
+    k_signup_pay_first: 'Pay first, e-mail after: offer the store purchase before sign-in',
     k_promo_reservation_minutes: 'Store coupons: reservation of a code (minutes)',
     k_promo_match_grace_minutes:
       'Store coupons: still match a purchase after the reservation ended (minutes)',

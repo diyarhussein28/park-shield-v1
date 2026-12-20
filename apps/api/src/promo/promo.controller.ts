@@ -35,10 +35,14 @@ export class PromoController {
   @HttpCode(200)
   @UseGuards(SessionGuard)
   @AllowProvisional()
-  check(
+  async check(
     @CurrentUser() user: AnyAuthContext,
     @Body(new ZodPipe(Check)) body: z.infer<typeof Check>,
+    @Req() req: FastifyRequest,
   ) {
+    // Pay first (design 2026-12-20, §5.4): fresh provisional accounts are cheap, so the per-user check limit
+    // alone could be multiplied; a provisional session also counts per network, before the code is looked up.
+    if (user.provisional === true) await this.limits.enforce('promo.public_ip', truncateIp(req.ip));
     return this.promos.check(user.userId, body.code, body.platform);
   }
 

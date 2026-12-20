@@ -2475,6 +2475,7 @@ const de = {
     k_prices_store_lifetime_cents:
       'Lifetime-Preis in App Store / Google Play (Cent, Rückfall für Bestätigungen)',
     k_promo_store_enabled: 'Store-Gutscheine: Codes prüfen und reservieren',
+    k_signup_pay_first: 'Erst kaufen, dann E-Mail: Kauf im Store vor der Anmeldung anbieten',
     k_promo_reservation_minutes: 'Store-Gutscheine: Reservierung eines Codes (Minuten)',
     k_promo_match_grace_minutes:
       'Store-Gutscheine: Kauf nach Ablauf der Reservierung noch zuordnen (Minuten)',

@@ -103,6 +103,14 @@ export const RATE_LIMITS = {
   'demo.session_ip': { max: 10, windowSeconds: 3600 },
   'demo.alert_session': { max: 5, windowSeconds: 3600 },
   'demo.alert_ip': { max: 20, windowSeconds: 3600 },
+  // Pay first (2026-12-20): provisional accounts per network and in total (subject `all`: a wave stops at the
+  // cap, ops can raise it); „Konto sichern“ code mails per account and per address (sha256), failed code checks
+  // per account (5 tries per code on top).
+  'account_provisional.ip': { max: 10, windowSeconds: 3600 },
+  'account_provisional.global': { max: 300, windowSeconds: 3600 },
+  'account_secure.user': { max: 5, windowSeconds: 3600 },
+  'account_secure.email': { max: 5, windowSeconds: 3600 },
+  'account_secure.verify': { max: 15, windowSeconds: 3600 },
 } as const;
 export type RateLimitName = keyof typeof RATE_LIMITS;
 
