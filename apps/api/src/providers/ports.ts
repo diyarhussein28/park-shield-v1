@@ -373,8 +373,8 @@ export interface StoreSubscriber {
 }
 
 /**
- * An HTTP error answer of the store API, with its status so a caller can tell a retry (5xx, 408, 429) from a
- * refusal (other 4xx). Network failures and timeouts throw the platform's own errors instead.
+ * An HTTP error answer of the store API, with its status for the caller and its logs. Network failures and timeouts
+ * throw the platform's own errors instead.
  */
 export class StoreApiError extends Error {
   override readonly name = 'StoreApiError';

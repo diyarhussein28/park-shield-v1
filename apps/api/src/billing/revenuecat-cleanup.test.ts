@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { Logger } from 'pino';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../config/env';
 import { createLogger } from '../core/logger';
 import { RetryLaterError } from '../core/retry-later';
@@ -18,8 +18,8 @@ import { REVENUECAT_DELETE_TOPIC, RevenueCatCleanupService } from './revenuecat-
 
 /**
  * Pay first (design 2026-12-20 §9, plan Decision 8): run_retention() queues `revenuecat.delete_customer` for every
- * provisional account it deletes (never bought); the worker deletes that id at RevenueCat, never one that has the
- * entitlement and never one that is an account of ours. Fake store only: no call reaches RevenueCat.
+ * provisional account it deletes (no contract row left); the worker deletes that id at RevenueCat, never one that has
+ * the entitlement and never one that is an account of ours. Fake store only: no call reaches RevenueCat.
  */
 let h: Harness;
 beforeAll(async () => {
@@ -27,6 +27,9 @@ beforeAll(async () => {
 });
 afterAll(() => h.close());
 beforeEach(() => resetState(h));
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const store = () => h.app.get<FakeStore>(STORE_BILLING);
 
@@ -138,42 +141,51 @@ describe('RevenueCat clean-up of deleted provisional accounts (pay first)', () =
       await rc.deleteSubscriber('a/b');
       expect(fetchMock.mock.calls[1]![0]).toBe('https://api.revenuecat.com/v1/subscribers/a%2Fb');
 
-      fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+      const notFound = new Response('{"code":7259}', { status: 404 });
+      fetchMock.mockResolvedValueOnce(notFound);
       await expect(rc.deleteSubscriber(id)).resolves.toBeUndefined();
 
-      fetchMock.mockResolvedValueOnce(new Response('oops', { status: 500 }));
+      const failed = new Response('oops', { status: 500 });
+      fetchMock.mockResolvedValueOnce(failed);
       await expect(rc.deleteSubscriber(id)).rejects.toMatchObject({ status: 500 });
       fetchMock.mockResolvedValueOnce(new Response('no', { status: 401 }));
       await expect(rc.deleteSubscriber(id)).rejects.toBeInstanceOf(StoreApiError);
+      // Every body is released, read or not (the connection goes back to the pool).
+      expect(notFound.bodyUsed).toBe(true);
+      expect(failed.bodyUsed).toBe(true);
+      const readFailed = new Response('oops', { status: 503 });
+      fetchMock.mockResolvedValueOnce(readFailed);
+      await expect(rc.getSubscriber(id)).rejects.toMatchObject({ status: 503 });
+      expect(readFailed.bodyUsed).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  it('retries later on 5xx, 429 and timeouts, stops on any other 4xx', async () => {
+  it('retries every failed answer and timeout, read or delete, and never deletes after a failed read', async () => {
     const id = randomUUID();
     const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
-    for (const err of [
-      new StoreApiError(503),
-      new StoreApiError(429),
-      timeout,
-      new TypeError('fetch failed'),
-    ]) {
-      // The delete fails: retry.
+    const failures: [unknown, number | null][] = [
+      ...[400, 401, 403, 408, 429, 500, 503].map((s): [unknown, number] => [
+        new StoreApiError(s),
+        s,
+      ]),
+      [timeout, null],
+      [new TypeError('fetch failed'), null],
+    ];
+    for (const [err, status] of failures) {
+      // The delete fails: retry (a parked event can be re-driven after a key rotation; a processed one is gone).
       const del = failingStore(null, err);
-      await expect(cleanup(del.s).deleteCustomer(id)).rejects.toBeInstanceOf(RetryLaterError);
+      const logger = spyLogger();
+      await expect(cleanup(del.s, logger).deleteCustomer(id)).rejects.toBeInstanceOf(
+        RetryLaterError,
+      );
+      expect(del.calls).toEqual([`get:${id}`, `delete:${id}`]);
+      // An error log with the id and the status only.
+      expect(logger.error.mock.calls[0]![0]).toEqual({ appUserId: id, status });
       // The entitlement read fails: retry, and nothing is deleted on an unknown answer.
       const get = failingStore(err, null);
       await expect(cleanup(get.s).deleteCustomer(id)).rejects.toBeInstanceOf(RetryLaterError);
-      expect(get.calls).toEqual([`get:${id}`]);
-    }
-    for (const status of [400, 401, 403]) {
-      const del = failingStore(null, new StoreApiError(status));
-      const logger = spyLogger();
-      expect(await cleanup(del.s, logger).deleteCustomer(id)).toBe('kept');
-      expect(logger.error.mock.calls[0]![0]).toEqual({ appUserId: id, status });
-      const get = failingStore(new StoreApiError(status), null);
-      expect(await cleanup(get.s).deleteCustomer(id)).toBe('kept');
       expect(get.calls).toEqual([`get:${id}`]);
     }
   });

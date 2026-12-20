@@ -169,8 +169,14 @@ export class RevenueCatStore implements StoreBilling {
         signal: AbortSignal.timeout(10_000),
       },
     );
-    if (res.status === 404) return null;
-    if (!res.ok) throw new StoreApiError(res.status);
+    // v1 is get-or-create: an id RevenueCat never saw comes back as a new, empty customer (200, no entitlement →
+    // null), so 404 is rare. Acceptable for the pay-first clean-up, which deletes that customer in the same run
+    // (RevenueCatCleanupService); a server-side read never triggers a store transfer (rule A1 is about devices).
+    if (!res.ok) {
+      await discard(res);
+      if (res.status === 404) return null;
+      throw new StoreApiError(res.status);
+    }
     return parseSubscriber(
       appUserId,
       (await res.json()) as RcSubscriberResponse,
@@ -189,9 +195,15 @@ export class RevenueCatStore implements StoreBilling {
         signal: AbortSignal.timeout(10_000),
       },
     );
+    await discard(res);
     if (res.ok || res.status === 404) return;
     throw new StoreApiError(res.status);
   }
+}
+
+/** Releases an unread response body, so the connection goes back to the pool. */
+async function discard(res: Response): Promise<void> {
+  await res.body?.cancel().catch(() => undefined);
 }
 
 const fakeKey = (appUserId: string) => `dev:store:${appUserId}`;

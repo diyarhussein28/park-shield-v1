@@ -6,9 +6,11 @@ import { DB, LOGGER } from '../core/tokens';
 import { STORE_BILLING, StoreApiError, type StoreBilling } from '../providers/ports';
 
 /**
- * Outbox topic, payload `{ appUserId }`: queued by `run_retention()` for every provisional account it deletes (no
- * contract row, so it never bought). Not queued by the normal account deletion (that would change existing
- * behaviour; open item in handover §87).
+ * Outbox topic, payload `{ appUserId }`: queued by `run_retention()` for every provisional account it deletes, i.e.
+ * one without a contract row left. That does not prove it never bought: a provisional account whose purchase moved
+ * to an existing account (E3) has no row either, and its purchase may still sit under this id at RevenueCat. The
+ * entitlement re-check below is what makes the delete safe. Not queued by the normal account deletion (that would
+ * change existing behaviour; open item in handover §87).
  */
 export const REVENUECAT_DELETE_TOPIC = 'revenuecat.delete_customer';
 
@@ -21,8 +23,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * 1. never an id that is an account of ours (a `users` row exists);
  * 2. the entitlement is read again right before the delete: a subscriber that has (or ever had) it is kept;
  * 3. the delete; RevenueCat's 404 counts as done.
- * 5xx, 408, 429, timeouts and network errors retry with backoff (`RetryLaterError`); any other 4xx stops with an
- * error log. Logs carry the id only (hard rule 4).
+ * The v1 read in step 2 is get-or-create: for an id RevenueCat never saw (no pay, coupon or restore tap) it creates
+ * an empty customer, which step 3 of the same run deletes again. Accepted (controller ruling 2026-12-20): a
+ * server-side REST read cannot trigger the device-level store transfer that rule A1 (`purchases.ts`) guards
+ * against, the id is a server-generated pseudonymous UUID with no attributes, the account is already deleted on
+ * our side, and the transient customer does not outlive the run unless the delete fails (then the event retries).
+ * Every failed answer of either call (anything but 2xx or 404, a timeout, a network error) is logged with the id
+ * and status and retried with backoff (`RetryLaterError`); after 10 attempts the outbox parks the event
+ * (`processed_at` NULL) so ops can re-drive it, e.g. after a rotated secret key. Logs carry ids only (hard rule 4).
  */
 @Injectable()
 export class RevenueCatCleanupService {
@@ -57,6 +65,8 @@ export class RevenueCatCleanupService {
     }
     let subscriber;
     try {
+      // Get-or-create at RevenueCat (v1): an unknown id comes back as an empty customer (null here), which the
+      // delete below removes in the same run. Why that is acceptable: the class comment.
       subscriber = await this.store.getSubscriber(appUserId);
     } catch (err) {
       return this.failed(appUserId, 'read', err);
@@ -77,16 +87,13 @@ export class RevenueCatCleanupService {
     return 'deleted';
   }
 
-  /** A refusal (4xx but 408/429) stops for good; anything else is worth another try later. */
-  private failed(appUserId: string, step: 'read' | 'delete', err: unknown): 'kept' {
+  /**
+   * Every failure retries: a refusal (401/403 after a key rotation) is as temporary as a 5xx, and a parked event can
+   * be re-driven, a processed one is gone after 7 days. A 400 cannot happen (the id is validated as a UUID).
+   */
+  private failed(appUserId: string, step: 'read' | 'delete', err: unknown): never {
     const status = err instanceof StoreApiError ? err.status : null;
-    if (status !== null && status >= 400 && status < 500 && status !== 408 && status !== 429) {
-      this.logger.error(
-        { appUserId, status },
-        `revenuecat clean-up: ${step} refused, not retried; the customer stays`,
-      );
-      return 'kept';
-    }
+    this.logger.error({ appUserId, status }, `revenuecat clean-up: ${step} failed, will retry`);
     throw new RetryLaterError(`revenuecat clean-up: ${step} failed (${status ?? 'no answer'})`);
   }
 }
