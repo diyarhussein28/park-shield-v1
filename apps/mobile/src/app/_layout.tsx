@@ -26,7 +26,7 @@ import {
 import { AlertsProvider } from '@/lib/alerts-store';
 import { setNotSecuredHandler } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { endDemo, openDemoPush, useDemo } from '@/lib/demo-mode';
+import { demoExitPending, endDemo, openDemoPush, useDemo } from '@/lib/demo-mode';
 import { onLangChange, t, type Lang } from '@/lib/i18n';
 import {
   payFirstActive,
@@ -223,6 +223,8 @@ export function Gate() {
       endDemo();
       return;
     }
+    // „Demo beenden“ is on its way to the sign-up (or the paywall): no second, competing route.
+    if (demoExitPending(segments[0] ?? '')) return;
     const target = gateTarget({
       signedIn: signedInNow,
       first: segments[0] ?? '',

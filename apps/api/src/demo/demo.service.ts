@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Redis } from 'ioredis';
+import type { Logger } from 'pino';
 import {
   DEMO_CODE,
   DEMO_NICKNAME,
@@ -13,7 +14,7 @@ import type { Db } from '../core/core.module';
 import { sha256, type FieldCrypto } from '../core/crypto';
 import { RateLimitService } from '../core/rate-limit.service';
 import { SettingsService } from '../core/settings.service';
-import { CRYPTO, DB, ENV, VALKEY } from '../core/tokens';
+import { CRYPTO, DB, ENV, LOGGER, VALKEY } from '../core/tokens';
 import type { AlertSeverity, OwnerReply } from '../db/types.generated';
 import { layoutDecal } from '../decal/layout';
 import { renderSvg } from '../decal/svg';
@@ -64,6 +65,7 @@ export class DemoService {
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(RateLimitService) private readonly limits: RateLimitService,
     @Inject(APP_PUSH) private readonly appPush: AppPushSender,
+    @Inject(LOGGER) private readonly logger: Logger,
   ) {}
 
   async enabled(): Promise<boolean> {
@@ -163,18 +165,33 @@ export class DemoService {
       .expire(listKey(s.hash), ttl)
       .exec();
     // The same generic text as a real alert (FCM is Google): no type, no car, no name.
-    const sent = await this.appPush
-      .send({
-        token: this.crypto.decrypt(Buffer.from(s.data.t, 'base64')),
-        ...appPushText(s.data.lang, 'alert'),
-        data: { kind: 'demo', demoAlertId: id },
-        sound: alertSoundFor(s.data.appVersion, t.code),
-        urgent: true,
-        ttlSeconds: ttl,
-        collapseKey: `demo-${id}`,
-      })
-      .catch(() => ({ ok: false as const }));
+    const push = () =>
+      this.appPush
+        .send({
+          token: this.crypto.decrypt(Buffer.from(s.data.t, 'base64')),
+          ...appPushText(s.data.lang, 'alert'),
+          data: { kind: 'demo', demoAlertId: id },
+          sound: alertSoundFor(s.data.appVersion, t.code),
+          urgent: true,
+          ttlSeconds: ttl,
+          collapseKey: `demo-${id}`,
+        })
+        .catch((e: unknown) => ({
+          ok: false as const,
+          invalidToken: false,
+          error: e instanceof Error ? e.name : 'unknown',
+        }));
+    // A real alert goes through the outbox and is retried; the demo answers the scanner page at once,
+    // so a network failure (2026-12-20: one connect timeout to Google) is tried once more here. The
+    // collapse key keeps a late double delivery to one notification.
+    let sent = await push();
+    if (!sent.ok && !sent.invalidToken) sent = await push();
     if (!sent.ok) {
+      // The FCM error code only: never the token, the type or anything of the visitor.
+      this.logger.warn(
+        { error: sent.error ?? 'unknown', invalidToken: Boolean(sent.invalidToken) },
+        'demo push failed',
+      );
       // Never „delivered“ on the scanner page when the phone cannot be reached (token gone, offline).
       await this.valkey.multi().del(alertKey(id)).lrem(listKey(s.hash), 0, id).exec();
       throw new ConflictException({ error: 'demo_push_failed' });

@@ -12,6 +12,7 @@ import {
   demoState,
   endDemo,
   fetchDemoEnabled,
+  demoExitPending,
   leaveDemo,
   openDemoPush,
   setCoach,
@@ -311,6 +312,37 @@ describe('the coach and leaving the demo', () => {
       params: { flow: 'signup' },
     });
     expect(demoState().active).toBe(false);
+  });
+
+  it('while „Demo beenden“ lands, the gate waits instead of sending a new person to the sign-in', () => {
+    const router = { push: jest.fn(), replace: jest.fn() };
+    startDemo();
+    leaveDemo(router, false);
+    // Still on the demo's screen: the gate must not route (it chose „Willkommen zurück“, 2026-12-20).
+    expect(demoExitPending('(tabs)')).toBe(true);
+    expect(demoExitPending('fahrzeug')).toBe(true);
+    // On the sign-up the gate works again, also on later screens.
+    expect(demoExitPending('registrieren')).toBe(false);
+    expect(demoExitPending('(tabs)')).toBe(false);
+    // With an account the way out is the paywall.
+    startDemo();
+    leaveDemo(router, true);
+    expect(demoExitPending('(tabs)')).toBe(true);
+    expect(demoExitPending('tarif')).toBe(false);
+  });
+
+  it('the gate never waits longer than two seconds for the way out', () => {
+    const now = jest.spyOn(Date, 'now');
+    try {
+      now.mockReturnValue(1_000_000);
+      startDemo();
+      leaveDemo({ push: jest.fn(), replace: jest.fn() }, false);
+      now.mockReturnValue(1_000_000 + 2_001);
+      expect(demoExitPending('(tabs)')).toBe(false);
+      expect(demoExitPending('(tabs)')).toBe(false);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('the kill switch hides the demo; a network error keeps it', async () => {

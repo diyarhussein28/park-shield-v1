@@ -143,6 +143,9 @@ export function StickerTestScreen({ vehicleId, setup }: { vehicleId: string; set
       };
       waitingRef.current = w;
       setWaiting(w);
+      // The demo has no sticker to scan: its button opens the real scanner page at once, every time
+      // (design 2026-12-18; owner test 2026-12-20: a second tap seemed to do nothing).
+      if (way === 'demo') void Linking.openURL(r.scanUrl);
     } catch (err) {
       setError(errorText(err));
     }

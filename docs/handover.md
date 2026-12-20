@@ -3932,3 +3932,21 @@ Deferred minors from the review: the frame mock in `ui.test.tsx` should depend o
 keyboard open, mounting while it is open and two stacked Screens; a Screen mounted while the keyboard is already up
 scrolls only after the keyboard closed once; hidden Screens still poll every 300 ms; ~34 pt extra over-scroll on iOS
 while the keyboard is up.
+
+### 88a. Owner's TestFlight 1.7.0 (21) findings and fixes (2026-12-20 evening)
+
+The owner tested build 21 on his iPhone against the test server. What the API log showed and what was done:
+
+| Finding | Cause (evidence) | Fix |
+| --- | --- | --- |
+| A demo alert „did not send“ | `POST /v1/scan/DEMO/alerts` 409 `demo_push_failed` after 10.5 s: the server's push to Google hit a connect timeout once (a fetch from the container takes 0.4 s; the error was swallowed without a log) | `DemoService.createAlert` tries the push once more unless the token is gone, and logs the FCM error code (never the token) as `demo push failed`; tests in `demo.test.ts` |
+| Demo „Aufkleber testen“ does nothing (the „Scan-Seite auf diesem Gerät öffnen“ button works) | the demo button only opened the test window; a second tap looked dead | in the demo the button opens the scanner page itself, every time (`sticker-test.tsx`), as the demo design of 2026-12-18 says |
+| After „Demo beenden“ the sign-up code could not be sent | no request reached the API. Reproduced in the simulator: „Demo beenden“ without an account landed on the sign-in („Willkommen zurück“), not the sign-up, because ending the demo re-ran the root gate before the replace landed | `leaveDemo` sets a short exit hold (`demoExitPending`, at most 2 s) that the gate respects; tests in `demo-mode.test.tsx`. The code request itself worked in every simulator run, so the owner's exact „couldn't“ stays unexplained: ask what the screen showed if it happens again |
+| (found in the log) every sign-out answered 414 | `DELETE /v1/app/devices/:token`: real FCM tokens (~160 characters) exceed Fastify's default `maxParamLength` of 100, so a signed-out phone stayed registered (the app also deletes the token on the phone) | `maxParamLength: 4200` in `core/http.ts` (registration accepts 4096); test in `app.test.ts` |
+| No photo option in the demo | by design: the demo scanner page sends `photos: false` (demo alerts live only in Valkey). Real scans offer photos on the test server (`ALERT_PHOTOS_ENABLED=true`); production keeps them off until the launch checklist (§4a of `docs/status.md`) | none; owner decision if the demo should show it |
+| Paywall „still like the old one“ | owner decision 2026-12-19: today's two buttons stay, new look only; the canvas radio cards were not built | none; owner decision |
+| E-mail still before payment | pay first is built but off (`signup.pay_first`) | none; switch it on on the test server for the sandbox run on the owner's word |
+
+Seen in the simulator, to watch on the phone: twice, right after pasting through the iOS edit menu, the first tap on
+„Code senden“ only closed the keyboard; the second tap sent. A guard that ended the demo whenever the sign-in or sign-up
+opened was tried and reverted (it ended a demo started from the sign-in at once).

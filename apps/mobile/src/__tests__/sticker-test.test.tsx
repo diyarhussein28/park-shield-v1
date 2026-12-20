@@ -493,9 +493,15 @@ describe('the sticker test', () => {
     await render(<VehicleRoute />);
     expect(screen.queryByLabelText(t('stickerTestQr'))).toBeNull();
     expect(screen.queryByLabelText(t('stickerTestNfc'))).toBeNull();
+    // „Aufkleber testen“ opens the page itself (owner test 2026-12-20), and again on a second tap.
     await fireEvent.press(await screen.findByLabelText(pt('decalTest.button')));
-    await fireEvent.press(await screen.findByLabelText(pt('decalTest.openHere')));
     expect(open).toHaveBeenCalledWith(scanUrl);
+    expect(open).toHaveBeenCalledTimes(1);
+    await fireEvent.press(await screen.findByLabelText(pt('decalTest.button')));
+    expect(open).toHaveBeenCalledTimes(2);
+    await fireEvent.press(await screen.findByLabelText(pt('decalTest.openHere')));
+    expect(open).toHaveBeenCalledTimes(3);
+    expect(open).toHaveBeenLastCalledWith(scanUrl);
     // The demo's fixed data is no test result: its answer is the demo alert's push.
     await backInTheApp();
     expect(screen.queryByTestId('sticker-test-result')).toBeNull();

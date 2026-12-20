@@ -98,9 +98,31 @@ interface Router {
   replace: (href: Href) => void;
 }
 
+/**
+ * Where „Demo beenden“ is going, while its navigation lands. Ending the demo re-runs the root gate at
+ * once, still on the demo's screen (the replace has not landed yet), and without a session the gate
+ * sent the person to the sign-in („Willkommen zurück“) instead of the sign-up (owner test 2026-12-20).
+ */
+let exiting: { to: string; at: number } | null = null;
+const EXIT_WAIT_MS = 2000;
+
+/**
+ * For the root gate: true while the demo's own exit navigation has not reached its screen (then the
+ * gate waits); false once it has (and from then on), or after two seconds whatever happened.
+ */
+export function demoExitPending(first: string): boolean {
+  if (!exiting) return false;
+  if (first === exiting.to || Date.now() - exiting.at > EXIT_WAIT_MS) {
+    exiting = null;
+    return false;
+  }
+  return true;
+}
+
 /** „Demo beenden“ / „Jetzt schützen“: the sign-up, or the paywall for an account without a plan. */
 export function leaveDemo(router: Router, account: boolean): void {
   void setFlag('onboarded', true);
+  exiting = { to: account ? 'tarif' : 'registrieren', at: Date.now() };
   router.replace(account ? { pathname: '/tarif', params: { flow: 'signup' } } : '/registrieren');
   endDemo();
 }

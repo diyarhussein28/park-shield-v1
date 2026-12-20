@@ -16,6 +16,10 @@ export async function createHttpApp(
     trustProxy: ['127.0.0.1', '::1', '10.0.0.0/8'],
     genReqId: () => randomUUID(),
     bodyLimit: 64 * 1024,
+    // A real FCM token (about 160 characters, its ":" sent as %3A) is a path parameter of
+    // DELETE /v1/app/devices/:token; the default of 100 answered 414 at every sign-out (2026-12-20).
+    // Registration accepts tokens up to 4096 characters, so the delete must too.
+    maxParamLength: 4200,
   });
   const app = await NestFactory.create<NestFastifyApplication>(rootModule as never, adapter, {
     logger: new PinoNestLogger(logger),

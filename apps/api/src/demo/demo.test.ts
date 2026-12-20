@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_CODE, DEMO_VEHICLE_ID } from '@parkshield/shared';
 import { DEV_CAPTCHA_SOLUTION } from '../providers/captcha';
+import { APP_PUSH, type AppPushSender } from '../providers/ports';
 import { DemoService } from './demo.service';
 import {
   appPushes,
@@ -143,6 +144,33 @@ describe('the demo scanner page', () => {
       alerts: unknown[];
     };
     expect(list.alerts).toEqual([]);
+  });
+
+  it('a push that fails for a network reason is tried once more (2026-12-20: one connect timeout)', async () => {
+    const push = h.app.get<AppPushSender>(APP_PUSH);
+    const spy = vi.spyOn(push, 'send').mockRejectedValueOnce(new Error('connect timeout'));
+    try {
+      const s = await session();
+      const res = await send(s.sessionId);
+      expect(res.statusCode).toBe(201);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(await appPushes(h)).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a push to a token the phone no longer has is not tried again', async () => {
+    const push = h.app.get<AppPushSender>(APP_PUSH);
+    const spy = vi.spyOn(push, 'send');
+    try {
+      const res0 = await startSession('203.0.113.10', 'invalid-token-' + 'q'.repeat(40));
+      const res = await send((res0.json() as { sessionId: string }).sessionId);
+      expect(res.statusCode).toBe(409);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('a Valkey outage never breaks the status of a real alert', async () => {

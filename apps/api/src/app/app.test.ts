@@ -145,6 +145,28 @@ describe('native app API (/v1/app)', () => {
     expect(await h.db.selectFrom('user_devices').selectAll().execute()).toHaveLength(0);
   });
 
+  it('removes a device with a real-length FCM token on logout (longer than 100 characters)', async () => {
+    // Real FCM tokens are about 160 characters plus ":" (sent as %3A); Fastify's default limit of 100
+    // characters per path parameter answered 414 and the phone stayed registered (2026-12-20).
+    const token = `eMLGcCoTEknHlJlX9T52e1:APA91b${'A'.repeat(140)}`;
+    await subscribe(h, OWNER);
+    const app = await appSignIn(h, OWNER);
+    const reg = await h.app.inject({
+      method: 'POST',
+      url: '/v1/app/devices/register',
+      headers: app,
+      payload: { fcmToken: token, platform: 'ios', appVersion: '1.7.0' },
+    });
+    expect(reg.statusCode).toBe(200);
+    const del = await h.app.inject({
+      method: 'DELETE',
+      url: `/v1/app/devices/${encodeURIComponent(token)}`,
+      headers: app,
+    });
+    expect(del.statusCode).toBe(200);
+    expect(await h.db.selectFrom('user_devices').selectAll().execute()).toHaveLength(0);
+  });
+
   it('lists alerts and shows the detail with message, seen and push readiness; never another owner’s', async () => {
     const { alertId } = await ownerWithAlert('Bitte Auto wegfahren');
     await h.app.get(DispatchService).dispatch(alertId);
