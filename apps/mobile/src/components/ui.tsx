@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -35,6 +36,37 @@ export function scrollEndPadding(
   return (autoInset && os === 'ios' ? 0 : bottomInset) + (tabBar ? TAB_BAR_SPACE : 0);
 }
 
+/**
+ * How far the keyboard reaches into a screen whose bottom is the window's lower edge (D10): RN reports
+ * the keyboard's height above the navigation bar (`imeInsets.bottom - barInsets.bottom` in
+ * ReactRootView), and the bar it also covers is the bottom inset. 0 while it is closed, and for a
+ * floating keyboard (RN then reports a negative height).
+ */
+export function keyboardLift(keyboardHeight: number, bottomInset: number): number {
+  return keyboardHeight > 0 ? Math.round(keyboardHeight + bottomInset) : 0;
+}
+
+/**
+ * Android only (simulator screen test 2026-12-20, D10): with edge-to-edge (SDK 58) the window no
+ * longer shrinks for the keyboard, so a focused field near the bottom stayed under it. This is the
+ * room to give the keyboard; iOS answers 0 (its scroll view adjusts its own insets, D4).
+ */
+function useAndroidKeyboardLift(bottomInset: number): number {
+  const [height, setHeight] = useState(() =>
+    Platform.OS === 'android' && Keyboard.isVisible() ? (Keyboard.metrics()?.height ?? 0) : 0,
+  );
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return keyboardLift(height, bottomInset);
+}
+
 export function Screen({
   children,
   scroll = true,
@@ -47,6 +79,7 @@ export function Screen({
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  const lift = useAndroidKeyboardLift(insets.bottom);
   const body = <View style={s.screenBody}>{children}</View>;
   if (!scroll)
     return (
@@ -62,12 +95,15 @@ export function Screen({
     <SafeAreaView style={[s.screen, { backgroundColor: c.bg }]} edges={['left', 'right']}>
       <ScrollView
         testID="screen-scroll"
+        // Android: the keyboard's room comes off the scroll view; the native scroll view then keeps
+        // the focused field in view as it shrinks (D10). Always 0 on iOS.
+        style={lift ? { marginBottom: lift } : undefined}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           s.scroll,
           { paddingBottom: scrollEndPadding(insets.bottom, { tabBar }) },
         ]}
-        // iOS: the focused field scrolls above the keyboard (D4; Android resizes the window itself).
+        // iOS: the focused field scrolls above the keyboard (D4; Android: `lift` above).
         automaticallyAdjustKeyboardInsets
         // A tap on a button while the keyboard is open presses the button (not only closes it).
         keyboardShouldPersistTaps="handled"

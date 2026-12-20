@@ -1,7 +1,7 @@
 import type * as ReactTypes from 'react';
 import type * as RN from 'react-native';
-import { StyleSheet, Text } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Field, ListRow, Segmented } from './form';
 import { StepProgress } from './list';
 import { TAB_BAR_SPACE } from './tab-bar';
@@ -14,6 +14,7 @@ import {
   Screen,
   Section,
   Title,
+  keyboardLift,
   scrollEndPadding,
 } from './ui';
 
@@ -265,4 +266,56 @@ it('D8: a long chip shrinks and wraps inside its parent instead of running out o
   expect(label.props.numberOfLines).toBeUndefined();
   // The dot keeps its size next to the wrapped text.
   expect(style(screen.getByTestId('chip-dot')).flexShrink ?? 0).toBe(0);
+});
+
+describe('the keyboard on Android (simulator screen test 2026-12-20, D10)', () => {
+  // RN reports the keyboard's height above the navigation bar; the bar (bottom inset) is under it too.
+  const keyboard = (event: 'keyboardDidShow' | 'keyboardDidHide', height = 0) =>
+    act(() => {
+      DeviceEventEmitter.emit(event, {
+        endCoordinates: { height, screenX: 0, screenY: 923 - height - 34, width: 411 },
+      });
+    });
+  const lift = () =>
+    StyleSheet.flatten(screen.getByTestId('screen-scroll').props.style)?.marginBottom ?? 0;
+
+  it('keyboardLift: the keyboard plus the navigation bar it covers; nothing while it is closed', () => {
+    expect(keyboardLift(300, 34)).toBe(334);
+    expect(keyboardLift(0, 34)).toBe(0);
+    // A floating keyboard covers nothing at the bottom (RN reports a negative height then).
+    expect(keyboardLift(-34, 34)).toBe(0);
+  });
+
+  it('Android: the scroll view gives the keyboard its room (the focused field then stays in view) and takes it back', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await render(
+        <Screen>
+          <Text>Inhalt</Text>
+        </Screen>,
+      );
+      expect(lift()).toBe(0);
+      await keyboard('keyboardDidShow', 300);
+      // The bottom inset in this file is 34.
+      expect(lift()).toBe(334);
+      // The emoji panel or another keyboard height: a new show event with the new height.
+      await keyboard('keyboardDidShow', 350);
+      expect(lift()).toBe(384);
+      await keyboard('keyboardDidHide');
+      expect(lift()).toBe(0);
+    } finally {
+      os.restore();
+    }
+  });
+
+  it('iOS: no extra room, the scroll view adjusts its own insets (no double adjustment)', async () => {
+    await render(
+      <Screen>
+        <Text>Inhalt</Text>
+      </Screen>,
+    );
+    await keyboard('keyboardDidShow', 300);
+    expect(lift()).toBe(0);
+    expect(screen.getByTestId('screen-scroll').props.automaticallyAdjustKeyboardInsets).toBe(true);
+  });
 });
