@@ -271,6 +271,16 @@ export const IOS_RECHECK_MS = [0, 3_000, 6_000];
 /** The server refused a new provisional account (switch off, too many): the e-mail-first order. */
 class EmailFirst extends Error {}
 
+/** What a read of the session's own state found (`CheckoutForm`'s `load`). */
+interface Loaded {
+  userId: string | null;
+  live: SubscriptionSummary | null;
+  paused: PausedSubscription | null;
+  resubscribe: boolean;
+  pkg: PurchasesPackage | 'error' | null;
+  lifePkg: PurchasesPackage | null;
+}
+
 /** RevenueCat's „product not available“ code: the store offers no package for the term (yet). */
 const notOffered = () => Object.assign(new Error('store_package_missing'), { code: '5' });
 
@@ -284,6 +294,10 @@ const notOffered = () => Object.assign(new Error('store_package_missing'), { cod
  * before any sync answered. Switch off, a build without store billing, or the server refusing a new
  * account: the tap leads to the e-mail sign-up (`onNeedAccount`). A full session, and a caller without
  * these props, work exactly as before.
+ *
+ * The form follows the session while it stays mounted (task 13): a sign-in from the paywall's
+ * „Anmelden“, then back, reads the account's own state again; and every pay, restore or coupon tap
+ * checks the session first, so a full session always buys through today's path, never the pay-first one.
  */
 export function CheckoutForm({
   onPaid: paidDone,
@@ -399,12 +413,49 @@ export function CheckoutForm({
     if (iosStep?.offer.platform === 'ios') void copyAppleCode(iosStep.offer.ios.appleCode);
   }, [iosStep]);
 
+  // Pay first: the account the tap buys for. The id already known (a provisional session read at
+  // mount), else the provisional account, created once (a cancelled sheet keeps it for the retry).
+  const accountId = useRef<string | null>(null);
+  const creating = useRef<Promise<string> | null>(null);
+
+  const alive = useRef(true);
   useEffect(() => {
-    let on = true;
-    const load = (k: SessionKind | null) => {
-      // Without a session the account's own reads would only answer 401.
-      const signedIn = k !== null;
-      void Promise.all([
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  /** The session kind of the newest read: the same kind is not read again. */
+  const requested = useRef<SessionKind | null | undefined>(undefined);
+  const loads = useRef(0);
+  /**
+   * Reads what the form needs for this session (`k`) and shows it. Resolves with it, or null when the
+   * texts could not be read or a newer read (or leaving the screen) overtook it.
+   */
+  const load = async (k: SessionKind | null): Promise<Loaded | null> => {
+    const run = ++loads.current;
+    const before = requested.current;
+    requested.current = k;
+    const current = () => alive.current && loads.current === run;
+    // Without a session the account's own reads would only answer 401.
+    const signedIn = k !== null;
+    // RevenueCat only for a full session; pay first logs it in after a tap (rule A1).
+    const packages =
+      store && k === 'full'
+        ? Promise.all([
+            yearlyPackage()
+              .then((p) => p ?? ('error' as const))
+              .catch(() => 'error' as const),
+            lifetimePackage().catch(() => null),
+          ])
+        : null;
+    void packages?.then(([year, life]) => {
+      if (!current()) return;
+      setPkg(year);
+      setLifePkg(life);
+    });
+    try {
+      const [tx, sub, me] = await Promise.all([
         api<CheckoutTexts>(`/v1/legal/checkout-texts?locale=${lang()}`),
         signedIn
           ? api<{
@@ -418,33 +469,53 @@ export function CheckoutForm({
             }))
           : { subscription: null, hadSubscription: false, paused: null },
         signedIn ? api<PortalMe>('/v1/me').catch(() => null) : null,
-      ])
-        .then(([tx, sub, me]) => {
-          if (!on) return;
-          setTexts(tx);
-          setResubscribe(Boolean(sub.hadSubscription));
-          setLive(sub.subscription ?? null);
-          setPaused(sub.paused ?? null);
-          setUserId(me?.id ?? null);
-          setKind(k);
-        })
-        .catch(() => on && setTexts('error'));
-      // RevenueCat only for a full session; pay first logs it in after a tap (rule A1).
-      if (store && k === 'full') {
-        void yearlyPackage()
-          .then((p) => on && setPkg(p ?? 'error'))
-          .catch(() => on && setPkg('error'));
-        void lifetimePackage()
-          .then((p) => on && setLifePkg(p))
-          .catch(() => undefined);
+      ]);
+      if (!current()) return null;
+      setTexts(tx);
+      setResubscribe(Boolean(sub.hadSubscription));
+      setLive(sub.subscription ?? null);
+      setPaused(sub.paused ?? null);
+      setUserId(me?.id ?? null);
+      setKind(k);
+      if (before !== undefined && before !== k) {
+        // Another session than before (a sign-in under the open form): a provisional account made by an
+        // earlier tap, and a coupon checked for it, are not this session's (the reservation expires).
+        accountId.current = null;
+        if (couponRef.current) changeCoupon(null);
       }
+      const [year, life] = packages ? await packages : [null, null];
+      return {
+        userId: me?.id ?? null,
+        live: sub.subscription ?? null,
+        paused: sub.paused ?? null,
+        resubscribe: Boolean(sub.hadSubscription),
+        pkg: year,
+        lifePkg: life,
+      };
+    } catch {
+      if (current()) setTexts('error');
+      return null;
+    }
+  };
+  const loadRef = useRef(load);
+  useEffect(() => {
+    loadRef.current = load;
+  });
+  // The session this form sells to, read again whenever the auth state turns full or stops being full
+  // while the form stays mounted (a sign-in from the paywall's „Anmelden“, then back here).
+  const fullNow =
+    auth && auth.account !== undefined ? auth.account && auth.provisional === false : undefined;
+  useEffect(() => {
+    let on = true;
+    const follow = (k: SessionKind | null) => {
+      if (on && k !== requested.current) void loadRef.current(k);
     };
-    if (aware) void getSessionKind().then((k) => on && load(k));
-    else load('full');
+    if (aware) void getSessionKind().then(follow);
+    else follow('full');
     return () => {
       on = false;
     };
-  }, [store, aware]);
+  }, [store, aware, fullNow]);
 
   // The store's own price (19,99 €, the same as Stripe) when the store is used; without a full session
   // the store price from the shared constants until the store's own load after the tap (decision 4).
@@ -496,10 +567,6 @@ export function CheckoutForm({
       status: 'pending' as const,
     }));
 
-  // Pay first: the account the tap buys for. The id already known (a provisional session read at
-  // mount), else the provisional account, created once (a cancelled sheet keeps it for the retry).
-  const accountId = useRef<string | null>(null);
-  const creating = useRef<Promise<string> | null>(null);
   const ensureAccount = (): Promise<string> => {
     const known = accountId.current ?? userId;
     if (known) return Promise.resolve(known);
@@ -534,6 +601,16 @@ export function CheckoutForm({
       creating.current = null;
     });
     return creating.current;
+  };
+
+  /**
+   * The session at the tap: a form that shows no full session while one exists now (a sign-in from the
+   * paywall's „Anmelden“, then back here before the form followed) reads that account's state first.
+   * undefined: the form shows the session as it is; null: the account's state could not be read.
+   */
+  const fullSince = async (): Promise<Loaded | null | undefined> => {
+    if (!sessionless || (await getSessionKind()) !== 'full') return undefined;
+    return load('full');
   };
 
   /**
@@ -577,9 +654,18 @@ export function CheckoutForm({
     setState(probe === syncStore ? 'failed_store' : 'failed');
   };
 
-  /** `account`: pay first, the provisional account the tap made sure of (RevenueCat after `prepare`). */
-  const submitStore = async (term: PlanTerm, account?: string) => {
-    const known = term === 'lifetime' ? lifePkg : pkg;
+  /**
+   * `account`: pay first, the provisional account the tap made sure of (RevenueCat after `prepare`).
+   * `fresh`: the full session's state read at this tap (fullSince), newer than the form's.
+   */
+  const submitStore = async (term: PlanTerm, account?: string, fresh?: Loaded) => {
+    const known = fresh
+      ? term === 'lifetime'
+        ? fresh.lifePkg
+        : fresh.pkg
+      : term === 'lifetime'
+        ? lifePkg
+        : pkg;
     // A term the coupon does not offer is bought at the normal price, without the coupon.
     let offer = coupon?.offers.find((o) => o.term === term);
     if (offer && coupon && released.current) {
@@ -600,7 +686,7 @@ export function CheckoutForm({
         termsVersion: texts.terms.version,
       },
     });
-    const id = prepared.appUserId || account || userId;
+    const id = prepared.appUserId || account || fresh?.userId || userId;
     if (!id) throw new Error('no_user');
     // Pay first: RevenueCat hears of the account only now, after the consents (rule A1).
     if (account) await loginPurchases(id);
@@ -630,6 +716,17 @@ export function CheckoutForm({
       return;
     }
     await submitStore(term, await ensureAccount());
+  };
+
+  /**
+   * Signed in under the open form (fullSince): today's path for that account. Nothing is bought on this
+   * tap when its state was unreadable, it already has a plan (the form now shows it), Stripe asks the
+   * sticker question first, or the button carried a coupon price checked for the session before (the
+   * form dropped it and shows the normal price now).
+   */
+  const submitAsFull = async (term: PlanTerm, fresh: Loaded | null) => {
+    if (!fresh || fresh.live || fresh.paused || (!store && fresh.resubscribe) || coupon) return;
+    await (store ? submitStore(term, undefined, fresh) : submitStripe(term));
   };
 
   // The coupon purchase: Android's store sheet (then the sync polling), or Apple's code sheet (then a neutral
@@ -765,7 +862,9 @@ export function CheckoutForm({
     setOwnedElsewhere(false);
     setState('idle');
     try {
-      if (sessionless) await submitWithoutAccount(term);
+      const fresh = await fullSince();
+      if (fresh !== undefined) await submitAsFull(term, fresh);
+      else if (sessionless) await submitWithoutAccount(term);
       else await (store ? submitStore(term) : submitStripe(term));
     } catch (err) {
       if (err instanceof EmailFirst) {
@@ -793,13 +892,18 @@ export function CheckoutForm({
     setInfo(null);
     setOwnedElsewhere(false);
     try {
-      const id = sessionless ? await ensureAccount() : userId!;
+      // Signed in under the open form (fullSince): today's restore for that account.
+      const fresh = await fullSince();
+      const withoutAccount = sessionless && fresh === undefined;
+      const id =
+        fresh !== undefined ? fresh?.userId : withoutAccount ? await ensureAccount() : userId;
+      if (!id) return;
       await restoreStorePurchases(id);
       const { status } = await syncStore();
       if (status === 'active') {
-        if (sessionless) await afterPurchase(false);
+        if (withoutAccount) await afterPurchase(false);
         else onPaid();
-      } else if (status === 'owned_elsewhere' && sessionless) {
+      } else if (status === 'owned_elsewhere' && withoutAccount) {
         // An existing customer's purchase: it stays theirs; signing in as them takes it back.
         setOwnedElsewhere(true);
       } else setInfo(t('restoreNone'));
@@ -824,6 +928,9 @@ export function CheckoutForm({
   /** Pay first: the coupon check needs the account and RevenueCat (its store prices) first. */
   const beforeCoupon = async (): Promise<boolean | void> => {
     try {
+      // Signed in under the open form: the coupon is checked for that account (the form follows it).
+      const fresh = await fullSince();
+      if (fresh !== undefined) return fresh !== null;
       const id = await ensureAccount();
       await loginPurchases(id);
       void loadPackages();

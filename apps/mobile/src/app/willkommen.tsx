@@ -20,7 +20,9 @@ import { HAS_ANALYTICS } from '@/lib/ad-measurement';
 import { Button, Chip } from '@/components/ui';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
+import { loadSignupMode, payFirstActive, useSignupMode } from '@/lib/pay-first';
 import { setFlag } from '@/lib/prefs';
+import { isStoreBillingAvailable } from '@/lib/purchases';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 
@@ -84,12 +86,18 @@ function Headline({ title, highlight }: { title: string; highlight: string }) {
  * First launch and after „Abmelden“ (redesign 2027): three photo slides in German by default —
  * what ParkShield is, how a scan reaches you, privacy — skippable, page dots, then „Mein Auto
  * schützen“ (sign-up) or „Ich habe schon ein Konto“. The photo shrinks, never the buttons.
+ * Pay first (plan 2026-12-20, spec §6.1): with the switch on and store billing in this build, „Mein
+ * Auto schützen“ opens the paywall (the e-mail follows the purchase on „Konto sichern“); otherwise the
+ * e-mail sign-up, as before.
  */
 export default function Welcome() {
   const c = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const demoOn = useDemoEnabled();
+  const store = isStoreBillingAvailable();
+  // Asked only where it can matter: a build without store billing always starts with the e-mail.
+  const signupMode = useSignupMode({ enabled: store });
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const pager = useRef<ScrollViewInstance>(null);
@@ -112,9 +120,15 @@ export default function Welcome() {
   };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)));
-  const leave = async (to: '/registrieren' | '/anmelden') => {
+  const leave = async (to: '/registrieren' | '/anmelden' | '/tarif') => {
     await setFlag('onboarded', true);
     router.replace(to);
+  };
+  // „Mein Auto schützen“: a mode still on its way is waited for (it gives up after a few seconds and
+  // then means e-mail first).
+  const start = async () => {
+    const payFirst = store && payFirstActive(signupMode ?? (await loadSignupMode()), store);
+    await leave(payFirst ? '/tarif' : '/registrieren');
   };
   const demo = () => {
     startDemo();
@@ -261,12 +275,7 @@ export default function Welcome() {
         </View>
         {last ? (
           <>
-            <Button
-              label={t('obStart')}
-              size="lg"
-              onPress={() => void leave('/registrieren')}
-              testID="ob-start"
-            />
+            <Button label={t('obStart')} size="lg" onPress={() => void start()} testID="ob-start" />
             <Button
               label={t('obHaveAccountWelcome')}
               variant="ghost"

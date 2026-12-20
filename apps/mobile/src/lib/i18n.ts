@@ -325,6 +325,8 @@ const de = {
   signUpNext3: 'Handynummer bestätigen – für die SMS, wenn Sie nicht reagieren',
   signUpNext4: 'Tarif wählen',
   signUpNext5: 'Auto anlegen – Ihr QR-Code ist sofort fertig',
+  // Pay first (plan 2026-12-20, task 13): after the plan (step 1) comes „Konto sichern“ (step 2).
+  signUpNextSecure: 'Konto sichern – mit Ihrer E-Mail-Adresse',
   // „Konto sichern“ right after the store purchase (pay first, spec 2026-12-20 §6.1; fixed copy).
   secureTitle: 'Fast geschafft – Konto sichern',
   secureTitleHighlight: 'Konto sichern',
@@ -448,6 +450,8 @@ const de = {
   paywallBenefit3: 'Scannen oder Handy anhalten (NFC) – Aufkleber gratis per Post',
   paywallBenefit4: 'Server in Deutschland, keine Werbung',
   paywallLater: 'Später',
+  // Pay first: the paywall without an account; existing and complimentary customers sign in (spec §6.1).
+  paywallSignIn: 'Schon Kunde oder Gratiszugang? Anmelden',
   remindAskTitle: 'Sollen wir Sie erinnern?',
   remindAskText:
     'Höchstens viermal in den nächsten zwei Wochen. Sie können es unter Konto jederzeit ausschalten.',
@@ -1225,6 +1229,7 @@ const en: Record<Key, string> = {
   signUpNext3: 'Confirm your mobile number – for the SMS if you do not respond',
   signUpNext4: 'Choose the plan',
   signUpNext5: 'Add your car – its QR code is ready at once',
+  signUpNextSecure: 'Secure your account – with your e-mail address',
   secureTitle: 'Almost done – secure your account',
   secureTitleHighlight: 'secure your account',
   secureIntro:
@@ -1339,6 +1344,7 @@ const en: Record<Key, string> = {
   paywallBenefit3: 'Scan or hold your phone to it (NFC) – decal free by post',
   paywallBenefit4: 'Servers in Germany, no ads',
   paywallLater: 'Later',
+  paywallSignIn: 'Already a customer or free access? Sign in',
   remindAskTitle: 'Shall we remind you?',
   remindAskText:
     'At most four times over the next two weeks. You can switch it off under Account at any time.',

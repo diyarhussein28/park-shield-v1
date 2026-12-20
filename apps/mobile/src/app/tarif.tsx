@@ -6,15 +6,18 @@ import { StepProgress } from '@/components/list';
 import { CheckoutForm } from '@/components/subscription';
 import { Banner, Button, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useOptionalAuth } from '@/lib/auth';
 import { isComplimentary } from '@/lib/billing';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
+import { payFirstActive, useSignupMode } from '@/lib/pay-first';
 import type { SubscriptionSummary } from '@/lib/portal';
 import { setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
+import { isStoreBillingAvailable } from '@/lib/purchases';
 import { declineReminders, reminderChoice, startReminders } from '@/lib/subscribe-reminders';
 import { space, type as typeScale, useTheme } from '@/theme/tokens';
-import { SIGNUP_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
+import { PAY_FIRST_STEP, SIGNUP_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
 import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 
 /**
@@ -22,6 +25,12 @@ import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
  * it includes and both § 312j buttons („Zahlungspflichtig bestellen – 19,99 € / Jahr“, Lifetime) under
  * the immediate-start declaration (`CheckoutForm`). No plan choice, no upgrade. After the payment: the welcome moment, then
  * straight to „Auto anlegen“.
+ *
+ * Pay first (plan 2026-12-20, spec §6.1): without a full session and with pay first on (the switch and
+ * store billing, or a provisional account already made) the paywall is the first sign-up step, right
+ * after the welcome slides: step 1 of 3, a visible „Schon Kunde oder Gratiszugang? Anmelden“, and
+ * „Später“ (and the ✕) open the e-mail sign-up (owner decision, §12 Q1). A purchase continues on
+ * „Konto sichern“. Nothing that needs a session is asked without one.
  */
 // Task 9 re-renders this same file as the real 80 × 80 sticker, so the paywall shows it automatically.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- bundled image (Metro asset id)
@@ -38,6 +47,19 @@ export default function Plans() {
   const demoOn = useDemoEnabled();
   const c = useTheme();
   const newAccount = useOptionalProfile()?.newAccount ?? false;
+  // Who the paywall sells to: a full session, or not (none, or a provisional one); undefined while the
+  // Keychain is read. Without an AuthProvider (a screen rendered on its own) as before: a full session.
+  const auth = useOptionalAuth();
+  const full = !auth
+    ? true
+    : auth.account === undefined
+      ? undefined
+      : auth.account && auth.provisional === false;
+  const store = isStoreBillingAvailable();
+  const signupMode = useSignupMode({ enabled: store && full === false });
+  /** Pay first without a full session: this paywall is the first sign-up step. */
+  const payFirst =
+    full === false && (auth?.provisional === true || payFirstActive(signupMode, store));
   // The step bar belongs to the sign-up only (`/app-sperre` passes flow=signup), not to a paywall opened
   // later from Start or „Jetzt schützen“ (device test 2026-12-15).
   const signup = useLocalSearchParams<{ flow?: string }>().flow === 'signup';
@@ -53,14 +75,16 @@ export default function Plans() {
     check();
     return navigation.addListener('focus', check);
   }, [navigation]);
-  const closable = newAccount && !canGoBack;
-  // Complimentary access (docs/complimentary-access.md): nothing to buy, straight on to the car.
+  const closable = (newAccount || payFirst) && !canGoBack;
+  // Complimentary access (docs/complimentary-access.md): nothing to buy, straight on to the car. Only a
+  // full session can hold it; without one the request would only answer 401.
   const [free, setFree] = useState(false);
   useEffect(() => {
+    if (full !== true) return;
     void api<{ subscription: SubscriptionSummary | null }>('/v1/billing/subscription')
       .then((r) => setFree(isComplimentary(r.subscription)))
       .catch(() => undefined);
-  }, []);
+  }, [full]);
   // The paywall on app start waits 24 hours from here (design 2026-12-15 §A3), also after the sign-up.
   useEffect(() => {
     if (newAccount) void setValue('paywallShownAt', new Date().toISOString());
@@ -73,6 +97,8 @@ export default function Plans() {
   // „Später“ (design 2026-12-15 §A1): the first time it asks once whether to remind; never again.
   const later = async () => {
     track('paywall_later');
+    // Without an account: today's e-mail sign-up (owner decision 2026-12-20), no reminder question.
+    if (payFirst) return router.replace('/registrieren');
     if ((await reminderChoice()) !== null) return leave();
     Alert.alert(t('remindAskTitle'), t('remindAskText'), [
       {
@@ -128,13 +154,23 @@ export default function Plans() {
               ),
         }}
       />
-      {newAccount && signup && (
+      {payFirst ? (
         <StepProgress
-          step={SIGNUP_STEP.plan}
+          step={PAY_FIRST_STEP.plan}
           total={SIGNUP_STEPS}
-          label={t('signUpStep', { step: SIGNUP_STEP.plan, total: SIGNUP_STEPS })}
-          next={t('signUpNext5')}
+          label={t('signUpStep', { step: PAY_FIRST_STEP.plan, total: SIGNUP_STEPS })}
+          next={t('signUpNextSecure')}
         />
+      ) : (
+        newAccount &&
+        signup && (
+          <StepProgress
+            step={SIGNUP_STEP.plan}
+            total={SIGNUP_STEPS}
+            label={t('signUpStep', { step: SIGNUP_STEP.plan, total: SIGNUP_STEPS })}
+            next={t('signUpNext5')}
+          />
+        )
       )}
       {/* Header of frame 2.1: the title with the real sticker tilted beside it (it wraps, never
           overlaps, at large text and 320 pt), then the four benefits. */}
@@ -172,12 +208,28 @@ export default function Plans() {
           testID="paywall-demo"
         />
       )}
-      {/* After the payment: how to be alerted (push, then the optional SMS number), 2026-12-18. */}
+      {/* Pay first: existing customers and complimentary access sign in instead of buying (spec §6.1). */}
+      {payFirst && (
+        <Button
+          label={t('paywallSignIn')}
+          variant="ghost"
+          onPress={() => {
+            track('paywall_signin_tap');
+            router.push('/anmelden');
+          }}
+          testID="paywall-signin"
+        />
+      )}
+      {/* After the payment: how to be alerted (push, then the optional SMS number), 2026-12-18. Pay
+          first: a purchase without an account goes on to „Konto sichern“; where pay first is not
+          possible, the tap leads to the e-mail sign-up. A full session buys as before. */}
       <CheckoutForm
         showFeatures={false}
         onPaid={() => router.replace('/benachrichtigung-einrichten')}
+        onSecure={() => router.replace('/konto-sichern')}
+        onNeedAccount={() => router.push('/registrieren')}
       />
-      {newAccount && (
+      {(newAccount || payFirst) && (
         <Button
           label={t('paywallLater')}
           variant="ghost"
