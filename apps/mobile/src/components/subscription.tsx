@@ -5,10 +5,12 @@ import {
   STORE_PLAN_PRICE_CENTS,
   type PlanTerm,
 } from '@parkshield/shared/plans';
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { ApiError, api } from '@/lib/api';
+import { useOptionalAuth } from '@/lib/auth';
 import {
   STICKER_VALUE_CENTS,
   isStoreProvider,
@@ -17,13 +19,17 @@ import {
   storeManageUrl,
   type BillingProvider,
 } from '@/lib/billing';
+import { loadSignupMode, notePayFirstOff, payFirstActive, useSignupMode } from '@/lib/pay-first';
+import { setFlag } from '@/lib/prefs';
 import {
   isStoreBillingAvailable,
   lifetimePackage,
+  loginPurchases,
   purchaseYearly,
   restoreStorePurchases,
   yearlyPackage,
 } from '@/lib/purchases';
+import { getSession, getSessionKind, type SessionKind } from '@/lib/session';
 import {
   buyCoupon,
   checkCoupon,
@@ -262,16 +268,55 @@ export type CheckoutState =
 /** iOS after Apple's code sheet: when the app checks for the purchase by itself (first at once). */
 export const IOS_RECHECK_MS = [0, 3_000, 6_000];
 
+/** The server refused a new provisional account (switch off, too many): the e-mail-first order. */
+class EmailFirst extends Error {}
+
+/** RevenueCat's „product not available“ code: the store offers no package for the term (yet). */
+const notOffered = () => Object.assign(new Error('store_package_missing'), { code: '5' });
+
+/**
+ * Pay first (plan 2026-12-20, task 12): a caller that passes `onSecure` / `onNeedAccount` (the paywall)
+ * also sells without a full session. Nothing happens on opening it: RevenueCat stays unconfigured (rule
+ * A1) and the prices come from `STORE_*_PRICE_CENTS` until the store's own load after the tap
+ * (decision 4). With the switch on and store billing, the pay, coupon or restore tap creates the
+ * provisional account once (`startProvisional`), then `store/prepare`, the RevenueCat login and the
+ * store sheet; a purchase sets the device flag `mustSecure` and goes on to „Konto sichern“ at once,
+ * before any sync answered. Switch off, a build without store billing, or the server refusing a new
+ * account: the tap leads to the e-mail sign-up (`onNeedAccount`). A full session, and a caller without
+ * these props, work exactly as before.
+ */
 export function CheckoutForm({
   onPaid: paidDone,
+  onSecure,
+  onNeedAccount,
   showFeatures = true,
 }: {
   onPaid: () => void;
+  /** Pay first: a purchase without a verified e-mail continues on „Konto sichern“. */
+  onSecure?: () => void;
+  /** Pay first not possible without an account (switch off, no store billing): the e-mail sign-up. */
+  onNeedAccount?: () => void;
   /** The plan's feature list in the card; the paywall shows its own four benefits instead. */
   showFeatures?: boolean;
 }) {
   const c = useTheme();
   const store = isStoreBillingAvailable();
+  const router = useRouter();
+  const auth = useOptionalAuth();
+  const aware = Boolean(onSecure || onNeedAccount);
+  // The session this form sells to: undefined while read; a caller without the pay-first props is
+  // treated as before (a full session).
+  const [kind, setKind] = useState<SessionKind | null | undefined>(undefined);
+  /** No full session: the pay-first rules decide what a tap does. */
+  const sessionless = aware && kind !== undefined && kind !== 'full';
+  const signupMode = useSignupMode({ enabled: sessionless && store });
+  /** Pay first possible here: store billing and the switch on, or a provisional account already made. */
+  const payFirstOn =
+    sessionless && store && (kind === 'provisional' || payFirstActive(signupMode, store));
+  // The restored purchase belongs to another (verified) account: sign in as that one.
+  const [ownedElsewhere, setOwnedElsewhere] = useState(false);
+  /** One purchase or restore at a time (a double tap before the busy state shows). */
+  const inFlight = useRef(false);
   const [promo, setPromo] = useState('');
   const [immediate, setImmediate] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -356,45 +401,64 @@ export function CheckoutForm({
 
   useEffect(() => {
     let on = true;
-    void Promise.all([
-      api<CheckoutTexts>(`/v1/legal/checkout-texts?locale=${lang()}`),
-      api<{
-        subscription?: SubscriptionSummary | null;
-        hadSubscription?: boolean;
-        paused?: PausedSubscription | null;
-      }>('/v1/billing/subscription').catch(() => ({
-        subscription: null,
-        hadSubscription: false,
-        paused: null,
-      })),
-      api<PortalMe>('/v1/me').catch(() => null),
-    ])
-      .then(([tx, sub, me]) => {
-        if (!on) return;
-        setTexts(tx);
-        setResubscribe(Boolean(sub.hadSubscription));
-        setLive(sub.subscription ?? null);
-        setPaused(sub.paused ?? null);
-        setUserId(me?.id ?? null);
-      })
-      .catch(() => on && setTexts('error'));
-    if (store) {
-      void yearlyPackage()
-        .then((p) => on && setPkg(p ?? 'error'))
-        .catch(() => on && setPkg('error'));
-      void lifetimePackage()
-        .then((p) => on && setLifePkg(p))
-        .catch(() => undefined);
-    }
+    const load = (k: SessionKind | null) => {
+      // Without a session the account's own reads would only answer 401.
+      const signedIn = k !== null;
+      void Promise.all([
+        api<CheckoutTexts>(`/v1/legal/checkout-texts?locale=${lang()}`),
+        signedIn
+          ? api<{
+              subscription?: SubscriptionSummary | null;
+              hadSubscription?: boolean;
+              paused?: PausedSubscription | null;
+            }>('/v1/billing/subscription').catch(() => ({
+              subscription: null,
+              hadSubscription: false,
+              paused: null,
+            }))
+          : { subscription: null, hadSubscription: false, paused: null },
+        signedIn ? api<PortalMe>('/v1/me').catch(() => null) : null,
+      ])
+        .then(([tx, sub, me]) => {
+          if (!on) return;
+          setTexts(tx);
+          setResubscribe(Boolean(sub.hadSubscription));
+          setLive(sub.subscription ?? null);
+          setPaused(sub.paused ?? null);
+          setUserId(me?.id ?? null);
+          setKind(k);
+        })
+        .catch(() => on && setTexts('error'));
+      // RevenueCat only for a full session; pay first logs it in after a tap (rule A1).
+      if (store && k === 'full') {
+        void yearlyPackage()
+          .then((p) => on && setPkg(p ?? 'error'))
+          .catch(() => on && setPkg('error'));
+        void lifetimePackage()
+          .then((p) => on && setLifePkg(p))
+          .catch(() => undefined);
+      }
+    };
+    if (aware) void getSessionKind().then((k) => on && load(k));
+    else load('full');
     return () => {
       on = false;
     };
-  }, [store]);
+  }, [store, aware]);
 
-  // The store's own price (19,99 €, the same as Stripe) when the store is used.
-  const price = store && pkg && pkg !== 'error' ? pkg.product.priceString : planPrice();
+  // The store's own price (19,99 €, the same as Stripe) when the store is used; without a full session
+  // the store price from the shared constants until the store's own load after the tap (decision 4).
+  const sessionlessStore = sessionless && store;
+  const price =
+    store && pkg && pkg !== 'error'
+      ? pkg.product.priceString
+      : sessionlessStore
+        ? euro(STORE_PLAN_PRICE_CENTS, lang())
+        : planPrice();
   const lifePrice =
-    store && lifePkg ? lifePkg.product.priceString : euro(LIFETIME_PRICE_CENTS, lang());
+    store && lifePkg
+      ? lifePkg.product.priceString
+      : euro(sessionlessStore ? STORE_LIFETIME_PRICE_CENTS : LIFETIME_PRICE_CENTS, lang());
   // The real amounts behind the comparison texts (the store's prices when it sells the plan).
   const yearCents =
     store && pkg && pkg !== 'error'
@@ -417,7 +481,8 @@ export function CheckoutForm({
   const lifePayPrice = lifeOffer
     ? (couponPrices.lifetime ?? euro(lifeOffer.priceCents, lang()))
     : lifePrice;
-  const lifetimeOffered = !store || Boolean(lifePkg) || Boolean(lifeOffer);
+  // Without a full session the store is not asked before the tap: both buttons stay (decision 4).
+  const lifetimeOffered = !store || sessionless || Boolean(lifePkg) || Boolean(lifeOffer);
 
   const check = (sessionId: string | null) =>
     api<{ status: 'active' | 'pending' }>('/v1/billing/checkout/confirm', {
@@ -425,12 +490,81 @@ export function CheckoutForm({
     }).catch(() => ({ status: 'pending' as const }));
 
   const syncStore = () =>
-    api<{ status: 'active' | 'pending' }>('/v1/billing/store/sync', { body: {} }).catch(() => ({
+    api<{ status: 'active' | 'pending' | 'owned_elsewhere' }>('/v1/billing/store/sync', {
+      body: {},
+    }).catch(() => ({
       status: 'pending' as const,
     }));
 
+  // Pay first: the account the tap buys for. The id already known (a provisional session read at
+  // mount), else the provisional account, created once (a cancelled sheet keeps it for the retry).
+  const accountId = useRef<string | null>(null);
+  const creating = useRef<Promise<string> | null>(null);
+  const ensureAccount = (): Promise<string> => {
+    const known = accountId.current ?? userId;
+    if (known) return Promise.resolve(known);
+    creating.current ??= (async () => {
+      let id: string | undefined;
+      if (await getSession()) {
+        // A provisional session whose id the mount could not read.
+        id = (await api<{ id?: string }>('/v1/me')).id;
+      } else if (auth) {
+        try {
+          id = (await auth.startProvisional()).userId;
+        } catch (err) {
+          // 404 `pay_first_off` (switched off since the mode was read) or 429: the e-mail-first order.
+          if (
+            err instanceof ApiError &&
+            err.status === 404 &&
+            err.body?.error === 'pay_first_off'
+          ) {
+            notePayFirstOff();
+            throw new EmailFirst();
+          }
+          if (err instanceof ApiError && err.status === 429) throw new EmailFirst();
+          throw err;
+        }
+      }
+      if (!id) throw new Error('no_user');
+      accountId.current = id;
+      setUserId(id);
+      setKind((k) => (k === null ? 'provisional' : k));
+      return id;
+    })().finally(() => {
+      creating.current = null;
+    });
+    return creating.current;
+  };
+
+  /**
+   * RevenueCat runs for the account now: the store's own packages and prices (decision 4). For `term`
+   * (the tapped button) a store error propagates (its own text); the other one only updates a price.
+   */
+  const loadPackages = async (term?: PlanTerm) => {
+    const [year, life] = await Promise.all([
+      term === 'year' ? yearlyPackage() : yearlyPackage().catch(() => null),
+      term === 'lifetime' ? lifetimePackage() : lifetimePackage().catch(() => null),
+    ]);
+    if (year) setPkg(year);
+    setLifePkg(life);
+    return term === 'lifetime' ? life : year;
+  };
+
+  /**
+   * Pay first, after the store sheet (or a sync) found the purchase: the device flag first (an app
+   * killed now still lands on „Konto sichern“), the sync in the background, then „Konto sichern“ at
+   * once, never waiting for the server.
+   */
+  const afterPurchase = async (sync = true) => {
+    setState('idle');
+    track('purchase_done');
+    await setFlag('mustSecure', true);
+    if (sync) void syncStore();
+    (onSecure ?? paidDone)();
+  };
+
   // Back from Stripe or the store with success: confirm right away instead of waiting for the webhook.
-  const confirm = async (probe: () => Promise<{ status: 'active' | 'pending' }>) => {
+  const confirm = async (probe: () => Promise<{ status: string }>) => {
     setState('confirming');
     for (let i = 0; i < 6; i++) {
       if ((await probe()).status === 'active') {
@@ -443,8 +577,9 @@ export function CheckoutForm({
     setState(probe === syncStore ? 'failed_store' : 'failed');
   };
 
-  const submitStore = async (term: PlanTerm) => {
-    const chosen = term === 'lifetime' ? lifePkg : pkg;
+  /** `account`: pay first, the provisional account the tap made sure of (RevenueCat after `prepare`). */
+  const submitStore = async (term: PlanTerm, account?: string) => {
+    const known = term === 'lifetime' ? lifePkg : pkg;
     // A term the coupon does not offer is bought at the normal price, without the coupon.
     let offer = coupon?.offers.find((o) => o.term === term);
     if (offer && coupon && released.current) {
@@ -456,7 +591,7 @@ export function CheckoutForm({
       if (!offer) throw new ApiError(409, { error: 'promo_unavailable' });
     }
     if (!texts || texts === 'error') return;
-    if (!offer && (!chosen || chosen === 'error')) return;
+    if (!account && !offer && (!known || known === 'error')) return;
     // Proof of what was agreed, stored before the store sheet opens (same as the web checkout).
     const prepared = await api<{ appUserId: string }>('/v1/billing/store/prepare', {
       body: {
@@ -465,8 +600,10 @@ export function CheckoutForm({
         termsVersion: texts.terms.version,
       },
     });
-    const id = prepared.appUserId || userId;
+    const id = prepared.appUserId || account || userId;
     if (!id) throw new Error('no_user');
+    // Pay first: RevenueCat hears of the account only now, after the consents (rule A1).
+    if (account) await loginPurchases(id);
     if (offer) {
       if (offer.platform === 'ios') {
         setIosStep({ offer, appUserId: id });
@@ -475,9 +612,24 @@ export function CheckoutForm({
       await finishCoupon(offer, id);
       return;
     }
-    const r = await purchaseYearly(chosen as PurchasesPackage, id);
+    const chosen = account ? await loadPackages(term) : (known as PurchasesPackage);
+    if (!chosen) throw notOffered();
+    const r = await purchaseYearly(chosen, id);
     if (r === 'canceled') setState('canceled');
+    else if (account) await afterPurchase();
     else await confirm(syncStore);
+  };
+
+  /** Pay first, no full session: the provisional account and the store, or the e-mail sign-up. */
+  const submitWithoutAccount = async (term: PlanTerm) => {
+    const payFirst =
+      store &&
+      (kind === 'provisional' || payFirstActive(signupMode ?? (await loadSignupMode()), store));
+    if (!payFirst) {
+      onNeedAccount?.();
+      return;
+    }
+    await submitStore(term, await ensureAccount());
   };
 
   // The coupon purchase: Android's store sheet (then the sync polling), or Apple's code sheet (then a neutral
@@ -497,7 +649,8 @@ export function CheckoutForm({
       setState('ios_pending');
       return;
     }
-    await confirm(syncStore);
+    if (sessionless) await afterPurchase();
+    else await confirm(syncStore);
   };
 
   // iOS: a sync after Apple's sheet (button „Kauf prüfen“, or the app coming back to the front). Answers
@@ -512,7 +665,9 @@ export function CheckoutForm({
       if (id) await syncAppleRedemption(id);
       if ((await syncStore()).status === 'active') {
         setState('idle');
-        onPaid();
+        // Pay first: found by this sync, so „Konto sichern“ follows without another one.
+        if (sessionless) await afterPurchase(false);
+        else onPaid();
         return true;
       }
       if (showNotYet) setIosNotYet(true);
@@ -600,37 +755,84 @@ export function CheckoutForm({
       setStickerMissing(true);
       return;
     }
+    if (inFlight.current) return;
+    inFlight.current = true;
     track(term === 'lifetime' ? 'paywall_buy_lifetime' : 'paywall_buy_year');
     setBusy(true);
     setBusyTerm(term);
     setError(null);
     setInfo(null);
+    setOwnedElsewhere(false);
     setState('idle');
     try {
-      await (store ? submitStore(term) : submitStripe(term));
+      if (sessionless) await submitWithoutAccount(term);
+      else await (store ? submitStore(term) : submitStripe(term));
     } catch (err) {
+      if (err instanceof EmailFirst) {
+        onNeedAccount?.();
+        return;
+      }
       track('purchase_failed');
       const couponKey = couponErrorKey(err);
       setError(couponKey ? t(couponKey) : store ? storePurchaseErrorText(err) : errorText(err));
     } finally {
       setBusy(false);
+      inFlight.current = false;
     }
   };
 
   // „Käufe wiederherstellen“ (App Store rule): the store re-sends the purchases, our API reads them.
+  // Pay first without a session: a provisional account first (an Android reinstall: P′, spec §6.3).
   const restore = async () => {
-    if (!userId) return;
+    if (sessionless ? !payFirstOn : !userId) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
+    if (sessionless) track('restore_tap');
     setRestoring(true);
     setError(null);
     setInfo(null);
+    setOwnedElsewhere(false);
     try {
-      await restoreStorePurchases(userId);
-      if ((await syncStore()).status === 'active') onPaid();
-      else setInfo(t('restoreNone'));
+      const id = sessionless ? await ensureAccount() : userId!;
+      await restoreStorePurchases(id);
+      const { status } = await syncStore();
+      if (status === 'active') {
+        if (sessionless) await afterPurchase(false);
+        else onPaid();
+      } else if (status === 'owned_elsewhere' && sessionless) {
+        // An existing customer's purchase: it stays theirs; signing in as them takes it back.
+        setOwnedElsewhere(true);
+      } else setInfo(t('restoreNone'));
     } catch (err) {
+      if (err instanceof EmailFirst) {
+        onNeedAccount?.();
+        return;
+      }
       setError(storePurchaseErrorText(err));
     } finally {
       setRestoring(false);
+      inFlight.current = false;
+    }
+  };
+
+  /** After `owned_elsewhere`: the sign-in as the purchase's owner restores once (spec §7.1 rule 4). */
+  const signInAsOwner = async () => {
+    await setFlag('restoreAfterSignIn', true);
+    router.push('/anmelden');
+  };
+
+  /** Pay first: the coupon check needs the account and RevenueCat (its store prices) first. */
+  const beforeCoupon = async (): Promise<boolean | void> => {
+    try {
+      const id = await ensureAccount();
+      await loginPurchases(id);
+      void loadPackages();
+    } catch (err) {
+      if (err instanceof EmailFirst) {
+        onNeedAccount?.();
+        return false;
+      }
+      throw err;
     }
   };
 
@@ -742,6 +944,10 @@ export function CheckoutForm({
             fullYearCents={yearCents}
             storePrices={couponPrices}
             disabled={busy}
+            // Without a full session /v1/app/config is not readable: the signup mode says whether
+            // coupons are on (decision 5), and the check first needs the account.
+            enabled={sessionless ? payFirstOn && signupMode?.couponsEnabled === true : undefined}
+            beforeCheck={sessionless ? beforeCoupon : undefined}
           />
         )}
         {/* TODO [LEGAL REVIEW: mandatory immediate-start consent] text comes from legal_texts */}
@@ -759,6 +965,21 @@ export function CheckoutForm({
         {storeMissing && <Banner tone="warn">{t('storeUnavailable')}</Banner>}
         {error && <Banner tone="err">{error}</Banner>}
         {info && <Banner tone="info">{info}</Banner>}
+        {ownedElsewhere && (
+          <View style={s.facts} testID="restore-owned-elsewhere">
+            <Banner tone="warn">
+              {t('storeErrOtherAccount', {
+                store: storeName(Platform.OS === 'ios' ? 'app_store' : 'play_store'),
+              })}
+            </Banner>
+            <Button
+              variant="secondary"
+              label={t('obHaveAccount')}
+              onPress={() => void signInAsOwner()}
+              testID="restore-sign-in"
+            />
+          </View>
+        )}
         {/* § 312j BGB: the button names the obligation to pay and the price. */}
         {iosStep && iosStep.offer.platform === 'ios' && (
           <View style={s.facts} testID="coupon-ios-step">
@@ -796,7 +1017,8 @@ export function CheckoutForm({
             busy ||
             !immediate ||
             Boolean(iosStep) ||
-            (store && !yearOffer && (!pkg || pkg === 'error'))
+            // Without a full session the package loads after the tap (decision 4).
+            (store && !sessionless && !yearOffer && (!pkg || pkg === 'error'))
           }
           testID="pay"
         />
@@ -852,7 +1074,7 @@ export function CheckoutForm({
           label={t('restorePurchases')}
           onPress={() => void restore()}
           busy={restoring}
-          disabled={!userId}
+          disabled={sessionless ? !payFirstOn || busy : !userId}
           testID="restore"
         />
       )}

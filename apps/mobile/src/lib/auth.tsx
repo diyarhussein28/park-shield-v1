@@ -55,7 +55,8 @@ interface Auth {
   /**
    * Pay first: creates the provisional account (`POST /v1/account/provisional`) on the first pay, coupon
    * or restore tap and keeps its session. No device registration and no RevenueCat here: the caller logs
-   * RevenueCat in after `store/prepare` (rule A1).
+   * RevenueCat in after `store/prepare` (rule A1). A second call while one is on its way gets the same
+   * account (a double tap). Errors (404 `pay_first_off`, 429) propagate; nothing is stored then.
    */
   startProvisional: () => Promise<{ userId: string }>;
   /** „Konto sichern“ attached the address to this account (E1/E2): the same token is a full session. */
@@ -258,15 +259,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [start],
   );
 
-  const startProvisional = useCallback(async () => {
-    const r = await api<{ token: string; expiresAt: string; userId: string }>(
-      '/v1/account/provisional',
-      { body: { platform: PLATFORM, locale: lang() }, auth: false },
-    );
-    await setSession(r.token, 'provisional');
-    checkSaved.current = false;
-    setKind('provisional');
-    return { userId: r.userId };
+  /** One account per tap: a second call while the first is on its way gets the same answer. */
+  const creating = useRef<Promise<{ userId: string }> | null>(null);
+  const startProvisional = useCallback(() => {
+    creating.current ??= (async () => {
+      const r = await api<{ token: string; expiresAt: string; userId: string }>(
+        '/v1/account/provisional',
+        { body: { platform: PLATFORM, locale: lang() }, auth: false },
+      );
+      await setSession(r.token, 'provisional');
+      // Past the welcome slides (also from a link straight to the paywall): if this session ends,
+      // the next stop is the sign-in, not the first slide.
+      await setFlag('onboarded', true);
+      checkSaved.current = false;
+      setKind('provisional');
+      return { userId: r.userId };
+    })().finally(() => {
+      creating.current = null;
+    });
+    return creating.current;
   }, []);
 
   const secured = becomeFull;
@@ -355,3 +366,6 @@ export function useAuth(): Auth {
   if (!a) throw new Error('useAuth outside AuthProvider');
   return a;
 }
+
+/** The auth state where a provider exists (null elsewhere, e.g. a form rendered on its own). */
+export const useOptionalAuth = (): Auth | null => useContext(Ctx);

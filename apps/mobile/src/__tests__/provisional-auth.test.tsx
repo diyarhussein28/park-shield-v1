@@ -122,6 +122,71 @@ describe('provisional sessions (pay first, plan task 9)', () => {
     expect(calls().filter((c) => c.includes('/v1/app/devices'))).toEqual([]);
   });
 
+  it('a double tap creates one provisional account', async () => {
+    let made = 0;
+    serve({
+      'POST /v1/account/provisional': () => {
+        made += 1;
+        return { token: P_TOKEN, expiresAt: '2028-01-24T10:00:00.000Z', userId: P_ID };
+      },
+    });
+    await show();
+    await waitFor(() => expect(auth?.signedIn).toBe(false));
+    let both: { userId: string }[] = [];
+    await act(async () => {
+      both = await Promise.all([auth!.startProvisional(), auth!.startProvisional()]);
+    });
+    expect(made).toBe(1);
+    expect(both).toEqual([{ userId: P_ID }, { userId: P_ID }]);
+    expect(await getSession()).toBe(P_TOKEN);
+  });
+
+  it('a pay-first account counts as onboarded: a later sign-out of it leads to the sign-in', async () => {
+    serve({
+      'POST /v1/account/provisional': {
+        token: P_TOKEN,
+        expiresAt: '2028-01-24T10:00:00.000Z',
+        userId: P_ID,
+      },
+    });
+    await show();
+    await waitFor(() => expect(auth?.signedIn).toBe(false));
+    expect(await getFlag('onboarded')).toBe(false);
+    await act(async () => {
+      await auth!.startProvisional();
+    });
+    expect(await getFlag('onboarded')).toBe(true);
+  });
+
+  it('a refused provisional account stores nothing and may be tried again', async () => {
+    let refuse = true;
+    global.fetch = jest.fn(async (url: string) => {
+      if (url.endsWith('/v1/account/provisional') && refuse)
+        return {
+          ok: false,
+          status: 429,
+          json: async () => ({ error: 'rate_limited' }),
+        } as Response;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ token: P_TOKEN, expiresAt: '2028-01-24T10:00:00.000Z', userId: P_ID }),
+      } as Response;
+    }) as unknown as typeof fetch;
+    await show();
+    await waitFor(() => expect(auth?.signedIn).toBe(false));
+    await act(async () => {
+      await expect(auth!.startProvisional()).rejects.toMatchObject({ status: 429 });
+    });
+    expect(await getSession()).toBeNull();
+    expect(await getFlag('onboarded')).toBe(false);
+    refuse = false;
+    await act(async () => {
+      await auth!.startProvisional();
+    });
+    expect(await getSession()).toBe(P_TOKEN);
+  });
+
   it('does not log RevenueCat in for a provisional session at start', async () => {
     await setSession(P_TOKEN, 'provisional');
     // The flag waits for a full sign-in; a provisional session never restores.

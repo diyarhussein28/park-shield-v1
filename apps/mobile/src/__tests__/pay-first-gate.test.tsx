@@ -10,8 +10,14 @@ import { demoState, endDemo, startDemo } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
 import { LockProvider } from '@/lib/lock';
 import { resetPayFirstForTests, resetSignupModeForTests } from '@/lib/pay-first';
-import { clearAccountFlags, setFlag } from '@/lib/prefs';
-import { effectiveSecure, ProfileProvider, useProfile, type SecureState } from '@/lib/profile';
+import { clearAccountFlags, peekFlag, setFlag } from '@/lib/prefs';
+import {
+  effectiveSecure,
+  ProfileProvider,
+  SECURE_WAIT_MS,
+  useProfile,
+  type SecureState,
+} from '@/lib/profile';
 import { clearSession, getSession, setSession } from '@/lib/session';
 
 /**
@@ -126,6 +132,18 @@ const routedTo = () => [
     [...mockRouter.replace.mock.calls, ...mockRouter.dismissTo.mock.calls].map(([to]) => to),
   ),
 ];
+/** The last place the gate sent the person (replace or dismissTo, by call order). */
+const lastRoute = () =>
+  [
+    ...mockRouter.replace.mock.calls.map(
+      (c, i) => [mockRouter.replace.mock.invocationCallOrder[i]!, c[0]] as const,
+    ),
+    ...mockRouter.dismissTo.mock.calls.map(
+      (c, i) => [mockRouter.dismissTo.mock.invocationCallOrder[i]!, c[0]] as const,
+    ),
+  ]
+    .sort((a, b) => a[0] - b[0])
+    .at(-1)?.[1];
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -463,6 +481,160 @@ describe('the gate in the app shell', () => {
     expect(routedTo()).toContain('/konto-sichern');
   });
 
+  it('a profile answer that never comes ends the wait after a few seconds', async () => {
+    await setSession(P_TOKEN, 'provisional');
+    mockSegments = ['(tabs)'];
+    let late!: () => void;
+    serve({
+      'GET /v1/me': () => ({ body: { id: P_ID, provisional: true } }),
+      'GET /v1/me/profile': () =>
+        new Promise<Answer>((r) => {
+          late = () => r(profile('required', { provisional: true })());
+        }),
+    });
+    jest.useFakeTimers();
+    try {
+      await showGate();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(50);
+      });
+      expect(screen.getByTestId('gate-wait')).toBeTruthy();
+      expect(routedTo()).toEqual([]);
+      // A stuck request never keeps the app under the cover: after a few seconds it counts as `none`.
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(SECURE_WAIT_MS);
+      });
+      expect(screen.queryByTestId('gate-wait')).toBeNull();
+      expect(routedTo()).toEqual(['/willkommen']);
+      // The server's word still counts when it arrives.
+      await act(async () => {
+        late();
+        await jest.advanceTimersByTimeAsync(50);
+      });
+      expect(lastRoute()).toBe('/konto-sichern');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('the paywall creating a provisional account shows no wait cover over itself', async () => {
+    mockSegments = ['tarif'];
+    serve({
+      'GET /v1/app/signup-mode': () => ({ body: { payFirst: true, couponsEnabled: false } }),
+      'POST /v1/account/provisional': () => ({
+        body: { token: P_TOKEN, expiresAt: '2028-01-24T10:00:00.000Z', userId: P_ID },
+      }),
+      'GET /v1/me/profile': never,
+    });
+    let auth!: ReturnType<typeof useAuth>;
+    function Grab() {
+      auth = useAuth();
+      return null;
+    }
+    await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 0, bottom: 0, left: 0, right: 0 }}>
+        <AuthProvider>
+          <ProfileProvider>
+            <LockProvider>
+              <AlertsProvider>
+                <Grab />
+                <Gate />
+              </AlertsProvider>
+            </LockProvider>
+          </ProfileProvider>
+        </AuthProvider>
+      </SafeAreaInsetsContext.Provider>,
+    );
+    await settle();
+    await act(async () => {
+      await auth.startProvisional();
+    });
+    await settle();
+    // The store sheet and the paywall's own busy state show the progress; the person stays.
+    expect(screen.queryByTestId('gate-wait')).toBeNull();
+    expect(routedTo()).toEqual([]);
+  });
+
+  it('the signup mode is asked only when it can matter: signed out, with store billing', async () => {
+    // A full session never needs it.
+    await setSession(A_TOKEN);
+    mockSegments = ['(tabs)'];
+    serve({ 'GET /v1/me': () => ({ body: { id: A_ID } }) });
+    let view = await showGate();
+    await settle();
+    expect(count('GET /v1/app/signup-mode')).toBe(0);
+    await view.unmount();
+
+    // A build without store billing never pays first.
+    await clearSession();
+    mockStore = false;
+    mockSegments = ['willkommen'];
+    serve({});
+    view = await showGate();
+    await settle();
+    expect(count('GET /v1/app/signup-mode')).toBe(0);
+    await view.unmount();
+
+    // Signed out with store billing: asked once.
+    mockStore = true;
+    serve({});
+    await showGate();
+    await settle();
+    expect(count('GET /v1/app/signup-mode')).toBe(1);
+  });
+
+  it('app killed after „Konto sichern“ joined an existing account, before the answer: the sign-in moves the purchase', async () => {
+    // The join (E3) revoked the provisional session on the server; the phone still has it and the flag.
+    await setSession(P_TOKEN, 'provisional');
+    await setFlag('mustSecure', true);
+    await setFlag('onboarded', true);
+    mockSegments = ['(tabs)'];
+    const asA = async () => (await getSession()) === A_TOKEN;
+    serve({
+      'GET /v1/me': async () =>
+        (await asA())
+          ? { body: { id: A_ID, email: 'kim@example.de', provisional: false } }
+          : { status: 401, body: { error: 'unauthorized' } },
+      'GET /v1/me/profile': async () =>
+        (await asA())
+          ? profile('move_purchase')()
+          : { status: 401, body: { error: 'unauthorized' } },
+      'POST /v1/auth/email/verify-code': () => ({ body: { token: A_TOKEN } }),
+    });
+    let auth!: ReturnType<typeof useAuth>;
+    function Grab() {
+      auth = useAuth();
+      return null;
+    }
+    await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 0, bottom: 0, left: 0, right: 0 }}>
+        <AuthProvider>
+          <ProfileProvider>
+            <LockProvider>
+              <AlertsProvider>
+                <Grab />
+                <Gate />
+              </AlertsProvider>
+            </LockProvider>
+          </ProfileProvider>
+        </AuthProvider>
+      </SafeAreaInsetsContext.Provider>,
+    );
+    await settle(60);
+    // The revoked session signs out; the flag of that session is gone; the sign-in follows.
+    expect(await getSession()).toBeNull();
+    expect(peekFlag('mustSecure')).toBe(false);
+    expect(lastRoute()).toBe('/anmelden');
+    expect(purchases.syncStorePurchases).not.toHaveBeenCalled();
+
+    // Signed in as the joined account: the store purchase still sits on the merged provisional id,
+    // so the transfer is tried at once (move_purchase, plan decision 11).
+    await act(() => auth.verifyCode('kim@example.de', '123456'));
+    await settle(60);
+    expect(purchases.syncStorePurchases).toHaveBeenCalledWith(A_ID);
+    expect(count('POST /v1/billing/store/sync')).toBe(1);
+  });
+
   it('a purchase the server knows (no flag on this phone) waits for its word, then „Konto sichern“', async () => {
     await setSession(P_TOKEN, 'provisional');
     let answer!: () => void;
@@ -689,6 +861,43 @@ describe('the profile’s secure state', () => {
     await showProbe();
     await settle();
     expect(secureNow()).toBe('none');
+  });
+
+  it('a stuck later read keeps the state already known (the wait cap only fills an unknown one)', async () => {
+    await setSession(P_TOKEN, 'provisional');
+    serve({
+      'GET /v1/me': () => ({ body: { id: P_ID, provisional: true } }),
+      'GET /v1/me/profile': profile('required', { provisional: true }),
+    });
+    let reload!: () => Promise<void>;
+    function Reloader() {
+      reload = useProfile().reload;
+      return null;
+    }
+    await render(
+      <AuthProvider>
+        <ProfileProvider>
+          <Reloader />
+          <Probe />
+        </ProfileProvider>
+      </AuthProvider>,
+    );
+    await settle();
+    expect(secureNow()).toBe('required');
+    serve({
+      'GET /v1/me': () => ({ body: { id: P_ID, provisional: true } }),
+      'GET /v1/me/profile': never,
+    });
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        void reload();
+        await jest.advanceTimersByTimeAsync(SECURE_WAIT_MS + 10);
+      });
+      expect(secureNow()).toBe('required');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('is read again when the session turns full (the provisional account’s answer is void)', async () => {

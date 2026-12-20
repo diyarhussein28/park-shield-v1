@@ -50,6 +50,11 @@ export function couponPriceLines(
  * reservation), then „CODE · 25 % Rabatt“ with the discounted prices and „Entfernen“. Shown only while the
  * server's kill switch (`couponsEnabled` in GET /v1/app/config) is on, so with it off the paywall is
  * exactly as before. A coupon from a link (`/app/gutschein/<code>`) is taken once and checked at once.
+ *
+ * Pay first (plan 2026-12-20, decision 5): the paywall without a full session passes `enabled` (the
+ * signup mode's `couponsEnabled`; /v1/app/config needs a session) and `beforeCheck` (the provisional
+ * account and RevenueCat before the check). There a link's code is filled in and waits for the tap:
+ * nothing is created without one (rule A1).
  */
 export function CouponField({
   applied,
@@ -58,6 +63,8 @@ export function CouponField({
   fullYearCents,
   storePrices,
   disabled,
+  enabled: enabledProp,
+  beforeCheck,
 }: {
   applied: CouponCheck | null;
   onChange: (check: CouponCheck | null) => void;
@@ -67,9 +74,14 @@ export function CouponField({
   fullYearCents?: number;
   storePrices?: Partial<Record<CouponOffer['term'], string>>;
   disabled?: boolean;
+  /** Overrides the `/v1/app/config` read (which is then skipped). */
+  enabled?: boolean;
+  /** Runs before the server check; `false` stops the check quietly (the screen went elsewhere). */
+  beforeCheck?: () => Promise<boolean | void>;
 }) {
   const c = useTheme();
-  const [enabled, setEnabled] = useState(false);
+  const [configEnabled, setConfigEnabled] = useState(false);
+  const enabled = enabledProp ?? configEnabled;
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -82,6 +94,7 @@ export function CouponField({
     setBusy(true);
     setError(null);
     try {
+      if (beforeCheck && (await beforeCheck()) === false) return;
       onChange(await checkCoupon(value));
     } catch (err) {
       const key = couponErrorKey(err);
@@ -91,26 +104,36 @@ export function CouponField({
     }
   };
 
+  // A coupon from a link, taken once coupons are on: checked at once, or (beforeCheck) left for the tap.
+  const takeLinkCoupon = () => {
+    const pending = checked.current ? null : takePendingCoupon();
+    if (!pending) return;
+    checked.current = true;
+    setOpen(true);
+    setCode(pending.toUpperCase());
+    if (!beforeCheck) void run(pending);
+  };
+
+  const fromConfig = enabledProp === undefined;
   useEffect(() => {
     let on = true;
-    void api<{ couponsEnabled?: boolean }>('/v1/app/config')
-      .then((cfg) => {
-        if (!on || !cfg.couponsEnabled) return;
-        setEnabled(true);
-        const pending = checked.current ? null : takePendingCoupon();
-        if (pending) {
-          checked.current = true;
-          setOpen(true);
-          setCode(pending.toUpperCase());
-          void run(pending);
-        }
+    // Coupons on/off from the caller (pay first: the signup mode), or from the server's config.
+    const couponsOn = fromConfig
+      ? api<{ couponsEnabled?: boolean }>('/v1/app/config').then((cfg) => {
+          if (on && cfg.couponsEnabled) setConfigEnabled(true);
+          return Boolean(cfg.couponsEnabled);
+        })
+      : Promise.resolve(Boolean(enabledProp));
+    void couponsOn
+      .then((yes) => {
+        if (on && yes) takeLinkCoupon();
       })
       .catch(() => undefined);
     return () => {
       on = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fromConfig, enabledProp]);
 
   if (!enabled) return null;
 

@@ -120,6 +120,7 @@ jest.mock('expo-file-system', () => ({
 }));
 jest.mock('@/lib/auth', () => ({
   useAuth: () => ({ signOut: jest.fn(async () => undefined) }),
+  useOptionalAuth: () => null,
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,

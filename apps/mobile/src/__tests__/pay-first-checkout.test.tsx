@@ -1,0 +1,516 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+import Purchases from 'react-native-purchases';
+import { CheckoutForm } from '@/components/subscription';
+import { AuthProvider } from '@/lib/auth';
+import { setLang, t } from '@/lib/i18n';
+import { resetPayFirstForTests, resetSignupModeForTests } from '@/lib/pay-first';
+import { euro } from '@/lib/portal';
+import { clearAccountFlags, getFlag, peekFlag } from '@/lib/prefs';
+import { clearSession, getSession, getSessionKind, setSession } from '@/lib/session';
+
+/**
+ * Pay first (plan 2026-12-20, task 12): the paywall without an account. Nothing is created on opening
+ * it and RevenueCat stays untouched (rule A1); the pay, coupon or restore tap creates the provisional
+ * account once, then the consents (`store/prepare`), the RevenueCat login and the store sheet. After the
+ * purchase „Konto sichern“ follows at once, before any sync answered. Switch off or a build without
+ * store billing: the tap leads to the e-mail sign-up, nothing is created. A full session: as before.
+ */
+
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-linking', () => ({ createURL: (p: string) => `parkshield://${p}` }));
+jest.mock('@/lib/funnel', () => ({ track: jest.fn() }));
+jest.mock('@/lib/push', () => ({
+  ...jest.requireActual('@/lib/push'),
+  registerDevice: jest.fn(async () => true),
+  unregisterDevice: jest.fn(async () => undefined),
+}));
+let mockStore = true;
+const mockOrder: string[] = [];
+const YEAR_PKG = { product: { priceString: '19,99 €', price: 19.99 } };
+const LIFE_PKG = { product: { priceString: '29,99 €', price: 29.99 } };
+jest.mock('@/lib/purchases', () => ({
+  ...jest.requireActual('@/lib/purchases'),
+  isStoreBillingAvailable: () => mockStore,
+  loginPurchases: jest.fn(async (id: string) => {
+    mockOrder.push(`login:${id}`);
+  }),
+  logoutPurchases: jest.fn(async () => undefined),
+  yearlyPackage: jest.fn(async () => {
+    mockOrder.push('package:year');
+    return YEAR_PKG;
+  }),
+  lifetimePackage: jest.fn(async () => LIFE_PKG),
+  purchaseYearly: jest.fn(async (_pkg: unknown, id: string) => {
+    mockOrder.push(`sheet:${id}`);
+    return 'purchased';
+  }),
+  restoreStorePurchases: jest.fn(async (id: string) => {
+    mockOrder.push(`restore:${id}`);
+  }),
+  syncStorePurchases: jest.fn(async () => undefined),
+}));
+
+const { track } = jest.requireMock('@/lib/funnel') as { track: jest.Mock };
+const purchases = jest.requireMock('@/lib/purchases') as {
+  loginPurchases: jest.Mock;
+  yearlyPackage: jest.Mock;
+  lifetimePackage: jest.Mock;
+  purchaseYearly: jest.Mock;
+  restoreStorePurchases: jest.Mock;
+};
+const sdk = Purchases as unknown as {
+  configure: jest.Mock;
+  getOfferings: jest.Mock;
+  getProducts: jest.Mock;
+  purchaseSubscriptionOption: jest.Mock;
+};
+const keychain = (SecureStore as unknown as { __store: Map<string, string> }).__store;
+
+const P_TOKEN = 'provisional-token-00000000000000000001';
+const A_TOKEN = 'session-token-0000000000000000000002';
+const P_ID = '7d0c1e1a-5b8f-4d2e-9a61-0c3b2f6e8a11';
+const A_ID = '2b9e4f70-1c3d-4a5b-8e6f-7a8b9c0d1e22';
+
+const TEXTS = {
+  immediateStart: { version: 3, text: 'Ich verlange den sofortigen Beginn.' },
+  terms: { version: 2, text: 'Es gelten unsere AGB.' },
+  renewalRule: 'Verlängert sich um ein Jahr.',
+};
+const CHECK = {
+  code: 'ALEX25',
+  pct: 25,
+  reservedUntil: '2026-12-20T12:30:00Z',
+  offers: [
+    {
+      term: 'year',
+      priceCents: 1499,
+      renewalCents: 1999,
+      platform: 'android',
+      android: { kind: 'option', tag: 'ps-coupon-25' },
+    },
+  ],
+};
+
+type Answer = { status?: number; body?: unknown };
+type Route = (init: RequestInit) => Answer | Promise<Answer>;
+const calls: { key: string; bearer: string | undefined }[] = [];
+const ok =
+  (body: unknown): Route =>
+  () => ({ body });
+/** A request that never answers. */
+const never: Route = () => new Promise<Answer>(() => undefined);
+let routes: Record<string, Route> = {};
+/** The fake API: `METHOD /path` (without the query) → answer. Unknown routes answer `{}`. */
+function serve(more: Record<string, Route> = {}) {
+  calls.length = 0;
+  routes = {
+    'GET /v1/legal/checkout-texts': ok(TEXTS),
+    'GET /v1/app/signup-mode': ok({ payFirst: true, couponsEnabled: false }),
+    'POST /v1/account/provisional': ok({
+      token: P_TOKEN,
+      expiresAt: '2028-01-24T10:00:00.000Z',
+      userId: P_ID,
+    }),
+    'POST /v1/billing/store/prepare': ok({ appUserId: P_ID }),
+    'POST /v1/billing/store/sync': ok({ status: 'active' }),
+    'GET /v1/billing/subscription': ok({ subscription: null, hadSubscription: false }),
+    'GET /v1/me': ok({ id: P_ID, email: null, provisional: true }),
+    'POST /v1/billing/promo/check': ok(CHECK),
+    'POST /v1/billing/promo/release': ok({ ok: true }),
+    ...more,
+  };
+  global.fetch = jest.fn(async (url: string, init: RequestInit = {}) => {
+    const key = `${init.method ?? 'GET'} ${url.replace('https://api.test', '').split('?')[0]}`;
+    const bearer = (init.headers as Record<string, string> | undefined)?.authorization;
+    calls.push({ key, bearer });
+    if (key.startsWith('POST ')) mockOrder.push(key);
+    const a = routes[key] ? await routes[key](init) : { body: {} };
+    const status = a.status ?? 200;
+    return { ok: status < 300, status, json: async () => a.body ?? {} } as Response;
+  }) as unknown as typeof fetch;
+}
+const count = (key: string) => calls.filter((c) => c.key === key).length;
+const sent = (key: string) => calls.find((c) => c.key === key);
+
+const onPaid = jest.fn();
+const onSecure = jest.fn();
+const onNeedAccount = jest.fn();
+const show = () =>
+  render(
+    <AuthProvider>
+      <CheckoutForm onPaid={onPaid} onSecure={onSecure} onNeedAccount={onNeedAccount} />
+    </AuthProvider>,
+  );
+/** Lets pending requests and effects finish inside act. */
+const settle = (ms = 30) =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, ms));
+  });
+const flat = (s: string) => s.replace(/\u00a0/g, ' ');
+const yearLabel = () => t('payButton', { price: euro(1999, 'de') });
+const tick = () => fireEvent.press(screen.getByTestId('immediate-start'));
+
+const os = Platform.OS;
+beforeEach(async () => {
+  jest.clearAllMocks();
+  mockOrder.length = 0;
+  mockStore = true;
+  Platform.OS = os;
+  setLang('de');
+  resetSignupModeForTests();
+  resetPayFirstForTests();
+  await clearSession();
+  await clearAccountFlags();
+  serve();
+});
+afterEach(() => {
+  Platform.OS = os;
+});
+
+describe('the paywall without an account (pay first, plan task 12)', () => {
+  it('without a session shows the store prices and both order buttons without touching RevenueCat', async () => {
+    await show();
+    await screen.findByTestId('pay');
+    await settle();
+    // § 312j BGB: the exact order button, with the store price from the shared constants.
+    expect(flat(yearLabel())).toBe('Zahlungspflichtig bestellen – 19,99 € / Jahr');
+    expect(screen.getByText(yearLabel())).toBeTruthy();
+    expect(screen.getByTestId('pay-lifetime')).toBeTruthy();
+    expect(screen.getByText(t('lifetimePayButton', { price: euro(2999, 'de') }))).toBeTruthy();
+    // The immediate-start declaration is never ticked in advance: the buttons wait for it.
+    expect(screen.getByTestId('pay').props.accessibilityState?.disabled).toBe(true);
+    await tick();
+    expect(screen.getByTestId('pay').props.accessibilityState?.disabled).toBeFalsy();
+    // Nothing was created and RevenueCat never heard of anyone.
+    expect(count('POST /v1/account/provisional')).toBe(0);
+    expect(purchases.loginPurchases).not.toHaveBeenCalled();
+    expect(purchases.yearlyPackage).not.toHaveBeenCalled();
+    expect(purchases.lifetimePackage).not.toHaveBeenCalled();
+    expect(sdk.configure).not.toHaveBeenCalled();
+    expect(sdk.getOfferings).not.toHaveBeenCalled();
+    // No request that needs a session (it would only answer 401).
+    expect(count('GET /v1/me')).toBe(0);
+    expect(count('GET /v1/billing/subscription')).toBe(0);
+    expect(count('GET /v1/app/config')).toBe(0);
+    expect(await getSession()).toBeNull();
+  });
+
+  it('creates the provisional account only on the pay tap, then prepare, RevenueCat login and the store sheet', async () => {
+    purchases.purchaseYearly.mockImplementationOnce(async (_pkg: unknown, id: string) => {
+      mockOrder.push(`sheet:${id}`);
+      return 'canceled';
+    });
+    await show();
+    await screen.findByTestId('pay');
+    await settle();
+    expect(mockOrder).toEqual([]);
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    await waitFor(() => expect(purchases.purchaseYearly).toHaveBeenCalled());
+    expect(mockOrder).toEqual([
+      'POST /v1/account/provisional',
+      'POST /v1/billing/store/prepare',
+      `login:${P_ID}`,
+      'package:year',
+      `sheet:${P_ID}`,
+    ]);
+    // The account is created without a session; the consents are stored under it.
+    expect(sent('POST /v1/account/provisional')?.bearer).toBeUndefined();
+    expect(sent('POST /v1/billing/store/prepare')?.bearer).toBe(`Bearer ${P_TOKEN}`);
+    expect(await getSessionKind()).toBe('provisional');
+    expect(track).toHaveBeenCalledWith('paywall_buy_year');
+  });
+
+  it('after a purchase sets mustSecure and goes to /konto-sichern before any sync answered', async () => {
+    serve({ 'POST /v1/billing/store/sync': never });
+    let flagWhenLeaving: boolean | undefined;
+    onSecure.mockImplementationOnce(() => {
+      flagWhenLeaving = peekFlag('mustSecure');
+    });
+    await show();
+    await screen.findByTestId('pay');
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    await waitFor(() => expect(onSecure).toHaveBeenCalledTimes(1));
+    expect(flagWhenLeaving).toBe(true);
+    expect(keychain.get('ps.mustSecure')).toBe('1');
+    expect(onPaid).not.toHaveBeenCalled();
+    expect(track).toHaveBeenCalledWith('purchase_done');
+    // The sync went out (fire and forget) and has not answered.
+    expect(count('POST /v1/billing/store/sync')).toBe(1);
+    expect(screen.queryByText(t('payChecking'))).toBeNull();
+  });
+
+  it('a cancelled store sheet keeps the provisional account for a retry', async () => {
+    purchases.purchaseYearly.mockResolvedValueOnce('canceled');
+    await show();
+    await screen.findByTestId('pay');
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    expect(await screen.findByTestId('pay-canceled')).toBeTruthy();
+    expect(await getSession()).toBe(P_TOKEN);
+    expect(onSecure).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('pay'));
+    await waitFor(() => expect(onSecure).toHaveBeenCalledTimes(1));
+    expect(count('POST /v1/account/provisional')).toBe(1);
+    expect(count('POST /v1/billing/store/prepare')).toBe(2);
+    expect(purchases.purchaseYearly).toHaveBeenLastCalledWith(YEAR_PKG, P_ID);
+    // The account made by the first tap is used again as it is (not even read again).
+    expect(count('GET /v1/me')).toBe(0);
+  });
+
+  it('once RevenueCat runs for the account the buttons carry the store’s own prices', async () => {
+    const storeYear = { product: { priceString: '19,99 € (Store)', price: 19.99 } };
+    purchases.yearlyPackage.mockResolvedValueOnce(storeYear);
+    purchases.purchaseYearly.mockResolvedValueOnce('canceled');
+    await show();
+    expect(await screen.findByText(yearLabel())).toBeTruthy();
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    expect(await screen.findByTestId('pay-canceled')).toBeTruthy();
+    expect(screen.getByText(t('payButton', { price: '19,99 € (Store)' }))).toBeTruthy();
+  });
+
+  it('a store that offers no package after the login says so, and the tap may be repeated', async () => {
+    purchases.yearlyPackage.mockResolvedValueOnce(null);
+    await show();
+    await screen.findByTestId('pay');
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    expect(
+      await screen.findByText(t('storeErrNotAvailable', { store: t('storeNameApple') })),
+    ).toBeTruthy();
+    expect(purchases.purchaseYearly).not.toHaveBeenCalled();
+    expect(screen.getByTestId('pay').props.accessibilityState?.disabled).toBeFalsy();
+    await fireEvent.press(screen.getByTestId('pay'));
+    await waitFor(() => expect(onSecure).toHaveBeenCalledTimes(1));
+    expect(count('POST /v1/account/provisional')).toBe(1);
+  });
+
+  it('a coupon check and a pay tap at the same time create one account', async () => {
+    Platform.OS = 'android';
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    serve({
+      'GET /v1/app/signup-mode': ok({ payFirst: true, couponsEnabled: true }),
+      'POST /v1/account/provisional': async () => {
+        await slow;
+        return {
+          body: { token: P_TOKEN, expiresAt: '2028-01-24T10:00:00.000Z', userId: P_ID },
+        };
+      },
+    });
+    sdk.getProducts.mockResolvedValue([]);
+    await show();
+    await fireEvent.press(await screen.findByText('Gutscheincode?'));
+    await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'alex25');
+    // The check waits for the account …
+    await fireEvent.press(screen.getByLabelText('Prüfen'));
+    expect(count('POST /v1/account/provisional')).toBe(1);
+    // … while the pay tap comes in.
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    await act(async () => release());
+    await waitFor(() => expect(onSecure).toHaveBeenCalledTimes(1));
+    expect(count('POST /v1/account/provisional')).toBe(1);
+    expect(await getSession()).toBe(P_TOKEN);
+  });
+
+  it('a coupon check without a session creates the provisional account first', async () => {
+    Platform.OS = 'android';
+    serve({ 'GET /v1/app/signup-mode': ok({ payFirst: true, couponsEnabled: true }) });
+    sdk.getProducts.mockResolvedValue([
+      {
+        subscriptionOptions: [
+          {
+            tags: ['ps-coupon-25'],
+            pricingPhases: [{ price: { formatted: '14,99 €', amountMicros: 14_990_000 } }],
+          },
+        ],
+      },
+    ]);
+    await show();
+    // The coupon flag comes from the signup mode (no session for /v1/app/config, decision 5).
+    await fireEvent.press(await screen.findByText('Gutscheincode?'));
+    expect(count('POST /v1/account/provisional')).toBe(0);
+    await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'alex25');
+    await fireEvent.press(screen.getByLabelText('Prüfen'));
+    expect(await screen.findByText('ALEX25 · 25 % Rabatt')).toBeTruthy();
+    // (The store's own packages load beside it, once RevenueCat runs for the account.)
+    expect(mockOrder.filter((e) => !e.startsWith('package:')).slice(0, 3)).toEqual([
+      'POST /v1/account/provisional',
+      `login:${P_ID}`,
+      'POST /v1/billing/promo/check',
+    ]);
+    expect(sent('POST /v1/billing/promo/check')?.bearer).toBe(`Bearer ${P_TOKEN}`);
+    expect(count('GET /v1/app/config')).toBe(0);
+
+    // The coupon purchase ends the same way: „Konto sichern“ at once, the reservation kept.
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    await waitFor(() => expect(onSecure).toHaveBeenCalledTimes(1));
+    expect(sdk.purchaseSubscriptionOption).toHaveBeenCalledTimes(1);
+    expect(count('POST /v1/account/provisional')).toBe(1);
+    expect(peekFlag('mustSecure')).toBe(true);
+    expect(onPaid).not.toHaveBeenCalled();
+    expect(count('POST /v1/billing/promo/release')).toBe(0);
+  });
+
+  it('restore without a session creates a provisional account and restores', async () => {
+    await show();
+    await screen.findByTestId('pay');
+    await fireEvent.press(screen.getByTestId('restore'));
+    await waitFor(() => expect(onSecure).toHaveBeenCalledTimes(1));
+    expect(track).toHaveBeenCalledWith('restore_tap');
+    expect(mockOrder.slice(0, 3)).toEqual([
+      'POST /v1/account/provisional',
+      `restore:${P_ID}`,
+      'POST /v1/billing/store/sync',
+    ]);
+    expect(peekFlag('mustSecure')).toBe(true);
+    expect(onPaid).not.toHaveBeenCalled();
+  });
+
+  it('restore without a session finds the purchase owned_elsewhere: storeErrOtherAccount and Anmelden', async () => {
+    serve({ 'POST /v1/billing/store/sync': ok({ status: 'owned_elsewhere' }) });
+    await show();
+    await screen.findByTestId('pay');
+    await fireEvent.press(screen.getByTestId('restore'));
+    expect(
+      await screen.findByText(t('storeErrOtherAccount', { store: t('storeNameApple') })),
+    ).toBeTruthy();
+    expect(onSecure).not.toHaveBeenCalled();
+    expect(peekFlag('mustSecure')).toBeFalsy();
+    await fireEvent.press(screen.getByText(t('obHaveAccount')));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/anmelden'));
+    // After the sign-in as the purchase's owner the store purchases are restored once (spec §7.1).
+    expect(await getFlag('restoreAfterSignIn')).toBe(true);
+  });
+
+  it('a restore that finds nothing says so', async () => {
+    serve({ 'POST /v1/billing/store/sync': ok({ status: 'pending' }) });
+    await show();
+    await screen.findByTestId('pay');
+    await fireEvent.press(screen.getByTestId('restore'));
+    expect(await screen.findByText(t('restoreNone'))).toBeTruthy();
+    expect(onSecure).not.toHaveBeenCalled();
+  });
+
+  it('Stripe-only build: a pay tap without a session goes to the e-mail sign-up', async () => {
+    mockStore = false;
+    await show();
+    await screen.findByTestId('pay');
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    await waitFor(() => expect(onNeedAccount).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(count('POST /v1/account/provisional')).toBe(0);
+    expect(count('GET /v1/app/signup-mode')).toBe(0);
+    expect(count('POST /v1/billing/checkout')).toBe(0);
+    expect(await getSession()).toBeNull();
+  });
+
+  it('switch off: a pay tap without a session goes to the e-mail sign-up', async () => {
+    serve({ 'GET /v1/app/signup-mode': ok({ payFirst: false, couponsEnabled: false }) });
+    await show();
+    await screen.findByTestId('pay');
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay-lifetime'));
+    await waitFor(() => expect(onNeedAccount).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(count('POST /v1/account/provisional')).toBe(0);
+    expect(purchases.loginPurchases).not.toHaveBeenCalled();
+    expect(await getSession()).toBeNull();
+  });
+
+  it('the server refusing a new account (switch just turned off, or too many) leads to the e-mail sign-up', async () => {
+    for (const refusal of [
+      { status: 404, body: { error: 'pay_first_off' } },
+      { status: 429, body: { error: 'rate_limited', retryAfterSeconds: 60 } },
+    ]) {
+      jest.clearAllMocks();
+      resetSignupModeForTests();
+      serve({ 'POST /v1/account/provisional': () => refusal });
+      const view = await show();
+      await screen.findByTestId('pay');
+      await tick();
+      await fireEvent.press(screen.getByTestId('pay'));
+      await waitFor(() => expect(onNeedAccount).toHaveBeenCalledTimes(1));
+      await settle();
+      // No error dead end: no message, nothing stored, no store sheet.
+      expect(screen.queryByText(t('error'))).toBeNull();
+      expect(await getSession()).toBeNull();
+      expect(count('POST /v1/billing/store/prepare')).toBe(0);
+      expect(purchases.purchaseYearly).not.toHaveBeenCalled();
+      await view.unmount();
+    }
+  });
+
+  it('a full session buys as before', async () => {
+    await setSession(A_TOKEN);
+    serve({
+      'GET /v1/me': ok({ id: A_ID, email: 'kim@example.de', provisional: false }),
+      'POST /v1/billing/store/prepare': ok({ appUserId: A_ID }),
+    });
+    await show();
+    await screen.findByTestId('pay');
+    await waitFor(() => expect(purchases.yearlyPackage).toHaveBeenCalled());
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1));
+    expect(purchases.purchaseYearly).toHaveBeenCalledWith(YEAR_PKG, A_ID);
+    expect(onSecure).not.toHaveBeenCalled();
+    expect(onNeedAccount).not.toHaveBeenCalled();
+    expect(count('POST /v1/account/provisional')).toBe(0);
+    expect(count('GET /v1/app/signup-mode')).toBe(0);
+    expect(peekFlag('mustSecure')).toBeFalsy();
+    expect(await getSession()).toBe(A_TOKEN);
+  });
+
+  it('a provisional session’s paywall asks only what the server allows it (no 403 bounce)', async () => {
+    // A provisional session reaches only the allowlist (spec §5.2); anything else would answer 403
+    // `account_not_secured` and bounce between the paywall and „Konto sichern“.
+    const ALLOWED = new Set([
+      'GET /v1/legal/checkout-texts',
+      'GET /v1/app/signup-mode',
+      'GET /v1/billing/subscription',
+      'GET /v1/me',
+      'GET /v1/me/profile',
+      'GET /v1/app/config',
+      'POST /v1/billing/store/prepare',
+      'POST /v1/billing/store/sync',
+      'POST /v1/billing/promo/check',
+      'POST /v1/billing/promo/release',
+    ]);
+    Platform.OS = 'android';
+    await setSession(P_TOKEN, 'provisional');
+    serve({
+      'GET /v1/app/signup-mode': ok({ payFirst: true, couponsEnabled: true }),
+      'POST /v1/billing/store/sync': ok({ status: 'pending' }),
+    });
+    sdk.getProducts.mockResolvedValue([]);
+    const view = await show();
+    await screen.findByTestId('pay');
+    await fireEvent.press(screen.getByTestId('restore'));
+    expect(await screen.findByText(t('restoreNone'))).toBeTruthy();
+    await fireEvent.press(await screen.findByText('Gutscheincode?'));
+    await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'alex25');
+    await fireEvent.press(screen.getByLabelText('Prüfen'));
+    expect(await screen.findByText('ALEX25 · 25 % Rabatt')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Entfernen'));
+    await tick();
+    purchases.purchaseYearly.mockResolvedValueOnce('canceled');
+    await fireEvent.press(screen.getByTestId('pay'));
+    expect(await screen.findByTestId('pay-canceled')).toBeTruthy();
+    await view.unmount();
+    await settle();
+    // The existing provisional account is used, never a second one.
+    expect(count('POST /v1/account/provisional')).toBe(0);
+    expect(purchases.restoreStorePurchases).toHaveBeenCalledWith(P_ID);
+    expect(calls.map((c) => c.key).filter((k) => !ALLOWED.has(k))).toEqual([]);
+  });
+});

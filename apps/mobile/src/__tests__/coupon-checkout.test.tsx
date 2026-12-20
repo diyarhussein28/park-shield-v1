@@ -7,6 +7,8 @@ import Purchases from 'react-native-purchases';
 import { CheckoutForm, IOS_RECHECK_MS } from '@/components/subscription';
 import { setLang } from '@/lib/i18n';
 
+// The paywall's sign-in button (pay first, restore of another account's purchase) uses the router.
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn() }) }));
 jest.mock('@/lib/api', () => {
   const actual = jest.requireActual('@/lib/api');
   return { ...actual, api: jest.fn() };

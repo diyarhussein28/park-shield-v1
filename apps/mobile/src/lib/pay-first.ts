@@ -16,16 +16,15 @@ export interface SignupMode {
 
 const OFF: SignupMode = { payFirst: false, couponsEnabled: false };
 
-/**
- * `GET /v1/app/signup-mode`, public and without the session; null on any failure (an older server's
- * 404, no network, no JSON). Called with `fetch` itself, not `api()`: the read-only demo must not answer
- * it, and no session is ever sent.
- */
-async function read(): Promise<SignupMode | null> {
+/** How long the signup mode may take; a slower answer counts as a failure (e-mail first). */
+export const SIGNUP_MODE_TIMEOUT_MS = 4_000;
+
+async function request(signal: AbortSignal): Promise<SignupMode | null> {
   try {
     const res = await fetch(`${API_URL}/v1/app/signup-mode`, {
       method: 'GET',
       headers: { accept: 'application/json' },
+      signal,
     });
     if (!res.ok) return null;
     const body = (await res.json().catch(() => null)) as Partial<SignupMode> | null;
@@ -36,12 +35,33 @@ async function read(): Promise<SignupMode | null> {
   }
 }
 
+/**
+ * `GET /v1/app/signup-mode`, public and without the session; null on any failure (an older server's
+ * 404, no network, no JSON, no answer within SIGNUP_MODE_TIMEOUT_MS: the request is aborted). Called
+ * with `fetch` itself, not `api()`: the read-only demo must not answer it, and no session is ever sent.
+ */
+async function read(): Promise<SignupMode | null> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      resolve(null);
+    }, SIGNUP_MODE_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([request(abort.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The signup mode from the API; every failure means e-mail first (both false). */
 export async function fetchSignupMode(): Promise<SignupMode> {
   return (await read()) ?? OFF;
 }
 
-/** The answer of this app run; a failed read is not kept, so the next screen asks again. */
+/** The answer of this app run; a failed (or timed-out) read is not kept, so the next screen asks again. */
 let known: SignupMode | undefined;
 let inFlight: Promise<SignupMode> | null = null;
 
@@ -57,19 +77,38 @@ function load(): Promise<SignupMode> {
   return inFlight;
 }
 
-/** The signup mode, undefined until the API answered (e-mail first on any failure). */
-export function useSignupMode(): SignupMode | undefined {
+/** The signup mode of this run: the answer already known, else one request shared by every caller. */
+export function loadSignupMode(): Promise<SignupMode> {
+  return known ? Promise.resolve(known) : load();
+}
+
+/**
+ * The server refused a new provisional account with `pay_first_off`: the switch was turned off since
+ * the mode was read. Screens mounted from now on follow the e-mail-first order.
+ */
+export function notePayFirstOff(): void {
+  known = { payFirst: false, couponsEnabled: known?.couponsEnabled ?? false };
+}
+
+/**
+ * The signup mode, undefined until the API answered (e-mail first on any failure). `enabled: false`
+ * makes no request (and leaves it undefined): ask only where it can matter, i.e. store billing in this
+ * build and no full session; a full session or a Stripe-only build never needs it.
+ */
+export function useSignupMode({ enabled = true }: { enabled?: boolean } = {}):
+  SignupMode | undefined {
   const [mode, setMode] = useState<SignupMode | undefined>(known);
   useEffect(() => {
-    if (known) return;
+    if (!enabled) return;
     let live = true;
-    void load().then((m) => {
+    // Also when another screen got the answer since this one first rendered: it is taken from there.
+    void loadSignupMode().then((m) => {
       if (live) setMode(m);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled]);
   return mode;
 }
 

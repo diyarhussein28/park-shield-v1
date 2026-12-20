@@ -185,9 +185,10 @@ export function Gate() {
   // Pay first: a store purchase on this phone that still waits for „Konto sichern“ (read once, then
   // synchronously like the onboarded flag).
   const [mustSecureRead, setMustSecureRead] = useState<boolean | undefined>(undefined);
-  // Pay first in this build: the switch (undefined while it loads) and store billing.
-  const signupMode = useSignupMode();
+  // Pay first in this build: the switch (undefined while it loads) and store billing. Asked only where it
+  // decides something: signed out with store billing (a full session or a Stripe-only build never asks).
   const store = isStoreBillingAvailable();
+  const signupMode = useSignupMode({ enabled: store && account === false });
   const payFirst = !store ? false : signupMode && payFirstActive(signupMode, store);
 
   useEffect(() => {
@@ -355,8 +356,15 @@ export function Gate() {
   if (!factsRead) return <Loading />;
   const showLock = Boolean(signedIn) && lock.locked && !allowedWhileLocked(pathname, lock.pass);
   // A provisional session before the server's word (no device flag): the gate waits, and the start
-  // screen beneath must not flash. A cover until the first decision; the navigator stays mounted.
-  const waiting = Boolean(signedIn) && provisional === true && secure === undefined && !demo;
+  // screen beneath must not flash. A cover until the first decision (at most SECURE_WAIT_MS); the
+  // navigator stays mounted. Not over the paywall: nothing on it may flash (a purchase still leads on
+  // to „Konto sichern“), and the pay tap that created the session shows its own progress there.
+  const waiting =
+    Boolean(signedIn) &&
+    provisional === true &&
+    secure === undefined &&
+    !demo &&
+    segments[0] !== 'tarif';
   const stack = (
     <Stack
       screenOptions={{

@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -32,6 +33,12 @@ const SECURE_STATES: readonly SecureState[] = ['none', 'required', 'move_purchas
 /** A missing, odd or failed answer is `none` (an older server; never wait forever). */
 const secureOf = (r: { secure?: SecureState } | null): SecureState =>
   r?.secure && SECURE_STATES.includes(r.secure) ? r.secure : 'none';
+/**
+ * How long the gate waits for the first `secure` answer (it waits only for a provisional session): a
+ * request that hangs counts as `none` after this, like a failed one (never wait forever). The answer
+ * still counts when it comes.
+ */
+export const SECURE_WAIT_MS = 5_000;
 
 export interface ProfileResponse {
   /** null for a provisional account (pay first: bought, no e-mail yet). */
@@ -98,11 +105,27 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const demo = useDemo().active;
   const [data, setData] = useState<ProfileResponse | null | undefined>(undefined);
   const [secure, setSecure] = useState<SecureState | undefined>(undefined);
+  const waitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopWait = useCallback(() => {
+    if (waitTimer.current) clearTimeout(waitTimer.current);
+    waitTimer.current = null;
+  }, []);
+  useEffect(() => stopWait, [stopWait]);
 
   const reload = useCallback(async () => {
     // Inside the demo `api()` answers from the demo data: only a real answer says what the real
     // session owes (pay first; the gate keeps „Konto sichern“ over the demo).
     const real = !demoActive();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    if (real) {
+      // A stuck request never keeps the gate waiting (SECURE_WAIT_MS); a state already known stays.
+      stopWait();
+      timer = setTimeout(() => {
+        waitTimer.current = null;
+        setSecure((s) => s ?? 'none');
+      }, SECURE_WAIT_MS);
+      waitTimer.current = timer;
+    }
     try {
       const r = await api<ProfileResponse>('/v1/me/profile');
       setData(r);
@@ -111,6 +134,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       // Offline: do not block the app (alerts must stay reachable); retried on the next load.
       setData(null);
       if (real) setSecure('none');
+    } finally {
+      if (timer && waitTimer.current === timer) stopWait();
     }
     // A demo that started before the first real answer (its push): a provisional session may still
     // owe „Konto sichern“, and that must win over the demo. Its real word is read beside the demo data.
@@ -120,18 +145,19 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
           await api<ProfileResponse>('/v1/me/profile', { outsideDemo: true }).catch(() => null),
         ),
       );
-  }, []);
+  }, [stopWait]);
 
   // Also when the session's kind changes (pay first: „Konto sichern“ made it full, or joined another
   // account): the provisional account's answer no longer applies.
   useEffect(() => {
     if (!signedIn) {
+      stopWait();
       setData(undefined);
       setSecure(undefined);
       return;
     }
     void reload();
-  }, [signedIn, provisional, demo, reload]);
+  }, [signedIn, provisional, demo, reload, stopWait]);
 
   const save = useCallback(async (input: ProfileData) => {
     const r = await api<ProfileResponse>('/v1/me/profile', { method: 'PUT', body: input });

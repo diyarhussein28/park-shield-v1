@@ -3,6 +3,7 @@ import {
   fetchSignupMode,
   payFirstActive,
   resetSignupModeForTests,
+  SIGNUP_MODE_TIMEOUT_MS,
   useSignupMode,
 } from './pay-first';
 import { clearSession, setSession } from './session';
@@ -61,6 +62,49 @@ describe('signup mode (pay first, plan decision 5)', () => {
     const second = await renderHook(() => useSignupMode());
     expect(second.result.current).toEqual({ payFirst: true, couponsEnabled: false });
     expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks only while enabled, and takes an answer another screen got meanwhile', async () => {
+    global.fetch = jest.fn(() => answer({ payFirst: true, couponsEnabled: true }));
+    // Not needed here (e.g. a full session, a build without store billing): no request at all.
+    const idle = await renderHook(({ on }: { on: boolean }) => useSignupMode({ enabled: on }), {
+      initialProps: { on: false },
+    });
+    await act(async () => undefined);
+    expect(idle.result.current).toBeUndefined();
+    expect(global.fetch).not.toHaveBeenCalled();
+    // Another screen reads the mode meanwhile.
+    const other = await renderHook(() => useSignupMode());
+    await waitFor(() =>
+      expect(other.result.current).toEqual({ payFirst: true, couponsEnabled: true }),
+    );
+    // Now needed (signed out): the answer of this run, at once and without a second request.
+    await idle.rerender({ on: true });
+    await waitFor(() =>
+      expect(idle.result.current).toEqual({ payFirst: true, couponsEnabled: true }),
+    );
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('an answer that never comes counts as e-mail first after a few seconds', async () => {
+    jest.useFakeTimers();
+    try {
+      // Never answers (and ignores the abort, like a stuck connection).
+      const fetchMock = jest.fn(
+        (_url: string, _init?: RequestInit) => new Promise<Response>(() => undefined),
+      );
+      global.fetch = fetchMock as unknown as typeof fetch;
+      const { result } = await renderHook(() => useSignupMode());
+      expect(result.current).toBeUndefined();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(SIGNUP_MODE_TIMEOUT_MS + 10);
+      });
+      expect(result.current).toEqual({ payFirst: false, couponsEnabled: false });
+      const init = fetchMock.mock.calls[0]![1]!;
+      expect(init.signal?.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('a failed read is not kept: the next screen asks again', async () => {
