@@ -123,3 +123,8 @@ export function useLock(): LockState {
   if (!v) throw new Error('useLock outside LockProvider');
   return v;
 }
+
+/** The lock where there is one, else null (screens rendered without the provider, tests). */
+export function useOptionalLock(): LockState | null {
+  return useContext(Ctx);
+}

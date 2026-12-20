@@ -14,6 +14,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -21,6 +22,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/lib/api';
@@ -396,6 +398,17 @@ export function StatusSheet({
   const [error, setError] = useState<Key | null>(null);
 
   const custom = choice === 'CUSTOM';
+  // The custom text field opens with the keyboard: the scroll view leaves room for it (iOS) and
+  // scrolls the field into view once the keyboard is up (both platforms).
+  const scroll = useRef<ScrollViewInstance>(null);
+  const fieldY = useRef(0);
+  useEffect(() => {
+    if (!custom) return;
+    const sub = Keyboard.addListener('keyboardDidShow', () =>
+      scroll.current?.scrollTo({ y: Math.max(0, fieldY.current - space.lg), animated: !reduced }),
+    );
+    return () => sub.remove();
+  }, [custom, reduced]);
   const count = graphemeCount(normalizeStatusText(text));
   const problem = custom && text.trim() ? textProblem(text) : null;
   const preview = custom ? normalizeStatusText(text) : presetText(choice);
@@ -444,7 +457,13 @@ export function StatusSheet({
         >
           <SafeAreaView edges={['bottom']} style={s.sheetInner}>
             <View style={[s.grabber, { backgroundColor: 'rgba(255,255,255,0.25)' }]} />
-            <ScrollView contentContainerStyle={s.sheetBody} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              ref={scroll}
+              testID="brb-scroll"
+              contentContainerStyle={s.sheetBody}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+            >
               <View style={s.sheetHead}>
                 <View
                   accessibilityElementsHidden
@@ -525,7 +544,12 @@ export function StatusSheet({
                 />
               </View>
               {custom && (
-                <View style={s.list}>
+                <View
+                  style={s.list}
+                  onLayout={(e) => {
+                    fieldY.current = e.nativeEvent.layout.y;
+                  }}
+                >
                   <TextInput
                     testID="brb-text"
                     value={text}

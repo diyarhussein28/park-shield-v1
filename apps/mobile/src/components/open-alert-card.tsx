@@ -5,7 +5,9 @@ import type { AlertListItem } from '@/lib/types';
 export const quoted = (s: string) => (lang() === 'en' ? `“${s}”` : `„${s}“`);
 
 /**
- * Open = the owner has not answered „Ich komme“ and it has not expired (seen alone is still open).
- * The open-alert cards on Start were removed in Stage 4.1: alerts live in the Warnungen tab only.
+ * Open = the owner has not answered „Ich komme“, did not close it („Erledigt“) and it has not expired
+ * (seen alone is still open). The Warnungen tab's „Offen“ filter, its count and the row's chip; the
+ * Start card keeps the store's own count (`openAlertCount`).
  */
-export const isOpen = (a: AlertListItem) => !a.acknowledged && a.status !== 'expired';
+export const isOpen = (a: AlertListItem) =>
+  !a.acknowledged && !a.resolved && a.status !== 'expired';

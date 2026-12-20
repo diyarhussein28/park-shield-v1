@@ -20,8 +20,8 @@ const REASONS = ['harassment', 'spam', 'false_alarm', 'other'] as const;
 
 /**
  * OW-08 / US-31 (web: /konto/verlauf): the last 90 days, muted alerts included, with blocking. Shown
- * in the Warnungen tab under „Alle (90 Tage)“, folded into „Verlauf (90 Tage)“ (redesign 2027): glass
- * cards with the type's icon tile, everything else as before.
+ * in the Warnungen tab under „Alle“, folded into „Zustellungen und Meldungen (90 Tage)“ (redesign
+ * 2027): glass cards with the type's icon tile, everything else as before.
  */
 export function HistoryList() {
   const router = useRouter();

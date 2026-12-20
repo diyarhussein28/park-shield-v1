@@ -1,6 +1,6 @@
 import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Fragment, useCallback, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCard, isToday } from '@/components/alert-card';
@@ -9,11 +9,12 @@ import { Collapsible } from '@/components/list';
 import { LockedTab } from '@/components/no-plan';
 import { isOpen } from '@/components/open-alert-card';
 import { PushOffBanner } from '@/components/push-warning';
-import { Banner, EmptyState, P } from '@/components/ui';
+import { Banner, Button, EmptyState, P } from '@/components/ui';
 import { useAlerts } from '@/lib/alerts-store';
+import { api } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { usePlanState } from '@/lib/plan-state';
-import type { AlertListItem } from '@/lib/types';
+import type { AlertList, AlertListItem } from '@/lib/types';
 import { HEADING_FONT, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
 
 type Filter = 'open' | 'all';
@@ -21,8 +22,84 @@ type Filter = 'open' | 'all';
 /** The hairline between rows of a group (canvas `.row + .row`). */
 const SEPARATOR = 'rgba(255,255,255,0.07)';
 
+/** Older pages the owner loaded, and the first page (`next`) and block state (`version`) they follow. */
+interface Older {
+  alerts: AlertListItem[];
+  next: string | null;
+  pages: number;
+  base: string;
+  version: number;
+}
+
 /**
- * „Offen · 1“ / „Alle (90 Tage)“ (frame 4.5): the canvas' glass segmented control, the chosen segment
+ * „Ältere laden“: the next pages of the same list (`GET /v1/app/alerts?before=…`, 30 per page), only on
+ * the owner's tap. Pages already loaded follow the first page: when a new alert moves the page border
+ * or a block changes rows (`version`), exactly those pages are fetched again.
+ */
+function useOlderAlerts(firstNext: string | null | undefined, version: number) {
+  const [older, setOlder] = useState<Older | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // No older page on the server any more: nothing to show. Loaded for another first page or block
+  // state: shown until the same number of pages has been fetched again.
+  const loaded = firstNext ? older : null;
+  const fresh = loaded && loaded.base === firstNext && loaded.version === version ? loaded : null;
+  const stalePages = loaded && !fresh ? loaded.pages : 0;
+
+  const fetchPages = useCallback(async (from: string, count: number) => {
+    const alerts: AlertListItem[] = [];
+    let cursor: string | null = from;
+    for (let i = 0; i < count && cursor; i++) {
+      const r: AlertList = await api<AlertList>(
+        `/v1/app/alerts?before=${encodeURIComponent(cursor)}`,
+      );
+      alerts.push(...r.alerts);
+      cursor = r.next ?? null;
+    }
+    return { alerts, next: cursor };
+  }, []);
+
+  useEffect(() => {
+    if (!stalePages || !firstNext) return;
+    let live = true;
+    void fetchPages(firstNext, stalePages)
+      .then((r) => {
+        if (live) setOlder({ ...r, pages: stalePages, base: firstNext, version });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [stalePages, firstNext, version, fetchPages]);
+
+  const next = loaded ? loaded.next : (firstNext ?? null);
+  const loadMore = async () => {
+    if (!next || !firstNext || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const r = await fetchPages(next, 1);
+      setOlder((o) => {
+        const prev = o && o.base === firstNext && o.version === version ? o : null;
+        return {
+          alerts: [...(prev?.alerts ?? []), ...r.alerts],
+          next: r.next,
+          pages: (prev?.pages ?? 0) + 1,
+          base: firstNext,
+          version,
+        };
+      });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { older: loaded?.alerts ?? [], next, busy, failed, loadMore };
+}
+
+/**
+ * „Offen · 1“ / „Alle“ (frame 4.5): the canvas' glass segmented control, the chosen segment
  * a lighter glass. A radio group for screen readers, each segment ≥ 48 pt.
  */
 function FilterSwitch({
@@ -101,15 +178,15 @@ function Group({
 }
 
 /**
- * Warnungen (redesign 2027, frame 4.5): the filter „Offen · N“ / „Alle (90 Tage)“ and the alerts in
- * two groups, „Heute“ and „Früher“, open ones first inside each group. Under „Alle“ the 90-day
- * history with delivery details, muted alerts and reports stays one tap away. The tab carries the
- * badge of unopened alerts.
+ * Warnungen (redesign 2027, frame 4.5): the filter „Offen · N“ / „Alle“ and the alerts in two groups,
+ * „Heute“ and „Früher“, open ones first inside each group; „Ältere laden“ when the server has more.
+ * Under „Alle“ the 90-day list with the delivery per channel, muted alerts and reports with a reason
+ * stays one tap away. The tab carries the badge of unopened alerts.
  */
 export default function Alerts() {
   const c = useTheme();
   const router = useRouter();
-  const { data, error, reload, senderChanged, open } = useAlerts();
+  const { data, error, reload, senderChanged, version } = useAlerts();
   const [filter, setFilter] = useState<Filter>('all');
   const [refreshing, setRefreshing] = useState(false);
   // An account that never had a plan has no alerts yet: a locked tab instead (design 2026-12-15 §A2).
@@ -120,9 +197,15 @@ export default function Alerts() {
       void reload();
     }, [reload]),
   );
+  const more = useOlderAlerts(data?.next, version);
+  // The first page and the older pages the owner loaded (an alert on both counts once).
+  const first = data?.alerts ?? [];
+  const seen = new Set(first.map((a) => a.id));
+  const alerts = [...first, ...more.older.filter((a) => !seen.has(a.id))];
+  // Open = not answered, not „Erledigt“, not expired: the filter, its count and the row's chip agree.
+  const openCount = alerts.filter(isOpen).length;
   // Open alerts first; the sort is stable, so each group stays newest first.
   const rank = (a: AlertListItem) => (isOpen(a) ? 0 : 1);
-  const alerts = data?.alerts ?? [];
   const shown = filter === 'open' ? alerts.filter(isOpen) : alerts;
   const today = shown.filter((a) => isToday(a.createdAt)).sort((a, b) => rank(a) - rank(b));
   const earlier = shown.filter((a) => !isToday(a.createdAt)).sort((a, b) => rank(a) - rank(b));
@@ -162,7 +245,7 @@ export default function Alerts() {
         ) : (
           <>
             <PushOffBanner pushReady={data?.pushReady} onChanged={reload} />
-            <FilterSwitch value={filter} openCount={open} onChange={setFilter} />
+            <FilterSwitch value={filter} openCount={openCount} onChange={setFilter} />
             {error && <Banner tone="err">{t('offline')}</Banner>}
             {today.length > 0 && (
               <Group testID="alerts-today" title={t('alertsToday')} items={today} render={row} />
@@ -187,7 +270,17 @@ export default function Alerts() {
               />
             )}
             {data && alerts.length > 0 && shown.length === 0 && <P muted>{t('alertsNoneOpen')}</P>}
-            {/* The 90-day history (delivery per channel, muted alerts, reports with a reason). */}
+            {filter === 'all' && more.next && (
+              <Button
+                label={t('alertsLoadOlder')}
+                variant="secondary"
+                busy={more.busy}
+                onPress={() => void more.loadMore()}
+                testID="load-older"
+              />
+            )}
+            {more.failed && <Banner tone="err">{t('offline')}</Banner>}
+            {/* The 90-day list with delivery per channel, muted alerts and reports with a reason. */}
             {filter === 'all' && (
               <Collapsible title={t('alertsHistory')} testID="alerts-history">
                 <HistoryList />

@@ -132,6 +132,15 @@ describe('the chat in the new look (frame 4.4)', () => {
     expect(theirs.props.accessibilityLabel).not.toContain(t('chatRead'));
   });
 
+  it('„Gelesen“ only under a message written before the chat was last read', async () => {
+    mockChat.readAt = '2026-11-19T20:48:30Z';
+    await render(<Chat />);
+    expect(
+      screen.queryByText(new RegExp(`· ${t('chatRead')}$`), { includeHiddenElements: true }),
+    ).toBeNull();
+    expect(screen.getByTestId('bubble-m2').props.accessibilityLabel).not.toContain(t('chatRead'));
+  });
+
   it('a header with the alert, „Live“ while connected, the privacy line and a round send button', async () => {
     await render(<Chat />);
     expect(await screen.findByText('Licht brennt noch')).toBeTruthy();
@@ -139,6 +148,9 @@ describe('the chat in the new look (frame 4.4)', () => {
     expect(screen.getByText(t('chatLive'))).toBeTruthy();
     expect(screen.getByText(t('chatSysReply', { reply: t('coming') }))).toBeTruthy();
     expect(screen.getByText(t('chatPrivacy'))).toBeTruthy();
+    expect(t('chatPrivacy')).toBe(
+      'ParkShield zeigt dem Finder weder Ihre Nummer noch Ihren Namen oder Ihr Kennzeichen.',
+    );
     const send = screen.getByTestId('chat-send');
     expect(send.props.accessibilityLabel).toBe(t('chatSend'));
     expect(flat(send).width).toBeGreaterThanOrEqual(44);

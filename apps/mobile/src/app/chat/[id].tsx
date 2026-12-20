@@ -182,7 +182,12 @@ export default function Chat() {
           renderItem={({ item: m }) => {
             const own = m.from === 'owner';
             const who = own ? t('chatYou') : t('chatScanner');
-            const read = own && m.id === lastOwn && Boolean(chat.readAt);
+            // Only a message written before the person at the vehicle last read the chat.
+            const read =
+              own &&
+              m.id === lastOwn &&
+              Boolean(chat.readAt) &&
+              Date.parse(chat.readAt!) >= Date.parse(m.at);
             return (
               <View style={[s.item, { alignSelf: own ? 'flex-end' : 'flex-start' }]}>
                 <View

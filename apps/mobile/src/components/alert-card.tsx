@@ -10,6 +10,7 @@ import {
 } from './block-sender';
 import { TILE, type RowTone } from './form';
 import { Icon, alertTypeIcon } from './icons';
+import { isOpen } from './open-alert-card';
 import { Chip } from './ui';
 
 /** Done = „Ich komme“ or „Erledigt“ (resolved). */
@@ -25,8 +26,12 @@ export function statusLabel(a: AlertListItem): string {
   return t('open');
 }
 
-/** Still waiting for the owner: not answered, not done, not expired. */
-const waiting = (a: AlertListItem) => !isDone(a) && a.status !== 'expired';
+/**
+ * The chip of an open alert, the same in the list and on the alert screen (frames 4.3 / 4.5):
+ * „Offen“, red when urgent, else the canvas' yellow.
+ */
+export const openChipTone = (severity: string): 'urgent' | 'yellow' =>
+  severity === 'urgent' ? 'urgent' : 'yellow';
 
 /** „21.11., 23:11“ (de) · „11/21, 11:11 PM“ (en). */
 export const shortTime = (iso: string) =>
@@ -82,19 +87,21 @@ export function AlertCard({
   onSenderChanged?: (blocked: boolean, until: string | null) => void | Promise<void>;
 }) {
   const c = useTheme();
-  const urgent = a.severity === 'urgent';
-  const open = waiting(a);
+  const open = isOpen(a);
   const tone = TILE[alertTone(a, open)];
   const type = lang() === 'en' ? a.type.en : a.type.de;
   const status = statusLabel(a);
   const photos = a.photoCount ? t('photos', { count: a.photoCount }) : null;
   const time = shortTime(a.createdAt);
-  // Open: the state is the chip on the right, the time goes below. Answered: the other way round.
+  // Open: „Offen“ is the chip on the right (as on the alert screen); a finer state („Gesehen“,
+  // „SMS gesendet“) and the time go below. Answered: the state below, the time on the right.
+  const detail = open && status !== t('open') ? status : null;
   const subtitle = [
     `„${a.vehicle.nickname}“`,
     photos,
     a.isTest ? t('test') : null,
-    open ? when(a.createdAt) : status,
+    open ? detail : status,
+    open ? when(a.createdAt) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -110,7 +117,8 @@ export function AlertCard({
           a.vehicle.nickname,
           photos,
           time,
-          status,
+          open ? t('open') : null,
+          open ? detail : status,
           a.isTest ? t('test') : null,
           a.senderBlocked ? blockedText(a.blockedUntil) : null,
         ]
@@ -131,7 +139,9 @@ export function AlertCard({
           <Text style={[typeScale.caption, { color: c.muted, fontWeight: '400' }]}>{subtitle}</Text>
         </View>
         {open ? (
-          <Chip tone={urgent && !a.seenAt ? 'urgent' : 'yellow'}>{status}</Chip>
+          <Chip tone={openChipTone(a.severity)} testID={`alert-chip-${a.id}`}>
+            {t('open')}
+          </Chip>
         ) : (
           <Text style={[typeScale.caption, s.when, { color: c.muted }]}>{when(a.createdAt)}</Text>
         )}

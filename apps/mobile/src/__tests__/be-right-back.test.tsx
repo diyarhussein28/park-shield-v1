@@ -115,7 +115,7 @@ describe('„Bin gleich zurück“ in the app', () => {
     await fireEvent.press(screen.getByTestId('brb-preset-CUSTOM'));
     expect(
       screen.getByText(
-        'Diese Nachricht sieht jeder, der den QR-Code scannt. Keine persönlichen Daten angeben.',
+        'Diese Nachricht sieht jeder, der Ihren Aufkleber scannt. Keine persönlichen Daten angeben.',
       ),
     ).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('brb-text'), 'x'.repeat(150));
@@ -200,6 +200,10 @@ describe('the sheet in the new look (frame 4.6)', () => {
     expect(go.props.accessibilityLabel).toBe('Status setzen');
     expect(flat(go).backgroundColor).toBe(dark.accent);
     expect(flat(screen.getByTestId('brb-sheet')).backgroundColor).toBe(dark.surface);
+    // The custom text field opens with the keyboard: the sheet's scroll view makes room for it.
+    expect(screen.getByTestId('brb-scroll').props.automaticallyAdjustKeyboardInsets).toBe(true);
+    expect(t('brbHint')).toContain('Aufkleber scannt');
+    expect(t('brbButtonHint')).toContain('Aufkleber scannen');
   });
 
   it('a running status is a glass card with the yellow clock tile', async () => {

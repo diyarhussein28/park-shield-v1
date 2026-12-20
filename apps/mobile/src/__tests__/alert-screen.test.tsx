@@ -1,6 +1,8 @@
 import type * as RN from 'react-native';
-import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import type * as LockModule from '@/lib/lock';
+import { AppState, StyleSheet } from 'react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AlertCard } from '@/components/alert-card';
 import { TILE } from '@/components/form';
 import { alertTypeIcon, ICON_PATHS } from '@/components/icons';
 import { YELLOW_CHIP } from '@/components/ui';
@@ -9,7 +11,7 @@ import { t } from '@/lib/i18n';
 import { savePhoto } from '@/lib/photos';
 import { pt } from '@/lib/portal-i18n';
 import { setSession } from '@/lib/session';
-import type { AlertDetail } from '@/lib/types';
+import type { AlertDetail, AlertListItem } from '@/lib/types';
 import { blend, dark } from '@/theme/tokens';
 import AlertScreen from '@/app/alerts/[id]';
 
@@ -38,6 +40,12 @@ jest.mock('expo-image', () => {
   };
 });
 jest.mock('@/lib/photos', () => ({ savePhoto: jest.fn(async () => undefined) }));
+// The app lock (null = rendered without a LockProvider, as most tests here).
+const mockLock: { value: { locked: boolean; pass: string | null } | null } = { value: null };
+jest.mock('@/lib/lock', () => ({
+  ...jest.requireActual<typeof LockModule>('@/lib/lock'),
+  useOptionalLock: () => mockLock.value,
+}));
 jest.mock('expo-media-library', () => ({}));
 jest.mock('expo-file-system', () => ({ File: jest.fn(), Paths: {} }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -97,6 +105,7 @@ const respond = (body: unknown, status = 200) =>
 
 beforeEach(async () => {
   mockPush.mockReset();
+  mockLock.value = null;
   await setSession('session-token-0000000000000000000001');
 });
 
@@ -495,4 +504,123 @@ describe('contrast of the new alert, list, chat and sheet colours (≥ 4.5:1 tex
     expect(contrast(dark.borderStrong, dark.bg)).toBeGreaterThanOrEqual(3);
     expect(contrast(dark.borderStrong, dark.surface)).toBeGreaterThanOrEqual(3);
   });
+});
+
+describe('the large photo and the app lock', () => {
+  const photos = [{ id: 'm1', position: 1, width: 1600, height: 1200 }];
+  const withPhoto = () => {
+    global.fetch = jest.fn((url: string) =>
+      url.endsWith('/seen')
+        ? respond({ seenAt: '2026-11-19T12:02:00Z' })
+        : respond(detail({ photos, photoCount: 1 })),
+    ) as unknown as typeof fetch;
+  };
+
+  it('closes when the app goes to the background', async () => {
+    const handlers: ((s: string) => void)[] = [];
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, h) => {
+      handlers.push(h as (s: string) => void);
+      return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+    withPhoto();
+    await render(<AlertScreen />);
+    fireEvent.press(await screen.findByLabelText(t('photoOpen', { n: 1 })));
+    expect(await screen.findByTestId('photo-viewer')).toBeTruthy();
+    await act(async () => handlers.forEach((h) => h('background')));
+    expect(screen.queryByTestId('photo-viewer')).toBeNull();
+    spy.mockImplementation(
+      () => ({ remove: jest.fn() }) as unknown as ReturnType<typeof AppState.addEventListener>,
+    );
+  });
+
+  it('never shows while the lock is on, unless this alert came from its notification', async () => {
+    withPhoto();
+    await render(<AlertScreen />);
+    fireEvent.press(await screen.findByLabelText(t('photoOpen', { n: 1 })));
+    expect(await screen.findByTestId('photo-viewer')).toBeTruthy();
+    // The lock comes on (back after the lock time): the photo and „Speichern“ are gone.
+    mockLock.value = { locked: true, pass: null };
+    await screen.rerender(<AlertScreen />);
+    expect(screen.queryByTestId('photo-viewer')).toBeNull();
+    expect(screen.queryByLabelText(t('savePhoto'))).toBeNull();
+    // Another alert's pass does not open it either.
+    mockLock.value = { locked: true, pass: 'other-alert' };
+    await screen.rerender(<AlertScreen />);
+    expect(screen.queryByTestId('photo-viewer')).toBeNull();
+    // This alert, opened from its notification while locked: like the screen itself.
+    mockLock.value = { locked: true, pass: ALERT };
+    await screen.rerender(<AlertScreen />);
+    expect(screen.getByTestId('photo-viewer')).toBeTruthy();
+  });
+
+  it('a failed „Speichern“ says so in the viewer only', async () => {
+    (savePhoto as jest.Mock).mockRejectedValueOnce(new Error('permission'));
+    withPhoto();
+    await render(<AlertScreen />);
+    fireEvent.press(await screen.findByLabelText(t('photoOpen', { n: 1 })));
+    const viewer = await screen.findByTestId('photo-viewer');
+    fireEvent.press(within(viewer).getByLabelText(t('savePhoto')));
+    expect(await within(viewer).findByText(t('error'))).toBeTruthy();
+    fireEvent.press(within(viewer).getByLabelText(t('close')));
+    await waitFor(() => expect(screen.queryByTestId('photo-viewer')).toBeNull());
+    // The screen itself shows no error for it.
+    expect(screen.queryByText(t('error'))).toBeNull();
+  });
+});
+
+describe('the list row and the alert screen agree about the same alert', () => {
+  const row = (over: Partial<AlertListItem>): AlertListItem => ({
+    id: ALERT,
+    type: { code: 'custom', de: 'Eigene Nachricht', en: 'Custom message' },
+    severity: 'normal',
+    status: 'delivered',
+    isTest: false,
+    createdAt: '2026-11-19T12:00:00Z',
+    seenAt: '2026-11-19T12:02:00Z',
+    acknowledged: false,
+    acknowledgedBy: null,
+    escalationStage: 'none',
+    vehicle: { id: 'v1', nickname: 'Der Blaue' },
+    photoCount: 0,
+    chatStatus: null,
+    senderBlocked: false,
+    blockedUntil: null,
+    ...over,
+  });
+  const chip = (id: string) => {
+    const el = screen.getByTestId(id);
+    return { text: el, bg: StyleSheet.flatten(el.props.style).backgroundColor };
+  };
+
+  it.each([
+    ['seen', 'normal', 'none', t('seen')],
+    ['escalated', 'urgent', 'sms_sent', t('escalated')],
+  ])(
+    'an open, %s alert: „Offen“ in the same colour; the finer state in the row',
+    async (_n, severity, stage, finer) => {
+      const item = row({
+        severity: severity as AlertListItem['severity'],
+        escalationStage: stage as AlertListItem['escalationStage'],
+      });
+      await render(<AlertCard alert={item} onPress={() => {}} />);
+      const listChip = chip(`alert-chip-${ALERT}`);
+      expect(listChip.text).toHaveTextContent(t('open'));
+      const label = screen.getByRole('button', { name: /^Eigene Nachricht/ }).props
+        .accessibilityLabel;
+      expect(label).toContain(`${t('open')}, ${finer}`);
+      expect(screen.getByText(new RegExp(`· ${finer} ·`))).toBeTruthy();
+      await screen.unmount();
+
+      global.fetch = jest.fn((url: string) =>
+        url.endsWith('/seen')
+          ? respond({ seenAt: '2026-11-19T12:02:00Z' })
+          : respond(detail({ severity, seenAt: '2026-11-19T12:02:00Z' })),
+      ) as unknown as typeof fetch;
+      await render(<AlertScreen />);
+      await screen.findByTestId('ack');
+      const detailChip = chip('alert-status');
+      expect(detailChip.text).toHaveTextContent(t('open'));
+      expect(detailChip.bg).toBe(listChip.bg);
+    },
+  );
 });

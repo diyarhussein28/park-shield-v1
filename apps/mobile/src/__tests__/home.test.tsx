@@ -100,7 +100,7 @@ describe('the Warnungen tab', () => {
     expect(await screen.findByText(t('pushOffWarning'))).toBeTruthy();
   });
 
-  it('groups the list into „Heute“ and „Früher“, with the filter „Offen · N“ / „Alle (90 Tage)“', async () => {
+  it('groups the list into „Heute“ and „Früher“, with the filter „Offen · N“ / „Alle“', async () => {
     const now = Date.now();
     api([
       item('today-done', true, 'Fenster offen', new Date(now - 1000).toISOString()),
@@ -115,7 +115,7 @@ describe('the Warnungen tab', () => {
     expect(all.props.accessibilityState).toEqual({ checked: true });
     expect(open.props.accessibilityState).toEqual({ checked: false });
     expect(t('alertsFilterOpen', { count: 1 })).toBe('Offen · 1');
-    expect(t('alertsFilterAll')).toBe('Alle (90 Tage)');
+    expect(t('alertsFilterAll')).toBe('Alle');
 
     const today = screen.getByTestId('alerts-today');
     const earlier = screen.getByTestId('alerts-earlier');
@@ -141,6 +141,52 @@ describe('the Warnungen tab', () => {
     });
   });
 
+  it('„Offen“ leaves out alerts closed with „Erledigt“, in the list and in the count', async () => {
+    api([
+      { ...item('done-1', false, 'Fenster offen'), resolved: true },
+      item('open-1', false, 'Licht brennt noch'),
+    ]);
+    await show();
+    const open = await screen.findByLabelText(t('alertsFilterOpen', { count: 1 }));
+    await fireEvent.press(open);
+    expect(screen.getByLabelText(/^Licht brennt noch, Blue,/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Fenster offen, Blue,/)).toBeNull();
+  });
+
+  it('„Ältere laden“ only when the server has more; it appends the next page', async () => {
+    const NEXT = '2026-11-18T09:00:00.000Z';
+    const calls: string[] = [];
+    global.fetch = jest.fn(async (url: string) => {
+      const path = url.replace('https://api.test', '');
+      calls.push(path);
+      const body = path.startsWith('/v1/app/alerts?before=')
+        ? { alerts: [item('page-2', true, 'Fenster offen', '2026-11-17T09:00:00Z')], next: null }
+        : path === '/v1/app/alerts'
+          ? { alerts: [item(OLD, true, 'Licht brennt noch')], next: NEXT, pushReady: true }
+          : {};
+      return { ok: true, status: 200, json: async () => body } as Response;
+    }) as unknown as typeof fetch;
+    await show();
+    const more = await screen.findByTestId('load-older');
+    expect(more.props.accessibilityLabel).toBe(t('alertsLoadOlder'));
+    // Nothing is paged by itself.
+    expect(calls.some((c) => c.includes('before='))).toBe(false);
+    expect(screen.queryByLabelText(/^Fenster offen, Blue,/)).toBeNull();
+    await fireEvent.press(more);
+    expect(await screen.findByLabelText(/^Fenster offen, Blue,/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Licht brennt noch, Blue,/)).toBeTruthy();
+    expect(calls).toContain(`/v1/app/alerts?before=${encodeURIComponent(NEXT)}`);
+    // The server has nothing older: no button any more.
+    expect(screen.queryByTestId('load-older')).toBeNull();
+  });
+
+  it('no „Ältere laden“ without a next page', async () => {
+    api([item(OLD, true, 'Licht brennt noch')]);
+    await show();
+    await screen.findByLabelText(/^Licht brennt noch, Blue,/);
+    expect(screen.queryByTestId('load-older')).toBeNull();
+  });
+
   it('„Offen“ with nothing open says so', async () => {
     api([item(OLD, true, 'Licht brennt noch')]);
     await show();
@@ -149,7 +195,8 @@ describe('the Warnungen tab', () => {
     expect(screen.queryByLabelText(/^Licht brennt noch, Blue,/)).toBeNull();
   });
 
-  it('the 90-day history (the former „Verlauf“) is in the same tab', async () => {
+  it('the 90-day list with deliveries and reports (the former „Verlauf“) is in the same tab', async () => {
+    expect(t('alertsHistory')).toBe('Zustellungen und Meldungen (90 Tage)');
     api([]);
     await show();
     await fireEvent.press(await screen.findByLabelText(t('alertsHistory')));

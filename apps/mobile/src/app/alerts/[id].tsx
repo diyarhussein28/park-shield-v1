@@ -1,10 +1,10 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useId, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
-import { alertTone } from '@/components/alert-card';
+import { alertTone, openChipTone } from '@/components/alert-card';
 import {
   BlockSenderButton,
   SenderBlockedStatus,
@@ -24,6 +24,7 @@ import { clockTime, errorText } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
 import type { AlertDetail } from '@/lib/types';
 import { coachOnAlert, demoActive } from '@/lib/demo-mode';
+import { useOptionalLock } from '@/lib/lock';
 
 type Reply = 'coming' | 'in_30_min' | 'not_nearby';
 type Photo = AlertDetail['photos'][number];
@@ -63,9 +64,8 @@ export default function AlertScreen() {
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState<Reply | 'chat' | 'report' | null>(null);
   const [headers, setHeaders] = useState<Record<string, string>>({});
-  // The photo shown large, and whether „Speichern“ worked for it.
+  // The photo shown large.
   const [viewing, setViewing] = useState<Photo | null>(null);
-  const [saved, setSaved] = useState(false);
   const { senderChanged, markSeen } = useAlertSync();
   // „Missbrauch melden“: a second tap confirms, because the photos are deleted for good.
   const [confirmReport, setConfirmReport] = useState(false);
@@ -217,7 +217,7 @@ export default function AlertScreen() {
           </Chip>
         ) : open ? (
           // Seen by the owner is still open until a reply: „Offen“ with the live dot (frame 4.3).
-          <Chip tone={urgent ? 'urgent' : 'yellow'} dot testID="alert-status">
+          <Chip tone={openChipTone(a.severity)} dot testID="alert-status">
             {t('open')}
           </Chip>
         ) : (
@@ -250,10 +250,7 @@ export default function AlertScreen() {
               key={p.id}
               accessibilityRole="button"
               accessibilityLabel={t('photoOpen', { n: p.position })}
-              onPress={() => {
-                setSaved(false);
-                setViewing(p);
-              }}
+              onPress={() => setViewing(p)}
               style={({ pressed }) => [
                 s.thumb,
                 { borderColor: c.glassBorder, opacity: pressed ? 0.85 : 1 },
@@ -390,22 +387,13 @@ export default function AlertScreen() {
 
       {error && <Banner tone="err">{t('error')}</Banner>}
 
+      {/* A new key per photo: „Gespeichert“ and errors belong to that photo only. */}
       <PhotoViewer
+        key={viewing?.id ?? 'none'}
         alertId={a.id}
         photo={viewing}
         headers={headers}
-        saved={saved}
-        failed={error}
-        onSave={(p) =>
-          void savePhoto(a.id, p.id, p.position).then(
-            () => setSaved(true),
-            () => setError(true),
-          )
-        }
-        onClose={() => {
-          setViewing(null);
-          setSaved(false);
-        }}
+        onClose={() => setViewing(null)}
       />
     </Screen>
   );
@@ -465,35 +453,55 @@ function HeroTitle({ text, highlight }: { text: string; highlight: string | null
 
 /**
  * The finder's photo, large (spec §4.6), with „Speichern“ — the only way a photo leaves the app. The
- * same memory-only stream as the thumbnail; nothing is written to disk here.
+ * same memory-only stream as the thumbnail; nothing is written to disk here (`savePhoto` deletes its
+ * temporary file). A modal opens its own window above the app lock, so it closes when the app goes to
+ * the background and never shows while the lock is on, unless this alert was opened from its
+ * notification (the lock's `pass`, the same rule as the screen itself).
  */
 function PhotoViewer({
   alertId,
   photo,
   headers,
-  saved,
-  failed,
-  onSave,
   onClose,
 }: {
   alertId: string;
   photo: Photo | null;
   headers: Record<string, string>;
-  saved: boolean;
-  failed: boolean;
-  onSave: (p: Photo) => void;
   onClose: () => void;
 }) {
   const c = useTheme();
   const reduced = useReducedMotion();
+  const lock = useOptionalLock();
+  const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+  const open = photo !== null;
+  useEffect(() => {
+    if (!open) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') close.current();
+    });
+    return () => sub.remove();
+  }, [open]);
+  const lockedOut = Boolean(lock?.locked && lock.pass !== alertId);
+  const save = (p: Photo) => {
+    setFailed(false);
+    void savePhoto(alertId, p.id, p.position).then(
+      () => setSaved(true),
+      () => setFailed(true),
+    );
+  };
   return (
     <Modal
-      visible={photo !== null}
+      visible={open && !lockedOut}
       transparent
       animationType={reduced ? 'none' : 'fade'}
       onRequestClose={onClose}
     >
-      {photo && (
+      {photo && !lockedOut && (
         <View testID="photo-viewer" style={[s.viewer, { backgroundColor: 'rgba(2,6,14,0.94)' }]}>
           <SafeAreaView style={s.viewerInner} edges={['top', 'bottom', 'left', 'right']}>
             <View style={s.viewerTop}>
@@ -519,7 +527,7 @@ function PhotoViewer({
               />
             </View>
             <View style={s.viewerActions}>
-              <Button label={t('savePhoto')} variant="secondary" onPress={() => onSave(photo)} />
+              <Button label={t('savePhoto')} variant="secondary" onPress={() => save(photo)} />
               {saved && <Banner tone="ok">{t('photoSaved')}</Banner>}
               {failed && <Banner tone="err">{t('error')}</Banner>}
             </View>
