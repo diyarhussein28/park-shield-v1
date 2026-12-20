@@ -4043,3 +4043,26 @@ live: it changes as soon as an alert is answered or ends and disappears with the
 QR stock sticker, `fulfillment.mode = from_stock`). Test server switched the same evening (SQL with an audit row
 `settings.update`, version 3; 12 stock codes `in_stock` there). Production stays `on_demand` until the owner says so
 (1182 stock codes `in_stock`; from then on every order ships only after packing in ops).
+
+## 89. One code from stock (2026-12-21)
+
+Owner decision (design `docs/superpowers/specs/2026-12-21-one-code-from-stock-design.md`, plan
+`docs/superpowers/plans/2026-12-21-one-code-from-stock.md`): in stock mode the QR code a customer gets after
+payment and the first car is the code of a real sticker from our in-house NFC stock; ops later writes and locks
+that same sticker's chip and ships it. One code per car from the first day, no change-over.
+
+- **Numbers on hand** (owner request the same day): ops → Aufkleber-Lager → „Nummern für neue Fahrzeuge“, from /
+  to (e.g. 1 to 1000 = PS-000001 … PS-001000). Setting `stock.assign_range`, `PUT /ops/v1/stickers/assign-range`
+  (`tokens.manage`, audited `settings.update`). The page shows how many of them are still free and warns when
+  none is left. No numbers chosen, or `fulfillment.mode = on_demand`: a random code as before.
+- **API:** `TokensService.assign()` takes the lowest free number of that range (`FOR UPDATE OF t SKIP LOCKED`,
+  tag event `stock_registration`) for every vehicle code: registration, free and paid new code, ops override,
+  ops reissue, resubscribe. Packing: scanning the order's own sticker (chip locked) only sets `packed`; another
+  free sticker keeps today's change-over (for a damaged or lost own sticker). A reserved sticker gets its chip on
+  the sticker page; „Beschädigt“ stays for free stock stickers only. `print-options` answers `shipped.sameCode`.
+- **Ops:** the order page names the reserved sticker with a link to its chip page; the customer page shows the
+  sticker number next to each code.
+- **App:** the print confirmation says „denselben Code … zusätzlich mit NFC-Chip“ when `sameCode` (1.6.0 on
+  production still shows „neuer Code“ until 1.7.0).
+- **Rollout:** test server first. Production needs the owner's OK: `fulfillment.mode = from_stock` and the
+  numbers on hand chosen in ops. Existing cars keep their code.

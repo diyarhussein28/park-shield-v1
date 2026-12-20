@@ -196,7 +196,18 @@ export function OrderDetail({
 
         {open && (
           <Box title={t('opsOrders.packTitle')}>
-            <Text muted>{t('opsOrders.packIntro')}</Text>
+            {o.serial && o.stickerId && o.tokenStatus === 'assigned' ? (
+              <>
+                {/* One code from stock (2026-12-21): the vehicle's own sticker waits on the shelf. */}
+                <Text>{t('opsOrders.packOwn', { serial: o.serial })}</Text>
+                <Link href={`/lager/aufkleber/${o.stickerId}`} className="text-primary underline">
+                  {t('opsOrders.packOwnLink', { serial: o.serial })}
+                </Link>
+                <Text muted>{t('opsOrders.packOwnFallback')}</Text>
+              </>
+            ) : (
+              <Text muted>{t('opsOrders.packIntro')}</Text>
+            )}
             <form
               className="flex flex-col gap-3 sm:flex-row sm:items-end"
               onSubmit={async (e: FormEvent) => {

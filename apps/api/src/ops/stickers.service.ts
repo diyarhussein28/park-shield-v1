@@ -10,7 +10,10 @@ import { qrSvg } from '../letters/qr';
 import { TagsService } from '../vehicles/tags.service';
 import { normalizeCode, TokensService } from '../vehicles/tokens.service';
 import { serialLabel } from './fulfilment.service';
+import { SettingsAdminService } from './settings-admin.service';
 import { StaffService, type StaffContext } from './staff.service';
+
+export type AssignRange = { from: number; to: number };
 
 export type NfcMethod = 'web_nfc' | 'nfc_tools';
 
@@ -43,7 +46,31 @@ export class StickersService {
     @Inject(TokensService) private readonly tokens: TokensService,
     @Inject(TagsService) private readonly tags: TagsService,
     @Inject(SettingsService) private readonly settings: SettingsService,
+    @Inject(SettingsAdminService) private readonly settingsAdmin: SettingsAdminService,
   ) {}
+
+  /** The serial numbers new vehicles get their code from (owner decision 2026-12-21). */
+  private async assignRange(): Promise<AssignRange | null> {
+    return this.settings.get<AssignRange | null>('stock.assign_range', null);
+  }
+
+  /**
+   * „Diese Nummern sind vorrätig“: the stickers on hand that new vehicles may get (null: none, every
+   * vehicle gets a random code). Saved as the setting `stock.assign_range`, versioned and audited
+   * (`settings.update`) like every setting.
+   */
+  async setAssignRange(by: StaffContext, range: AssignRange | null) {
+    const row = await this.db
+      .selectFrom('app_settings')
+      .select('version')
+      .where('key', '=', 'stock.assign_range')
+      .executeTakeFirst();
+    await this.settingsAdmin.update(by, 'stock.assign_range', {
+      value: range,
+      version: row?.version ?? 0,
+    });
+    return this.stats();
+  }
 
   /**
    * Phase 5 (2026-11-27): the in-house stock at a glance. `ready` = in stock with a locked chip;
@@ -69,7 +96,31 @@ export class StickersService {
     const row = r.rows[0] ?? {};
     const num = (k: string) => Number(row[k] ?? 0);
     const threshold = Number(await this.settings.get('stock.low_threshold', LOW_STOCK_DEFAULT));
+    const range = await this.assignRange();
+    // Free stickers inside the chosen numbers: what new vehicles can still get.
+    const assignable = range
+      ? await this.db
+          .selectFrom('qr_tokens as t')
+          .innerJoin('token_batches as b', 'b.id', 't.batch_id')
+          .select((e) => e.fn.countAll<string>().as('n'))
+          .where('b.kind', '=', 'inhouse_nfc')
+          .where('t.status', '=', 'in_stock')
+          .where('t.vehicle_id', 'is', null)
+          .where('t.serial_no', '>=', range.from)
+          .where('t.serial_no', '<=', range.to)
+          .executeTakeFirstOrThrow()
+      : null;
     return {
+      fromStock: (await this.settings.get('fulfillment.mode', 'on_demand')) === 'from_stock',
+      assignRange: range
+        ? {
+            from: range.from,
+            to: range.to,
+            fromLabel: serialLabel(range.from),
+            toLabel: serialLabel(range.to),
+          }
+        : null,
+      assignable: assignable ? Number(assignable.n) : 0,
       inStock: num('in_stock'),
       notWritten: num('not_written'),
       notLocked: num('not_locked'),
@@ -131,16 +182,31 @@ export class StickersService {
         'n.written_at as writtenAt',
         'n.verified_at as verifiedAt',
         'n.locked_at as lockedAt',
+        // Already packed or sent (one-code-from-stock, 2026-12-21): such a sticker is not on the shelf.
+        (eb) =>
+          eb
+            .exists(
+              eb
+                .selectFrom('decal_order_items as i')
+                .innerJoin('decal_orders as o', 'o.id', 'i.order_id')
+                .select('i.id')
+                .whereRef('i.qr_token_id', '=', 't.id')
+                .where('o.status', 'in', ['packed', 'shipped', 'delivered']),
+            )
+            .as('sentOut'),
       ])
       .where('b.kind', '=', 'inhouse_nfc');
   }
 
   private present(r: Awaited<ReturnType<ReturnType<StickersService['base']>['execute']>>[number]) {
-    const { serialNo, ...rest } = r;
+    const { serialNo, sentOut, ...rest } = r;
+    // Reserved: the code of a vehicle since its registration, the sticker still on our shelf.
+    const reserved = r.status === 'assigned' && !sentOut;
     return {
       ...rest,
       serial: serialLabel(serialNo!),
-      ready: r.status === 'in_stock' && r.lockedAt !== null,
+      reserved,
+      ready: (r.status === 'in_stock' || reserved) && r.lockedAt !== null,
     };
   }
 
@@ -173,10 +239,15 @@ export class StickersService {
     return `${this.env.SCANNER_BASE_URL.replace(/\/$/, '')}/s/${this.tokens.decrypt(t.code_enc)}`;
   }
 
-  /** Only stock stickers that are not locked yet can be (re)written or checked. */
-  private async workable(id: string) {
+  /**
+   * Stickers on our shelf: in stock, or reserved for a vehicle (its code since registration, chip
+   * written before packing, 2026-12-21). Only a free stock sticker may be thrown out as damaged: a
+   * reserved code is in use and must not stop working from the stock page.
+   */
+  private async workable(id: string, allowReserved = true) {
     const { sticker } = await this.get(id);
-    if (sticker.status !== 'in_stock') throw new ConflictException({ error: 'not_in_stock' });
+    if (sticker.status !== 'in_stock' && !(allowReserved && sticker.reserved))
+      throw new ConflictException({ error: 'not_in_stock' });
     return sticker;
   }
 
@@ -287,7 +358,7 @@ export class StickersService {
 
   /** A damaged or misprinted sticker leaves the stock for good; its code never works. */
   async damaged(by: StaffContext, id: string, note: string) {
-    await this.workable(id);
+    await this.workable(id, false);
     await this.db.transaction().execute(async (trx) => {
       await this.tags.transition(trx, id, 'revoked', 'admin', 'damaged');
     });

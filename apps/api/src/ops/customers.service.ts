@@ -1,3 +1,4 @@
+import { serialLabel } from './fulfilment.service';
 import {
   BadRequestException,
   ConflictException,
@@ -371,6 +372,7 @@ export class CustomersService {
           't.revoked_at',
           't.revoke_reason',
           't.created_at',
+          't.serial_no',
         ])
         .where('v.owner_user_id', '=', userId)
         .orderBy('t.created_at', 'desc')
@@ -509,6 +511,8 @@ export class CustomersService {
             .map((t) => ({
               id: t.id,
               codeHint: t.code_hint,
+              // In-house sticker (2026-12-21): its printed number, e.g. `PS-000123`.
+              serial: t.serial_no === null ? null : serialLabel(t.serial_no),
               status: t.status,
               activatedAt: t.activated_at,
               lastTestAt: t.last_test_at,

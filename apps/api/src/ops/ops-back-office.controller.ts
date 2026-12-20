@@ -169,6 +169,15 @@ const PrintFileQuery = z.object({
 });
 const StickerQuery = z.object({ q: z.string().trim().min(1).max(200) });
 const NfcWritten = z.object({ method: z.enum(['web_nfc', 'nfc_tools']) });
+const AssignRangeBody = z.object({
+  range: z
+    .object({
+      from: z.number().int().min(1).max(9_999_999),
+      to: z.number().int().min(1).max(9_999_999),
+    })
+    .refine((r) => r.from <= r.to, { message: 'from_after_to' })
+    .nullable(),
+});
 const NfcVerify = z.object({
   readUrl: z.string().trim().min(1).max(300),
   uid: z.string().trim().max(64).optional(),
@@ -196,6 +205,16 @@ export class OpsStickersController {
   @RequirePermission('tokens.manage')
   stats() {
     return this.s.stats();
+  }
+
+  /** The serial numbers on hand that new vehicles get their code from (2026-12-21). */
+  @Put('assign-range')
+  @RequirePermission('tokens.manage')
+  assignRange(
+    @CurrentStaff() me: StaffContext,
+    @Body(new ZodPipe(AssignRangeBody)) body: z.infer<typeof AssignRangeBody>,
+  ) {
+    return this.s.setAssignRange(me, body.range);
   }
 
   @Get(':id')

@@ -27,10 +27,13 @@ chip is added: one code per car from the first day, no change-over, nothing for 
 ## Rules
 
 1. **Which sticker:** the lowest serial number among in-house codes that are `in_stock`, have no vehicle, and
-   belong to a batch marked `printed` or `shipped` in ops (the sticker exists on paper). Locked with
+   lie inside the numbers ops chose as on hand (setting `stock.assign_range` = `{from, to}`, saved on the
+   stock page „Nummern für neue Fahrzeuge“, `PUT /ops/v1/stickers/assign-range`, permission `tokens.manage`,
+   versioned and audited as `settings.update`). Owner request the same day: „we tell it 1–1000 are here and it
+   picks from those“; this replaces the first idea of using the batch status `printed`. Locked with
    `FOR UPDATE OF t SKIP LOCKED`, so two sign-ups never get the same sticker.
-2. **Fallback:** no such sticker (stock empty, or no batch marked printed): a new random code, as today. The
-   existing low-stock warning in ops (`stock.low_threshold`) covers this.
+2. **Fallback:** no numbers chosen, or none of them free: a new random code, as today. The stock page shows
+   how many of the chosen numbers are still free and warns when none is left.
 3. **Tag event:** `in_stock → assigned`, reason `stock_registration`, actor as before.
 4. **Chip writing:** the ops sticker page writes, checks and locks the chip of an `assigned` in-house sticker
    too (the chip carries the sticker's own URL, independent of the car). „Beschädigt“ stays for `in_stock`
@@ -53,8 +56,7 @@ chip is added: one code per car from the first day, no change-over, nothing for 
 ## Rollout
 
 Test server first (already `from_stock`). Production only after the owner's OK: switch `fulfillment.mode`, and
-mark the batches that physically exist as „Gedruckt“ in ops (on 2026-12-21 every production batch is still
-`generated`, so customers would keep random codes until then). The 1.6.0 app on production still shows the old
+choose the numbers on hand on the stock page (until then customers keep random codes). The 1.6.0 app on production still shows the old
 „neuer Code“ banner on the print confirmation until 1.7.0.
 
 ## Left to the builder

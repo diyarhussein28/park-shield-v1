@@ -1536,6 +1536,7 @@ const en: typeof de = {
     vehicles: 'Vehicles and codes',
     plate: 'Licence plate',
     code: 'Code …{hint}',
+    sticker: 'Sticker {serial}',
     lastScan: 'Last scan',
     lastTest: 'Last test',
     channels: 'Channels',
@@ -1919,6 +1920,11 @@ const en: typeof de = {
     packLabel: 'Sticker QR code',
     pack: 'Pack',
     packed: 'Packed. The sticker now belongs to this vehicle.',
+    packOwn:
+      'Sticker {serial} is reserved for this vehicle and already carries its code. Take it from stock, write, check and lock the chip, then scan it here.',
+    packOwnLink: 'Open sticker {serial} (chip)',
+    packOwnFallback:
+      'If it is damaged or cannot be found, scan another free sticker: the vehicle then gets its code, and the current one works until the test, at the latest 14 days after shipping.',
     errNotInStock:
       'This code is not a free sticker from our NFC stock (partner decal, already assigned or discarded).',
     errNfcNotReady: 'The chip of this sticker has not been written, checked and locked yet.',
@@ -1989,6 +1995,21 @@ const en: typeof de = {
     exportZip: 'QR images (ZIP)',
     zipTooLarge: 'QR images only for batches of up to {max} stickers',
     statsTitle: 'Stock',
+    rangeTitle: 'Numbers for new vehicles',
+    rangeIntro:
+      'Every new vehicle gets the code of the free sticker with the lowest number in this range at once; that very sticker is the one you ship later. Only enter numbers whose stickers are printed and here.',
+    rangeOnlyStock: 'Applies only while stickers are shipped from stock.',
+    rangeFrom: 'From number (e.g. 1 for PS-000001)',
+    rangeTo: 'To number',
+    rangeSave: 'Save numbers',
+    rangeClear: 'Hand out no numbers',
+    rangeCurrent: 'Handed out from {from} to {to}: {count} still free.',
+    rangeNone:
+      'No numbers chosen: new vehicles get a code of their own without a sticker from stock.',
+    rangeEmpty:
+      'Every sticker in this range is taken: new vehicles now get a code without a sticker. Please widen the range.',
+    rangeInvalid: '“From” must not be greater than “To”.',
+    rangeSaved: 'Numbers saved.',
     lowStock:
       'Only {ready} decals are ready to pack (warning below {threshold}). Please print and program a new batch.',
     stat_ready: 'Ready to pack',
@@ -2029,6 +2050,7 @@ const en: typeof de = {
     status_ready: 'Ready to pack',
     status_in_stock: 'In stock',
     status_assigned: 'Linked to a vehicle',
+    status_reserved: 'Reserved for a vehicle, still in stock',
     status_revoked: 'Taken out',
     reason: 'Reason: {reason}',
     stepWritten: 'Chip written',
@@ -2440,6 +2462,7 @@ const en: typeof de = {
     k_fulfillment_old_code_grace_days:
       'Old code still works after the stock sticker shipped (days)',
     k_stock_low_threshold: 'Warn when fewer decals than this are ready to pack',
+    k_stock_assign_range: 'Sticker numbers for new vehicles (also set on the sticker stock page)',
     k_health_email_failure_pct: 'E-mail: critical from failure rate (%)',
     k_health_push_failure_pct: 'Push: critical from failure rate (%)',
     k_health_stripe_webhook_failures: 'Stripe: critical from webhook failures per day',

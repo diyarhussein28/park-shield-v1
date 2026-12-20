@@ -192,7 +192,7 @@ export class VehiclesService {
         })
         .returning('id')
         .executeTakeFirstOrThrow();
-      const first = await this.tokens.issue(trx, v.id);
+      const first = await this.tokens.assign(trx, v.id);
       await recordIssuance(trx, {
         vehicleId: v.id,
         userId,
@@ -378,7 +378,7 @@ export class VehiclesService {
       .where('vehicle_id', '=', vehicleId)
       .orderBy('created_at', 'desc')
       .executeTakeFirst();
-    const fresh = await this.tokens.issue(trx, vehicleId, null, actor);
+    const fresh = await this.tokens.assign(trx, vehicleId, actor);
     if (last) {
       await trx
         .updateTable('qr_tokens')
@@ -401,7 +401,7 @@ export class VehiclesService {
         .where('status', '<>', 'revoked')
         .execute();
       for (const t of live) await this.tags.transition(trx, t.id, 'revoked', 'owner', reason);
-      const fresh = await this.tokens.issue(trx, vehicleId);
+      const fresh = await this.tokens.assign(trx, vehicleId);
       await trx
         .updateTable('qr_tokens')
         .set({ cta_header: token.cta_header, design_template_id: token.design_template_id })

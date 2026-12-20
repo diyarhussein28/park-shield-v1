@@ -54,6 +54,7 @@ export interface CustomerView {
     decals: {
       id: string;
       codeHint: string;
+      serial: string | null;
       status: string;
       activatedAt: string | null;
       lastTestAt: string | null;
@@ -264,6 +265,11 @@ export function Customer360({
                       <span className="font-mono">
                         {t('opsCustomers.code', { hint: tk.codeHint })}
                       </span>
+                      {tk.serial && (
+                        <span className="font-mono">
+                          {t('opsCustomers.sticker', { serial: tk.serial })}
+                        </span>
+                      )}
                       <Badge
                         tone={
                           tk.status === 'active'

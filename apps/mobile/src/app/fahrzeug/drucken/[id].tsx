@@ -327,11 +327,16 @@ function Shipped({
               {t('printConfirmTitle')}
             </Text>
             <P muted>{stock ? t('printConfirmIntro') : t('printConfirmIntroOwn')}</P>
-            {stock && (
-              <View testID="ship-new-code">
-                <Banner tone="info">{t('printConfirmNewCode')}</Banner>
-              </View>
-            )}
+            {stock &&
+              (options.shipped.sameCode ? (
+                <View testID="ship-same-code">
+                  <Banner tone="info">{t('printConfirmSameCode')}</Banner>
+                </View>
+              ) : (
+                <View testID="ship-new-code">
+                  <Banner tone="info">{t('printConfirmNewCode')}</Banner>
+                </View>
+              ))}
             {!stock && preview && headers && (
               <View style={[s.preview, { borderColor: c.border }]}>
                 <Image

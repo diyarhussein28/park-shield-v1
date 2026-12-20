@@ -69,6 +69,7 @@ export class FulfilmentService {
     const raw = scanned.trim().split('/').filter(Boolean).pop() ?? '';
     const code = normalizeCode(raw);
     if (!code) throw new ConflictException({ error: 'code_unreadable' });
+    let ownSticker = false;
     await this.db.transaction().execute(async (trx) => {
       const o = await trx
         .selectFrom('decal_orders as o')
@@ -82,6 +83,41 @@ export class FulfilmentService {
       if (o.status !== 'paid' && o.status !== 'in_production')
         throw new ConflictException({ error: 'wrong_status' });
       if (!o.vehicleId) throw new ConflictException({ error: 'no_vehicle' });
+      // One code from stock (2026-12-21): the vehicle's own sticker, reserved at registration and
+      // still on the shelf. It already carries the vehicle's code: packed, nothing else changes.
+      const own = await trx
+        .selectFrom('qr_tokens as t')
+        .innerJoin('token_batches as b', 'b.id', 't.batch_id')
+        .leftJoin('nfc_tags as n', 'n.qr_token_id', 't.id')
+        .select(['t.id', 'n.locked_at as lockedAt'])
+        .where('t.id', '=', o.tokenId)
+        .where('t.code_hash', '=', sha256(code))
+        .where('t.status', '=', 'assigned')
+        .where('t.vehicle_id', '=', o.vehicleId)
+        .where('b.kind', '=', 'inhouse_nfc')
+        .where(({ not, exists, selectFrom }) =>
+          not(
+            exists(
+              selectFrom('decal_order_items as i2')
+                .innerJoin('decal_orders as o2', 'o2.id', 'i2.order_id')
+                .select('i2.id')
+                .whereRef('i2.qr_token_id', '=', 't.id')
+                .where('o2.id', '<>', orderId)
+                .where('o2.status', 'in', ['packed', 'shipped', 'delivered']),
+            ),
+          ),
+        )
+        .executeTakeFirst();
+      if (own) {
+        if (!own.lockedAt) throw new ConflictException({ error: 'nfc_not_ready' });
+        ownSticker = true;
+        await trx
+          .updateTable('decal_orders')
+          .set({ status: 'packed' })
+          .where('id', '=', orderId)
+          .execute();
+        return;
+      }
       // Only our own NFC stock is packed, and only once its chip is written, checked and locked
       // (phase 2, 2026-11-27). Partner decals go to partners, never into a customer's order.
       const stock = await trx
@@ -122,7 +158,9 @@ export class FulfilmentService {
         .where('id', '=', orderId)
         .execute();
     });
-    await this.staff.audit(by.userId, 'order.packed_from_stock', 'decal_orders', orderId);
+    await this.staff.audit(by.userId, 'order.packed_from_stock', 'decal_orders', orderId, {
+      ownSticker,
+    });
   }
 
   private orderQuery() {
@@ -149,6 +187,8 @@ export class FulfilmentService {
         'i.product',
         't.code_hint as codeHint',
         't.status as tokenStatus',
+        't.serial_no as serialNo',
+        't.id as tokenId',
         'v.nickname',
         'u.id as customerId',
         'u.email',
@@ -158,8 +198,14 @@ export class FulfilmentService {
   private present(
     r: Awaited<ReturnType<ReturnType<FulfilmentService['orderQuery']>['execute']>>[number],
   ) {
-    const { email, ...rest } = r;
-    return { ...rest, customer: email ? maskEmail(email) : null };
+    const { email, serialNo, tokenId, ...rest } = r;
+    return {
+      ...rest,
+      // The in-house sticker of this order (2026-12-21): its printed number and its stock page.
+      serial: serialNo === null ? null : serialLabel(serialNo),
+      stickerId: serialNo === null ? null : tokenId,
+      customer: email ? maskEmail(email) : null,
+    };
   }
 
   async listOrders(by: StaffContext, filter: OrderFilter) {

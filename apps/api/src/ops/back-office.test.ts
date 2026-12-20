@@ -323,7 +323,7 @@ describe('US-39 orders, reprints, partners and batches (AD-07)', () => {
 async function stickerOf(s: Staff, code: string) {
   const r = await get(s, `/ops/v1/stickers?q=${encodeURIComponent(`https://x.test/s/${code}`)}`);
   expect(r.statusCode).toBe(200);
-  return r.json().stickers[0] as { id: string; serial: string; ready: boolean };
+  return r.json().stickers[0] as { id: string; serial: string; ready: boolean; status: string };
 }
 
 /** Write, check and lock the chip of a stock sticker (phase 2). */
@@ -547,6 +547,171 @@ describe('tag lifecycle and FROM_STOCK fulfilment', () => {
     expect((await pub(b.s, 'GET', `/v1/vehicles/${b.v.id}/new-code`)).json()).toMatchObject({
       freeAvailable: true,
     });
+  });
+});
+
+/** An in-house batch with its stickers (serial number and code), lowest serial first. */
+async function stockBatch(s: Staff, quantity: number) {
+  const batch = await post(s, '/ops/v1/batches/inhouse', { quantity });
+  expect(batch.statusCode).toBe(201);
+  const rows = await h.db
+    .selectFrom('qr_tokens')
+    .select(['id', 'serial_no', 'code_enc'])
+    .where('batch_id', '=', batch.json().id as string)
+    .orderBy('serial_no')
+    .execute();
+  return rows.map((r) => ({
+    id: r.id,
+    no: r.serial_no!,
+    serial: `PS-${String(r.serial_no).padStart(6, '0')}`,
+    code: crypto.decrypt(r.code_enc),
+  }));
+}
+
+/** „Diese Nummern sind vorrätig“ on the stock page (2026-12-21). */
+const assignRange = (s: Staff, range: { from: number; to: number } | null) =>
+  send(s, 'PUT', '/ops/v1/stickers/assign-range', { range });
+
+describe('one code from stock (owner decision 2026-12-21)', () => {
+  const stockMode = async (mode: 'from_stock' | 'on_demand') => {
+    await setSetting(h, 'fulfillment.mode', mode);
+    ops.get(SettingsService).invalidate();
+  };
+
+  it('ops chooses the numbers on hand; a new car gets the lowest free one of them', async () => {
+    await stockMode('from_stock');
+    const lager = await staffAs(['admin', 'fulfillment']);
+    const outside = await stockBatch(lager, 2);
+    const stickers = await stockBatch(lager, 3);
+
+    // Saving checks the numbers, needs the stock permission and is audited like every setting.
+    expect(
+      (await assignRange(lager, { from: stickers[2]!.no, to: stickers[0]!.no })).statusCode,
+    ).toBe(400);
+    const support = await staffAs(['support']);
+    expect(
+      (await assignRange(support, { from: stickers[0]!.no, to: stickers[2]!.no })).statusCode,
+    ).toBe(403);
+    const saved = await assignRange(lager, { from: stickers[0]!.no, to: stickers[2]!.no });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({
+      assignRange: { fromLabel: stickers[0]!.serial, toLabel: stickers[2]!.serial },
+      assignable: 3,
+    });
+    const audit = await h.db
+      .selectFrom('audit_logs')
+      .select('meta')
+      .where('actor_id', '=', lager.userId)
+      .where('action', '=', 'settings.update')
+      .executeTakeFirstOrThrow();
+    expect(audit.meta).toMatchObject({ key: 'stock.assign_range' });
+
+    const a = await customer('stock-a@example.de');
+    expect(a.v.decal.serial).toBe(stickers[0]!.serial);
+    expect(a.code).toBe(stickers[0]!.code);
+    expect((await h.app.inject({ method: 'GET', url: `/v1/scan/${a.code}` })).statusCode).toBe(200);
+    const event = await h.db
+      .selectFrom('tag_events')
+      .select(['from_status', 'to_status', 'reason'])
+      .where('qr_token_id', '=', stickers[0]!.id)
+      .orderBy('created_at', 'desc')
+      .executeTakeFirstOrThrow();
+    expect(event).toMatchObject({
+      from_status: 'in_stock',
+      to_status: 'assigned',
+      reason: 'stock_registration',
+    });
+
+    const b = await customer('stock-b@example.de');
+    expect(b.v.decal.serial).toBe(stickers[1]!.serial);
+
+    // Back office new code (a stolen sticker): the next sticker from the chosen numbers.
+    const admin = await staffAs(['admin']);
+    const override = await post(admin, `/ops/v1/vehicles/${a.v.id}/new-code`, {
+      reason: 'Aufkleber gestohlen',
+    });
+    expect(override.statusCode).toBe(200);
+    expect(override.json().codeHint).toBe(stickers[2]!.code.slice(-4));
+    const after = (await pub(a.s, 'GET', `/v1/vehicles/${a.v.id}`)).json();
+    expect(after.decal.serial).toBe(stickers[2]!.serial);
+    expect((await get(lager, '/ops/v1/stickers/stats')).json().assignable).toBe(0);
+
+    // The chosen numbers are used up: a random code as before, never a sticker outside them.
+    const c = await customer('stock-c@example.de');
+    expect(c.v.decal.serial).toBeNull();
+    expect((await stickerOf(lager, outside[0]!.code)).status).toBe('in_stock');
+  });
+
+  it('on demand, or no numbers chosen: a random code as before', async () => {
+    await stockMode('on_demand');
+    const lager = await staffAs(['admin', 'fulfillment']);
+    const stickers = await stockBatch(lager, 1);
+    expect(
+      (await assignRange(lager, { from: stickers[0]!.no, to: stickers[0]!.no })).statusCode,
+    ).toBe(200);
+    expect((await customer('demand@example.de')).v.decal.serial).toBeNull();
+    await stockMode('from_stock');
+    expect((await assignRange(lager, null)).statusCode).toBe(200);
+    expect((await customer('nostock@example.de')).v.decal.serial).toBeNull();
+  });
+
+  it('ops packs the car’s own sticker: same code, no change-over, no second code', async () => {
+    await stockMode('from_stock');
+    const lager = await staffAs(['admin', 'fulfillment']);
+    const stickers = await stockBatch(lager, 2);
+    await assignRange(lager, { from: stickers[0]!.no, to: stickers[1]!.no });
+    const c = await customer('own@example.de');
+    expect(c.v.decal.serial).toBe(stickers[0]!.serial);
+    // The app says the sticker will carry the same code.
+    const options = (await pub(c.s, 'GET', `/v1/vehicles/${c.v.id}/print-options`)).json();
+    expect(options.shipped).toMatchObject({ stock: true, sameCode: true });
+
+    // The reserved sticker cannot be thrown out from the stock page; its chip can be written.
+    const own = await stickerOf(lager, c.code);
+    expect(
+      (await post(lager, `/ops/v1/stickers/${own.id}/damaged`, { note: 'Knick' })).json(),
+    ).toMatchObject({ error: 'not_in_stock' });
+    const orderId = await includedOrder(c);
+    // The order shows which sticker to take from the box.
+    expect((await get(lager, `/ops/v1/orders/${orderId}`)).json().order).toMatchObject({
+      serial: stickers[0]!.serial,
+      stickerId: own.id,
+    });
+    // Not ready yet: the chip must be written, checked and locked first.
+    expect(
+      (await post(lager, `/ops/v1/orders/${orderId}/scan`, { scanned: c.code })).json(),
+    ).toMatchObject({ error: 'nfc_not_ready' });
+    await readySticker(lager, c.code);
+    const issuedBefore = await h.db
+      .selectFrom('code_issuances')
+      .select((e) => e.fn.countAll<string>().as('n'))
+      .where('vehicle_id', '=', c.v.id)
+      .executeTakeFirstOrThrow();
+    const packed = await post(lager, `/ops/v1/orders/${orderId}/scan`, {
+      scanned: `https://park-shield.de/s/${c.code}`,
+    });
+    expect(packed.statusCode).toBe(200);
+    expect((await get(lager, `/ops/v1/orders/${orderId}`)).json().order.status).toBe('packed');
+    const vehicle = (await pub(c.s, 'GET', `/v1/vehicles/${c.v.id}`)).json();
+    expect(vehicle.decal).toMatchObject({ serial: stickers[0]!.serial, changeOver: null });
+    expect(vehicle.decal.codeHint).toBe(c.code.slice(-4));
+    const issuedAfter = await h.db
+      .selectFrom('code_issuances')
+      .select((e) => e.fn.countAll<string>().as('n'))
+      .where('vehicle_id', '=', c.v.id)
+      .executeTakeFirstOrThrow();
+    expect(issuedAfter.n).toBe(issuedBefore.n);
+    // The second free sticker is still in stock.
+    expect((await stickerOf(lager, stickers[1]!.code)).ready).toBe(false);
+
+    const shipped = await post(lager, `/ops/v1/orders/${orderId}/shipped`, {
+      trackingNumber: '00340434161094042550',
+    });
+    expect(shipped.statusCode).toBe(200);
+    expect((await h.app.inject({ method: 'GET', url: `/v1/scan/${c.code}` })).statusCode).toBe(200);
+    // That sticker is on its way: a further order gets another sticker (today's change-over).
+    const later = (await pub(c.s, 'GET', `/v1/vehicles/${c.v.id}/print-options`)).json();
+    expect(later.shipped.sameCode).toBe(false);
   });
 });
 

@@ -1514,6 +1514,14 @@ describe('print options', () => {
     expect(screen.queryByTestId('ship-preview')).toBeNull();
   });
 
+  it('stock sticker with the car’s own code (2026-12-21): same code plus chip, no new-code notice', async () => {
+    routes({ priceCents: 0, free: true, welcomePrint: true, stock: true, sameCode: true });
+    await render(<PrintScreen />);
+    await fireEvent.press(await screen.findByTestId('ship-start'));
+    expect(await screen.findByText(t('printConfirmSameCode'))).toBeTruthy();
+    expect(screen.queryByTestId('ship-new-code')).toBeNull();
+  });
+
   it('prefills the address and blocks the order while the vehicle label cannot be printed', async () => {
     routes(
       { priceCents: 0, free: true, welcomePrint: true },

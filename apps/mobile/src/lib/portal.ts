@@ -165,7 +165,17 @@ export function newCodeDate(iso: string, locale: string): string {
 export interface PrintOptions {
   selfPrint: { priceCents: number };
   /** `stock`: the generic QR + NFC sticker from our stock, no name or design printed (2026-11-27). */
-  shipped: { priceCents: number; free: boolean; welcomePrint: boolean; stock?: boolean };
+  /**
+   * `sameCode` (2026-12-21): the vehicle's code is a sticker on our shelf, so the shipped sticker
+   * carries the same code, only the NFC chip is added.
+   */
+  shipped: {
+    priceCents: number;
+    free: boolean;
+    welcomePrint: boolean;
+    stock?: boolean;
+    sameCode?: boolean;
+  };
   /** B1: what is printed on the decal (the vehicle label and the chosen design). */
   personalization?: { label: string; labelValid: boolean; template: DecalTemplate; cta: string };
   /** A7: the sign-up address, to prefill the shipping address. */
