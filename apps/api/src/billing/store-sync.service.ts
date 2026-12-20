@@ -9,7 +9,7 @@ import {
 import { LEGAL_DOC_VERSION } from '@parkshield/shared';
 import { sql } from 'kysely';
 import type { Logger } from 'pino';
-import type { AuthContext } from '../auth/session.service';
+import type { AnyAuthContext } from '../auth/session.service';
 import { isTestEnvironment, type Env } from '../config/env';
 import type { Db } from '../core/core.module';
 import { randomCrockford } from '../core/crypto';
@@ -288,7 +288,7 @@ export class StoreSyncService {
    * immediate-start consent stored exactly as there. Returns the RevenueCat app_user_id (our UUID).
    */
   async prepare(
-    user: AuthContext,
+    user: AnyAuthContext,
     input: { immediateStartVersion: number; termsVersion: number },
     ipHash: Buffer | null,
   ): Promise<{ appUserId: string }> {

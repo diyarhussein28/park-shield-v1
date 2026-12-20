@@ -25,9 +25,9 @@ import { DB, ENV } from '../core/tokens';
 import { ZodPipe } from '../core/zod.pipe';
 import { AuthService } from './auth.service';
 import { clearSessionCookies, setSessionCookies } from './cookies';
-import { CurrentUser, SessionGuard } from './guards';
+import { AllowProvisional, CurrentUser, SessionGuard } from './guards';
 import { PasskeyService } from './passkey.service';
-import { SessionService, type AuthContext } from './session.service';
+import { SessionService, type AnyAuthContext, type AuthContext } from './session.service';
 import { captchaSolution } from '../providers/captcha';
 
 const locale = z.enum(['de', 'en']);
@@ -106,7 +106,11 @@ export class AuthController {
   @Post('auth/logout')
   @HttpCode(200)
   @UseGuards(SessionGuard)
-  async logout(@CurrentUser() user: AuthContext, @Res({ passthrough: true }) reply: FastifyReply) {
+  @AllowProvisional()
+  async logout(
+    @CurrentUser() user: AnyAuthContext,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
     await this.sessions.revoke(user.sessionId);
     clearSessionCookies(reply, this.env);
     return { ok: true };
@@ -154,7 +158,9 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(SessionGuard)
-  async me(@CurrentUser() user: AuthContext) {
+  // Pay first: the app reads the id here to log in to RevenueCat before the purchase (A1).
+  @AllowProvisional()
+  async me(@CurrentUser() user: AnyAuthContext) {
     const [passkeys, row] = await Promise.all([
       this.passkeys.list(user.userId),
       this.db
@@ -167,6 +173,8 @@ export class AuthController {
       // The RevenueCat app_user_id is this UUID (A1): purchases are never anonymous.
       id: user.userId,
       email: user.email,
+      // Pay first: true until „Konto sichern“ (no e-mail yet); the app then shows only that screen.
+      provisional: user.provisional === true,
       customerNo: row.customer_no,
       preferredLang: user.preferredLang,
       summaryFrequency: row.summary_frequency,

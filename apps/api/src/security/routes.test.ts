@@ -115,6 +115,23 @@ const PUBLIC: Record<string, Control> = {
   },
 };
 
+/**
+ * Pay first (design 2026-12-20, §5.2): the only routes a provisional session (no e-mail yet) may use. Every other
+ * session route answers it 403 `account_not_secured` (SessionGuard fails closed). A new `@AllowProvisional()`
+ * fails this test until it is listed here.
+ */
+const PROVISIONAL = [
+  'GET /v1/me',
+  'GET /v1/me/profile',
+  'GET /v1/billing/subscription',
+  'POST /v1/billing/store/prepare',
+  'POST /v1/billing/store/sync',
+  'POST /v1/billing/promo/check',
+  'POST /v1/billing/promo/release',
+  'GET /v1/app/config',
+  'POST /v1/auth/logout',
+];
+
 describe('public API surface (US-45, ASVS 2.2 / 4.1 / 11.1)', () => {
   const env = loadEnv();
 
@@ -126,6 +143,19 @@ describe('public API surface (US-45, ASVS 2.2 / 4.1 / 11.1)', () => {
     expect(open).toEqual(Object.keys(PUBLIC).sort());
     for (const c of Object.values(PUBLIC))
       if (c.kind === 'rate') for (const l of c.limits) expect(RATE_LIMITS[l], l).toBeDefined();
+  });
+
+  it('every route a provisional session may use is listed', () => {
+    const allowed = routesOf(env)
+      .filter((r) => r.provisional)
+      .map((r) => r.route)
+      .sort();
+    expect(allowed).toEqual([...PROVISIONAL].sort());
+  });
+
+  it('a provisional route always needs a session', () => {
+    for (const r of routesOf(env).filter((x) => x.provisional))
+      expect(r.session, r.route).toBe(true);
   });
 
   it('the local dev helpers are never registered in production', () => {

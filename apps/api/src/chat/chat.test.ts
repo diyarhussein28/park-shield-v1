@@ -136,6 +136,22 @@ describe('owner-initiated live chat (Socket.io /chat)', () => {
     );
   });
 
+  it('refuses a provisional session (pay first: no e-mail yet), even for the alert owner', async () => {
+    const { alert, session } = await setup();
+    const before = owner(alert.alertId, session);
+    expect(await before.next('chat:state')).toMatchObject({ status: 'locked' });
+    before.socket.disconnect();
+    // Only a provisional account has no e-mail; its sessions reach the allowlisted HTTP routes, never the chat.
+    await h.db
+      .updateTable('users')
+      .set({ email: null, provisional_at: new Date() })
+      .where('email', '=', OWNER)
+      .execute();
+    const after = owner(alert.alertId, session);
+    const err = await new Promise<Error>((r) => after.socket.once('connect_error', r));
+    expect(err.message).toBe('unauthorized');
+  });
+
   it('is locked until the owner opens it; then text both ways, typing and seen', async () => {
     const { alert, app, session } = await setup();
     const sc = scanner(alert);

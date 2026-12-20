@@ -1,8 +1,8 @@
 import { Body, Controller, Headers, HttpCode, Inject, Post, Req, UseGuards } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { CurrentUser, SessionGuard } from '../auth/guards';
-import type { AuthContext } from '../auth/session.service';
+import { AllowProvisional, CurrentUser, SessionGuard } from '../auth/guards';
+import type { AnyAuthContext } from '../auth/session.service';
 import type { Env } from '../config/env';
 import { ipHash, truncateIp } from '../core/ip';
 import { ENV } from '../core/tokens';
@@ -27,8 +27,9 @@ export class StoreController {
   /** Before the store purchase sheet: the checkout gates and the immediate-start consent (A2). */
   @Post('prepare')
   @HttpCode(200)
+  @AllowProvisional()
   prepare(
-    @CurrentUser() user: AuthContext,
+    @CurrentUser() user: AnyAuthContext,
     @Body(new ZodPipe(Prepare)) body: z.infer<typeof Prepare>,
     @Req() req: FastifyRequest,
   ) {
@@ -38,7 +39,8 @@ export class StoreController {
   /** After a purchase or „Käufe wiederherstellen“: read RevenueCat now instead of waiting. */
   @Post('sync')
   @HttpCode(200)
-  async sync(@CurrentUser() user: AuthContext) {
+  @AllowProvisional()
+  async sync(@CurrentUser() user: AnyAuthContext) {
     return { status: await this.store.sync(user.userId) };
   }
 }

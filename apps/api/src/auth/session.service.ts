@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { Db } from '../core/core.module';
 import { randomToken, sha256 } from '../core/crypto';
-import { requireEmail } from '../core/email';
 import { DB } from '../core/tokens';
 import { SESSION_TTL_DAYS } from './cookies';
 
@@ -14,7 +13,24 @@ export interface AuthContext {
   kind: 'customer' | 'staff';
   /** When this session was created; export and deletion need a recent sign-in (US-32). */
   signedInAt: Date;
+  provisional?: false;
 }
+
+/**
+ * Pay first (design 2026-12-20, §5.2): the session of a provisional account (no e-mail yet, `provisional_at` set).
+ * It reaches only handlers marked `@AllowProvisional()`; SessionGuard answers 403 `account_not_secured` elsewhere.
+ */
+export interface ProvisionalAuthContext {
+  sessionId: string;
+  userId: string;
+  email: null;
+  preferredLang: 'de' | 'en';
+  kind: 'customer';
+  signedInAt: Date;
+  provisional: true;
+}
+
+export type AnyAuthContext = AuthContext | ProvisionalAuthContext;
 
 /** "Fresh re-authentication" window for export and account deletion. */
 export const RECENT_AUTH_MINUTES = 15;
@@ -44,7 +60,17 @@ export class SessionService {
     return { token, csrf: randomToken(18), expiresAt };
   }
 
+  /**
+   * A full session: the account has an e-mail address. A provisional account's token is not signed in here, so
+   * every caller that does not opt in (chat socket, support form) refuses it unchanged.
+   */
   async resolve(token: string | undefined): Promise<AuthContext | null> {
+    const auth = await this.resolveAny(token);
+    return auth && !auth.provisional ? auth : null;
+  }
+
+  /** A full or a provisional session (pay first); only SessionGuard asks, and it fails closed (guards.ts). */
+  async resolveAny(token: string | undefined): Promise<AnyAuthContext | null> {
     if (!token) return null;
     const row = await this.db
       .selectFrom('sessions as s')
@@ -54,6 +80,7 @@ export class SessionService {
         's.created_at as signedInAt',
         'u.id as userId',
         'u.email',
+        'u.provisional_at',
         'u.preferred_lang',
         'u.kind',
       ])
@@ -62,18 +89,19 @@ export class SessionService {
       .where('s.expires_at', '>', sql<Date>`now()`)
       .where('s.is_staff', '=', false)
       .where('u.status', '=', 'active')
-      // Pay first (2026-12-20): a provisional account (no e-mail yet) never gets a full session.
-      .where('u.email', 'is not', null)
       .executeTakeFirst();
     if (!row) return null;
-    return {
+    const base = {
       sessionId: row.sessionId,
       userId: row.userId,
-      email: requireEmail(row.email),
       preferredLang: row.preferred_lang,
-      kind: row.kind,
       signedInAt: row.signedInAt,
     };
+    // Same shape as before pay first: a full session carries no `provisional` field.
+    if (row.email !== null) return { ...base, email: row.email, kind: row.kind };
+    // No e-mail: only a provisional customer (CHECK users_email_or_provisional). Anything else is no session.
+    if (row.kind !== 'customer' || row.provisional_at === null) return null;
+    return { ...base, email: null, kind: 'customer', provisional: true };
   }
 
   /** Ends every session of a user (account deletion). */

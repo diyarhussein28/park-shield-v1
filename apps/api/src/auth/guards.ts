@@ -14,9 +14,19 @@ import type { FastifyRequest } from 'fastify';
 import type { Env } from '../config/env';
 import { ENV } from '../core/tokens';
 import { CSRF_HEADER, sessionCookies } from './cookies';
-import { SessionService, type AuthContext } from './session.service';
+import { SessionService, type AnyAuthContext } from './session.service';
 
-type AuthedRequest = FastifyRequest & { auth?: AuthContext };
+type AuthedRequest = FastifyRequest & { auth?: AnyAuthContext };
+
+export const ALLOW_PROVISIONAL = 'allowProvisional';
+
+/**
+ * Pay first (design 2026-12-20, §5.2): this handler (or controller) also serves a provisional session — an account
+ * that paid in the store but has no e-mail yet. Every other SessionGuard route answers such a session 403
+ * `account_not_secured`. The handler then gets `AnyAuthContext` (`email` may be null). Each use is listed in
+ * `PROVISIONAL` in security/routes.test.ts.
+ */
+export const AllowProvisional = () => SetMetadata(ALLOW_PROVISIONAL, true);
 
 /**
  * The native app sends its session as `Authorization: Bearer <token>` (kept in the iOS Keychain /
@@ -30,18 +40,32 @@ export function bearerToken(req: Pick<FastifyRequest, 'headers'>): string | unde
   return m?.[1];
 }
 
+/**
+ * A customer session (cookie or bearer). Fails closed for provisional sessions (pay first): only a handler or
+ * controller marked `@AllowProvisional()` lets one through; everywhere else it is 403 `account_not_secured`,
+ * never 401 — a 401 makes the app delete its session, the only key to the purchase that waits to be secured.
+ */
 @Injectable()
 export class SessionGuard implements CanActivate {
   constructor(
     @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const name = sessionCookies(this.env).session;
-    const auth = await this.sessions.resolve(req.cookies?.[name] ?? bearerToken(req));
+    const auth = await this.sessions.resolveAny(req.cookies?.[name] ?? bearerToken(req));
     if (!auth) throw new UnauthorizedException({ error: 'not_signed_in' });
+    if (
+      auth.provisional === true &&
+      this.reflector.getAllAndOverride<boolean>(ALLOW_PROVISIONAL, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ]) !== true
+    )
+      throw new ForbiddenException({ error: 'account_not_secured' });
     req.auth = auth;
     return true;
   }

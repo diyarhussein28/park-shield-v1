@@ -4,6 +4,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Redis } from 'ioredis';
 import { sql } from 'kysely';
 import { buildPublicApp } from '../apps';
+import { SessionService } from '../auth/session.service';
 import { loadEnv, type Env } from '../config/env';
 import type { Db } from '../core/core.module';
 import { createLogger } from '../core/logger';
@@ -116,6 +117,23 @@ export async function appSignIn(h: Harness, email: string): Promise<{ authorizat
   });
   if (consumed.statusCode !== 200) throw new Error(`app sign-in failed: ${consumed.body}`);
   return { authorization: `Bearer ${consumed.json().token}` };
+}
+
+/**
+ * Pay first (2026-12-20): a provisional account (no e-mail yet, `provisional_at` set) with an app session,
+ * as `POST /v1/account/provisional` creates it. The session reaches only the `@AllowProvisional()` routes.
+ */
+export async function provisionalSession(
+  h: Harness,
+  opts: { lang?: 'de' | 'en' } = {},
+): Promise<{ userId: string; token: string; authorization: string }> {
+  const user = await h.db
+    .insertInto('users')
+    .values({ email: null, provisional_at: new Date(), preferred_lang: opts.lang ?? 'de' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const session = await h.app.get(SessionService).create(user.id, 'ParkShield App (iOS)');
+  return { userId: user.id, token: session.token, authorization: `Bearer ${session.token}` };
 }
 
 /** Registers an app device for the owner (FCM fake: tokens starting with "invalid" are gone). */

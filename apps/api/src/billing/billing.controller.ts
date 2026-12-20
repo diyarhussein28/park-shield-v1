@@ -17,8 +17,8 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import { z } from 'zod';
-import { CurrentUser, SessionGuard } from '../auth/guards';
-import type { AuthContext } from '../auth/session.service';
+import { AllowProvisional, CurrentUser, SessionGuard } from '../auth/guards';
+import type { AnyAuthContext, AuthContext } from '../auth/session.service';
 import type { Db } from '../core/core.module';
 import { ipHash, truncateIp } from '../core/ip';
 import { DB, ENV, LOGGER } from '../core/tokens';
@@ -70,7 +70,8 @@ export class BillingController {
 
   @Get('billing/subscription')
   @UseGuards(SessionGuard)
-  async subscription(@CurrentUser() user: AuthContext) {
+  @AllowProvisional()
+  async subscription(@CurrentUser() user: AnyAuthContext) {
     return {
       subscription: await this.billing.summary(user.userId),
       hadSubscription: await this.billing.hadSubscription(user.userId),

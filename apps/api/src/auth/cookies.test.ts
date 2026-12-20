@@ -92,10 +92,14 @@ describe('__Host- cookie prefix (ASVS 3.4.4)', () => {
   });
 
   it('the guards read only the prefixed cookies in production', async () => {
-    const resolve = vi.fn(async (token?: string) =>
+    const resolveAny = vi.fn(async (token?: string) =>
       token === 'good' ? ({ userId: 'u' } as never) : null,
     );
-    const guard = new SessionGuard({ resolve } as unknown as SessionService, env({}));
+    const guard = new SessionGuard(
+      { resolveAny } as unknown as SessionService,
+      new Reflector(),
+      env({}),
+    );
     await expect(
       guard.canActivate(ctx({ cookies: { '__Host-ps_session': 'good' }, headers: {} })),
     ).resolves.toBe(true);

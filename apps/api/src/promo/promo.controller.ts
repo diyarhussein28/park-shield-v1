@@ -11,8 +11,8 @@ import {
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { CurrentUser, SessionGuard } from '../auth/guards';
-import type { AuthContext } from '../auth/session.service';
+import { AllowProvisional, CurrentUser, SessionGuard } from '../auth/guards';
+import type { AnyAuthContext } from '../auth/session.service';
 import { truncateIp } from '../core/ip';
 import { RateLimitService } from '../core/rate-limit.service';
 import { ZodPipe } from '../core/zod.pipe';
@@ -34,15 +34,20 @@ export class PromoController {
   @Post('billing/promo/check')
   @HttpCode(200)
   @UseGuards(SessionGuard)
-  check(@CurrentUser() user: AuthContext, @Body(new ZodPipe(Check)) body: z.infer<typeof Check>) {
+  @AllowProvisional()
+  check(
+    @CurrentUser() user: AnyAuthContext,
+    @Body(new ZodPipe(Check)) body: z.infer<typeof Check>,
+  ) {
     return this.promos.check(user.userId, body.code, body.platform);
   }
 
   @Post('billing/promo/release')
   @HttpCode(200)
   @UseGuards(SessionGuard)
+  @AllowProvisional()
   release(
-    @CurrentUser() user: AuthContext,
+    @CurrentUser() user: AnyAuthContext,
     @Body(new ZodPipe(Release)) body: z.infer<typeof Release>,
   ) {
     return this.promos.release(user.userId, body.code);

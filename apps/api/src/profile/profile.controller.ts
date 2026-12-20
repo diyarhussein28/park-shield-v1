@@ -10,8 +10,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { CurrentUser, SessionGuard } from '../auth/guards';
-import type { AuthContext } from '../auth/session.service';
+import { AllowProvisional, CurrentUser, SessionGuard } from '../auth/guards';
+import type { AnyAuthContext, AuthContext } from '../auth/session.service';
 import type { Db } from '../core/core.module';
 import type { FieldCrypto } from '../core/crypto';
 import { SettingsService } from '../core/settings.service';
@@ -38,7 +38,7 @@ export class ProfileController {
     @Inject(EmailChangeService) private readonly emailChange: EmailChangeService,
   ) {}
 
-  private async view(user: AuthContext, profile: Profile | null) {
+  private async view(user: AnyAuthContext, profile: Profile | null) {
     // The mobile number (required since 2026-11-21) is the verified SMS channel, shown masked.
     const sms = await this.db
       .selectFrom('contact_channels')
@@ -78,7 +78,8 @@ export class ProfileController {
   }
 
   @Get('me/profile')
-  async get(@CurrentUser() user: AuthContext) {
+  @AllowProvisional()
+  async get(@CurrentUser() user: AnyAuthContext) {
     return this.view(user, await this.profiles.get(user.userId));
   }
 
@@ -116,8 +117,9 @@ export class ProfileController {
     return { ok: true };
   }
 
-  /** What the native app needs from the settings (signed in only). */
+  /** What the native app needs from the settings (signed in only; a provisional session too). */
   @Get('app/config')
+  @AllowProvisional()
   async appConfig() {
     return {
       lockAfterSeconds: await this.settings.get<number>(
