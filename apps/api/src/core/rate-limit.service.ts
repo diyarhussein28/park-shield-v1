@@ -111,6 +111,9 @@ export const RATE_LIMITS = {
   'account_secure.user': { max: 5, windowSeconds: 3600 },
   'account_secure.email': { max: 5, windowSeconds: 3600 },
   'account_secure.verify': { max: 15, windowSeconds: 3600 },
+  // Code checks per pending address (HMAC of the address), across provisional accounts: „Konto sichern“ E3 signs
+  // in an existing account, so guesses per address stay at the sign-in level (5 code mails × 5 tries an hour).
+  'account_secure.verify_email': { max: 25, windowSeconds: 3600 },
 } as const;
 export type RateLimitName = keyof typeof RATE_LIMITS;
 

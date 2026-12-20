@@ -1,4 +1,4 @@
-import { randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomInt } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { sql } from 'kysely';
@@ -9,6 +9,7 @@ import type { ProvisionalAuthContext } from '../auth/session.service';
 import type { Env } from '../config/env';
 import type { Db } from '../core/core.module';
 import { normalizeEmail, sha256 } from '../core/crypto';
+import { spendPendingCode, storePendingCode } from '../core/pending-code';
 import { RateLimitService } from '../core/rate-limit.service';
 import { DB, ENV, LOGGER, VALKEY } from '../core/tokens';
 import type { DsrStatus } from '../db/types.generated';
@@ -26,12 +27,6 @@ const KEY = 'account:secure';
 /** A data request still being handled: the account is not „empty“ (§8 E2). */
 const OPEN_REQUEST: DsrStatus[] = ['received', 'awaiting_identity', 'in_progress'];
 
-interface Pending {
-  email: string;
-  codeHash: string;
-  attempts: number;
-}
-
 /** `accountId`: the account the person continues as (the provisional one for E1/E2, the existing one for E3). */
 interface Decided {
   outcome: 'attached' | 'replaced_empty' | 'joined_existing';
@@ -47,7 +42,7 @@ class AddressTakenMeanwhile extends Error {
  * Pay first (design 2026-12-20, §5.1, §8): „Konto sichern“. A provisional account (paid in the store, no e-mail)
  * proves an address with a 6-digit code. Nothing is said about the address before the code: `request` answers
  * the same for every address and only stores the pending address with an HMAC of the code in Valkey (15 min,
- * 5 tries), like „E-Mail ändern“. `verify` spends the code first, then decides in one transaction that locks the
+ * 5 tries counted atomically, core/pending-code.ts), like „E-Mail ändern“. `verify` spends the code first, then decides in one transaction that locks the
  * provisional account and any account with the address:
  * - E1, no account: the provisional account gets the address (same UUID: RevenueCat, contract, consents stay);
  * - E2, an empty account (customer, active, no contract of any kind, no vehicle, no open data request): it is
@@ -74,21 +69,31 @@ export class SecureAccountService {
     return sha256(`${this.env.SESSION_SECRET}:secure:${userId}:${email}:${code}`).toString('hex');
   }
 
+  /** The per-address verify limit's subject: an HMAC of the address, never the address. */
+  private addressKey(email: string): string {
+    return createHmac('sha256', this.env.SESSION_SECRET)
+      .update(`account_secure:${email}`)
+      .digest('hex');
+  }
+
   /** A code to `raw`, whatever the address is (no enumeration); a new request replaces the pending one. */
   async request(user: ProvisionalAuthContext, raw: string): Promise<void> {
     const email = normalizeEmail(raw);
     await this.limits.enforce('account_secure.user', user.userId);
     await this.limits.enforce('account_secure.email', sha256(email).toString('hex'));
+    // One code-mail budget per address with the sign-in (same limit and subject as AuthService): together at most
+    // 5 codes, so 25 guesses, per address and hour — „Konto sichern“ adds no second budget for an existing account.
+    await this.limits.enforce('magic_link.email', sha256(email).toString('hex'));
     // App Review login: the fixed code, and no e-mail (the reviewer has no access to the mailbox).
     const review = reviewLogin(this.env);
     const isReview = review !== null && email === review.email;
     const code = isReview ? review.code : String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const pending: Pending = {
-      email,
-      codeHash: this.codeHash(user.userId, email, code),
-      attempts: 0,
-    };
-    await this.valkey.set(`${KEY}:${user.userId}`, JSON.stringify(pending), 'EX', EMAIL_CHANGE_TTL);
+    await storePendingCode(
+      this.valkey,
+      `${KEY}:${user.userId}`,
+      { email, codeHash: this.codeHash(user.userId, email, code) },
+      EMAIL_CHANGE_TTL,
+    );
     if (isReview) {
       this.logger.info({ userId: user.userId }, 'review login: secure code issued, no e-mail sent');
       return;
@@ -103,25 +108,16 @@ export class SecureAccountService {
 
   async verify(user: ProvisionalAuthContext, code: string, device: string): Promise<SecureOutcome> {
     await this.limits.enforce('account_secure.verify', user.userId);
-    const key = `${KEY}:${user.userId}`;
-    const raw = await this.valkey.get(key);
-    if (!raw) throw new BadRequestException({ error: 'code_expired' });
-    const pending = JSON.parse(raw) as Pending;
-    const ok = timingSafeEqual(
-      Buffer.from(pending.codeHash, 'hex'),
-      Buffer.from(this.codeHash(user.userId, pending.email, code.trim()), 'hex'),
-    );
-    if (!ok) {
-      pending.attempts += 1;
-      if (pending.attempts >= MAX_ATTEMPTS) await this.valkey.del(key);
-      else await this.valkey.set(key, JSON.stringify(pending), 'KEEPTTL');
-      throw new BadRequestException({
-        error: pending.attempts >= MAX_ATTEMPTS ? 'code_expired' : 'code_wrong',
-        attemptsLeft: Math.max(0, MAX_ATTEMPTS - pending.attempts),
-      });
-    }
-    // Spend the code first: a second request with the same code finds nothing.
-    if (!(await this.valkey.del(key))) throw new BadRequestException({ error: 'code_expired' });
+    // Tries are counted atomically before the comparison (core/pending-code.ts); the code is spent before any
+    // database work, so a second request with it finds nothing.
+    const pending = await spendPendingCode(this.valkey, `${KEY}:${user.userId}`, {
+      maxAttempts: MAX_ATTEMPTS,
+      ttlSeconds: EMAIL_CHANGE_TTL,
+      expected: (p) => this.codeHash(user.userId, p.email, code.trim()),
+      // E3 signs in an existing account: guesses per address are capped across provisional accounts too.
+      beforeTry: (p) =>
+        this.limits.enforce('account_secure.verify_email', this.addressKey(p.email)),
+    });
 
     const decided = await this.decide(user.userId, pending.email);
     // Ids only (hard rule 4): never the address.

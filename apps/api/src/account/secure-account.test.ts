@@ -232,6 +232,84 @@ describe('„Konto sichern“: request a code', () => {
 });
 
 describe('„Konto sichern“: verify the code', () => {
+  it('parallel wrong codes get at most 5 comparisons, and the code is gone afterwards', async () => {
+    const p = await provisionalSession(h);
+    await request(p.authorization, 'parallel@example.de');
+    const code = await codeFor('parallel@example.de');
+    const wrong = code === '000000' ? '111111' : '000000';
+    const service = h.app.get(SecureAccountService);
+    const compared = vi.spyOn(service as unknown as { codeHash: () => string }, 'codeHash');
+    let answers: { error: string; attemptsLeft?: number }[];
+    try {
+      const res = await Promise.all(
+        Array.from({ length: 12 }, () => verify(p.authorization, wrong)),
+      );
+      expect(res.every((r) => r.statusCode === 400)).toBe(true);
+      answers = res.map((r) => r.json());
+      // One HMAC per code that was really compared (the request's own call happened before the spy).
+      expect(compared).toHaveBeenCalledTimes(5);
+    } finally {
+      compared.mockRestore();
+    }
+    expect(answers.filter((a) => a.error === 'code_wrong')).toHaveLength(4);
+    expect(answers.filter((a) => a.error === 'code_expired')).toHaveLength(8);
+    expect((await verify(p.authorization, code)).json()).toMatchObject({ error: 'code_expired' });
+    // Never left behind without a TTL: the entry is gone, the try counter expires on its own.
+    expect(await h.valkey.ttl(`account:secure:${p.userId}`)).toBe(-2);
+    expect(await h.valkey.ttl(`account:secure:${p.userId}:tries`)).toBeGreaterThan(0);
+  });
+
+  it('a wrong code racing the right one never brings the spent code back', async () => {
+    const p = await provisionalSession(h);
+    await request(p.authorization, 'gewinnt@example.de');
+    const code = await codeFor('gewinnt@example.de');
+    const wrong = code === '000000' ? '111111' : '000000';
+    const res = await Promise.all([
+      verify(p.authorization, code),
+      ...Array.from({ length: 4 }, () => verify(p.authorization, wrong)),
+    ]);
+    expect(res[0]!.json()).toEqual({ outcome: 'attached' });
+    expect(await h.valkey.ttl(`account:secure:${p.userId}`)).toBe(-2);
+    // A guess that read the entry just before it was spent may still count a try: never without a TTL.
+    expect(await h.valkey.ttl(`account:secure:${p.userId}:tries`)).not.toBe(-1);
+  });
+
+  it('limits code checks per address across provisional accounts', async () => {
+    await setSetting(h, 'ratelimit.account_secure.verify_email', { max: 3, windowSeconds: 3600 });
+    const p1 = await provisionalSession(h);
+    const p2 = await provisionalSession(h);
+    await request(p1.authorization, 'eine-adresse@example.de');
+    await request(p2.authorization, 'eine-adresse@example.de');
+    const right = await codeFor('eine-adresse@example.de');
+    const wrong = right === '000000' ? '111111' : '000000';
+    expect((await verify(p1.authorization, wrong)).json()).toMatchObject({ error: 'code_wrong' });
+    expect((await verify(p1.authorization, wrong)).json()).toMatchObject({ error: 'code_wrong' });
+    expect((await verify(p2.authorization, wrong)).json()).toMatchObject({ error: 'code_wrong' });
+    const over = await verify(p2.authorization, right);
+    expect(over.statusCode).toBe(429);
+    expect(over.json()).toMatchObject({
+      error: 'rate_limited',
+      limit: 'account_secure.verify_email',
+    });
+    // The subject is an HMAC of the address: the address itself is no Valkey key.
+    expect(await h.valkey.keys('*eine-adresse*')).toEqual([]);
+  });
+
+  it('shares the code-mail budget per address with the sign-in', async () => {
+    for (let i = 0; i < 5; i++) {
+      const res = await h.app.inject({
+        method: 'POST',
+        url: '/v1/auth/email/request',
+        payload: { email: 'geteilt@example.de', locale: 'de' },
+      });
+      expect(res.statusCode).toBe(202);
+    }
+    const p = await provisionalSession(h);
+    const res = await request(p.authorization, 'geteilt@example.de');
+    expect(res.statusCode).toBe(429);
+    expect(res.json()).toMatchObject({ error: 'rate_limited', limit: 'magic_link.email' });
+  });
+
   it('counts wrong codes', async () => {
     const p = await provisionalSession(h);
     await request(p.authorization, 'tippfehler@example.de');
@@ -591,6 +669,22 @@ describe('„Konto sichern“: verify the code', () => {
     await expect(move(p.userId)).rejects.toThrow(/append-only/);
     // Account deletion still sets the owner to NULL.
     await sql`UPDATE consent_records SET user_id = NULL WHERE id = ${consent.id}`.execute(h.db);
+
+    // Only a merged PROVISIONAL account's consents move: one with an e-mail keeps its own.
+    const q = await paidProvisional();
+    const own = await h.db
+      .selectFrom('consent_records')
+      .select('id')
+      .where('user_id', '=', q.userId)
+      .executeTakeFirstOrThrow();
+    await h.db
+      .updateTable('users')
+      .set({ email: 'hat-adresse@example.de', email_verified_at: new Date(), merged_into: a.id })
+      .where('id', '=', q.userId)
+      .execute();
+    await expect(
+      sql`UPDATE consent_records SET user_id = ${a.id} WHERE id = ${own.id}`.execute(h.db),
+    ).rejects.toThrow(/append-only/);
   });
 
   it('refuses staff, suspended and pending-deletion addresses only after the code', async () => {

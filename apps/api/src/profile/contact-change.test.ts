@@ -142,6 +142,27 @@ describe('change e-mail (Konto)', () => {
     expect((await post(s, '/v1/me/email/change', { email: 'z9@example.de' })).statusCode).toBe(429);
   });
 
+  it('parallel wrong codes get at most 5 comparisons, and the code is gone afterwards', async () => {
+    const s = await signIn(h, 'parallel@example.de');
+    const id = (await userId('parallel@example.de'))!;
+    await post(s, '/v1/me/email/change', { email: 'ziel-parallel@example.de' });
+    const right = await codeFrom('ziel-parallel@example.de');
+    const wrongCode = right === '123456' ? '654321' : '123456';
+    const res = await Promise.all(
+      Array.from({ length: 12 }, () => post(s, '/v1/me/email/change/verify', { code: wrongCode })),
+    );
+    const answers = res.map((r) => r.json() as { error: string; attemptsLeft?: number });
+    expect(answers.filter((a) => a.error === 'code_wrong')).toHaveLength(4);
+    expect(answers.filter((a) => a.error === 'code_expired')).toHaveLength(8);
+    expect((await post(s, '/v1/me/email/change/verify', { code: right })).json()).toMatchObject({
+      error: 'code_expired',
+    });
+    expect(await userId('parallel@example.de')).toBe(id);
+    // Never left behind without a TTL: the entry is gone, the try counter expires on its own.
+    expect(await h.valkey.ttl(`email:change:${id}`)).toBe(-2);
+    expect(await h.valkey.ttl(`email:change:${id}:tries`)).toBeGreaterThan(0);
+  });
+
   it('cancelling drops the pending change', async () => {
     const s = await signIn(h, 'storno@example.de');
     await post(s, '/v1/me/email/change', { email: 'nie@example.de' });

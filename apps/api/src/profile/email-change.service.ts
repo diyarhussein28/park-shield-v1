@@ -1,4 +1,4 @@
-import { randomInt, timingSafeEqual } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { sql } from 'kysely';
@@ -7,6 +7,7 @@ import type { AuthContext } from '../auth/session.service';
 import type { Env } from '../config/env';
 import type { Db } from '../core/core.module';
 import { normalizeEmail, sha256, type FieldCrypto } from '../core/crypto';
+import { dropPendingCode, spendPendingCode, storePendingCode } from '../core/pending-code';
 import { RateLimitService } from '../core/rate-limit.service';
 import { CRYPTO, DB, ENV, LOGGER, VALKEY } from '../core/tokens';
 import { MailService } from '../mail/mail.service';
@@ -18,12 +19,6 @@ export const CUSTOMER_EMAIL_TOPIC = 'billing.customer_email';
 export const EMAIL_CHANGE_TTL = 900;
 const MAX_ATTEMPTS = 5;
 const KEY = 'email:change';
-
-interface Pending {
-  email: string;
-  codeHash: string;
-  attempts: number;
-}
 
 /** „anna.schmidt@example.de“ → „an•••@example.de“: the security notice never shows the full address. */
 export function maskEmail(email: string): string {
@@ -78,12 +73,12 @@ export class EmailChangeService {
     if (await this.taken(email, user.userId)) throw new ConflictException({ error: 'email_taken' });
 
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const pending: Pending = {
-      email,
-      codeHash: this.codeHash(user.userId, email, code),
-      attempts: 0,
-    };
-    await this.valkey.set(`${KEY}:${user.userId}`, JSON.stringify(pending), 'EX', EMAIL_CHANGE_TTL);
+    await storePendingCode(
+      this.valkey,
+      `${KEY}:${user.userId}`,
+      { email, codeHash: this.codeHash(user.userId, email, code) },
+      EMAIL_CHANGE_TTL,
+    );
     await this.mail.send({
       to: email,
       template: 'email_change_code',
@@ -95,25 +90,12 @@ export class EmailChangeService {
 
   async verify(user: AuthContext, code: string): Promise<{ email: string }> {
     await this.limits.enforce('email_change.verify', user.userId);
-    const key = `${KEY}:${user.userId}`;
-    const raw = await this.valkey.get(key);
-    if (!raw) throw new BadRequestException({ error: 'code_expired' });
-    const pending = JSON.parse(raw) as Pending;
-    const ok = timingSafeEqual(
-      Buffer.from(pending.codeHash, 'hex'),
-      Buffer.from(this.codeHash(user.userId, pending.email, code.trim()), 'hex'),
-    );
-    if (!ok) {
-      pending.attempts += 1;
-      if (pending.attempts >= MAX_ATTEMPTS) await this.valkey.del(key);
-      else await this.valkey.set(key, JSON.stringify(pending), 'KEEPTTL');
-      throw new BadRequestException({
-        error: pending.attempts >= MAX_ATTEMPTS ? 'code_expired' : 'code_wrong',
-        attemptsLeft: Math.max(0, MAX_ATTEMPTS - pending.attempts),
-      });
-    }
-    // Spend the code first: a second request with the same code finds nothing.
-    if (!(await this.valkey.del(key))) throw new BadRequestException({ error: 'code_expired' });
+    // Tries are counted atomically before the comparison, the code is spent first (core/pending-code.ts).
+    const pending = await spendPendingCode(this.valkey, `${KEY}:${user.userId}`, {
+      maxAttempts: MAX_ATTEMPTS,
+      ttlSeconds: EMAIL_CHANGE_TTL,
+      expected: (p) => this.codeHash(user.userId, p.email, code.trim()),
+    });
 
     const oldEmail = await this.db.transaction().execute(async (trx) => {
       const before = await trx
@@ -190,6 +172,6 @@ export class EmailChangeService {
 
   /** Cancels a pending change (the old address stays). */
   async cancel(user: AuthContext): Promise<void> {
-    await this.valkey.del(`${KEY}:${user.userId}`);
+    await dropPendingCode(this.valkey, `${KEY}:${user.userId}`);
   }
 }

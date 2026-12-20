@@ -7,8 +7,9 @@
 CREATE INDEX users_merged_into_idx ON users(merged_into) WHERE merged_into IS NOT NULL;
 
 -- consent_records stay append-only (forbid_change: nothing may change except to NULL, as ON DELETE SET NULL
--- does). The one more change allowed: user_id following a merge (§8 E3), from a provisional account to the
--- account it was merged into (users.merged_into). Text, version, time, IP hash and contract link never change.
+-- does). The one more change allowed: user_id following a merge (§8 E3), from a provisional account (still without
+-- an e-mail) to the account it was merged into (users.merged_into). Text, version, time, IP hash and contract link
+-- never change.
 CREATE FUNCTION consent_records_forbid_change() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   o jsonb := to_jsonb(OLD) - 'user_id';
@@ -21,7 +22,8 @@ BEGIN
     END IF;
   END LOOP;
   IF NEW.user_id IS DISTINCT FROM OLD.user_id AND NEW.user_id IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = OLD.user_id AND u.merged_into = NEW.user_id) THEN
+     AND NOT EXISTS (SELECT 1 FROM users u
+                      WHERE u.id = OLD.user_id AND u.email IS NULL AND u.merged_into = NEW.user_id) THEN
     RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
   END IF;
   RETURN NEW;
