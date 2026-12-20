@@ -52,6 +52,12 @@ export interface Theme {
   coachAccent: string;
   coachDot: string;
   coachAlt: string;
+  /**
+   * Animated intro (spec §4.5, frame 1.0): its navy background (= the canvas and the native splash, Task 18)
+   * and its tagline grey.
+   */
+  introBg: string;
+  introMuted: string;
 }
 
 export const light: Theme = {
@@ -94,6 +100,8 @@ export const light: Theme = {
   coachAccent: '#1d4ed8',
   coachDot: '#cbd5e1',
   coachAlt: '#e2e8f0',
+  introBg: '#070c18',
+  introMuted: '#a5b4c8',
 };
 
 export const dark: Theme = {
@@ -136,6 +144,8 @@ export const dark: Theme = {
   coachAccent: '#1d4ed8',
   coachDot: '#cbd5e1',
   coachAlt: '#e2e8f0',
+  introBg: '#070c18',
+  introMuted: '#a5b4c8',
 };
 
 /** The app is always dark (redesign 2027): the system setting is ignored. `light` stays for the website mirror. */

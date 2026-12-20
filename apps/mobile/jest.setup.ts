@@ -55,6 +55,8 @@ jest.mock('react-native-svg', () => {
     'G',
     'Defs',
     'LinearGradient',
+    'RadialGradient',
+    'ClipPath',
     'Stop',
     'Ellipse',
     'Line',

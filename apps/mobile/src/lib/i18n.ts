@@ -299,6 +299,9 @@ const de = {
   obStart: 'Mein Auto schützen',
   obHaveAccount: 'Anmelden',
   obHaveAccountWelcome: 'Ich habe schon ein Konto',
+  // Animated intro on a cold start (redesign 2027, frame 1.0): the tagline under the wordmark.
+  introTagline: 'Ihr Auto ist erreichbar.',
+  introTaglineHl: 'erreichbar.',
   newAccount: 'Neu hier? Konto erstellen',
   signUpTitle: 'Konto erstellen',
   signUpStep: 'Schritt {step} von {total}',
@@ -1123,6 +1126,8 @@ const en: Record<Key, string> = {
   obStart: 'Protect my car',
   obHaveAccount: 'Sign in',
   obHaveAccountWelcome: 'I already have an account',
+  introTagline: 'Your car is reachable.',
+  introTaglineHl: 'reachable.',
   newAccount: 'New here? Create an account',
   signUpTitle: 'Create account',
   signUpStep: 'Step {step} of {total}',

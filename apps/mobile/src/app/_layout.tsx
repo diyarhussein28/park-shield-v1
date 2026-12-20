@@ -10,6 +10,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { Coach } from '@/components/coach';
+import { Intro, IntroCover } from '@/components/intro';
 import { DEMO_BAR_HEIGHT, DemoBar } from '@/components/demo-end';
 import { barTop } from '@/components/tab-bar';
 import { LockScreen } from '@/components/lock-screen';
@@ -26,6 +27,7 @@ import { AlertsProvider } from '@/lib/alerts-store';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { openDemoPush, useDemo } from '@/lib/demo-mode';
 import { onLangChange, t, type Lang } from '@/lib/i18n';
+import { useIntroPhase, type IntroPhase } from '@/lib/intro';
 import { loadLang } from '@/lib/language';
 import { allowedWhileLocked, LockProvider, useLock } from '@/lib/lock';
 import { pt } from '@/lib/portal-i18n';
@@ -288,7 +290,29 @@ export function Gate() {
   );
 }
 
+/**
+ * The animated intro (redesign 2027, spec §4.5) lies above everything, the app runs and routes beneath
+ * it. While the start facts are read (a few ms) and while fonts and language load, the intro's first
+ * frame covers the screen (navy with the logo), or plain navy on a start without the intro, never white.
+ */
+function IntroLayer({
+  phase,
+  ready,
+  onDone,
+}: {
+  phase: IntroPhase;
+  ready: boolean;
+  onDone: () => void;
+}) {
+  if (phase === 'show' && ready) return <Intro onDone={onDone} />;
+  if (phase !== 'off') return <IntroCover mark />;
+  return ready ? null : <IntroCover mark={false} />;
+}
+
 export default function RootLayout() {
+  // Decided at the first render, before the gate exists: a start from a notification, a link or with the
+  // app lock never shows the intro (lib/intro.ts).
+  const intro = useIntroPhase();
   // Heading typeface (titles only), bundled; the app starts with the system font if loading fails.
   // German unless this phone saved English (2026-11-22); a switch re-renders every screen.
   const [language, setLanguage] = useState<Lang | null>(null);
@@ -300,19 +324,24 @@ export default function RootLayout() {
     [HEADING_FONT]: require('../../assets/fonts/PlusJakartaSans_800ExtraBold.ttf'),
     [HEADING_FONT_BOLD]: require('../../assets/fonts/PlusJakartaSans_700Bold.ttf'),
   });
-  if ((!fontsLoaded && !fontError) || !language) return null;
+  const ready = Boolean((fontsLoaded || fontError) && language);
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <StatusBar style="light" />
-        <ProfileProvider>
-          <LockProvider>
-            <AlertsProvider>
-              <Gate key={language} />
-            </AlertsProvider>
-          </LockProvider>
-        </ProfileProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+    <>
+      {ready ? (
+        <SafeAreaProvider>
+          <AuthProvider>
+            <StatusBar style="light" />
+            <ProfileProvider>
+              <LockProvider>
+                <AlertsProvider>
+                  <Gate key={language} />
+                </AlertsProvider>
+              </LockProvider>
+            </ProfileProvider>
+          </AuthProvider>
+        </SafeAreaProvider>
+      ) : null}
+      <IntroLayer phase={intro.phase} ready={ready} onDone={intro.done} />
+    </>
   );
 }

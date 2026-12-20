@@ -98,6 +98,22 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
   );
 }
 
+/**
+ * The mark's geometry, the website's `apps/web/lib/brand-mark.ts` 1:1 (the app cannot import from
+ * apps/web; intro.test.tsx checks that both stay equal). Never redraw it, never use another icon as the
+ * logo. Shield outline on a 32 × 32 grid, its gradient (top left to bottom right) and the QR finder
+ * squares: x, y, size, corner radius, colour.
+ */
+export const MARK_SHIELD = 'M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z';
+export const MARK_GRADIENT = ['#3b82f6', '#1d4ed8'] as const;
+export const MARK_SQUARES: readonly (readonly [number, number, number, number, string])[] = [
+  [10, 10, 5, 1, '#fff'],
+  [17, 10, 5, 1, '#facc15'],
+  [10, 17, 5, 1, '#fff'],
+  [17.5, 17.5, 2, 0, '#fff'],
+  [20.5, 20.5, 2, 0, '#fff'],
+];
+
 /** The ParkShield mark, exactly as on the website: a shield with a QR finder pattern. */
 export function LogoMark({ size = 32 }: { size?: number }) {
   const id = `ps-logo-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`;
@@ -105,19 +121,14 @@ export function LogoMark({ size = 32 }: { size?: number }) {
     <Svg width={size} height={size} viewBox="0 0 32 32" accessible={false}>
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#3b82f6" />
-          <Stop offset="1" stopColor="#1d4ed8" />
+          <Stop offset="0" stopColor={MARK_GRADIENT[0]} />
+          <Stop offset="1" stopColor={MARK_GRADIENT[1]} />
         </LinearGradient>
       </Defs>
-      <Path
-        d="M16 2 4 6.5v8.6C4 22.4 9.1 28.2 16 30c6.9-1.8 12-7.6 12-14.9V6.5L16 2Z"
-        fill={`url(#${id})`}
-      />
-      <Rect x="10" y="10" width="5" height="5" rx="1" fill="#fff" />
-      <Rect x="17" y="10" width="5" height="5" rx="1" fill="#facc15" />
-      <Rect x="10" y="17" width="5" height="5" rx="1" fill="#fff" />
-      <Rect x="17.5" y="17.5" width="2" height="2" fill="#fff" />
-      <Rect x="20.5" y="20.5" width="2" height="2" fill="#fff" />
+      <Path d={MARK_SHIELD} fill={`url(#${id})`} />
+      {MARK_SQUARES.map(([x, y, s, r, fill]) => (
+        <Rect key={`${x}-${y}`} x={x} y={y} width={s} height={s} rx={r || undefined} fill={fill} />
+      ))}
     </Svg>
   );
 }

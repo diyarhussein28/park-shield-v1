@@ -78,6 +78,10 @@ const APP_PAIRS: [keyof Theme, keyof Theme][] = [
   ['coachFg', 'coachBg'],
   ['actionFg', 'coachAccent'],
   ['coachFg', 'coachAlt'],
+  ['fg', 'introBg'],
+  ['highlight', 'introBg'],
+  ['highlightYellow', 'introBg'],
+  ['introMuted', 'introBg'],
 ];
 
 it('is always dark', async () => {
