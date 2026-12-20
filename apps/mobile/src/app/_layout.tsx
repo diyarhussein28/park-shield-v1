@@ -294,8 +294,11 @@ export function Gate() {
  * The animated intro (redesign 2027, spec §4.5) lies above everything, the app runs and routes beneath
  * it. While the start facts are read (a few ms) and while fonts and language load, the intro's first
  * frame covers the screen (navy with the logo), or plain navy on a start without the intro, never white.
+ * Once the cover showed the logo it keeps it until the app is there, also when the start settles to
+ * „no intro“ before fonts and language are ready: splash logo → navy with the logo → app, never
+ * logo → plain navy → app.
  */
-function IntroLayer({
+export function IntroLayer({
   phase,
   ready,
   onDone,
@@ -304,9 +307,12 @@ function IntroLayer({
   ready: boolean;
   onDone: () => void;
 }) {
+  // The phase only moves towards 'off' (pending → show/off, show → off): the first one says whether
+  // the logo was on the cover.
+  const [markShown] = useState(() => phase !== 'off');
   if (phase === 'show' && ready) return <Intro onDone={onDone} />;
   if (phase !== 'off') return <IntroCover mark />;
-  return ready ? null : <IntroCover mark={false} />;
+  return ready ? null : <IntroCover mark={markShown} />;
 }
 
 export default function RootLayout() {

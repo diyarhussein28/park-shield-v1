@@ -43,6 +43,26 @@ const K = MARK / 32;
 const GLOW = 600;
 const RING = 180;
 const YELLOW_GLOW = 44;
+/** The progress line: 120 × 4 pt, 110 pt above the bottom in the frame. */
+const TRACK_W = 120;
+const TRACK_H = 4;
+const TRACK_BOTTOM = 110;
+/** The least room kept between the tagline and the line. */
+const TRACK_GAP = 16;
+
+/**
+ * Where the progress line sits (its distance to the bottom): the frame's 110 pt, moved down when a small
+ * screen or large text would bring it up to the words, and left out (null) when there is no room below
+ * them at all, so it never overlaps the tagline. `textBottom` is the words' bottom edge inside the logo's
+ * stage, which is centred on the screen.
+ */
+export function introTrackBottom(screenH: number | null, textBottom: number | null): number | null {
+  if (screenH === null || textBottom === null) return TRACK_BOTTOM;
+  const textEnd = (screenH - MARK) / 2 + textBottom;
+  const room = screenH - textEnd - TRACK_GAP - TRACK_H;
+  if (room < 0) return null;
+  return Math.min(TRACK_BOTTOM, room);
+}
 
 /**
  * When each step starts and how long it takes (ms), the frame's keyframes squeezed into 2.5 s: the
@@ -157,6 +177,10 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect);
 function Scene({ v, words }: { v: Values; words: boolean }) {
   const c = useTheme();
   const { width } = useWindowDimensions();
+  // Measured, because the words grow with the text size: the line stays below them.
+  const [screenH, setScreenH] = useState<number | null>(null);
+  const [textBottom, setTextBottom] = useState<number | null>(null);
+  const trackBottom = introTrackBottom(screenH, words ? textBottom : null);
   const id = useId().replace(/[^a-zA-Z0-9-]/g, '');
   const tagline = t('introTagline');
   const hl = t('introTaglineHl');
@@ -173,6 +197,7 @@ function Scene({ v, words }: { v: Values; words: boolean }) {
         pointerEvents="none"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
+        onLayout={(e) => setScreenH(e.nativeEvent.layout.height)}
         style={[StyleSheet.absoluteFill, s.center]}
       >
         <View style={s.stage}>
@@ -282,7 +307,11 @@ function Scene({ v, words }: { v: Values; words: boolean }) {
             </Svg>
           </Animated.View>
           {words ? (
-            <View style={[s.words, { left: (MARK - width) / 2, width }]}>
+            <View
+              testID="intro-text"
+              onLayout={(e) => setTextBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+              style={[s.words, { left: (MARK - width) / 2, width }]}
+            >
               <Animated.View testID="intro-words" style={slideUp(v.word)}>
                 <Text maxFontSizeMultiplier={1.3} style={[s.word, { color: c.fg }]}>
                   Park<Text style={{ color: c.highlight }}>Shield</Text>
@@ -298,23 +327,25 @@ function Scene({ v, words }: { v: Values; words: boolean }) {
             </View>
           ) : null}
         </View>
-        <View style={s.trackRow}>
-          <Animated.View style={[s.track, { opacity: v.track }]}>
-            <Animated.View
-              style={[s.fill, { transformOrigin: 'left', transform: [{ scaleX: v.bar }] }]}
-            >
-              <Svg width={120} height={4}>
-                <Defs>
-                  <LinearGradient id={`${id}-bar`} x1="0" y1="0" x2="1" y2="0">
-                    <Stop offset="0" stopColor={MARK_GRADIENT[0]} />
-                    <Stop offset="1" stopColor={c.highlightYellow} />
-                  </LinearGradient>
-                </Defs>
-                <Rect width={120} height={4} rx={2} fill={`url(#${id}-bar)`} />
-              </Svg>
+        {trackBottom !== null ? (
+          <View testID="intro-track" style={[s.trackRow, { bottom: trackBottom }]}>
+            <Animated.View style={[s.track, { opacity: v.track }]}>
+              <Animated.View
+                style={[s.fill, { transformOrigin: 'left', transform: [{ scaleX: v.bar }] }]}
+              >
+                <Svg width={TRACK_W} height={TRACK_H}>
+                  <Defs>
+                    <LinearGradient id={`${id}-bar`} x1="0" y1="0" x2="1" y2="0">
+                      <Stop offset="0" stopColor={MARK_GRADIENT[0]} />
+                      <Stop offset="1" stopColor={c.highlightYellow} />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect width={TRACK_W} height={TRACK_H} rx={2} fill={`url(#${id}-bar)`} />
+                </Svg>
+              </Animated.View>
             </Animated.View>
-          </Animated.View>
-        </View>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -397,12 +428,15 @@ export function Intro({ onDone }: { onDone: () => void }) {
   }, [v]);
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { opacity: v.fade }]}>
+    <Animated.View
+      testID="intro-root"
+      accessibilityViewIsModal
+      style={[StyleSheet.absoluteFill, { opacity: v.fade }]}
+    >
       <Pressable
         testID="intro"
         accessible
         accessibilityLabel="ParkShield"
-        accessibilityViewIsModal
         onPress={() => skip.current()}
         style={StyleSheet.absoluteFill}
       >
@@ -456,7 +490,13 @@ const s = StyleSheet.create({
   },
   taglineBox: { marginTop: 10 },
   tagline: { fontSize: 17, lineHeight: 24, textAlign: 'center' },
-  trackRow: { position: 'absolute', left: 0, right: 0, bottom: 110, alignItems: 'center' },
-  track: { width: 120, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: TRACK },
-  fill: { width: 120, height: 4 },
+  trackRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  track: {
+    width: TRACK_W,
+    height: TRACK_H,
+    borderRadius: 2,
+    overflow: 'hidden',
+    backgroundColor: TRACK,
+  },
+  fill: { width: TRACK_W, height: TRACK_H },
 });

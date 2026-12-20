@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import { AccessibilityInfo, Animated, AppState, StyleSheet } from 'react-native';
-import { Intro, IntroCover, INTRO_TIMELINE } from '@/components/intro';
+import { Intro, IntroCover, INTRO_TIMELINE, introTrackBottom } from '@/components/intro';
 import { MARK_GRADIENT, MARK_SHIELD, MARK_SQUARES } from '@/components/icons';
 import {
   deepLinkOf,
@@ -16,7 +16,7 @@ import {
 import { setFlag } from '@/lib/prefs';
 import { clearSession, setSession } from '@/lib/session';
 import { dark } from '@/theme/tokens';
-import RootLayout from '@/app/_layout';
+import RootLayout, { IntroLayer } from '@/app/_layout';
 
 /**
  * The animated intro (redesign 2027, spec §4.5, frame 1.0 `Splash.dc.html`): only on a plain cold start,
@@ -244,6 +244,38 @@ describe('the intro', () => {
     expect(art.props.importantForAccessibility).toBe('no-hide-descendants');
     expect(art.props.accessibilityElementsHidden).toBe(true);
     expect(screen.getAllByLabelText('ParkShield')).toHaveLength(1);
+    // The whole layer is the modal view (VoiceOver stays inside it), not only the inner button.
+    expect(screen.getByTestId('intro-root').props.accessibilityViewIsModal).toBe(true);
+    expect(root.props.accessibilityViewIsModal).toBeUndefined();
+  });
+
+  it('the progress line never overlaps the tagline (360 × 640, text size 130 %)', async () => {
+    await render(<Intro onDone={jest.fn()} />);
+    const all = { includeHiddenElements: true };
+    const layout = async (id: string, l: { y: number; height: number }) =>
+      fireEvent(screen.getByTestId(id, all), 'layout', {
+        nativeEvent: { layout: { x: 0, width: 360, ...l } },
+      });
+    const trackTop = (screenH: number) => {
+      const bottom = StyleSheet.flatten(screen.getByTestId('intro-track', all).props.style).bottom;
+      return screenH - Number(bottom) - 4;
+    };
+    // The words start 189 pt into the 150 pt logo stage, which is centred on the screen; at 130 %
+    // the wordmark (46 × 1.3), the gap (10) and the tagline (24 × 1.3) are about 101 pt high.
+    await layout('intro-art', { y: 0, height: 640 });
+    await layout('intro-text', { y: 189, height: 101 });
+    const textEnd = (640 - 150) / 2 + 189 + 101;
+    expect(trackTop(640)).toBeGreaterThanOrEqual(textEnd + 16);
+    expect(trackTop(640)).toBeLessThanOrEqual(640 - 4);
+    // A tall phone with normal text keeps the frame's 110 pt.
+    await layout('intro-art', { y: 0, height: 844 });
+    await layout('intro-text', { y: 189, height: 80 });
+    expect(StyleSheet.flatten(screen.getByTestId('intro-track', all).props.style).bottom).toBe(110);
+    // No room below the words at all: the decorative line is left out rather than drawn over them.
+    expect(introTrackBottom(480, 189 + 160)).toBeNull();
+    await layout('intro-art', { y: 0, height: 480 });
+    await layout('intro-text', { y: 189, height: 160 });
+    expect(screen.queryByTestId('intro-track', all)).toBeNull();
   });
 
   it('first frame: the navy splash colour and the real logo, centred, nothing else visible', async () => {
@@ -332,7 +364,9 @@ describe('the intro in the root layout', () => {
     await flush();
     expect(screen.getByTestId('intro')).toBeTruthy();
     // providers, the gate's routing and the navigator run underneath, not after the intro
-    expect(screen.getByTestId('stack-child')).toBeTruthy();
+    expect(screen.getByTestId('stack-child', { includeHiddenElements: true })).toBeTruthy();
+    // … hidden from screen readers while the intro (the modal view) lies over them
+    expect(screen.queryByTestId('stack-child')).toBeNull();
     expect(mockRouter.replace).toHaveBeenCalledWith('/willkommen');
     await advance(INTRO_MAX_MS);
     expect(screen.queryByTestId('intro')).toBeNull();
@@ -439,5 +473,28 @@ describe('the intro in the root layout', () => {
         (listener as (r: unknown) => void)(alertTap);
     });
     expect(screen.queryByTestId('intro')).toBeNull();
+  });
+});
+
+describe('the cover while fonts and language load', () => {
+  const shield = () => screen.queryByTestId('intro-shield-path', { includeHiddenElements: true });
+
+  it('keeps the logo when the start settles to „no intro“ before the app is ready', async () => {
+    const onDone = jest.fn();
+    await render(<IntroLayer phase="pending" ready={false} onDone={onDone} />);
+    expect(shield()).toBeTruthy();
+    // The facts say „no intro“ while fonts and language still load: the logo stays (no plain navy).
+    await screen.rerender(<IntroLayer phase="off" ready={false} onDone={onDone} />);
+    expect(screen.getByTestId('intro-cover')).toBeTruthy();
+    expect(shield()).toBeTruthy();
+    // The app is there: the cover goes.
+    await screen.rerender(<IntroLayer phase="off" ready onDone={onDone} />);
+    expect(screen.queryByTestId('intro-cover')).toBeNull();
+  });
+
+  it('a start without the intro from the first frame stays plain navy', async () => {
+    await render(<IntroLayer phase="off" ready={false} onDone={jest.fn()} />);
+    expect(screen.getByTestId('intro-cover')).toBeTruthy();
+    expect(shield()).toBeNull();
   });
 });
