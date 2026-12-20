@@ -140,6 +140,18 @@ describe('sign-in with the 6-digit code', () => {
     );
   });
 
+  it('after a failed „Konto sichern“ the sign-in starts with the address filled in', async () => {
+    api({ '/v1/auth/email/request': () => ({ status: 202, body: { ok: true } }) });
+    mockParams = { email: 'kim@example.de' };
+    await show(<SignIn />);
+    expect(screen.getByLabelText(t('email')).props.value).toBe('kim@example.de');
+    await fireEvent.press(screen.getByLabelText(t('sendCode')));
+    await screen.findByText(t('codeTitle'));
+    expect(calls.find((c) => c.path === '/v1/auth/email/request')!.body).toMatchObject({
+      email: 'kim@example.de',
+    });
+  });
+
   it('„Code erneut senden“ waits 60 seconds', async () => {
     api({ '/v1/auth/email/request': () => ({ status: 202, body: { ok: true } }) });
     await ask();

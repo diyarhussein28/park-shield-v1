@@ -235,6 +235,16 @@ export function Gate() {
       <Stack.Screen name="nummer-aendern" options={{ title: t('phoneChangeTitle') }} />
       <Stack.Screen name="app-sperre" options={{ title: '' }} />
       <Stack.Screen name="tarif" options={{ title: '' }} />
+      {/* Pay first: no way back while the purchase waits for a verified e-mail (no arrow, no swipe). */}
+      <Stack.Screen
+        name="konto-sichern"
+        options={{
+          title: '',
+          headerBackVisible: false,
+          headerLeft: () => null,
+          gestureEnabled: false,
+        }}
+      />
       <Stack.Screen name="erfolg" options={{ title: '' }} />
       <Stack.Screen name="abo" options={{ title: t('planRow') }} />
       <Stack.Screen name="push-erlauben" options={{ title: '', presentation: 'modal' }} />

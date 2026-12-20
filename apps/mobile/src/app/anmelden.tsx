@@ -21,7 +21,9 @@ export default function SignIn() {
   const { consume } = useAuth();
   const router = useRouter();
   const demoOn = useDemoEnabled();
-  const params = useLocalSearchParams<{ t?: string }>();
+  // `email`: „Konto sichern“ joined an existing account but its answer was lost (pay first): the person
+  // signs in with that address, and the purchase follows (restoreAfterSignIn).
+  const params = useLocalSearchParams<{ t?: string; email?: string }>();
   const url = Linking.useURL();
   const [error, setError] = useState<string | null>(null);
   const [onEmail, setOnEmail] = useState(true);
@@ -48,6 +50,7 @@ export default function SignIn() {
         emailHighlight={t('signInHeadlineHl')}
         error={error}
         onEmailStep={setOnEmail}
+        initialEmail={params.email}
       />
       {onEmail && (
         <Button

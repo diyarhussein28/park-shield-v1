@@ -176,6 +176,62 @@ describe('session kind', () => {
     expect(store.has('ps.sessionKind')).toBe(false);
   });
 
+  it('a new session counts at once, before the Keychain writes finish (decision 9)', async () => {
+    const secure = jest.requireMock('expo-secure-store') as { setItemAsync: jest.Mock };
+    await setSession('provisional-token-00000000000000000001', 'provisional');
+    secure.setItemAsync.mockClear();
+    let release!: () => void;
+    secure.setItemAsync.mockImplementationOnce(
+      () =>
+        new Promise<void>((r) => {
+          release = r;
+        }),
+    );
+    const saving = setSession('session-token-0000000000000000000002', 'full');
+    // The kind write still hangs: the new token and its kind already count.
+    expect(await getSession()).toBe('session-token-0000000000000000000002');
+    expect(await getSessionKind()).toBe('full');
+    release();
+    await saving;
+    // On disk the kind is written before the token (an app killed in between keeps the old token).
+    expect(secure.setItemAsync.mock.calls.map(([k]: [string]) => k)).toEqual([
+      'ps.sessionKind',
+      'ps.session',
+    ]);
+  });
+
+  it('a late 401 for the replaced token does not sign out while the new one is being saved', async () => {
+    const secure = jest.requireMock('expo-secure-store') as { setItemAsync: jest.Mock };
+    await setSession('provisional-token-00000000000000000001', 'provisional');
+    const signOut = jest.fn();
+    setUnauthorizedHandler(signOut);
+    let answer!: (r: Response) => void;
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((r) => {
+          answer = r;
+        }),
+    ) as unknown as typeof fetch;
+    const request = api('/v1/billing/store/sync', { body: {} }).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 0));
+    // „Konto sichern“ joined an existing account: its token replaces the provisional one, and the
+    // Keychain is slow.
+    secure.setItemAsync.mockImplementationOnce(() => new Promise<void>(() => undefined));
+    void setSession('session-token-0000000000000000000002', 'full');
+    answer({ ok: false, status: 401, json: async () => ({ error: 'not_signed_in' }) } as Response);
+    await request;
+    expect(signOut).not.toHaveBeenCalled();
+    setUnauthorizedHandler(() => undefined);
+  });
+
+  it('a failed Keychain write of the kind does not throw: the kind counts for this run', async () => {
+    const secure = jest.requireMock('expo-secure-store') as { setItemAsync: jest.Mock };
+    await setSession('provisional-token-00000000000000000001', 'provisional');
+    secure.setItemAsync.mockRejectedValueOnce(new Error('keychain busy'));
+    await expect(setSessionKind('full')).resolves.toBeUndefined();
+    expect(await getSessionKind()).toBe('full');
+  });
+
   it('a session saved by an older app version (no kind) is a full one', async () => {
     // A cold start of 1.7.0 over a session of 1.6.x: the Keychain has the token and no kind.
     let fresh!: typeof SessionModule;

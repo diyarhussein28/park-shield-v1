@@ -41,19 +41,27 @@ export async function getSessionKind(): Promise<SessionKind | null> {
   return cachedKind;
 }
 
-/** Notes the kind of the saved session (after „Konto sichern“ the same token is a full one). */
+/**
+ * Notes the kind of the saved session (after „Konto sichern“ the same token is a full one). A failed
+ * Keychain write never throws: the server has already decided, this run keeps the kind in memory, and
+ * the next start follows the server's word (`GET /v1/me` says `provisional`, AuthProvider).
+ */
 export async function setSessionKind(kind: SessionKind): Promise<void> {
   cachedKind = kind;
-  await SecureStore.setItemAsync(KIND_KEY, kind, OPTS);
+  await SecureStore.setItemAsync(KIND_KEY, kind, OPTS).catch(() => undefined);
 }
 
 /**
- * Saves a session. The kind is written first: an app killed between the two writes keeps at worst the
- * old token under the new kind, and the server's answer for that token decides (a revoked one is a 401).
+ * Saves a session. In memory at once, before any Keychain write (plan decision 9): „Konto sichern“ for
+ * an existing account swaps the token while other answers may still arrive, and an answer for the
+ * replaced token must no longer count as the current session's. On disk the kind is written first: an
+ * app killed between the two writes keeps at worst the old token under the new kind, and the server's
+ * answer for that token decides (a revoked one is a 401).
  */
 export async function setSession(token: string, kind: SessionKind = 'full'): Promise<void> {
-  await setSessionKind(kind);
   cached = token;
+  cachedKind = kind;
+  await setSessionKind(kind);
   await SecureStore.setItemAsync(KEY, token, OPTS);
 }
 

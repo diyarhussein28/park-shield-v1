@@ -10,6 +10,12 @@ import { Banner, Button, P, Title, useTheme } from './ui';
 
 const RESEND_SECONDS = 60;
 
+/** What the two steps call: the sign-in by default, „Konto sichern“ its own endpoints (pay first). */
+export interface EmailCodeActions {
+  request: (email: string) => Promise<void>;
+  verify: (email: string, code: string) => Promise<void>;
+}
+
 /**
  * E-mail → 6-digit code (AUTH.md). The text and the button both say „Code“ (P4); the code boxes fill
  * from the system's autofill and sign in by themselves once six digits are in (P17).
@@ -20,18 +26,33 @@ export function EmailCode({
   emailHighlight,
   error: outerError,
   onEmailStep,
+  actions,
+  submitLabel,
+  hint,
+  initialEmail,
 }: {
-  emailTitle: string;
-  emailIntro: string;
+  /** Title and intro of the e-mail step; without them the screen shows its own above. */
+  emailTitle?: string;
+  emailIntro?: string;
   /** The part of `emailTitle` drawn in the highlight colour. */
   emailHighlight?: string;
   error?: string | null;
   /** Called with true while the e-mail is asked for, false on the code step. */
   onEmailStep?: (onEmail: boolean) => void;
+  /** Default: the sign-in (`useAuth().requestCode / verifyCode`). */
+  actions?: EmailCodeActions;
+  /** The code step's button (default „Anmelden“). */
+  submitLabel?: string;
+  /** The line under the code (default: the sign-in mail's link tip); null shows none. */
+  hint?: string | null;
+  /** The address the e-mail step starts with (e.g. after a failed „Konto sichern“). */
+  initialEmail?: string;
 }) {
   const c = useTheme();
-  const { requestCode, verifyCode } = useAuth();
-  const [email, setEmail] = useState('');
+  const auth = useAuth();
+  const requestCode = actions?.request ?? auth.requestCode;
+  const verifyCode = actions?.verify ?? auth.verifyCode;
+  const [email, setEmail] = useState(initialEmail ?? '');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [wait, setWait] = useState(0);
@@ -82,7 +103,13 @@ export function EmailCode({
       if (why === 'code_expired') {
         setExpired(true);
         setError(t('codeExpired'));
-      } else setError(why === 'code_invalid' ? t('codeInvalid') : t('error'));
+      } else if (why === 'email_unavailable') {
+        // „Konto sichern“: the proved address cannot be used (said only after the code); another one.
+        setSentTo(null);
+        setExpired(false);
+        setError(t('secureEmailUnavailable'));
+      } else
+        setError(why === 'code_invalid' || why === 'code_wrong' ? t('codeInvalid') : t('error'));
     } finally {
       setBusy(false);
     }
@@ -91,8 +118,8 @@ export function EmailCode({
   if (!sentTo)
     return (
       <>
-        <Title highlight={emailHighlight}>{emailTitle}</Title>
-        <P muted>{emailIntro}</P>
+        {emailTitle ? <Title highlight={emailHighlight}>{emailTitle}</Title> : null}
+        {emailIntro ? <P muted>{emailIntro}</P> : null}
         <Field
           label={t('email')}
           value={email}
@@ -140,7 +167,7 @@ export function EmailCode({
         testID="code"
       />
       <Button
-        label={t('codeSubmit')}
+        label={submitLabel ?? t('codeSubmit')}
         onPress={() => void submit()}
         busy={busy}
         disabled={code.length !== 6}
@@ -158,7 +185,7 @@ export function EmailCode({
           onPress={() => void send(sentTo, true)}
         />
       )}
-      <P muted>{t('codeHint')}</P>
+      {hint !== null && <P muted>{hint ?? t('codeHint')}</P>}
       <Button
         label={t('codeOtherEmail')}
         variant="ghost"

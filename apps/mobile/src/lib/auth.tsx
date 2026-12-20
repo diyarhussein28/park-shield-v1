@@ -97,8 +97,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  /**
+   * The server already secured the account: nothing here may throw (a failed Keychain write only means
+   * the next start asks the server again, see setSessionKind). `restoreAfterSignIn` runs only after a
+   * real sign-in, never after „Konto sichern“ made the session full (E1/E2 keep the purchase on the same
+   * account; E3 restores on that screen, once): a second restore is a second Apple Account prompt.
+   */
   const becomeFull = useCallback(async () => {
     await setSessionKind('full');
+    await setFlag('restoreAfterSignIn', false);
     checkSaved.current = false;
     setKind('full');
     await registerDevice().catch(() => false);
@@ -145,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [kind, becomeFull]);
 
+  /** A real sign-in (code, link): a waiting `restoreAfterSignIn` runs once RevenueCat has the account. */
   const start = useCallback(async (token: string) => {
     await setSession(token, 'full');
     checkSaved.current = false;
@@ -214,8 +222,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const secured = becomeFull;
 
-  /** E3: the provisional token is revoked on the server; late 401s for it no longer sign out (api.ts). */
-  const adoptSession = start;
+  /**
+   * E3: the provisional token is revoked on the server; late 401s for it no longer sign out (api.ts,
+   * the token is swapped in memory before any Keychain write). The server already joined the accounts,
+   * so a failed Keychain write must not stop the switch: this run continues as the joined account. No
+   * `restoreAfterSignIn` here: „Konto sichern“ restores the purchase itself, once.
+   */
+  const adoptSession = useCallback(async (token: string) => {
+    await setSession(token, 'full').catch(() => undefined);
+    await setFlag('restoreAfterSignIn', false);
+    checkSaved.current = false;
+    setKind('full');
+    await registerDevice().catch(() => false);
+  }, []);
 
   /**
    * „Abmelden“ (2026-11-22): the push token is removed on the server, the session is revoked there,

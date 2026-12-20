@@ -35,12 +35,15 @@ export default function LockOffer() {
 
   const go = () =>
     router.replace(
-      (next !== 'tarif'
-        ? '/'
-        : free
-          ? { pathname: '/erfolg', params: { kind: 'free' } }
-          : // The paywall as the last sign-up step (its „Schritt 5 von 5“ bar, device test 2026-12-15).
-            { pathname: '/tarif', params: { flow: 'signup' } }) as Href,
+      (next === 'alerts'
+        ? // Pay first (2026-12-20): after „Konto sichern“ the notification set-up follows (step 3).
+          '/benachrichtigung-einrichten'
+        : next !== 'tarif'
+          ? '/'
+          : free
+            ? { pathname: '/erfolg', params: { kind: 'free' } }
+            : // The paywall as the last sign-up step (its „Schritt 5 von 5“ bar, device test 2026-12-15).
+              { pathname: '/tarif', params: { flow: 'signup' } }) as Href,
     );
   const method = biometricName(info?.kind ?? 'deviceCode');
 

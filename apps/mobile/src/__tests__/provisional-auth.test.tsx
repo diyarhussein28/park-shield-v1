@@ -251,6 +251,78 @@ describe('provisional sessions (pay first, plan task 9)', () => {
     expect(await getFlag('restoreAfterSignIn')).toBe(false);
   });
 
+  it('„Konto sichern“ never restores through the sign-in path: secured() and adoptSession() clear the flag', async () => {
+    // E1/E2: the same account keeps its purchase; nothing to restore.
+    await setSession(P_TOKEN, 'provisional');
+    await setFlag('restoreAfterSignIn', true);
+    let mockServerProvisional = true;
+    serve({
+      'GET /v1/me': (init: RequestInit) =>
+        bearer(init) === `Bearer ${A_TOKEN}`
+          ? { id: A_ID, provisional: false }
+          : { id: P_ID, provisional: mockServerProvisional },
+      'POST /v1/billing/store/sync': { status: 'active' },
+    });
+    const first = await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    await settle();
+    mockServerProvisional = false;
+    await act(() => auth!.secured());
+    await waitFor(() => expect(purchases.loginPurchases).toHaveBeenCalledWith(P_ID));
+    await settle();
+    expect(purchases.restoreStorePurchases).not.toHaveBeenCalled();
+    expect(calls()).not.toContain('POST /v1/billing/store/sync');
+    expect(await getFlag('restoreAfterSignIn')).toBe(false);
+    await first.unmount();
+
+    // E3: the screen restores itself, once; the provider must not add a second Apple prompt.
+    jest.clearAllMocks();
+    await setSession(P_TOKEN, 'provisional');
+    await setFlag('restoreAfterSignIn', true);
+    mockServerProvisional = true;
+    await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    await act(() => auth!.adoptSession(A_TOKEN));
+    await waitFor(() => expect(purchases.loginPurchases).toHaveBeenCalledWith(A_ID));
+    await settle();
+    expect(purchases.restoreStorePurchases).not.toHaveBeenCalled();
+    expect(await getFlag('restoreAfterSignIn')).toBe(false);
+  });
+
+  it('a failed Keychain write after the server secured the account does not stop the app', async () => {
+    const secure = jest.requireMock('expo-secure-store') as { setItemAsync: jest.Mock };
+    await setSession(P_TOKEN, 'provisional');
+    let mockServerProvisional = true;
+    serve({ 'GET /v1/me': () => ({ id: P_ID, provisional: mockServerProvisional }) });
+    const first = await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    await settle();
+    mockServerProvisional = false;
+    secure.setItemAsync.mockRejectedValueOnce(new Error('keychain busy'));
+    await act(() => auth!.secured());
+    expect(auth!.provisional).toBe(false);
+    expect(push.registerDevice).toHaveBeenCalledTimes(1);
+    await first.unmount();
+
+    // E3: every Keychain write fails; this run still continues as the joined account.
+    jest.clearAllMocks();
+    await setSession(P_TOKEN, 'provisional');
+    serve({
+      'GET /v1/me': (init: RequestInit) =>
+        bearer(init) === `Bearer ${A_TOKEN}`
+          ? { id: A_ID, provisional: false }
+          : { id: P_ID, provisional: true },
+    });
+    await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    secure.setItemAsync.mockRejectedValueOnce(new Error('keychain busy'));
+    secure.setItemAsync.mockRejectedValueOnce(new Error('keychain busy'));
+    await act(() => auth!.adoptSession(A_TOKEN));
+    expect(await getSession()).toBe(A_TOKEN);
+    expect(auth!.provisional).toBe(false);
+    await waitFor(() => expect(purchases.loginPurchases).toHaveBeenCalledWith(A_ID));
+  });
+
   it('the alerts store does not load for a provisional session', async () => {
     await setSession(P_TOKEN, 'provisional');
     let mockServerProvisional = true;

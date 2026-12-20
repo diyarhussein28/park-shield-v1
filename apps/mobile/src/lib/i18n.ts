@@ -325,6 +325,13 @@ const de = {
   signUpNext3: 'Handynummer bestätigen – für die SMS, wenn Sie nicht reagieren',
   signUpNext4: 'Tarif wählen',
   signUpNext5: 'Auto anlegen – Ihr QR-Code ist sofort fertig',
+  // „Konto sichern“ right after the store purchase (pay first, spec 2026-12-20 §6.1; fixed copy).
+  secureTitle: 'Fast geschafft – Konto sichern',
+  secureTitleHighlight: 'Konto sichern',
+  secureIntro: 'Ihr Kauf ist erfolgt. Die Vertragsbestätigung senden wir an diese E-Mail-Adresse.',
+  secureSubmit: 'Bestätigen',
+  secureEmailUnavailable:
+    'Diese E-Mail-Adresse können wir nicht verwenden. Bitte geben Sie eine andere ein.',
   setupChannelInfo:
     'Warnungen kommen als Mitteilung aufs Handy. Dafür braucht die App Ihre Erlaubnis.',
   setupPhoneInfo: 'Reagieren Sie 30 Minuten nicht, schicken wir eine SMS an diese Nummer.',
@@ -1212,6 +1219,12 @@ const en: Record<Key, string> = {
   signUpNext3: 'Confirm your mobile number – for the SMS if you do not respond',
   signUpNext4: 'Choose the plan',
   signUpNext5: 'Add your car – its QR code is ready at once',
+  secureTitle: 'Almost done – secure your account',
+  secureTitleHighlight: 'secure your account',
+  secureIntro:
+    'Your purchase is complete. We will send the contract confirmation to this e-mail address.',
+  secureSubmit: 'Confirm',
+  secureEmailUnavailable: 'We cannot use this e-mail address. Please enter another one.',
   setupChannelInfo:
     'Alerts arrive as notifications on your phone. The app needs your permission for that.',
   setupPhoneInfo: 'If you do not respond for 30 minutes, we send an SMS to this number.',
