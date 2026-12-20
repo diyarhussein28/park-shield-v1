@@ -1,10 +1,12 @@
 import { TAB_BAR_SPACE } from '@/components/tab-bar';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Group, Row, SwitchRow } from '@/components/list';
-import { Banner } from '@/components/ui';
+import { GlassList, ListRow, ListSwitchRow } from '@/components/form';
+import { LogoMark } from '@/components/icons';
+import { Banner, Card, Chip } from '@/components/ui';
+import { HAS_ANALYTICS } from '@/lib/ad-measurement';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { biometricInfo, biometricName, type BiometricKind } from '@/lib/biometrics';
@@ -16,12 +18,41 @@ import type { PortalMe, SubscriptionSummary } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
 import { useProfile } from '@/lib/profile';
 import { reminderChoice, setRemindersEnabled } from '@/lib/subscribe-reminders';
-import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
+import { HEADING_FONT, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
+
+/** „19.12.2027“ (de) / „19/12/2027“ (en): the date on the protection chip (frame 6.1). */
+const shortDate = (iso: string) =>
+  new Intl.DateTimeFormat(lang() === 'en' ? 'en-GB' : 'de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(iso));
 
 /**
- * Konto (§5.1, P12): who is signed in, then one grouped iOS-style list with everything that used to be
- * under „Mehr“ (notifications, „Warnung nicht erhalten?“, data, help), the app lock switch, and
- * „Abmelden“ as a plain red row at the very end. Trusted contacts were removed on 2026-11-21.
+ * The chip under the name, only what is true: no plan › payment open › Lifetime › paid (or free) until
+ * the period's end › protected. A paused Google Play plan is no live plan, so it says „Nicht geschützt“.
+ */
+function protection(
+  sub: SubscriptionSummary | null | undefined,
+): { tone: 'ok' | 'warn'; text: string } | null {
+  if (sub === undefined) return null;
+  if (sub === null) return { tone: 'warn', text: t('homeNoPlanChip') };
+  if (sub.status === 'past_due') return { tone: 'warn', text: pt('account.statusPastDue') };
+  if (sub.lifetime) return { tone: 'ok', text: t('lifetimeActive') };
+  if (sub.currentPeriodEnd)
+    return {
+      tone: 'ok',
+      text: t('accountProtectedUntil', { date: shortDate(sub.currentPeriodEnd) }),
+    };
+  return { tone: 'ok', text: t('homeProtected') };
+}
+
+/**
+ * Konto (redesign 2027, frame 6.1): the large title, who is signed in with the protection chip, then
+ * four glass groups — Tarif (plan and invoices, the subscribe reminders while there was never a plan),
+ * Einstellungen (notifications, the app lock, the language), Ihre Daten („Ihre Angaben“ with e-mail and
+ * number, „Datenschutz-Einstellungen“) and Hilfe (help and contact, „Warnung nicht erhalten?“) — and
+ * „Abmelden“ in red at the end. „Konto → Ihre Daten“ is the way the approved ad-measurement text names.
  */
 export default function Account() {
   const c = useTheme();
@@ -60,9 +91,11 @@ export default function Account() {
   );
 
   const p = profile?.profile;
-  const name = p ? `${p.firstName} ${p.lastName}` : (me?.email ?? '');
+  const email = profile?.email ?? me?.email;
+  const name = p ? `${p.firstName} ${p.lastName}` : (email ?? '');
   const initials = p ? `${p.firstName[0] ?? ''}${p.lastName[0] ?? ''}`.toUpperCase() : '·';
   const method = biometricName(kind);
+  const chip = protection(sub);
   const planDetail = sub
     ? sub.provider === 'complimentary'
       ? `${t('planName')} · ${t('complimentaryBadge')}`
@@ -72,44 +105,64 @@ export default function Account() {
       : undefined;
 
   return (
-    <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['left', 'right', 'bottom']}>
+    <SafeAreaView
+      style={[s.flex, { backgroundColor: c.bg }]}
+      edges={['top', 'left', 'right', 'bottom']}
+    >
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.body}>
-        <View
-          style={s.who}
-          accessible
-          accessibilityLabel={[name, me?.email, me?.customerNo].filter(Boolean).join(', ')}
-        >
-          <View style={[s.avatar, { backgroundColor: c.accent }]}>
-            <Text style={[typeScale.heading, { color: c.accentFg }]}>{initials}</Text>
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[typeScale.heading, { color: c.fg }]} numberOfLines={2}>
-              {name}
-            </Text>
-            {p && me && (
-              <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
-                {me.email}
-              </Text>
-            )}
-            {me?.customerNo && (
-              <Text style={[typeScale.caption, { color: c.muted }]}>
-                {t('accountCustomerNo')} {me.customerNo}
-              </Text>
-            )}
-          </View>
-        </View>
+        <Text accessibilityRole="header" style={[s.title, { color: c.fg }]}>
+          {t('tabAccount')}
+        </Text>
 
-        <Group title={t('groupPlan')}>
-          <Row
+        <Card testID="account-card" style={s.card}>
+          <View
+            style={s.who}
+            accessible
+            accessibilityLabel={[name, p ? email : null, me?.customerNo, chip?.text]
+              .filter(Boolean)
+              .join(', ')}
+          >
+            <View style={[s.avatar, { backgroundColor: c.action }]}>
+              <Text style={[s.initials, { color: c.actionFg }]} maxFontSizeMultiplier={1.4}>
+                {initials}
+              </Text>
+            </View>
+            <View style={s.whoText}>
+              <Text style={[s.name, { color: c.fg }]}>{name}</Text>
+              {/* A long address wraps here; it never pushes the name or the chip out. */}
+              {p && email ? (
+                <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
+                  {email}
+                </Text>
+              ) : null}
+              {me?.customerNo ? (
+                <Text style={[typeScale.caption, { color: c.muted }]}>
+                  {t('accountCustomerNo')} {me.customerNo}
+                </Text>
+              ) : null}
+              {chip ? (
+                <View style={s.chip}>
+                  <Chip tone={chip.tone} dot={chip.tone === 'ok'} testID="account-chip">
+                    {chip.text}
+                  </Chip>
+                </View>
+              ) : null}
+            </View>
+          </View>
+        </Card>
+
+        <GlassList title={t('groupPlan')} testID="group-plan">
+          <ListRow
+            inList
             icon="card"
-            iconTone="accent"
+            iconTone="yellow"
             title={t('planRow')}
-            detail={planDetail}
+            text={planDetail}
             onPress={() => router.push('/abo')}
             testID="row-plan"
           />
           {noPlanYet && (
-            <SwitchRow
+            <ListSwitchRow
               icon="bell"
               title={t('reminderSwitch')}
               value={reminders}
@@ -120,32 +173,14 @@ export default function Account() {
               testID="reminder-switch"
             />
           )}
-        </Group>
+        </GlassList>
 
-        <Group title={t('groupContact')}>
-          <Row
-            icon="mail"
-            title={t('contactEmailRow')}
-            subtitle={profile?.email ?? me?.email}
-            detail={t('change')}
-            onPress={() => router.push('/email-aendern')}
-            testID="row-email"
-          />
-          <Row
-            icon="phone"
-            title={t('contactPhoneRow')}
-            subtitle={profile?.phone ?? t('contactPhoneNone')}
-            detail={t('change')}
-            onPress={() => router.push('/nummer-aendern')}
-            testID="row-phone"
-          />
-        </Group>
-
-        <Group title={t('groupSettings')}>
-          <Row
+        <GlassList title={t('groupSettings')} testID="group-settings">
+          <ListRow
+            inList
             icon="bell"
             title={pt('portal.notifications')}
-            subtitle={
+            text={
               pushReady === null
                 ? undefined
                 : `${pushReady ? t('notifPushOn') : t('notifPushOff')} · ${
@@ -155,17 +190,24 @@ export default function Account() {
             onPress={() => router.push('/benachrichtigungen')}
             testID="row-notifications"
           />
-          <Row
-            icon="user"
-            title={pt('profile.title')}
-            subtitle={p ? `${p.street}, ${p.postalCode} ${p.city}` : undefined}
-            onPress={() => router.push({ pathname: '/profil', params: { flow: 'edit' } })}
-            testID="row-profile"
+          <ListSwitchRow
+            icon={kind === 'fingerprint' || kind === 'touchId' ? 'fingerprint' : 'faceId'}
+            title={t('lockSetting', { method })}
+            text={t('lockSettingHint', {
+              minutes: Math.max(1, Math.round(lock.lockAfterSeconds / 60)),
+            })}
+            value={Boolean(lock.enabled)}
+            onChange={(on) => {
+              setLockError(false);
+              void lock.setEnabled(on).then((ok) => setLockError(!ok));
+            }}
+            testID="lock-switch"
           />
-          <Row
+          <ListRow
+            inList
             icon="globe"
             title={t('accountMailLang')}
-            detail={LANG_NAMES[lang()]}
+            value={LANG_NAMES[lang()]}
             onPress={() =>
               Alert.alert(t('accountMailLang'), t('accountMailLangHint'), [
                 ...(['de', 'en'] as const).map((l) => ({
@@ -177,62 +219,67 @@ export default function Account() {
             }
             testID="row-language"
           />
-        </Group>
-
-        <Group
-          title={t('groupSecurity')}
-          footer={t('lockSettingHint', {
-            minutes: Math.max(1, Math.round(lock.lockAfterSeconds / 60)),
-          })}
-        >
-          <SwitchRow
-            icon={kind === 'fingerprint' || kind === 'touchId' ? 'fingerprint' : 'faceId'}
-            title={t('lockSetting', { method })}
-            value={Boolean(lock.enabled)}
-            onChange={(on) => {
-              setLockError(false);
-              void lock.setEnabled(on).then((ok) => setLockError(!ok));
-            }}
-            testID="lock-switch"
-          />
-        </Group>
+        </GlassList>
         {lockError && <Banner tone="warn">{t('lockFailed')}</Banner>}
 
-        <Group title={t('groupHelp')}>
-          <Row
+        <GlassList title={t('groupData')} testID="group-data">
+          <ListRow
+            inList
+            icon="user"
+            title={pt('profile.title')}
+            text={t('profileRowText')}
+            onPress={() => router.push({ pathname: '/profil', params: { flow: 'edit' } })}
+            testID="row-profile"
+          />
+          <ListRow
+            inList
+            leading={
+              <View style={[s.logoTile, { backgroundColor: c.tileBlue }]}>
+                <LogoMark size={24} />
+              </View>
+            }
+            title={t('measureLink')}
+            text={HAS_ANALYTICS ? t('dataRowText') : t('dataRowTextNoMeasure')}
+            onPress={() => router.push('/daten')}
+            testID="row-data"
+          />
+        </GlassList>
+
+        <GlassList title={t('groupHelp')} testID="group-help">
+          <ListRow
+            inList
+            icon="help"
+            title={t('helpRow')}
+            text={t('helpRowText')}
+            onPress={() => router.push('/hilfe')}
+            testID="row-help"
+          />
+          <ListRow
+            inList
             icon="alert"
             title={pt('deliveryHelp.link')}
             onPress={() => router.push('/zustellung')}
             testID="row-delivery"
           />
-          <Row
-            icon="database"
-            title={pt('portal.data')}
-            onPress={() => router.push('/daten')}
-            testID="row-data"
-          />
-          <Row
-            icon="help"
-            title={t('help')}
-            onPress={() => router.push('/hilfe')}
-            testID="row-help"
-          />
-        </Group>
+        </GlassList>
 
-        <Group>
-          <Row
-            destructive
-            title={t('signOut')}
-            onPress={() =>
-              void signOut().then(() => {
-                // Back to the first onboarding slide, with nothing of the app left to go back to.
-                if (router.canDismiss()) router.dismissAll();
-                router.replace('/willkommen');
-              })
-            }
-            testID="sign-out"
-          />
-        </Group>
+        <Pressable
+          testID="sign-out"
+          accessibilityRole="button"
+          accessibilityLabel={t('signOut')}
+          onPress={() =>
+            void signOut().then(() => {
+              // Back to the first onboarding slide, with nothing of the app left to go back to.
+              if (router.canDismiss()) router.dismissAll();
+              router.replace('/willkommen');
+            })
+          }
+          style={({ pressed }) => [s.signOut, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Text style={[typeScale.body, s.signOutText, { color: c.tileRedFg }]}>
+            {t('signOut')}
+          </Text>
+        </Pressable>
         <Text style={[typeScale.caption, { color: c.muted, textAlign: 'center' }]}>
           {t('appVersion', { version: APP_VERSION })}
         </Text>
@@ -243,13 +290,28 @@ export default function Account() {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { padding: space.lg, gap: space.xl, paddingBottom: TAB_BAR_SPACE },
-  who: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  body: { padding: space.lg, gap: 22, paddingBottom: TAB_BAR_SPACE },
+  title: { fontFamily: HEADING_FONT, fontSize: 34, lineHeight: 41, paddingTop: space.sm },
+  card: { padding: space.lg },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
     width: 56,
     height: 56,
-    borderRadius: radius.pill,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  initials: { fontFamily: HEADING_FONT, fontSize: 20, lineHeight: 26 },
+  whoText: { flex: 1, minWidth: 0, gap: 2 },
+  name: { fontSize: 17, lineHeight: 23, fontWeight: '700' },
+  chip: { marginTop: 6 },
+  logoTile: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signOut: { minHeight: touch.min, alignItems: 'center', justifyContent: 'center' },
+  signOutText: { fontWeight: '600', textAlign: 'center' },
 });

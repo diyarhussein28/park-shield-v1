@@ -1,19 +1,27 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Check } from '@/components/form';
-import { Banner, Button, Card, P, Screen, Title } from '@/components/ui';
+import { StyleSheet, Text, View } from 'react-native';
+import { Check, GlassList, IconTile, ListRow } from '@/components/form';
+import { LogoMark } from '@/components/icons';
+import { Banner, Button, Card, Chip, P, Screen, useTheme } from '@/components/ui';
 import { getAdChoice, HAS_ANALYTICS, type AdChoice } from '@/lib/ad-measurement';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { downloadAndShare, errorText } from '@/lib/portal';
+import { WEBSITE_URL } from '@/lib/config';
+import { downloadAndShare, errorText, openInBrowser } from '@/lib/portal';
 import { t } from '@/lib/i18n';
 import { pt } from '@/lib/portal-i18n';
+import { space, type as typeScale } from '@/theme/tokens';
 
 /**
- * „Meine Daten“ (web: /konto/daten, OW-12 / US-32): documents, export (JSON + PDF) and account
- * deletion, both after a fresh sign-in. Deleting the account in the app is also an App Store rule.
+ * „Datenschutz-Einstellungen“ (redesign 2027, frame 6.5; web: /konto/daten, OW-12 / US-32): the logo
+ * with what we promise, the ad-measurement card on iOS (only the current choice and „Wahl ändern“; the
+ * approved text and its two equal buttons stay on /messung), „Ihre Daten“ (export as JSON and PDF, the
+ * welcome letter, the privacy policy) and account deletion with its confirmation. Export and deletion
+ * need a fresh sign-in. Deleting the account in the app is also an App Store rule.
  */
 export default function Privacy() {
+  const c = useTheme();
   const router = useRouter();
   const { signOut } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
@@ -85,7 +93,12 @@ export default function Privacy() {
 
   return (
     <Screen>
-      <P muted>{pt('privacy.intro')}</P>
+      <View style={s.intro}>
+        <LogoMark size={52} />
+        <Text style={[typeScale.label, s.introText, { color: c.muted }]}>
+          {HAS_ANALYTICS ? `${t('dataIntro')} ${t('dataIntroMeasure')}` : t('dataIntro')}
+        </Text>
+      </View>
       {deletedAt ? (
         <Banner tone="info">{pt('privacy.deleteRequested', { date: deletedAt })}</Banner>
       ) : (
@@ -97,32 +110,27 @@ export default function Privacy() {
             </Banner>
           )}
           {error && <Banner tone="err">{error}</Banner>}
-          {letter && (
-            <Card>
-              <Title>{pt('privacy.documentsTitle')}</Title>
-              <P>{pt('privacy.documentsIntro')}</P>
-              <Button
-                label={pt('privacy.welcomeLetter')}
-                variant="secondary"
-                busy={busy === 'letter'}
-                onPress={() => void download('letter')}
-              />
-            </Card>
-          )}
           {HAS_ANALYTICS && (
-            <Card>
-              <Title>{t('measureSettingsTitle')}</Title>
-              {measure !== null && (
-                <P>
-                  {t(
-                    measure === 'granted'
-                      ? 'measureNowGranted'
-                      : measure === 'denied'
-                        ? 'measureNowDenied'
-                        : 'measureNowNone',
-                  )}
-                </P>
-              )}
+            <Card testID="measure-card">
+              <View style={s.measureHead}>
+                <Text
+                  accessibilityRole="header"
+                  style={[typeScale.body, s.measureTitle, { color: c.fg }]}
+                >
+                  {t('measureSettingsTitle')}
+                </Text>
+                {measure !== null && (
+                  <Chip tone={measure === 'granted' ? 'ok' : 'neutral'}>
+                    {t(
+                      measure === 'granted'
+                        ? 'measureNowGranted'
+                        : measure === 'denied'
+                          ? 'measureNowDenied'
+                          : 'measureNowNone',
+                    )}
+                  </Chip>
+                )}
+              </View>
               <Button
                 label={t('measureChange')}
                 variant="secondary"
@@ -131,23 +139,54 @@ export default function Privacy() {
               />
             </Card>
           )}
-          <Card>
-            <Title>{pt('privacy.exportTitle')}</Title>
-            <P>{pt('privacy.exportIntro')}</P>
-            <Button
-              label={pt('privacy.exportJson')}
+          <GlassList title={pt('privacy.title')} footer={pt('privacy.exportIntro')}>
+            <ListRow
+              inList
+              icon="download"
+              title={pt('privacy.exportJson')}
+              text={t('dataExportText')}
               busy={busy === 'json'}
               onPress={() => void download('json')}
+              accessibilityLabel={pt('privacy.exportJson')}
             />
-            <Button
-              label={pt('privacy.exportPdf')}
-              variant="secondary"
+            <ListRow
+              inList
+              icon="file"
+              title={pt('privacy.exportPdf')}
               busy={busy === 'pdf'}
               onPress={() => void download('pdf')}
+              accessibilityLabel={pt('privacy.exportPdf')}
             />
-          </Card>
-          <Card>
-            <Title>{pt('privacy.deleteTitle')}</Title>
+            {letter ? (
+              <ListRow
+                inList
+                icon="file"
+                title={pt('privacy.welcomeLetter')}
+                text={pt('privacy.documentsIntro')}
+                busy={busy === 'letter'}
+                onPress={() => void download('letter')}
+                accessibilityLabel={pt('privacy.welcomeLetter')}
+              />
+            ) : null}
+            <ListRow
+              inList
+              icon="file"
+              title={pt('common.footer.privacy')}
+              onPress={() => void openInBrowser(`${WEBSITE_URL}/datenschutz`)}
+              testID="privacy-policy"
+            />
+          </GlassList>
+          {/* Deletion keeps its confirmation box: nothing is deleted by one tap. */}
+          <Card testID="delete-card">
+            <View style={s.deleteHead}>
+              <IconTile icon="trash" tone="red" />
+              <Text
+                accessibilityRole="header"
+                style={[typeScale.body, s.deleteTitle, { color: c.tileRedFg }]}
+              >
+                {pt('privacy.deleteTitle')}
+              </Text>
+            </View>
             <P>{pt('privacy.deleteIntro')}</P>
             <Check label={pt('privacy.deleteConfirm')} checked={confirm} onChange={setConfirm} />
             <Button
@@ -163,3 +202,18 @@ export default function Privacy() {
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  intro: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: space.xs },
+  introText: { flex: 1, minWidth: 0, fontWeight: '400' },
+  measureHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  measureTitle: { fontWeight: '700', flexShrink: 1 },
+  deleteHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  deleteTitle: { fontWeight: '700', flex: 1 },
+});

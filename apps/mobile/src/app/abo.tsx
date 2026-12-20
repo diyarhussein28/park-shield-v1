@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Choice, H3, Segmented } from '@/components/form';
+import { Choice, GlassList, ListRow, SectionLabel, Segmented } from '@/components/form';
 import {
   ContractCard,
   PastDue,
@@ -31,12 +31,19 @@ import {
   type SubscriptionSummary,
 } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
+import { space } from '@/theme/tokens';
+
+/** „19. Nov. 2026“: the date under an invoice or a purchase. */
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(lang() === 'en' ? 'en-GB' : 'de-DE');
 
 /**
- * „Abo und Rechnungen“ (web: /konto/abo), pushed from the Konto tab: „ParkShield · Aktiv“ with what the
- * one plan includes, invoices and credit notes, the summary e-mail, customer number and e-mail
- * language, passkeys, and one „Vertrag“ card (withdrawal while the period runs, then cancellation).
- * Without a plan it leads to the plan (/tarif), where Stripe's page opens in the app.
+ * „Abo & Rechnungen“ (redesign 2027, frame 6.2; web: /konto/abo), pushed from the Konto tab: the plan
+ * card first („ParkShield · Jährlich“, status, the renewal or end date, contract number, where it was
+ * bought, what the plan includes, the payment method or the store's management), then invoices and
+ * credit notes as one list, the 3 € purchases, the summary e-mail, customer number and e-mail language,
+ * passkeys, and the „Vertrag“ card (withdrawal while the period runs, then cancellation; store plans at
+ * the store). Without a plan it leads to the plan (/tarif), where Stripe's page opens in the app.
  */
 export default function Subscription() {
   const c = useTheme();
@@ -122,112 +129,123 @@ export default function Subscription() {
 
   return (
     <Screen>
-      <P muted>{pt('portal.planIntro')}</P>
       {sub?.status === 'past_due' && <PastDue sub={sub} />}
 
-      <Card>
-        <Title>{pt('account.subscription')}</Title>
-        {sub === undefined ? null : sub ? (
-          <>
-            <SubscriptionInfo sub={sub} />
-            <Text style={{ color: c.fg, fontSize: 15, fontWeight: '700' }}>
-              {t('planIncludes')}
-            </Text>
-            <PlanFeatures />
-            {sub.provider !== 'complimentary' && (
-              <P muted>{stickerValueText(sub.stickerValueCents)}</P>
-            )}
-            {sub.lifetime || sub.provider === 'complimentary' ? null : isStoreProvider(
-                sub.provider,
-              ) ? (
-              // Lifetime (2026-11-26): paid once, no payment method or renewal to manage.
-              // A6: Apple/Google manage payment and renewal of store subscriptions.
-              <Button
-                label={t('storeManageButton', { store: storeName(sub.provider) })}
-                variant="secondary"
-                onPress={() => openStoreManagement(sub)}
-              />
-            ) : (
-              <Button
-                label={pt('account.paymentMethod')}
-                variant="secondary"
-                onPress={() => void openPaymentPortal().then(load)}
-              />
-            )}
-          </>
-        ) : (
-          <>
-            {/* 2026-11-25: say why an earlier plan ended instead of „noch kein Abo“. */}
-            {ended ? (
-              <View testID="sub-ended">
-                <P>{endedText(ended)}</P>
-              </View>
-            ) : (
-              <P muted>{pt('account.noSubscription')}</P>
-            )}
-            <Button label={t('homeNoPlanCta')} onPress={() => router.push('/tarif')} />
-          </>
-        )}
-      </Card>
+      {sub === undefined ? null : sub ? (
+        <Card
+          testID="plan-card"
+          style={[s.plan, { backgroundColor: c.planCardBg, borderColor: c.planCardBorder }]}
+        >
+          <SubscriptionInfo sub={sub} />
+          <View style={[s.rule, { backgroundColor: c.planCardBorder }]} />
+          <Text style={{ color: c.fg, fontSize: 15, fontWeight: '700' }}>{t('planIncludes')}</Text>
+          <PlanFeatures />
+          {sub.provider !== 'complimentary' && (
+            <P muted>{stickerValueText(sub.stickerValueCents)}</P>
+          )}
+          {sub.lifetime || sub.provider === 'complimentary' ? null : isStoreProvider(
+              sub.provider,
+            ) ? (
+            // Lifetime (2026-11-26): paid once, no payment method or renewal to manage.
+            // A6: Apple/Google manage payment and renewal of store subscriptions.
+            <Button
+              label={t('storeManageButton', { store: storeName(sub.provider) })}
+              variant="secondary"
+              onPress={() => openStoreManagement(sub)}
+            />
+          ) : (
+            <Button
+              label={pt('account.paymentMethod')}
+              variant="secondary"
+              onPress={() => void openPaymentPortal().then(load)}
+            />
+          )}
+        </Card>
+      ) : (
+        <Card testID="plan-card">
+          <Title>{pt('account.subscription')}</Title>
+          {/* 2026-11-25: say why an earlier plan ended instead of „noch kein Abo“. */}
+          {ended ? (
+            <View testID="sub-ended">
+              <P>{endedText(ended)}</P>
+            </View>
+          ) : (
+            <P muted>{pt('account.noSubscription')}</P>
+          )}
+          <Button label={t('homeNoPlanCta')} onPress={() => router.push('/tarif')} />
+        </Card>
+      )}
 
-      <Card>
-        <Title>{pt('account.invoices')}</Title>
-        {isStoreProvider(sub?.provider) && (
-          <P muted>{t('storeReceipts', { store: storeName(sub?.provider) })}</P>
-        )}
+      <View style={s.section} testID="invoices">
+        <SectionLabel>{pt('account.invoices')}</SectionLabel>
         {invoices.length === 0 ? (
           <P muted>{pt('account.noInvoices')}</P>
         ) : (
-          invoices.map((i) =>
-            i.pdfUrl ? (
-              <Button
+          <GlassList>
+            {invoices.map((i) => (
+              <ListRow
                 key={i.id}
-                variant="secondary"
-                label={pt('account.invoiceLink', { number: i.number, date: new Date(i.createdAt) })}
-                onPress={() => void openInBrowser(i.pdfUrl!)}
-              />
-            ) : (
-              <P key={i.id}>{i.number}</P>
-            ),
-          )
-        )}
-        {credits.length > 0 && (
-          <>
-            <H3>{pt('account.creditNotes')}</H3>
-            {credits.map((cn) => (
-              <Button
-                key={cn.id}
-                variant="secondary"
-                label={pt('account.creditNoteLink', {
-                  number: cn.number,
-                  date: new Date(cn.createdAt),
-                  amount: euro(cn.amountCents, lang()),
-                })}
-                onPress={() => creditNote(cn)}
+                inList
+                icon="file"
+                title={i.number}
+                text={shortDate(i.createdAt)}
+                value={euro(i.totalCents, lang())}
+                onPress={i.pdfUrl ? () => void openInBrowser(i.pdfUrl!) : undefined}
+                accessibilityLabel={
+                  i.pdfUrl
+                    ? pt('account.invoiceLink', { number: i.number, date: new Date(i.createdAt) })
+                    : undefined
+                }
               />
             ))}
-          </>
+          </GlassList>
         )}
-      </Card>
+        {isStoreProvider(sub?.provider) && (
+          <P muted style={s.note}>
+            {t('storeReceipts', { store: storeName(sub?.provider) })}
+          </P>
+        )}
+      </View>
+
+      {credits.length > 0 && (
+        <GlassList title={pt('account.creditNotes')}>
+          {credits.map((cn) => (
+            <ListRow
+              key={cn.id}
+              inList
+              icon="file"
+              title={cn.number}
+              text={shortDate(cn.createdAt)}
+              value={euro(cn.amountCents, lang())}
+              onPress={() => creditNote(cn)}
+              accessibilityLabel={pt('account.creditNoteLink', {
+                number: cn.number,
+                date: new Date(cn.createdAt),
+                amount: euro(cn.amountCents, lang()),
+              })}
+            />
+          ))}
+        </GlassList>
+      )}
 
       {purchases.length > 0 && (
-        <Card>
-          <Title>{t('purchasesTitle')}</Title>
-          <View testID="purchases">
+        <View style={s.section} testID="purchases">
+          <SectionLabel>{t('purchasesTitle')}</SectionLabel>
+          <GlassList>
             {purchases.map((o) => (
-              <P key={o.id}>
-                {t('purchaseLine', {
+              <ListRow
+                key={o.id}
+                inList
+                icon="sticker"
+                title={`${t('purchaseLine', {
                   what: o.newCode ? t('purchaseNewCode') : t('purchasePrint'),
-                  date: new Date(o.createdAt).toLocaleDateString(
-                    lang() === 'en' ? 'en-GB' : 'de-DE',
-                  ),
+                  date: shortDate(o.createdAt),
                   price: euro(o.totalCents ?? 0, lang()),
-                })}
-                {o.status === 'refunded' ? ` · ${t('purchaseRefunded')}` : ''}
-              </P>
+                })}${o.status === 'refunded' ? ` · ${t('purchaseRefunded')}` : ''}`}
+              />
             ))}
-          </View>
-        </Card>
+          </GlassList>
+        </View>
       )}
 
       {sub && me && (
@@ -283,6 +301,7 @@ export default function Subscription() {
         </Card>
       )}
 
+      {/* § 356a / § 312k BGB: withdrawal and cancellation keep the same, equally visible buttons. */}
       {sub && (
         <ContractCard
           sub={sub}
@@ -297,6 +316,10 @@ export default function Subscription() {
 }
 
 const s = StyleSheet.create({
+  plan: { gap: space.md },
+  rule: { height: StyleSheet.hairlineWidth },
+  section: { gap: 10 },
+  note: { fontSize: 14, lineHeight: 20, marginHorizontal: 4 },
   row: { gap: 2 },
   passkey: { gap: 6 },
 });

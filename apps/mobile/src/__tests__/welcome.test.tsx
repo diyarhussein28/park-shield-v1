@@ -42,7 +42,8 @@ describe('welcome slides', () => {
       expect(title).toContain(hl);
       expect(screen.getByText(hl, { hidden: true })).toBeTruthy();
     }
-    expect(screen.queryByText(t('ob4Title', { price: '19,99 €' }), { hidden: true })).toBeNull();
+    // The old fourth slide (its key is gone since the redesign) is not back.
+    expect(screen.queryByText('Alles drin für 19,99 € im Jahr', { hidden: true })).toBeNull();
     expect(screen.queryByTestId('ob-steps')).toBeNull();
     await next();
     await next();

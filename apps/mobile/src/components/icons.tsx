@@ -78,6 +78,10 @@ export const APP_ICON_PATHS = {
   flask: 'M9 3h6 M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3 M7.5 15h9',
   /** The chat's send button (canvas 4.4): a paper plane. */
   send: 'M21 3 10 14 M21 3l-7 18-4-7-7-4z',
+  /** Invoices and the privacy policy (canvas 6.2, 6.5): a page with lines. */
+  file: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5 M9 13h6 M9 17h6',
+  /** „Konto löschen“ (canvas 6.5): a bin. */
+  trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
   /** The finder sees (canvas 4.6 preview): an eye. */
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
 } as const;

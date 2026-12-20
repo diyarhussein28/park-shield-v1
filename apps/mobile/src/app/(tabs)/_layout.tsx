@@ -38,7 +38,8 @@ export default function TabsLayout() {
         name="fahrzeuge"
         options={{ title: pt('portal.vehiclesTitle'), headerShown: false }}
       />
-      <Tabs.Screen name="konto" options={{ title: t('tabAccount') }} />
+      {/* Own large title in the screen (redesign 2027, frame 6.1). */}
+      <Tabs.Screen name="konto" options={{ title: t('tabAccount'), headerShown: false }} />
     </Tabs>
   );
 }

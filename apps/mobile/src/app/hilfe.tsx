@@ -1,17 +1,27 @@
 import { useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
-import { Field } from '@/components/form';
-import { Banner, Button, Card, P, Screen, Title, useTheme } from '@/components/ui';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Field, GlassList, IconTile, ListRow } from '@/components/form';
+import type { IconName } from '@/components/icons';
+import { Banner, Button, Card, P, Screen, useTheme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { APP_VERSION, WEBSITE_URL } from '@/lib/config';
-import { lang, t } from '@/lib/i18n';
+import { lang, t, type Key } from '@/lib/i18n';
 import { errorText, openInBrowser } from '@/lib/portal';
 import { useOptionalProfile } from '@/lib/profile';
 import { validateContact, type ContactErrors } from '@/lib/support';
+import { type as typeScale } from '@/theme/tokens';
+
+/** Frame 6.6's frequent questions: each opens its article in the help centre on park-shield.de. */
+const FAQ: readonly (readonly [Key, string, IconName])[] = [
+  ['helpFaqNfc', 'nfc-handy-anhalten', 'nfc'],
+  ['helpFaqPlace', 'aufkleber-anbringen', 'qr'],
+  ['helpFaqFinder', 'was-sieht-der-finder', 'eyeOff'],
+  ['helpFaqDelivery', 'aufkleber-bestellen-und-versand', 'truck'],
+];
 
 /**
- * Hilfe: the help centre and FAQ on park-shield.de (in-app browser, nothing stored on the phone) and
- * the in-app contact form. The request goes to support@park-shield.de with the customer as reply-to;
+ * Hilfe (redesign 2027, frame 6.6): four frequent questions and the whole help centre on park-shield.de
+ * (in-app browser, nothing stored on the phone), then „Noch Fragen?“ with the in-app contact form. The request goes to support@park-shield.de with the customer as reply-to;
  * the form sends only what the customer types plus the app version (DSGVO Art. 5 (1) c).
  */
 export default function Help() {
@@ -62,25 +72,55 @@ export default function Help() {
     }
   };
 
+  const article = (slug: string) => void openInBrowser(`${WEBSITE_URL}/hilfe/${slug}`);
+
   return (
     <Screen>
-      <Title>{t('help')}</Title>
-      <P>{t('helpText')}</P>
-      <Button
-        testID="help-faq"
-        label={t('helpOpen')}
-        onPress={() => void openInBrowser(`${WEBSITE_URL}/hilfe`)}
-      />
-      {!open && (
-        <Button
-          testID="help-contact"
-          variant="secondary"
-          label={t('helpContact')}
-          onPress={() => {
-            setSent(null);
-            setOpen(true);
-          }}
+      <GlassList title={t('helpFaqTitle')} testID="help-faq-list">
+        {FAQ.map(([key, slug, icon]) => (
+          <ListRow
+            key={slug}
+            inList
+            icon={icon}
+            title={t(key)}
+            onPress={() => article(slug)}
+            testID={`help-faq-${key.slice('helpFaq'.length).toLowerCase()}`}
+          />
+        ))}
+        <ListRow
+          inList
+          icon="help"
+          title={t('helpOpen')}
+          onPress={() => void openInBrowser(`${WEBSITE_URL}/hilfe`)}
+          testID="help-faq"
         />
+      </GlassList>
+      <P muted style={s.tip}>
+        {t('helpText')}
+      </P>
+
+      {!open && (
+        <>
+          <Card style={s.more}>
+            <IconTile icon="mail" />
+            <View style={s.moreText}>
+              <Text style={[typeScale.body, { color: c.fg, fontWeight: '700' }]}>
+                {t('helpMoreTitle')}
+              </Text>
+              <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
+                {t('helpMoreText')}
+              </Text>
+            </View>
+          </Card>
+          <Button
+            testID="help-contact"
+            label={t('helpContact')}
+            onPress={() => {
+              setSent(null);
+              setOpen(true);
+            }}
+          />
+        </>
       )}
 
       {sent && (
@@ -170,3 +210,9 @@ export default function Help() {
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  tip: { fontSize: 14, lineHeight: 20, marginHorizontal: 4 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  moreText: { flex: 1, minWidth: 0, gap: 2 },
+});

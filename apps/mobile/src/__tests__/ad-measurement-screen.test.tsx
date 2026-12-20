@@ -6,6 +6,7 @@ import Measure from '@/app/messung';
 import Welcome from '@/app/willkommen';
 import { WEBSITE_URL } from '@/lib/config';
 import { messages, t } from '@/lib/i18n';
+import { pt } from '@/lib/portal-i18n';
 
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
@@ -158,6 +159,27 @@ describe('Konto → Daten (2026-12-19)', () => {
     expect(await screen.findByText(t('measureNowGranted'))).toBeTruthy();
     await fireEvent.press(screen.getByTestId('measure-change'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/messung', params: { from: 'settings' } });
+  });
+
+  it('Datenschutz shows the ad-measurement card with Wahl ändern', async () => {
+    mockChoice = 'denied';
+    await render(<DataScreen />);
+    const card = screen.getByTestId('measure-card');
+    expect(within(card).getByText(t('measureSettingsTitle'))).toBeTruthy();
+    expect(await within(card).findByText(t('measureNowDenied'))).toBeTruthy();
+    const change = within(card).getByTestId('measure-change');
+    expect(change.props.accessibilityLabel).toBe('Wahl ändern');
+    // The card only shows the choice and opens it: the approved text and its two buttons stay on /messung.
+    expect(screen.queryByText(t('measureText'))).toBeNull();
+    expect(screen.queryByTestId('measure-yes')).toBeNull();
+    await fireEvent.press(change);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/messung', params: { from: 'settings' } });
+    // „Ihre Daten“: export, the privacy policy and deletion are all still here.
+    expect(screen.getByLabelText(pt('privacy.exportJson'))).toBeTruthy();
+    expect(screen.getByLabelText(pt('privacy.exportPdf'))).toBeTruthy();
+    expect(screen.getByLabelText(pt('privacy.deleteButton'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('privacy-policy'));
+    expect(mockOpen).toHaveBeenCalledWith(`${WEBSITE_URL}/datenschutz`);
   });
 
   it('says when nothing was chosen yet', async () => {

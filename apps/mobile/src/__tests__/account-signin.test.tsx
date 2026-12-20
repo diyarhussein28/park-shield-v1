@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { lang, setLang, t } from '@/lib/i18n';
 import { loadLang, saveLang } from '@/lib/language';
 import { pt } from '@/lib/portal-i18n';
@@ -132,6 +132,58 @@ it('Konto has every former „Mehr“ item, the lock switch, and sign-out as the
   // Back to the first onboarding slide, with nothing of the app beneath it (2026-11-22).
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/willkommen'));
   expect(mockDismissAll).toHaveBeenCalled();
+});
+
+it('Konto groups Tarif, Einstellungen, Ihre Daten, Hilfe', async () => {
+  await render(<Account />);
+  await screen.findByText('Kim Muster');
+  // The large title, then the four groups of frame 6.1 in this order (canvas copy).
+  const headers = screen.getAllByRole('header').map((h) => h.props.children);
+  expect(headers).toEqual(['Konto', 'Tarif', 'Einstellungen', 'Ihre Daten', 'Hilfe']);
+  // „Konto → Ihre Daten“ is where the approved ad-measurement text says the choice can be changed.
+  expect(t('measureText')).toContain('Konto → Ihre Daten');
+  const inGroup = (group: string, ids: string[]) => {
+    const g = screen.getByTestId(group);
+    for (const id of ids)
+      expect([group, id, within(g).queryByTestId(id) !== null]).toEqual([group, id, true]);
+  };
+  inGroup('group-plan', ['row-plan']);
+  inGroup('group-settings', ['row-notifications', 'lock-switch', 'row-language']);
+  inGroup('group-data', ['row-profile', 'row-data']);
+  inGroup('group-help', ['row-help', 'row-delivery']);
+  // E-mail and mobile number moved into „Ihre Angaben“ (frame 6.4).
+  expect(screen.queryByTestId('row-email')).toBeNull();
+  expect(screen.queryByTestId('row-phone')).toBeNull();
+  expect(screen.getByTestId('row-data').props.accessibilityLabel).toContain(t('measureLink'));
+  // Who is signed in, with the protection chip (an active plan without a period end: „Geschützt“).
+  const card = screen.getByTestId('account-card');
+  expect(within(card).getByText('kim@example.de')).toBeTruthy();
+  expect(within(card).getByText(t('homeProtected'))).toBeTruthy();
+  // Sign-out stays a red, full-width target at the end (≥ 44 pt).
+  const out = screen.getByTestId('sign-out');
+  expect(StyleSheet.flatten(out.props.style).minHeight).toBeGreaterThanOrEqual(44);
+});
+
+it('the protection chip says until when (frame 6.1) and „Nicht geschützt“ without a plan', async () => {
+  const answer = (subscription: object | null) => {
+    global.fetch = jest.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => (url.endsWith('/v1/billing/subscription') ? { subscription } : {}),
+    })) as unknown as typeof fetch;
+  };
+  answer({
+    plan: 'standard',
+    status: 'active',
+    contractNo: 'PS-1',
+    currentPeriodEnd: '2027-12-19T12:00:00Z',
+    cancelAtPeriodEnd: false,
+  });
+  await render(<Account />);
+  expect(await screen.findByText(t('accountProtectedUntil', { date: '19.12.2027' }))).toBeTruthy();
+  answer(null);
+  await render(<Account />);
+  expect(await screen.findByText(t('homeNoPlanChip'))).toBeTruthy();
 });
 
 it('„Sprache“ in Konto: German by default; English is saved on the device and in the account', async () => {

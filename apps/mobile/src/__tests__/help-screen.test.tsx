@@ -34,6 +34,26 @@ describe('Help screen', () => {
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('https://park-shield.de/hilfe');
   });
 
+  it('frequent questions open their help articles; „Noch Fragen?“ opens the form (frame 6.6)', async () => {
+    await render(<Help />);
+    const faq: [string, string][] = [
+      ['help-faq-nfc', 'nfc-handy-anhalten'],
+      ['help-faq-place', 'aufkleber-anbringen'],
+      ['help-faq-finder', 'was-sieht-der-finder'],
+      ['help-faq-delivery', 'aufkleber-bestellen-und-versand'],
+    ];
+    for (const [id, slug] of faq) {
+      await fireEvent.press(screen.getByTestId(id));
+      expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(
+        `https://park-shield.de/hilfe/${slug}`,
+      );
+    }
+    expect(screen.getByText(t('helpMoreTitle'))).toBeTruthy();
+    expect(screen.getByTestId('help-contact').props.accessibilityLabel).toBe('Schreiben Sie uns');
+    await fireEvent.press(screen.getByTestId('help-contact'));
+    expect(screen.getByTestId('help-subject')).toBeTruthy();
+  });
+
   it('checks the form before sending: subject, reply address, message', async () => {
     global.fetch = jest.fn() as jest.Mock;
     await render(<Help />);

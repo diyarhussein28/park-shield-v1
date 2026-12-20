@@ -1,5 +1,6 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   StyleSheet,
   Switch,
@@ -209,15 +210,39 @@ export function IconTile({
 }
 
 /**
- * Rows in one glass list (canvas `.list`): one rounded glass group, a hairline between rows. Its rows
- * are `ListRow inList` (or any row of the same height).
+ * The canvas' small uppercase section label above a list or card (`.sec`): a header for screen readers.
+ * The text stays as written (the uppercase is only drawn), so VoiceOver reads the word, not letters.
  */
-export function GlassList({ children, testID }: { children: ReactNode; testID?: string }) {
+export function SectionLabel({ children }: { children: string }) {
+  const c = useTheme();
+  return (
+    <Text accessibilityRole="header" style={[s.sec, { color: c.muted }]}>
+      {children}
+    </Text>
+  );
+}
+
+/**
+ * Rows in one glass list (canvas `.list`): one rounded glass group, a hairline between rows. Its rows
+ * are `ListRow inList` (or any row of the same height). `title`: the section label above it (`.sec`);
+ * `footer`: a quiet note below it.
+ */
+export function GlassList({
+  children,
+  title,
+  footer,
+  testID,
+}: {
+  children: ReactNode;
+  title?: string;
+  footer?: string;
+  testID?: string;
+}) {
   const c = useTheme();
   const rows = Children.toArray(children).filter(isValidElement);
-  return (
+  const list = (
     <View
-      testID={testID}
+      testID={title || footer ? undefined : testID}
       style={[s.list, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
     >
       {rows.map((row, i) => (
@@ -228,16 +253,29 @@ export function GlassList({ children, testID }: { children: ReactNode; testID?: 
       ))}
     </View>
   );
+  if (!title && !footer) return list;
+  return (
+    <View testID={testID} style={s.group}>
+      {title ? <SectionLabel>{title}</SectionLabel> : null}
+      {list}
+      {footer ? (
+        <Text style={[type.caption, s.groupFooter, { color: c.muted }]}>{footer}</Text>
+      ) : null}
+    </View>
+  );
 }
 
 /**
  * A row that opens another screen (the portal's navigation and quick links). `inList`: a row of a
  * `GlassList` (the list draws the glass). `disabled`: shown, not pressable, no chevron (the demo's
- * „In der Demo nicht möglich“ rows, frame 7.2).
+ * „In der Demo nicht möglich“ rows, frame 7.2). Without `onPress` it is a plain information row (a
+ * setting that is always on, an invoice without a file): readable at full strength, no chevron. `leading`
+ * replaces the icon tile (the logo in its tile); `busy` shows a spinner while its download runs.
  */
 export function ListRow({
   icon,
   iconTone = 'blue',
+  leading,
   title,
   text,
   value,
@@ -245,40 +283,34 @@ export function ListRow({
   badge,
   inList,
   disabled,
+  busy,
+  accessibilityLabel,
   accessibilityHint,
   testID,
 }: {
   icon?: IconName;
   iconTone?: RowTone;
+  leading?: ReactNode;
   title: string;
   text?: string;
   /** Current setting shown before the chevron („Deutsch“). */
   value?: string;
-  onPress: () => void;
+  onPress?: () => void;
   badge?: ReactNode;
   inList?: boolean;
   disabled?: boolean;
+  busy?: boolean;
+  /** Instead of „title, text, value“ (a label the screen reader and the tests already know). */
+  accessibilityLabel?: string;
   accessibilityHint?: string;
   testID?: string;
 }) {
   const c = useTheme();
   const tone = TILE[iconTone];
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={[title, text, value].filter(Boolean).join(', ')}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={disabled ? { disabled: true } : undefined}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        s.row,
-        inList ? s.inList : { backgroundColor: c.glass, borderColor: c.glassBorder },
-        { opacity: disabled ? 0.55 : pressed ? 0.85 : 1 },
-      ]}
-    >
-      {icon && <IconTile icon={icon} tone={iconTone} />}
+  const label = accessibilityLabel ?? [title, text, value].filter(Boolean).join(', ');
+  const body = (
+    <>
+      {leading ?? (icon && <IconTile icon={icon} tone={iconTone} />)}
       <View style={s.optionText}>
         <Text
           style={[
@@ -293,13 +325,45 @@ export function ListRow({
         ) : null}
       </View>
       {value ? (
-        <Text style={[type.label, { color: c.muted, fontWeight: '400' }]}>{value}</Text>
+        <Text style={[type.label, s.value, { color: c.muted, fontWeight: '400' }]}>{value}</Text>
       ) : null}
       {badge}
-      {!disabled && (
-        <View testID="row-chevron">
-          <Icon name="chevronRight" size={18} color={c.muted} />
-        </View>
+    </>
+  );
+  const frame = [
+    s.row,
+    inList ? s.inList : { backgroundColor: c.glass, borderColor: c.glassBorder },
+  ];
+  if (!onPress) {
+    return (
+      <View testID={testID} accessible accessibilityLabel={label} style={frame}>
+        {body}
+      </View>
+    );
+  }
+  const off = Boolean(disabled || busy);
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={
+        busy ? { disabled: true, busy: true } : disabled ? { disabled: true } : undefined
+      }
+      disabled={off}
+      onPress={onPress}
+      style={({ pressed }) => [...frame, { opacity: disabled ? 0.55 : pressed ? 0.85 : 1 }]}
+    >
+      {body}
+      {busy ? (
+        <ActivityIndicator color={c.muted} />
+      ) : (
+        !disabled && (
+          <View testID="row-chevron">
+            <Icon name="chevronRight" size={18} color={c.muted} />
+          </View>
+        )
       )}
     </Pressable>
   );
@@ -332,8 +396,13 @@ export function ListSwitchRow({
   testID?: string;
 }) {
   const c = useTheme();
+  // The whole row toggles (P14), the switch alone carries the label for screen readers.
   return (
-    <View style={[s.row, s.inList]}>
+    <Pressable
+      accessible={false}
+      onPress={() => !disabled && onChange(!value)}
+      style={[s.row, s.inList]}
+    >
       {icon && <IconTile icon={icon} />}
       <View style={s.optionText}>
         <Text style={[type.body, { color: c.fg, fontWeight: '600', fontSize: 16 }]}>{title}</Text>
@@ -356,7 +425,7 @@ export function ListSwitchRow({
           ios_backgroundColor={c.borderStrong}
         />
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -492,7 +561,19 @@ const s = StyleSheet.create({
     gap: 14,
   },
   inList: { borderWidth: 0, borderRadius: 0 },
+  // A long value wraps in its own column instead of squeezing the title (large text, 320 pt).
+  value: { maxWidth: '42%', textAlign: 'right' },
   dimmed: { opacity: 0.55 },
   list: { borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
   separator: { height: 1 },
+  group: { gap: 10 },
+  groupFooter: { marginHorizontal: 4 },
+  sec: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+    marginHorizontal: 4,
+  },
 });

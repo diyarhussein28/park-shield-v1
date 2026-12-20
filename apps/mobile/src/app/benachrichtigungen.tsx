@@ -1,11 +1,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
-import { Check, Field, H3 } from '@/components/form';
-import { SwitchRow } from '@/components/list';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Check, Field, GlassList, H3, IconTile, ListRow, ListSwitchRow } from '@/components/form';
 import { PhoneCard } from '@/components/phone-setup';
 import { PushOffBanner } from '@/components/push-warning';
-import { Banner, Button, Card, Chip, P, Screen, Title } from '@/components/ui';
+import { Banner, Button, Card, P, Screen, Title, useTheme } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { APP_VERSION, HAS_FIREBASE } from '@/lib/config';
 import { t } from '@/lib/i18n';
@@ -19,12 +18,15 @@ import {
 import { pt, type MessageKey } from '@/lib/portal-i18n';
 import { permission, registerDevice, requestPermission, type PushPermission } from '@/lib/push';
 import { useOptionalProfile } from '@/lib/profile';
+import { space, type as typeScale } from '@/theme/tokens';
 
 /**
- * „Benachrichtigungen“ (web: /konto/benachrichtigungen, 2026-11-21): alerts come by app push only, so
- * this screen has exactly three parts: the app notifications (permission, open the system settings,
- * the phones signed in), the verified mobile number for the one SMS after 30 minutes, and quiet hours.
- * E-mail, browser push, channel order and WhatsApp are gone.
+ * „Benachrichtigungen“ (redesign 2027, frame 6.3; web: /konto/benachrichtigungen): alerts come by app
+ * push only (2026-11-21). On top „Sie sind erreichbar“ while this phone gets them (else the warning and
+ * the way to fix it), then „So erreichen wir Sie“ — the app notification, the reminder after 10 minutes,
+ * the SMS after 30 minutes — and the system settings (sound, Focus, lock screen). Below: the verified
+ * mobile number (add, change, remove), quiet hours and the phones signed in. E-mail, browser push,
+ * channel order and WhatsApp are gone.
  */
 export default function Notifications() {
   const profile = useOptionalProfile();
@@ -56,10 +58,11 @@ export default function Notifications() {
 
   return (
     <Screen>
-      <P muted>{t('notifIntro')}</P>
       {error && <Banner tone="err">{error}</Banner>}
       {data && <PushOffBanner pushReady={data.app.devices.length > 0} onChanged={reload} />}
-      {data && <AppPushCard devices={data.app.devices} reload={reload} />}
+      {data && (
+        <AppPush devices={data.app.devices} phone={data.sms?.phone ?? null} reload={reload} />
+      )}
       {data && (
         <PhoneCard
           phone={data.sms?.phone ?? null}
@@ -71,22 +74,27 @@ export default function Notifications() {
         />
       )}
       {quiet && <QuietHoursCard initial={quiet} />}
+      {data && <Devices devices={data.app.devices} />}
     </Screen>
   );
 }
 
 /**
- * This app's notifications: on or off (system permission and a registered device), a button to the
- * system settings, and the phones signed in to the app. Allowed but not registered yet (e.g. switched
- * on in the iOS settings): registers this device and reloads, so it counts at once.
+ * This app's notifications: „Sie sind erreichbar“ only while the permission is granted and a device is
+ * registered; „So erreichen wir Sie“ with the push row (on or off), the reminder and the SMS row; the
+ * button to the system settings. Allowed but not registered yet (e.g. switched on in the iOS settings):
+ * registers this device and reloads, so it counts at once.
  */
-function AppPushCard({
+function AppPush({
   devices,
+  phone,
   reload,
 }: {
   devices: ChannelsOverview['app']['devices'];
+  phone: string | null;
   reload: () => Promise<void>;
 }) {
+  const c = useTheme();
   const [push, setPush] = useState<PushPermission | null>(null);
   const none = devices.length === 0;
   useFocusEffect(
@@ -120,11 +128,23 @@ function AppPushCard({
   };
   const on = push === 'granted' && !none;
   return (
-    <Card>
-      <View style={s.head}>
-        <Title>{t('appPushTitle')}</Title>
-        <Chip tone={on ? 'ok' : 'warn'}>{on ? t('pushActive') : t('pushInactive')}</Chip>
-      </View>
+    <>
+      {on && (
+        <Card
+          testID="notif-reachable"
+          style={[s.reachable, { backgroundColor: c.okCardBg, borderColor: c.okCardBorder }]}
+        >
+          <IconTile icon="bell" tone="green" />
+          <View style={s.reachableText}>
+            <Text style={[typeScale.body, { color: c.fg, fontWeight: '700' }]}>
+              {t('notifReachableTitle')}
+            </Text>
+            <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
+              {t('notificationsOn')}
+            </Text>
+          </View>
+        </Card>
+      )}
       {!HAS_FIREBASE ? (
         <Banner tone="warn">{t('pushNoFirebase')}</Banner>
       ) : push === 'granted' && none ? (
@@ -140,33 +160,67 @@ function AppPushCard({
             testID="push-retry"
           />
         </>
-      ) : push === 'granted' ? (
-        <P>{t('notificationsOn')}</P>
       ) : push === 'undetermined' ? (
         <Button label={t('pushTitle')} onPress={() => void allow()} testID="push-allow-card" />
       ) : null}
-      {/* Always reachable: Focus modes, sounds and the lock screen are set in the system. */}
+      <GlassList title={t('notifHowTitle')} testID="notif-how">
+        <ListRow
+          inList
+          icon="phone"
+          title={t('appPushTitle')}
+          text={t('notifPushRowText')}
+          value={on ? t('pushActive') : t('pushInactive')}
+          testID="row-push"
+        />
+        <ListRow
+          inList
+          icon="clock"
+          title={t('notifReminderRow')}
+          text={t('notifReminderText')}
+          value={t('notifAlwaysOn')}
+        />
+        <ListRow
+          inList
+          icon="chat"
+          title={t('notifSmsRow')}
+          text={phone ? t('notifPhone') : t('notifNoPhone')}
+        />
+      </GlassList>
+      {/* Always reachable: the alert sound, Focus modes and the lock screen are set in the system. */}
       <Button
         label={t('pushOpenSettings')}
         variant="secondary"
         onPress={() => void Linking.openSettings()}
         testID="open-settings"
       />
-      <H3>{t('appDevices')}</H3>
-      {devices.length === 0 ? (
+    </>
+  );
+}
+
+/** The phones signed in to this app for notifications. */
+function Devices({ devices }: { devices: ChannelsOverview['app']['devices'] }) {
+  if (devices.length === 0)
+    return (
+      <View style={s.devices}>
+        <H3>{t('appDevices')}</H3>
         <P muted>{t('appDevicesNone')}</P>
-      ) : (
-        devices.map((d) => (
-          <P key={d.id}>
-            {t('appDevice', {
-              platform: d.platform === 'ios' ? 'iPhone' : 'Android',
-              version: d.appVersion ?? APP_VERSION,
-              date: new Date(d.lastSeenAt).toLocaleDateString(),
-            })}
-          </P>
-        ))
-      )}
-    </Card>
+      </View>
+    );
+  return (
+    <GlassList title={t('appDevices')}>
+      {devices.map((d) => (
+        <ListRow
+          key={d.id}
+          inList
+          icon="phone"
+          title={t('appDevice', {
+            platform: d.platform === 'ios' ? 'iPhone' : 'Android',
+            version: d.appVersion ?? APP_VERSION,
+            date: new Date(d.lastSeenAt).toLocaleDateString(),
+          })}
+        />
+      ))}
+    </GlassList>
   );
 }
 
@@ -270,7 +324,13 @@ function QuietHoursCard({ initial }: { initial: QuietHours }) {
         error={end && !TIME.test(end) ? 'HH:MM' : null}
       />
       <P muted>{`${pt('quiet.overnight')} ${pt('quiet.timezone', { timezone: data.timezone })}`}</P>
-      <SwitchRow title={pt('quiet.urgentBypass')} value={urgentBypass} onChange={setUrgentBypass} />
+      <View style={s.switchRow}>
+        <ListSwitchRow
+          title={pt('quiet.urgentBypass')}
+          value={urgentBypass}
+          onChange={setUrgentBypass}
+        />
+      </View>
       <P muted>{pt('quiet.urgentHint')}</P>
       {/* Owner decision 2026-11-21: never an SMS in quiet hours; the urgent bypass is push only. */}
       <P muted>{t('quietSmsNote')}</P>
@@ -286,6 +346,10 @@ function QuietHoursCard({ initial }: { initial: QuietHours }) {
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  reachable: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  reachableText: { flex: 1, minWidth: 0, gap: 2 },
+  devices: { gap: space.xs },
+  // The switch row sits flush with the card's text (the row has its own side padding).
+  switchRow: { marginHorizontal: -space.lg },
   item: { gap: 6 },
 });

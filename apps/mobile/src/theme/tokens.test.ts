@@ -131,6 +131,11 @@ it('the canvas tiles, timeline, step discs, result card and photo chips meet AA'
   const okCard = blend(dark.okCardBg, dark.bg);
   expect(contrast(dark.fg, okCard)).toBeGreaterThanOrEqual(4.5);
   expect(contrast(dark.muted, okCard)).toBeGreaterThanOrEqual(4.5);
+  // The plan card (canvas 6.2): its title, eyebrow and lines on the blue tint.
+  const planCard = blend(dark.planCardBg, dark.bg);
+  expect(contrast(dark.fg, planCard)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(dark.muted, planCard)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(dark.tileBlueFg, planCard)).toBeGreaterThanOrEqual(4.5);
   // A done dot (graphic, 3:1) and its check in the page colour.
   expect(contrast(dark.timelineDone, dark.bg)).toBeGreaterThanOrEqual(3);
   // A chip on a photo stays readable even over a white photo.
@@ -150,6 +155,8 @@ it('the app-only colours have the canvas values in both themes', () => {
     expect(theme.timelineDone).toBe('#22c55e');
     expect(theme.scrim).toBe('rgba(2,6,14,0.62)');
     expect(theme.viewfinder).toBe('#f8fafc');
+    expect(theme.planCardBg).toBe('rgba(37,99,235,0.16)');
+    expect(theme.planCardBorder).toBe('rgba(96,165,250,0.35)');
   }
 });
 

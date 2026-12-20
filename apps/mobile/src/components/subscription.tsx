@@ -49,7 +49,7 @@ import {
   type SubscriptionSummary,
 } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
-import { radius, space, type as typeScale } from '@/theme/tokens';
+import { space, type as typeScale } from '@/theme/tokens';
 import { CouponField } from './coupon-field';
 import { Badge, Check, Choice, Field } from './form';
 import { Icon } from './icons';
@@ -154,36 +154,54 @@ export function PlanFeatures() {
   );
 }
 
-/** „ParkShield · Aktiv“, contract number and the renewal or end date (web: SubscriptionInfo). */
+/** „Jährlich“ / „Lifetime“ / „Gratiszugang“ for the plan card's eyebrow (canvas 6.2). */
+export const planTerm = (sub: SubscriptionSummary) =>
+  sub.provider === 'complimentary'
+    ? t('complimentaryBadge')
+    : sub.lifetime || sub.interval === 'lifetime'
+      ? t('planTermLifetime')
+      : sub.interval === 'month'
+        ? t('planTermMonth')
+        : t('planTermYear');
+
+/**
+ * The head of the plan card (web: SubscriptionInfo; canvas 6.2): „ParkShield · Jährlich“ with the status
+ * chip, then the most important line large (renews on / ends on, Lifetime, the free access), then the
+ * contract number and where it was bought.
+ */
 export function SubscriptionInfo({ sub }: { sub: SubscriptionSummary }) {
   const c = useTheme();
   const end = sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd) : null;
+  const active = sub.status === 'active';
+  const main =
+    sub.provider === 'complimentary' ? (
+      <View testID="complimentary-term">
+        <Text style={[typeScale.heading, { color: c.fg }]}>
+          {end ? t('complimentaryUntil', { date: longDate(end) }) : t('complimentaryUnlimited')}
+        </Text>
+      </View>
+    ) : sub.lifetime ? (
+      <Text style={[typeScale.heading, { color: c.fg }]}>{t('lifetimeActive')}</Text>
+    ) : end ? (
+      <Text style={[typeScale.heading, { color: c.fg }]}>
+        {sub.cancelAtPeriodEnd
+          ? pt('account.endsOn', { date: end })
+          : pt('account.renewsOn', { date: end })}
+      </Text>
+    ) : null;
   return (
     <View style={s.info}>
       <View style={s.line}>
-        <Text style={{ color: c.fg, fontSize: 19, fontWeight: '700' }}>{t('planName')}</Text>
-        <Badge tone={sub.status === 'active' ? 'ok' : 'warn'}>
-          {sub.status === 'active' ? pt('account.statusActive') : pt('account.statusPastDue')}
+        <Text accessibilityRole="header" style={[s.eyebrow, { color: c.tileBlueFg }]}>
+          {`${t('planName')} · ${planTerm(sub)}`}
+        </Text>
+        <Badge tone={active ? 'ok' : 'warn'} dot={active}>
+          {active ? pt('account.statusActive') : pt('account.statusPastDue')}
         </Badge>
       </View>
-      {sub.contractNo && <P>{pt('account.contractNo', { contractNo: sub.contractNo })}</P>}
+      {main}
+      {sub.contractNo && <P muted>{pt('account.contractNo', { contractNo: sub.contractNo })}</P>}
       <P muted>{providerText(sub.provider)}</P>
-      {sub.provider === 'complimentary' ? (
-        <View testID="complimentary-term">
-          <P>
-            {end ? t('complimentaryUntil', { date: longDate(end) }) : t('complimentaryUnlimited')}
-          </P>
-        </View>
-      ) : (
-        sub.lifetime && <P>{t('lifetimeActive')}</P>
-      )}
-      {!sub.lifetime && sub.provider !== 'complimentary' && end && (
-        <P muted>
-          {sub.cancelAtPeriodEnd
-            ? pt('account.endsOn', { date: end })
-            : pt('account.renewsOn', { date: end })}
-        </P>
-      )}
     </View>
   );
 }
@@ -1025,8 +1043,22 @@ export function StoreManageCard({ sub }: { sub: SubscriptionSummary }) {
 
 const s = StyleSheet.create({
   part: { gap: 8 },
-  info: { gap: 4 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  info: { gap: 6 },
+  line: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  eyebrow: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    flexShrink: 1,
+  },
   form: { gap: 12 },
   card: { borderRadius: 22, borderWidth: 1, padding: space.lg, gap: space.md },
   rule: { height: StyleSheet.hairlineWidth },

@@ -82,6 +82,9 @@ export interface Theme {
   /** A success card on the navy (the sticker test's result): green tint and its rim. */
   okCardBg: string;
   okCardBorder: string;
+  /** The plan card on „Abo & Rechnungen“ (canvas 6.2): a blue tint and its rim. */
+  planCardBg: string;
+  planCardBorder: string;
   /** The hairline rim of a photo box, and the navy veil under a chip on a photo. */
   photoRim: string;
   photoVeil: string;
@@ -113,6 +116,8 @@ const APP_ONLY = {
   stepNumFg: '#bfdbfe',
   okCardBg: 'rgba(34,197,94,0.1)',
   okCardBorder: 'rgba(74,222,128,0.35)',
+  planCardBg: 'rgba(37,99,235,0.16)',
+  planCardBorder: 'rgba(96,165,250,0.35)',
   photoRim: 'rgba(255,255,255,0.1)',
   photoVeil: 'rgba(15,23,42,0.85)',
   scrim: 'rgba(2,6,14,0.62)',

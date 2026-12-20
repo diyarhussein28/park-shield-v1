@@ -1,11 +1,13 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Fragment, useCallback, useState, type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { IconTile } from '@/components/form';
 import { Banner, Button, Card, P, Screen, Title, useTheme } from '@/components/ui';
 import { api } from '@/lib/api';
 import { lang, t } from '@/lib/i18n';
 import { errorText, type DeliveryHelp } from '@/lib/portal';
 import { pt, type MessageKey } from '@/lib/portal-i18n';
+import { type as typeScale } from '@/theme/tokens';
 
 /** Plain-language reason for a delivery outcome (SP-05). Unknown provider codes get a generic text. */
 function reasonText(status: string, reason: string | null): string | null {
@@ -26,7 +28,8 @@ function reasonText(status: string, reason: string | null): string | null {
 /**
  * SP-05 „Warnung nicht bekommen?“ (web: /konto/zustellung): set-up checks and the latest attempts.
  * Alerts are app push only since 2026-11-21, so the checks are the app, the verified mobile number
- * (the one SMS after 30 minutes), quiet hours and the tested decal.
+ * (the one SMS after 30 minutes), quiet hours and the tested decal. Redesign 2027: each check with a
+ * green or yellow icon tile (the text says what is fine or missing), attempts as rows in one card.
  */
 export default function DeliveryHelpScreen() {
   const c = useTheme();
@@ -51,11 +54,11 @@ export default function DeliveryHelpScreen() {
     children: ReactNode;
     fix?: { href: Href; label: string };
   }) => (
-    <View style={{ gap: 6 }}>
-      <P>
-        {ok ? '✓ ' : '! '}
-        {children}
-      </P>
+    <View style={st.check}>
+      <View style={st.checkRow}>
+        <IconTile icon={ok ? 'check' : 'alert'} tone={ok ? 'green' : 'yellow'} />
+        <Text style={[typeScale.body, st.checkText, { color: c.fg }]}>{children}</Text>
+      </View>
       {!ok && fix && (
         <Button label={fix.label} variant="secondary" onPress={() => router.push(fix.href)} />
       )}
@@ -110,21 +113,21 @@ export default function DeliveryHelpScreen() {
           data.attempts.map((d, i) => {
             const why = reasonText(d.status, d.reason);
             return (
-              <View
-                key={`${d.alertId}-${i}`}
-                style={{ borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 10 }}
-              >
-                <P style={{ fontWeight: '700' }}>
-                  {pt('deliveryHelp.attempt', {
-                    type: lang() === 'en' ? d.type.en : d.type.de,
-                    nickname: d.nickname,
-                    channel: channel(d.channel),
-                    at: new Date(d.at),
-                  })}
-                </P>
-                <P>{pt(`deliveryHelp.s_${d.status}` as MessageKey)}</P>
-                {why && <P muted>{`${pt('deliveryHelp.fix')}: ${why}`}</P>}
-              </View>
+              <Fragment key={`${d.alertId}-${i}`}>
+                {i > 0 && <View style={[st.separator, { backgroundColor: c.separator }]} />}
+                <View style={st.attempt}>
+                  <P style={{ fontWeight: '700' }}>
+                    {pt('deliveryHelp.attempt', {
+                      type: lang() === 'en' ? d.type.en : d.type.de,
+                      nickname: d.nickname,
+                      channel: channel(d.channel),
+                      at: new Date(d.at),
+                    })}
+                  </P>
+                  <P>{pt(`deliveryHelp.s_${d.status}` as MessageKey)}</P>
+                  {why && <P muted>{`${pt('deliveryHelp.fix')}: ${why}`}</P>}
+                </View>
+              </Fragment>
             );
           })
         )}
@@ -132,3 +135,12 @@ export default function DeliveryHelpScreen() {
     </Screen>
   );
 }
+
+/** Named `st`: inside the screen `s` is the set-up summary. */
+const st = StyleSheet.create({
+  check: { gap: 8, paddingVertical: 4 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  checkText: { flex: 1, minWidth: 0 },
+  attempt: { gap: 2, paddingVertical: 10 },
+  separator: { height: 1 },
+});

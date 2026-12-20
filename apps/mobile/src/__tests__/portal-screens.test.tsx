@@ -33,6 +33,7 @@ const VEHICLE = '7c2e1f40-5b6a-4d3e-9f10-2a3b4c5d6e7f';
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockNavigate = jest.fn();
+const mockBack = jest.fn();
 const mockFiles: { uri: string; written?: Uint8Array; deleted: boolean }[] = [];
 
 jest.mock('expo-router', () => ({
@@ -40,7 +41,7 @@ jest.mock('expo-router', () => ({
   useNavigation: () => ({ canGoBack: () => true, addListener: () => () => undefined }),
   useRouter: () => ({
     push: mockPush,
-    back: jest.fn(),
+    back: mockBack,
     replace: mockReplace,
     navigate: mockNavigate,
     canGoBack: () => true,
@@ -806,9 +807,14 @@ describe('subscription and checkout in the app', () => {
       'GET /v1/billing/credit-notes': () => json({ creditNotes: [] }),
       'PATCH /v1/me': () => json({ ok: true }),
     });
-    await render(<Account />);
-    await screen.findByText(t('planName'));
-    expect(screen.getAllByRole('header')[0]!.props.children).toBe(pt('account.subscription'));
+    const view = await render(<Account />);
+    // The plan card comes first (frame 6.2): „ParkShield · Jährlich“ with its status, then invoices.
+    expect(await screen.findByText(`${t('planName')} · ${t('planTermYear')}`)).toBeTruthy();
+    expect(screen.getAllByRole('header')[0]!.props.children).toBe(
+      `${t('planName')} · ${t('planTermYear')}`,
+    );
+    const root = view.toJSON() as unknown as TreeNode;
+    expect(treeIndex(root, 'plan-card')).toBeLessThan(treeIndex(root, 'invoices'));
     // One plan: „ParkShield · Aktiv“ with what it includes; no upgrade, no Plus/Premium.
     expect(screen.getByText(pt('account.statusActive'))).toBeTruthy();
     expect(screen.getByText(t('planIncludes'))).toBeTruthy();
@@ -1068,6 +1074,43 @@ describe('subscription and checkout in the app', () => {
       await screen.findByText(pt('cancel.signedInHint', { contractNo: 'PS-7K3Q9X2M' })),
     ).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(pt('cancel.submit')));
+    expect(await screen.findByText(pt('cancel.receivedTitle'))).toBeTruthy();
+    expect(sent('POST', '/v1/portal/cancellations')).toEqual({
+      type: 'ordinary',
+      effective: 'next',
+    });
+  });
+
+  it('cancelling keeps Jetzt kündigen and Abo behalten', async () => {
+    api({
+      'GET /v1/billing/subscription': () => json({ subscription: subscription() }),
+      'POST /v1/portal/cancellations': () =>
+        json({ receivedAt: '2026-11-19T12:00:00Z', endsAt: '2027-11-19T12:00:00Z' }),
+    });
+    const view = await render(<Cancel />);
+    // „Zum nächstmöglichen Zeitpunkt“: the contract ends with the paid period (frame 6.7).
+    const ends = await screen.findByTestId('cancel-ends');
+    expect(within(ends).getByText(longDate('2027-11-19T12:00:00Z'))).toBeTruthy();
+    expect(within(ends).getByText(t('cancelEndsEyebrow'))).toBeTruthy();
+    // § 312k BGB: the form stays (kind, date, confirmation address) and „Jetzt kündigen“ is the button.
+    expect(screen.getByLabelText(pt('cancel.ordinary'))).toBeTruthy();
+    expect(screen.getByLabelText(pt('cancel.dateNext'))).toBeTruthy();
+    expect(screen.getByLabelText(pt('cancel.confirmLabel'))).toBeTruthy();
+    expect(screen.getByTestId('cancel-submit').props.accessibilityLabel).toBe(pt('cancel.submit'));
+    expect(pt('cancel.submit')).toBe('Jetzt kündigen');
+    const keep = screen.getByTestId('cancel-keep');
+    expect(keep.props.accessibilityLabel).toBe('Abo behalten');
+    // „Abo behalten“ above „Jetzt kündigen“; keeping goes back and sends nothing.
+    const root = view.toJSON() as unknown as TreeNode;
+    expect(treeIndex(root, 'cancel-keep')).toBeLessThan(treeIndex(root, 'cancel-submit'));
+    await fireEvent.press(keep);
+    expect(mockBack).toHaveBeenCalled();
+    expect(sent('POST', '/v1/portal/cancellations')).toBeUndefined();
+    // A chosen date: the end follows from that date, so the next-date card goes.
+    await fireEvent.press(screen.getByLabelText(pt('cancel.dateOn')));
+    expect(screen.queryByTestId('cancel-ends')).toBeNull();
+    await fireEvent.press(screen.getByLabelText(pt('cancel.dateNext')));
+    await fireEvent.press(screen.getByTestId('cancel-submit'));
     expect(await screen.findByText(pt('cancel.receivedTitle'))).toBeTruthy();
     expect(sent('POST', '/v1/portal/cancellations')).toEqual({
       type: 'ordinary',
