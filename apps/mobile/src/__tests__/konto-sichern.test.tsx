@@ -1,7 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-// React's own act is synchronous for a synchronous callback (RNTL 14's act is always async): used where
-// the test updates state from a timer or the 401 handler, outside the test's own awaited steps.
-import { act as syncAct, useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { AppState, BackHandler } from 'react-native';
 import { gateTarget } from '@/app/_layout';
 import LockOffer from '@/app/app-sperre';
@@ -10,8 +8,9 @@ import { api, setUnauthorizedHandler } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
-import { clearSignInIntent, peekSignInIntent } from '@/lib/pay-first';
-import { clearAccountFlags, getFlag, setFlag } from '@/lib/prefs';
+import { peekOwnedElsewhere, peekSignInIntent, resetPayFirstForTests } from '@/lib/pay-first';
+import { clearAccountFlags, getFlag, peekFlag, setFlag } from '@/lib/prefs';
+import { effectiveSecure, type SecureState } from '@/lib/profile';
 import { clearSession, getSession, setSession } from '@/lib/session';
 import { PAY_FIRST_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
 
@@ -64,7 +63,12 @@ jest.mock('@/lib/lock', () => ({
   useLock: () => ({ enabled: mockLockEnabled, setEnabled: jest.fn(async () => true) }),
 }));
 const mockReload = jest.fn(async () => undefined);
-jest.mock('@/lib/profile', () => ({ useOptionalProfile: () => ({ reload: mockReload }) }));
+/** The server's `secure` state in the profile: after the purchase the provisional account has a contract. */
+let mockServerSecure: SecureState | undefined = 'required';
+jest.mock('@/lib/profile', () => ({
+  ...jest.requireActual('@/lib/profile'),
+  useOptionalProfile: () => ({ reload: mockReload, secure: mockServerSecure }),
+}));
 
 const P_TOKEN = 'provisional-token-00000000000000000001';
 const A_TOKEN = 'session-token-0000000000000000000002';
@@ -78,13 +82,16 @@ const mockAuth = {
   provisional: true as boolean | undefined,
   /** The gate's profile input (really from ProfileProvider; reset to undefined after a sign-out). */
   newAccount: false as boolean | undefined,
+  // Like the real one: the same session is a full one now (E1/E2).
   secured: jest.fn(async () => {
     order.push('secured');
+    setAuth({ provisional: false });
   }),
   // Like the real one: the joined account's session replaces the provisional one.
   adoptSession: jest.fn(async (token: string) => {
     order.push('adopt');
     await setSession(token, 'full');
+    setAuth({ signedIn: true, account: true, provisional: false });
   }),
   signOut: jest.fn(async () => undefined),
 };
@@ -114,8 +121,9 @@ jest.mock('@/lib/auth', () => ({
 
 /**
  * expo-router 58 does not navigate synchronously: `router.replace` is queued and drained in a later
- * commit, so `useSegments()` keeps the old screen meanwhile. Here every replace is queued and applied on
- * a later tick (the last one wins). More than 50 navigations stop queueing, so a loop fails by assertion
+ * commit, so `useSegments()` keeps the old screen meanwhile. Here every replace is queued and applied
+ * when the test lets time pass (`settle`, inside act; the last one wins), so every commit before that
+ * still sees the old screen. More than 50 navigations stop queueing, so a loop fails by assertion
  * instead of hanging the run.
  */
 let mockSegment = 'konto-sichern';
@@ -125,30 +133,36 @@ const segmentOf = (to: unknown) => {
   const path = typeof to === 'string' ? to : (to as { pathname: string }).pathname;
   return path === '/' ? '(tabs)' : path.slice(1);
 };
+/** Lands on the last queued screen; called inside act only. */
 function drainNavigation() {
   const last = queued.at(-1);
   if (last === undefined) return;
   queued.length = 0;
   mockSegment = segmentOf(last);
-  syncAct(() => setAuth({}));
+  setAuth({});
 }
 function navigateTo(to: unknown) {
   if (++navigations > 50) return;
   queued.push(to);
-  setTimeout(drainNavigation, 20);
 }
 let mockOnboarded = true;
 
 /**
- * The root layout's gate with the real `gateTarget` and the sign-in intent, on the stale segment until
- * the queue drains. Like ProfileProvider, a sign-out resets the profile (`newAccount`) in the next
- * commit, and the gate runs once more on that, still on the old screen (review 2026-12-20).
+ * The root layout's gate with the real `gateTarget`, `effectiveSecure`, the sign-in intent and the
+ * owned-elsewhere hold, on the stale segment until the queue drains. Like ProfileProvider, a sign-out
+ * resets the profile (`newAccount`) in the next commit, and the gate runs once more on that, still on
+ * the old screen (review 2026-12-20).
  */
 function GateLike({ children }: { children: ReactNode }) {
   // Subscribed through useAuth (setAuth re-renders it); the profile input comes from the mock state.
-  const { signedIn } = useAuth();
+  const { signedIn, provisional } = useAuth();
   const newAccount = mockAuth.newAccount;
   const first = mockSegment;
+  const secure = effectiveSecure({
+    server: signedIn ? mockServerSecure : undefined,
+    mustSecure: peekFlag('mustSecure') ?? false,
+    provisional,
+  });
   useEffect(() => {
     if (signedIn === false && newAccount !== undefined) setAuth({ newAccount: undefined });
   }, [signedIn, newAccount]);
@@ -159,10 +173,13 @@ function GateLike({ children }: { children: ReactNode }) {
       onboarded: mockOnboarded,
       newAccount,
       lockEnabled: true,
+      provisional,
+      secure,
       signInIntent: peekSignInIntent(),
+      ownedElsewhere: peekOwnedElsewhere(),
     });
     if (target) mockReplace(target);
-  }, [signedIn, newAccount, first]);
+  }, [signedIn, newAccount, first, provisional, secure]);
   return <>{children}</>;
 }
 
@@ -203,10 +220,12 @@ const SYNC = 'POST /v1/billing/store/sync';
 const requested: Route = () => ({ status: 202, body: { ok: true } });
 const active: Route = () => ({ body: { status: 'active' } });
 
-/** Lets pending requests and effects finish inside act. */
+/** Lets pending requests and effects finish inside act, then lands on a queued screen. */
 const settle = (ms = 50) =>
   act(async () => {
     await new Promise((r) => setTimeout(r, ms));
+    drainNavigation();
+    await new Promise((r) => setTimeout(r, 0));
   });
 
 async function askCode(email = 'kim@example.de') {
@@ -233,15 +252,30 @@ const SIGN_IN_KIM = { pathname: '/anmelden', params: { email: 'kim@example.de' }
 const landedOn = () => mockReplace.mock.calls.at(-1)?.[0];
 /** Ended there: the last queued navigation, and the queue has drained onto that screen. */
 async function expectLandedOn(target: unknown) {
-  await waitFor(() => expect(landedOn()).toEqual(target));
-  await waitFor(() => expect(mockSegment).toBe(segmentOf(target)));
+  for (let i = 0; i < 20; i++) {
+    await settle(30);
+    if (queued.length === 0 && mockSegment === segmentOf(target)) break;
+  }
+  expect(landedOn()).toEqual(target);
+  expect(mockSegment).toBe(segmentOf(target));
   await settle(60);
   expect(landedOn()).toEqual(target);
   expect(navigations).toBeLessThan(10);
 }
 
+/** React's act warnings would mean an update the test did not wait for: the output stays clean. */
+let consoleError: jest.SpyInstance;
+afterEach(() => {
+  const actWarnings = consoleError.mock.calls.filter(([m]) =>
+    /not wrapped in act|not configured to support act/.test(String(m)),
+  );
+  consoleError.mockRestore();
+  expect(actWarnings).toEqual([]);
+});
+
 beforeEach(async () => {
   jest.clearAllMocks();
+  consoleError = jest.spyOn(console, 'error');
   order.length = 0;
   mockParams = {};
   mockHeader = {};
@@ -250,7 +284,8 @@ beforeEach(async () => {
   mockOnboarded = true;
   navigations = 0;
   queued.length = 0;
-  clearSignInIntent();
+  mockServerSecure = 'required';
+  resetPayFirstForTests();
   mockReplace.mockImplementation(navigateTo);
   setAuth({ signedIn: true, account: true, provisional: true, newAccount: false });
   await clearSession();
@@ -259,7 +294,7 @@ beforeEach(async () => {
   // Like the real AuthProvider: a 401 for the current session drops it, a few steps later.
   setUnauthorizedHandler(() => {
     void clearSession().then(() =>
-      syncAct(() => setAuth({ signedIn: false, account: false, provisional: false })),
+      setAuth({ signedIn: false, account: false, provisional: false }),
     );
   });
   purchases.loginPurchases.mockImplementation(async (id: string) => {
@@ -478,10 +513,98 @@ describe('„Konto sichern“ after the purchase (pay first)', () => {
     expect(await getFlag('mustSecure')).toBe(false);
     // Nothing to secure on this account: the purchase belongs to another one.
     expect(screen.queryByLabelText(t('email'))).toBeNull();
+    // The gate keeps the person here (no contract on this account, so no `required`): task 11.
+    expect(peekOwnedElsewhere()).toBe('banner');
     await fireEvent.press(screen.getByLabelText(t('obHaveAccount')));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/anmelden'));
     expect(await getFlag('restoreAfterSignIn')).toBe(true);
+    expect(peekOwnedElsewhere()).toBe('signIn');
     expect(count(SYNC)).toBe(1);
+  });
+
+  it('owned_elsewhere keeps the person on „Konto sichern“ until „Anmelden“, then the sign-in holds', async () => {
+    await setFlag('mustSecure', true);
+    // Nothing on this provisional account: the purchase belongs to another (verified) one.
+    mockServerSecure = 'none';
+    serve({ [SYNC]: () => ({ body: { status: 'owned_elsewhere' } }) });
+    await render(
+      <GateLike>
+        <SecureAccount />
+      </GateLike>,
+    );
+    expect(await screen.findByText(t('storeErrOtherAccount', { store: 'Apple' }))).toBeTruthy();
+    expect(await getFlag('mustSecure')).toBe(false);
+    // The gate runs again (now without `required`): still here, never the paywall.
+    await act(async () => setAuth({ newAccount: true }));
+    await settle();
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockSegment).toBe('konto-sichern');
+    await fireEvent.press(screen.getByLabelText(t('obHaveAccount')));
+    // A gate run on the stale screen before the navigation lands has the same target.
+    await act(async () => setAuth({ newAccount: false }));
+    await expectLandedOn('/anmelden');
+    expect(mockReplace).not.toHaveBeenCalledWith('/tarif');
+    expect(mockAuth.provisional).toBe(true);
+    expect(await getFlag('restoreAfterSignIn')).toBe(true);
+  });
+
+  it('a purchase the store still holds back (Ask to Buy) offers „Zurück zum Tarif“ when the server has no contract', async () => {
+    jest.useFakeTimers();
+    try {
+      await setFlag('mustSecure', true);
+      mockServerSecure = 'none';
+      serve({ [SYNC]: () => ({ body: { status: 'pending' } }) });
+      await render(<SecureAccount />);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      // While the screen still checks: no way out.
+      expect(screen.queryByLabelText(t('securePendingBack'))).toBeNull();
+      for (let i = 0; i < 6; i++)
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(2000);
+        });
+      expect(count(SYNC)).toBe(6);
+      // The server's word is read fresh before the way out shows.
+      expect(mockReload).toHaveBeenCalled();
+      expect(t('securePendingBack')).toBe('Zurück zum Tarif');
+      const back = screen.getByLabelText(t('securePendingBack'));
+      // The e-mail form stays: a verified address is still possible.
+      expect(screen.getByLabelText(t('email'))).toBeTruthy();
+      await fireEvent.press(back);
+      expect(await getFlag('mustSecure')).toBe(false);
+      expect(mockReplace).toHaveBeenCalledWith('/tarif');
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('no way back to the plan while the server has a contract, or once the store says active', async () => {
+    jest.useFakeTimers();
+    try {
+      serve({ [SYNC]: () => ({ body: { status: 'pending' } }) });
+      const view = await render(<SecureAccount />);
+      for (let i = 0; i < 8; i++)
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(2000);
+        });
+      expect(count(SYNC)).toBe(6);
+      expect(screen.queryByLabelText(t('securePendingBack'))).toBeNull();
+      await view.unmount();
+
+      mockServerSecure = 'none';
+      serve({ [SYNC]: () => ({ body: { status: 'active' } }) });
+      await render(<SecureAccount />);
+      for (let i = 0; i < 8; i++)
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(2000);
+        });
+      expect(screen.queryByLabelText(t('securePendingBack'))).toBeNull();
+      expect(mockReplace).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('a full session that lands here clears the flag and leaves to Start', async () => {
@@ -686,6 +809,85 @@ describe('a failed answer after the code (carried from review)', () => {
     expect(await getFlag('restoreAfterSignIn')).toBe(true);
     expect(await getFlag('mustSecure')).toBe(false);
     expect(track).toHaveBeenCalledWith('secure_existing');
+  });
+
+  it('a 401 on a foreign request while the code is checked leads to the sign-in with this address', async () => {
+    let releaseVerify!: (a: Answer) => void;
+    serve({
+      [SYNC]: active,
+      [REQUEST]: requested,
+      [VERIFY]: () =>
+        new Promise<Answer>((r) => {
+          releaseVerify = r;
+        }),
+      'POST /v1/app/devices': () => ({ status: 401, body: { error: 'not_signed_in' } }),
+    });
+    await showScreen();
+    await askCode('kim@example.de');
+    await typeCode();
+    expect(count(VERIFY)).toBe(1);
+    // The join (E3) revoked this session; another request learns it before the check's answer.
+    await act(async () => {
+      await api('/v1/app/devices', { body: { token: 'fcm' } }).catch(() => undefined);
+    });
+    await expectLandedOn(SIGN_IN_KIM);
+    expect(peekSignInIntent()).toBe('kim@example.de');
+    noBareSignIn();
+    // The check's own answer for the revoked session: the sign-in stays the target.
+    await act(async () => releaseVerify({ status: 401, body: { error: 'not_signed_in' } }));
+    await expectLandedOn(SIGN_IN_KIM);
+    noBareSignIn();
+    expect(await getFlag('restoreAfterSignIn')).toBe(true);
+    expect(mockAuth.secured).not.toHaveBeenCalled();
+  });
+
+  it('… and the join answering with its session switches to it and clears the sign-in intent', async () => {
+    let releaseVerify!: (a: Answer) => void;
+    serve({
+      [SYNC]: active,
+      [REQUEST]: requested,
+      [VERIFY]: () =>
+        new Promise<Answer>((r) => {
+          releaseVerify = r;
+        }),
+      'POST /v1/app/devices': () => ({ status: 401, body: { error: 'not_signed_in' } }),
+      'GET /v1/me': () => ({ body: { id: A_ID, provisional: false } }),
+    });
+    await showScreen();
+    await askCode('kim@example.de');
+    await typeCode();
+    await act(async () => {
+      await api('/v1/app/devices', { body: { token: 'fcm' } }).catch(() => undefined);
+    });
+    await expectLandedOn(SIGN_IN_KIM);
+    await act(async () => releaseVerify({ body: { outcome: 'joined_existing', token: A_TOKEN } }));
+    await expectLandedOn(FACE_ID_OFFER);
+    expect(mockAuth.adoptSession).toHaveBeenCalledWith(A_TOKEN);
+    expect(peekSignInIntent()).toBeNull();
+    expect(order).toEqual(['adopt', `login:${A_ID}`, `restore:${A_ID}`, 'sync']);
+  });
+
+  it('… and a session dropped meanwhile never turns full on a stray answer', async () => {
+    let releaseVerify!: (a: Answer) => void;
+    serve({
+      [SYNC]: active,
+      [REQUEST]: requested,
+      [VERIFY]: () =>
+        new Promise<Answer>((r) => {
+          releaseVerify = r;
+        }),
+      'POST /v1/app/devices': () => ({ status: 401, body: { error: 'not_signed_in' } }),
+    });
+    await showScreen();
+    await askCode('kim@example.de');
+    await typeCode();
+    await act(async () => {
+      await api('/v1/app/devices', { body: { token: 'fcm' } }).catch(() => undefined);
+    });
+    await act(async () => releaseVerify({ body: { outcome: 'attached' } }));
+    await expectLandedOn(SIGN_IN_KIM);
+    expect(mockAuth.secured).not.toHaveBeenCalled();
+    expect(peekSignInIntent()).toBe('kim@example.de');
   });
 
   it('a 401 on a foreign request without an unanswered code check leaves it to the gate', async () => {

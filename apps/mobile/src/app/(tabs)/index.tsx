@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BeRightBack, useVehicleStatus } from '@/components/be-right-back';
 import { Icon, LogoMark, Wordmark } from '@/components/icons';
+import { MovePurchaseBanner } from '@/components/move-purchase-banner';
 import { NoCodeCard } from '@/components/no-code';
 import { NoPlanStart } from '@/components/no-plan';
 import { PhotoHero } from '@/components/photo-hero';
@@ -293,6 +294,9 @@ export default function Home() {
             )}
           </View>
         )}
+
+        {/* Pay first (E3): the purchase still waits to move to this account. */}
+        <MovePurchaseBanner />
 
         {error && <Banner tone="err">{t('offline')}</Banner>}
 

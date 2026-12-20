@@ -71,6 +71,19 @@ const PLATFORM = Platform.OS === 'ios' ? 'ios' : 'android';
  */
 const redeemed = new Map<string, Promise<void>>();
 
+/**
+ * Pay first: a provisional session whose purchase still owes „Konto sichern“ never switches to another
+ * account by a sign-in link (the purchase would stay without its e-mail and its confirmation unsent);
+ * the gate shows „Konto sichern“ instead. The device flag first (set right after the purchase), else
+ * the server's word. A refused link stays unspent.
+ */
+async function purchaseNeedsSecuring(): Promise<boolean> {
+  if ((await getSessionKind()) !== 'provisional') return false;
+  if (await getFlag('mustSecure')) return true;
+  const p = await api<{ secure?: string }>('/v1/me/profile').catch(() => null);
+  return p?.secure === 'required';
+}
+
 /** The one-time token from a sign-in link (fragment `#t=…` of /app/anmelden or parkshield://anmelden). */
 export function tokenFromLink(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -96,9 +109,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(() => {
       void clearSession()
         .catch(() => undefined)
-        .then(() => logoutPurchases())
-        .catch(() => undefined)
-        .then(() => setKind(null));
+        .then(async () => {
+          // A new session was saved while this one was dropped (pay first: „Konto sichern“ adopts the
+          // joined account while an answer for the revoked token arrives): it stays, and is written
+          // again, since the late delete may have wiped it on disk.
+          const now = await getSession();
+          if (now) {
+            await setSession(now, (await getSessionKind()) ?? 'full').catch(() => undefined);
+            return;
+          }
+          await logoutPurchases().catch(() => undefined);
+          // The purchase flag belonged to the dropped (provisional) session (plan decision 7).
+          await setFlag('mustSecure', false);
+          setKind(null);
+        })
+        .catch(() => setKind(null));
     });
   }, []);
 
@@ -193,10 +218,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // A link can arrive twice (cold start and the running app, or a double tap): redeem it once.
       let attempt = redeemed.get(token);
       if (!attempt) {
-        attempt = api<{ token: string }>('/v1/auth/email/verify-link', {
-          body: { token, platform: PLATFORM },
-          auth: false,
-        }).then((r) => start(r.token));
+        attempt = purchaseNeedsSecuring().then(async (hold) => {
+          if (hold) {
+            redeemed.delete(token); // not spent: it may be used after „Konto sichern“
+            return;
+          }
+          const r = await api<{ token: string }>('/v1/auth/email/verify-link', {
+            body: { token, platform: PLATFORM },
+            auth: false,
+          });
+          await start(r.token);
+        });
         redeemed.set(token, attempt);
       }
       return attempt;
@@ -206,6 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const consume = useCallback(
     async (token: string) => {
+      if (await purchaseNeedsSecuring()) return;
       const r = await api<{ token: string }>('/v1/app/auth/consume', {
         body: { token, platform: PLATFORM },
         auth: false,

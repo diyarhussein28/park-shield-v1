@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { api } from './api';
 import { API_URL } from './config';
+import { syncStorePurchases } from './purchases';
 
 /**
  * Pay first, e-mail right after (plan 2026-12-20): with the kill switch `signup.pay_first` on and store
@@ -93,6 +95,54 @@ export const setSignInIntent = (email: string): void => {
   signInIntent = email.trim() || null;
 };
 export const peekSignInIntent = (): string | null => signInIntent;
+/**
+ * Ends every pay-first hold on the sign-in: this address intent and the owned-elsewhere hold below
+ * (both mean „sign in as the account that owns the purchase“). Called by a sign-in, a sign-out, and
+ * leaving the sign-in on purpose.
+ */
 export const clearSignInIntent = (): void => {
   signInIntent = null;
+  ownedElsewhere = null;
 };
+
+/**
+ * „Konto sichern“ learned that the store purchase belongs to another, verified account
+ * (`owned_elsewhere`): this provisional account holds no contract, so the gate would send it to the
+ * paywall. `banner`: the screen shows that with „Anmelden“, and the gate keeps the person there;
+ * `signIn`: „Anmelden“ was tapped, and the gate keeps the person on the sign-in (one target on every
+ * run, also a stale one while the navigation is still queued). Counts only for a provisional session.
+ * Memory only; cleared with the sign-in intent (clearSignInIntent).
+ */
+export type OwnedElsewhereStep = 'banner' | 'signIn';
+let ownedElsewhere: OwnedElsewhereStep | null = null;
+export const setOwnedElsewhere = (step: OwnedElsewhereStep): void => {
+  ownedElsewhere = step;
+};
+export const peekOwnedElsewhere = (): OwnedElsewhereStep | null => ownedElsewhere;
+
+/** One transfer try per app run (`secure: 'move_purchase'`). */
+let moveTried = false;
+
+/**
+ * `secure: 'move_purchase'`: „Konto sichern“ joined this account (E3), but the store purchase still sits
+ * on the merged provisional account. Once per app run, the store re-sends it under this account's id
+ * without the Apple Account prompt (`syncPurchases`, plan decision 11), the server re-owns it, and the
+ * profile is read again (the Start banner goes once it is done). Every error is ignored: the banner
+ * stays and the next start tries again.
+ */
+export async function retryMovePurchase(reload: () => Promise<void>): Promise<void> {
+  if (moveTried) return;
+  moveTried = true;
+  const id = await api<{ id?: string }>('/v1/me')
+    .then((me) => me.id)
+    .catch(() => undefined);
+  if (id) await syncStorePurchases(id).catch(() => undefined);
+  await api('/v1/billing/store/sync', { body: {} }).catch(() => undefined);
+  await reload().catch(() => undefined);
+}
+
+/** Tests: a new app run for the pay-first state kept in memory. */
+export function resetPayFirstForTests(): void {
+  clearSignInIntent();
+  moveTried = false;
+}

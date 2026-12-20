@@ -332,6 +332,12 @@ const de = {
   secureSubmit: 'Bestätigen',
   secureEmailUnavailable:
     'Diese E-Mail-Adresse können wir nicht verwenden. Bitte geben Sie eine andere ein.',
+  // The store still holds the purchase back (Ask to Buy, deferred payment) and the server has no
+  // contract: a neutral way back to the plan (controller ruling 2026-12-20, owner OK pending).
+  securePendingBack: 'Zurück zum Tarif',
+  // E3 joined an existing account, the store transfer is still open (spec §8, banner on Start).
+  movePurchaseBanner:
+    'Ihr Kauf wird noch mit Ihrem Konto verbunden. Öffnen Sie ParkShield dafür auf dem Gerät, mit dem Sie gekauft haben.',
   setupChannelInfo:
     'Warnungen kommen als Mitteilung aufs Handy. Dafür braucht die App Ihre Erlaubnis.',
   setupPhoneInfo: 'Reagieren Sie 30 Minuten nicht, schicken wir eine SMS an diese Nummer.',
@@ -1225,6 +1231,9 @@ const en: Record<Key, string> = {
     'Your purchase is complete. We will send the contract confirmation to this e-mail address.',
   secureSubmit: 'Confirm',
   secureEmailUnavailable: 'We cannot use this e-mail address. Please enter another one.',
+  securePendingBack: 'Back to the plan',
+  movePurchaseBanner:
+    'Your purchase is still being joined to your account. Open ParkShield on the device you bought it with.',
   setupChannelInfo:
     'Alerts arrive as notifications on your phone. The app needs your permission for that.',
   setupPhoneInfo: 'If you do not respond for 30 minutes, we send an SMS to this number.',

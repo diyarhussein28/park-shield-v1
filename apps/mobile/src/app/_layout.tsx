@@ -2,7 +2,7 @@ import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { Stack, usePathname, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import {
   SafeAreaInsetsContext,
@@ -24,16 +24,22 @@ import {
   type AdChoice,
 } from '@/lib/ad-measurement';
 import { AlertsProvider } from '@/lib/alerts-store';
+import { setNotSecuredHandler } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { openDemoPush, useDemo } from '@/lib/demo-mode';
+import { endDemo, openDemoPush, useDemo } from '@/lib/demo-mode';
 import { onLangChange, t, type Lang } from '@/lib/i18n';
-import { peekSignInIntent } from '@/lib/pay-first';
+import {
+  peekOwnedElsewhere,
+  peekSignInIntent,
+  retryMovePurchase,
+  type OwnedElsewhereStep,
+} from '@/lib/pay-first';
 import { useIntroPhase, type IntroPhase } from '@/lib/intro';
 import { loadLang } from '@/lib/language';
 import { allowedWhileLocked, LockProvider, useLock } from '@/lib/lock';
 import { pt } from '@/lib/portal-i18n';
 import { getFlag, peekFlag } from '@/lib/prefs';
-import { ProfileProvider, useProfile } from '@/lib/profile';
+import { effectiveSecure, ProfileProvider, useProfile, type SecureState } from '@/lib/profile';
 import {
   configureNotifications,
   demoPushOf,
@@ -57,6 +63,11 @@ export const unstable_settings = { anchor: '(tabs)' };
 /** Screens without a session: onboarding, sign-in, sign-up and the link landings. */
 /** `demo`: the demo with its tour works without an account (2026-12-18). */
 /** `messung`: the ad-measurement choice (iOS, 2026-12-19) is open to everyone, also without an account. */
+/**
+ * `tarif`: pay first (plan 2026-12-20) buys before the account exists, so the paywall is open without a
+ * session and to a provisional one without a contract. `konto-sichern` is not public (decision 10): only
+ * the `required` rule leads there.
+ */
 const PUBLIC = new Set([
   'willkommen',
   'anmelden',
@@ -65,9 +76,16 @@ const PUBLIC = new Set([
   'auth',
   'demo',
   'messung',
+  'tarif',
 ]);
 /** Where the ad-measurement question never interrupts: the screen itself and link landings. */
 const NO_MEASURE_DETOUR = new Set(['messung', 'app', 'auth']);
+/**
+ * Where a pay-first hold on the sign-in lets the person stay: the sign-in, the ad-measurement choice it
+ * links to (iOS), and the link landings (the e-mail's sign-in link opens /auth/callback or
+ * /app/auth/callback; every other /app/… landing redirects on its own, and the hold applies again).
+ */
+const SIGN_IN_STAY = new Set(['anmelden', 'messung', 'auth', 'app']);
 
 /**
  * Where a session-less user belongs, or null to stay. Pure, so the routing rules are unit-tested:
@@ -75,6 +93,11 @@ const NO_MEASURE_DETOUR = new Set(['messung', 'app', 'auth']);
  * that never had a contract the Face ID offer and then the paywall (a new sign-up), otherwise the
  * Face ID offer (when the lock is off) or Start. Since 2026-12-18 (owner decision) the sign-up asks for
  * the e-mail only: name, address and mobile number never block the app.
+ *
+ * Pay first (plan 2026-12-20, spec §6.2), in this order: a purchase without a verified e-mail
+ * (`secure: 'required'`) wins over everything, the demo, every link landing and notification tap
+ * included, and ends on „Konto sichern“; a provisional session waits for the server's word; a
+ * provisional session without a contract follows the session-less rules (the sign-in holds first).
  */
 export function gateTarget(s: {
   signedIn: boolean;
@@ -93,14 +116,34 @@ export function gateTarget(s: {
    * one while a navigation is still queued) has this one target.
    */
   signInIntent?: string | null;
+  /** Pay first: the real session is provisional (no verified e-mail yet); the demo does not change it. */
+  provisional?: boolean;
+  /**
+   * Pay first: `effectiveSecure` (the server's word, or the device flag of a provisional session);
+   * undefined while the profile loads.
+   */
+  secure?: SecureState;
+  /** Pay first: the purchase belongs to another account (peekOwnedElsewhere). */
+  ownedElsewhere?: OwnedElsewhereStep | null;
 }): Href | null {
+  if (s.signedIn && s.secure === 'required')
+    return s.first === 'konto-sichern' ? null : '/konto-sichern';
   if (s.demo) return null;
-  if (!s.signedIn) {
-    // On the sign-in, or the ad-measurement choice it links to (iOS): stay.
+  // A provisional session waits for the server's word: no flash through the welcome slides.
+  if (s.signedIn && s.provisional && s.secure === undefined) return null;
+  // No session, or a provisional one without a contract: the session-less rules.
+  if (!s.signedIn || s.provisional) {
+    // The sign-in holds first; on the sign-in, the choice it links to or a link landing: stay.
     if (s.signInIntent)
-      return s.first === 'anmelden' || s.first === 'messung'
+      return SIGN_IN_STAY.has(s.first)
         ? null
         : { pathname: '/anmelden', params: { email: s.signInIntent } };
+    if (s.provisional && s.ownedElsewhere === 'banner')
+      return s.first === 'konto-sichern' ? null : '/konto-sichern';
+    if (s.provisional && s.ownedElsewhere === 'signIn')
+      return SIGN_IN_STAY.has(s.first) ? null : '/anmelden';
+    // „Konto sichern“ only through `required` (decision 10): without a contract, the paywall.
+    if (s.provisional && s.first === 'konto-sichern') return '/tarif';
     if (s.askMeasure && !NO_MEASURE_DETOUR.has(s.first)) return '/messung';
     if (PUBLIC.has(s.first)) return null;
     return s.onboarded ? '/anmelden' : '/willkommen';
@@ -118,10 +161,10 @@ export function gateTarget(s: {
 /** The app shell (exported for the demo-bar mount test). */
 export function Gate() {
   const c = useTheme();
-  const { signedIn, account } = useAuth();
+  const { signedIn, account, provisional } = useAuth();
   const demo = useDemo().active;
   const insets = useSafeAreaInsets();
-  const { newAccount } = useProfile();
+  const { newAccount, secure: serverSecure, reload: reloadProfile } = useProfile();
   const lock = useLock();
   const segments = useSegments();
   const pathname = usePathname();
@@ -129,38 +172,97 @@ export function Gate() {
   const [onboarded, setOnboarded] = useState<boolean | undefined>(undefined);
   // null until read; undefined = never asked (ad measurement, iOS 2026-12-19)
   const [adChoice, setAdChoiceRead] = useState<AdChoice | undefined | null>(null);
+  // Pay first: a store purchase on this phone that still waits for „Konto sichern“ (read once, then
+  // synchronously like the onboarded flag).
+  const [mustSecureRead, setMustSecureRead] = useState<boolean | undefined>(undefined);
 
   useEffect(() => {
     void configureNotifications().catch(() => undefined);
     void getFlag('onboarded').then(setOnboarded);
+    void getFlag('mustSecure').then(setMustSecureRead);
     void getAdChoice().then((c) => {
       setAdChoiceRead(c);
       void syncAdChoice();
     });
   }, []);
 
+  const factsRead =
+    signedIn !== undefined &&
+    onboarded !== undefined &&
+    adChoice !== null &&
+    mustSecureRead !== undefined;
+  const secure = effectiveSecure({
+    server: serverSecure,
+    mustSecure: peekFlag('mustSecure') ?? mustSecureRead ?? false,
+    provisional,
+  });
+
   useEffect(() => {
-    if (signedIn === undefined || onboarded === undefined || adChoice === null) return;
+    if (!factsRead) return;
     // Sign-out clears the flag in this run: the next stop is the first onboarding slide.
     const isOnboarded = peekFlag('onboarded') ?? onboarded;
+    const signedInNow = Boolean(signedIn);
+    // „Konto sichern“ needs the real API: the read-only demo answers every change with demo_read_only.
+    // Leaving it re-runs this effect, which then routes (once).
+    if (demo && signedInNow && secure === 'required') {
+      endDemo();
+      return;
+    }
     const target = gateTarget({
-      signedIn,
+      signedIn: signedInNow,
       first: segments[0] ?? '',
       onboarded: isOnboarded,
       newAccount,
       lockEnabled: lock.enabled,
       demo,
+      provisional,
+      secure,
       signInIntent: peekSignInIntent(),
+      ownedElsewhere: peekOwnedElsewhere(),
       // The choice made on /messung in this run is read synchronously, like the onboarded flag.
       askMeasure: shouldAskAdMeasurement({
         hasAnalytics: HAS_ANALYTICS,
         choice: peekAdChoice() ?? adChoice,
-        signedIn,
+        signedIn: signedInNow,
         onboarded: isOnboarded,
       }),
     });
     if (target) router.replace(target);
-  }, [signedIn, onboarded, adChoice, newAccount, lock.enabled, segments, router, demo]);
+  }, [
+    factsRead,
+    signedIn,
+    onboarded,
+    adChoice,
+    newAccount,
+    lock.enabled,
+    segments,
+    router,
+    demo,
+    provisional,
+    secure,
+  ]);
+
+  // Pay first: the API refuses a provisional session outside its allowlist (403
+  // `account_not_secured`): „Konto sichern“, the session stays. The server's word is read again, so a
+  // purchase that arrived meanwhile keeps the person there (without one the gate goes on to the plan).
+  // Already there: no second copy of the screen (several refused requests can arrive at once).
+  const shown = useRef('');
+  useEffect(() => {
+    shown.current = segments[0] ?? '';
+  }, [segments]);
+  useEffect(() => {
+    setNotSecuredHandler(() => {
+      void reloadProfile();
+      if (shown.current !== 'konto-sichern') router.replace('/konto-sichern');
+    });
+  }, [router, reloadProfile]);
+
+  // Pay first (E3): the purchase still waits to move to this account. Once per app run the store
+  // re-sends it under this account's id (errors ignored; the Start banner says where it works).
+  useEffect(() => {
+    if (serverSecure !== 'move_purchase' || provisional !== false || demo) return;
+    void retryMovePurchase(reloadProfile);
+  }, [serverSecure, provisional, demo, reloadProfile]);
 
   // The demo's test alert (2026-12-18): its push opens the demo alert, with or without an account, also
   // when it started the app (the session id is kept on the phone for one hour).
@@ -178,15 +280,17 @@ export function Gate() {
   }, [router]);
 
   // Every start refreshes the device registration (last seen, token rotation, locale), and so does
-  // every return to the foreground: notifications switched on in the iOS settings count at once.
+  // every return to the foreground: notifications switched on in the iOS settings count at once. Never
+  // for a provisional session (pay first: the API refuses it, and a request with that token could race
+  // „Konto sichern“, whose join revokes it).
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn || provisional !== false) return;
     void registerDevice().catch(() => false);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void registerDevice().catch(() => false);
     });
     return () => sub.remove();
-  }, [signedIn]);
+  }, [signedIn, provisional]);
 
   // A tap on a notification, or its „Ich komme" action (also when it launched the app). The alert it
   // belongs to opens even while the app is locked (owner decision 2026-11-20).
@@ -228,7 +332,7 @@ export function Gate() {
     };
   }, [signedIn, router, allowAlert]);
 
-  if (signedIn === undefined || onboarded === undefined || adChoice === null) return <Loading />;
+  if (!factsRead) return <Loading />;
   const showLock = Boolean(signedIn) && lock.locked && !allowedWhileLocked(pathname, lock.pass);
   const stack = (
     <Stack

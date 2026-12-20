@@ -4,7 +4,12 @@ import { Text } from 'react-native';
 import { AlertsProvider } from '@/lib/alerts-store';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { peekSignInIntent, setSignInIntent } from '@/lib/pay-first';
+import {
+  peekOwnedElsewhere,
+  peekSignInIntent,
+  setOwnedElsewhere,
+  setSignInIntent,
+} from '@/lib/pay-first';
 import { clearAccountFlags, getFlag, setFlag } from '@/lib/prefs';
 import { clearSession, getSession, getSessionKind, setSession } from '@/lib/session';
 
@@ -25,6 +30,7 @@ jest.mock('@/lib/purchases', () => ({
 const push = jest.requireMock('@/lib/push') as { registerDevice: jest.Mock };
 const purchases = jest.requireMock('@/lib/purchases') as {
   loginPurchases: jest.Mock;
+  logoutPurchases: jest.Mock;
   restoreStorePurchases: jest.Mock;
 };
 
@@ -345,15 +351,138 @@ describe('provisional sessions (pay first, plan task 9)', () => {
     expect(auth!.account).toBe(false);
   });
 
+  it('a 401 for the provisional session clears mustSecure (plan task 11)', async () => {
+    await setSession(P_TOKEN, 'provisional');
+    await setFlag('mustSecure', true);
+    serve({ 'GET /v1/me': { id: P_ID, provisional: true } });
+    await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    await settle();
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'not_signed_in' }),
+    })) as unknown as typeof fetch;
+    await act(async () => {
+      await api('/v1/billing/store/sync', { body: {} }).catch(() => undefined);
+    });
+    await waitFor(() => expect(auth!.signedIn).toBe(false));
+    expect(await getFlag('mustSecure')).toBe(false);
+  });
+
+  it('a 401 whose sign-out meets a new session keeps the new one (the swap race)', async () => {
+    const secure = jest.requireMock('expo-secure-store') as {
+      deleteItemAsync: jest.Mock;
+      __store: Map<string, string>;
+    };
+    await setSession(P_TOKEN, 'provisional');
+    serve({ 'GET /v1/me': { id: P_ID, provisional: true } });
+    await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    await settle();
+    // The sign-out's Keychain delete is slow; meanwhile „Konto sichern“ adopts the joined account (E3).
+    let finishDelete!: () => void;
+    secure.deleteItemAsync.mockImplementationOnce(
+      (k: string) =>
+        new Promise<void>((r) => {
+          finishDelete = () => {
+            secure.__store.delete(k);
+            r();
+          };
+        }),
+    );
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'not_signed_in' }),
+    })) as unknown as typeof fetch;
+    await act(async () => {
+      await api('/v1/billing/store/sync', { body: {} }).catch(() => undefined);
+    });
+    serve({ 'GET /v1/me': { id: A_ID, provisional: false } });
+    await act(() => auth!.adoptSession(A_TOKEN));
+    await act(async () => finishDelete());
+    await settle();
+    expect(auth!.signedIn).toBe(true);
+    expect(auth!.provisional).toBe(false);
+    expect(await getSession()).toBe(A_TOKEN);
+    expect(await getSessionKind()).toBe('full');
+    expect(purchases.logoutPurchases).not.toHaveBeenCalled();
+    // The new session is on disk too (the late delete did not wipe it): the next start keeps it.
+    expect(secure.__store.get('ps.session')).toBe(A_TOKEN);
+    expect(secure.__store.get('ps.sessionKind')).toBe('full');
+  });
+
+  it('a sign-in link is not redeemed while the purchase still needs „Konto sichern“', async () => {
+    const LINK = 'link-token-0000000000000000000003';
+    // The device flag (set after the purchase on this phone).
+    await setSession(P_TOKEN, 'provisional');
+    await setFlag('mustSecure', true);
+    serve({
+      'GET /v1/me': { id: P_ID, provisional: true },
+      'POST /v1/auth/email/verify-link': { token: A_TOKEN },
+      'POST /v1/app/auth/consume': { token: A_TOKEN },
+    });
+    await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    await act(() => auth!.consumeLink(LINK));
+    await act(() => auth!.consume(LINK));
+    expect(calls()).not.toContain('POST /v1/auth/email/verify-link');
+    expect(calls()).not.toContain('POST /v1/app/auth/consume');
+    expect(await getSession()).toBe(P_TOKEN);
+    expect(auth!.provisional).toBe(true);
+
+    // The server's word without the flag (another phone bought, the Keychain kept the session).
+    await setFlag('mustSecure', false);
+    serve({
+      'GET /v1/me/profile': { email: null, provisional: true, secure: 'required' },
+      'POST /v1/auth/email/verify-link': { token: A_TOKEN },
+    });
+    await act(() => auth!.consumeLink(LINK));
+    expect(calls()).not.toContain('POST /v1/auth/email/verify-link');
+    expect(await getSession()).toBe(P_TOKEN);
+
+    // Nothing bought on this provisional account: the link signs in as before, and the same link was
+    // never spent by the refused tries.
+    serve({
+      'GET /v1/me/profile': { email: null, provisional: true, secure: 'none' },
+      'POST /v1/auth/email/verify-link': { token: A_TOKEN },
+      'GET /v1/me': { id: A_ID, provisional: false },
+    });
+    await act(() => auth!.consumeLink(LINK));
+    expect(calls()).toContain('POST /v1/auth/email/verify-link');
+    expect(await getSession()).toBe(A_TOKEN);
+    expect(auth!.provisional).toBe(false);
+  });
+
   it('signing out clears the sign-in intent (pay first)', async () => {
     await setSession(A_TOKEN);
     serve({ 'GET /v1/me': { id: A_ID, provisional: false } });
     await show();
     await waitFor(() => expect(auth?.signedIn).toBe(true));
     setSignInIntent('kim@example.de');
+    setOwnedElsewhere('signIn');
     await act(() => auth!.signOut());
     expect(peekSignInIntent()).toBeNull();
+    expect(peekOwnedElsewhere()).toBeNull();
     expect(auth!.signedIn).toBe(false);
+  });
+
+  it('signing in as the purchase’s owner ends the owned-elsewhere hold (plan task 11)', async () => {
+    await setSession(P_TOKEN, 'provisional');
+    serve({
+      'GET /v1/me': (init: RequestInit) =>
+        bearer(init) === `Bearer ${A_TOKEN}`
+          ? { id: A_ID, provisional: false }
+          : { id: P_ID, provisional: true },
+      'POST /v1/auth/email/verify-code': { token: A_TOKEN },
+    });
+    await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    setOwnedElsewhere('signIn');
+    await act(() => auth!.verifyCode('kim@example.de', '123456'));
+    expect(peekOwnedElsewhere()).toBeNull();
+    expect(auth!.provisional).toBe(false);
   });
 
   it('the alerts store does not load for a provisional session', async () => {

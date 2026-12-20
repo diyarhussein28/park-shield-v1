@@ -11,7 +11,7 @@ import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 import { useLock } from '@/lib/lock';
 import { setFlag } from '@/lib/prefs';
-import { setSignInIntent } from '@/lib/pay-first';
+import { clearSignInIntent, setOwnedElsewhere, setSignInIntent } from '@/lib/pay-first';
 import { useOptionalProfile } from '@/lib/profile';
 import { loginPurchases, restoreStorePurchases } from '@/lib/purchases';
 import { PAY_FIRST_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
@@ -70,6 +70,10 @@ export default function SecureAccount() {
   const leaving = useRef(false);
   /** The code is being checked: no other request may run meanwhile (E3 revokes this session). */
   const verifying = useRef(false);
+  /** The address of the code check on its way (the sign-in intent if this session is dropped meanwhile). */
+  const verifyingFor = useRef<string | null>(null);
+  /** This session was dropped (a 401) while the code was checked: no answer may make it a full one. */
+  const dropped = useRef(false);
   /**
    * The address of a code check whose outcome is unknown (no answer, and the follow-up question failed
    * too): it may have joined an existing account (E3), so the next 401 here means exactly that.
@@ -82,6 +86,12 @@ export default function SecureAccount() {
   const settled = useRef(false);
   const elsewhere = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * The store kept answering `pending` (Ask to Buy, a deferred payment) through a whole series of checks.
+   * With no contract on the server either, a neutral way back to the plan shows (controller ruling).
+   */
+  const [stillPending, setStillPending] = useState(false);
+  const reloadProfile = profile?.reload;
 
   // Android's back button goes nowhere here.
   useEffect(() => {
@@ -102,7 +112,17 @@ export default function SecureAccount() {
   // sign-in with that address follows. The gate reads the intent in this same commit (its effect runs
   // after this child's); otherwise its own rules decide. A full session has nothing to secure: Start.
   useEffect(() => {
-    if (provisional !== false || leaving.current || verifying.current) return;
+    if (provisional !== false || leaving.current) return;
+    if (verifying.current) {
+      // The same while the code is checked: the join (E3) may have revoked this session before its
+      // answer arrived. The sign-in with this address until that answer says otherwise (a joined
+      // session switches to it and clears the intent; anything else keeps it).
+      if (account === false && verifyingFor.current) {
+        dropped.current = true;
+        setSignInIntent(verifyingFor.current);
+      }
+      return;
+    }
     leaving.current = true;
     if (account === false) {
       if (unknownFor.current) signInAfterJoin(unknownFor.current, true);
@@ -112,19 +132,21 @@ export default function SecureAccount() {
   }, [provisional, account, router]);
 
   /**
-   * `POST /v1/billing/store/sync` until the server has the purchase (or knows its real owner); true when
-   * the purchase belongs to another account (`owned_elsewhere`).
+   * `POST /v1/billing/store/sync` until the server has the purchase (or knows its real owner). Returns
+   * how the series ended: `owned_elsewhere` (the purchase belongs to another account), `active`, or
+   * `pending` when every try answered so; null when it stopped or an answer was missing.
    */
-  const sync = useCallback(async (): Promise<boolean> => {
-    if (settled.current) return false;
+  const sync = useCallback(async (): Promise<SyncStatus | null> => {
+    if (settled.current) return null;
     const me = ++series.current;
     const stopped = () => series.current !== me || verifying.current || leaving.current;
+    let last: SyncStatus | null = null;
     for (let i = 0; i < SYNC_TRIES; i++) {
       if (i > 0)
         await new Promise<void>((r) => {
           timer.current = setTimeout(r, SYNC_EVERY_MS);
         });
-      if (stopped()) return false;
+      if (stopped()) return null;
       const req = api<{ status?: SyncStatus }>('/v1/billing/store/sync', { body: {} }).catch(
         () => null,
       );
@@ -132,28 +154,37 @@ export default function SecureAccount() {
       const r = await req;
       if (syncing.current === req) syncing.current = null;
       // Also when a code check started meanwhile (it waits for this answer and then stops): decision 7,
-      // no contract on this account, so no lock; the purchase's owner signs in.
+      // no contract on this account, so no lock; the purchase's owner signs in. The gate keeps the
+      // person here meanwhile (no `required` any more), until „Anmelden“.
       if (r?.status === 'owned_elsewhere' && !leaving.current) {
         settled.current = true;
         elsewhere.current = true;
+        setOwnedElsewhere('banner');
         await setFlag('mustSecure', false);
-        return true;
+        return 'owned_elsewhere';
       }
-      if (stopped()) return false;
+      if (stopped()) return null;
       if (r?.status === 'active') {
         settled.current = true;
-        return false;
+        return 'active';
       }
+      last = r?.status === 'pending' ? 'pending' : null;
     }
-    return false;
+    return last;
   }, []);
   /** Not while a code check's outcome is unknown: this session may be revoked (see unknownFor). */
   const check = useCallback(() => {
     if (unknownFor.current) return;
-    void sync().then((isElsewhere) => {
-      if (isElsewhere) setOwned(true);
+    void sync().then(async (end) => {
+      if (end === 'owned_elsewhere') setOwned(true);
+      else if (end === 'active') setStillPending(false);
+      else if (end === 'pending' && !leaving.current) {
+        // Whether the server has a contract on this account: its fresh word decides the way back.
+        await reloadProfile?.();
+        if (!leaving.current) setStillPending(true);
+      }
     });
-  }, [sync]);
+  }, [sync, reloadProfile]);
 
   useEffect(() => {
     if (provisional !== true) return;
@@ -176,6 +207,11 @@ export default function SecureAccount() {
    */
   const finish = async (r: VerifyAnswer | null, email: string) => {
     leaving.current = true;
+    if (dropped.current && !(r?.outcome === 'joined_existing' && r.token)) {
+      // This session was dropped while the code was checked: it never turns full on a stray answer.
+      toSignIn(email, false);
+      return;
+    }
     if (r?.outcome === 'joined_existing') {
       if (!r.token) {
         // The provisional session is revoked: the probe's 401 signs it out, then the sign-in follows.
@@ -184,6 +220,8 @@ export default function SecureAccount() {
         return;
       }
       await adoptSession(r.token);
+      // Signed in as the joined account: a sign-in intent set while the answer was on its way is void.
+      clearSignInIntent();
       // The purchase still sits on the provisional account (merged into this one): the store re-sends
       // it under this account's id and the server re-owns it (§8). Once, errors ignored: until it is
       // done the profile says `move_purchase` and the start retries it.
@@ -272,6 +310,7 @@ export default function SecureAccount() {
     verify: async (email, code) => {
       // Nothing else in flight: the store check stops, one already on its way is awaited.
       verifying.current = true;
+      verifyingFor.current = email;
       series.current++;
       if (timer.current) clearTimeout(timer.current);
       await syncing.current;
@@ -288,6 +327,7 @@ export default function SecureAccount() {
       } catch (e) {
         if (await recovered(e, email)) return;
         verifying.current = false;
+        verifyingFor.current = null;
         check();
         throw e;
       }
@@ -295,10 +335,21 @@ export default function SecureAccount() {
     },
   };
 
+  /** „Anmelden“ (owned_elsewhere): the gate keeps the person on the sign-in from now on. */
   const toAccount = async () => {
     leaving.current = true;
+    setOwnedElsewhere('signIn');
     await setFlag('restoreAfterSignIn', true);
     router.replace('/anmelden');
+  };
+
+  /** „Zurück zum Tarif“: nothing to secure yet; the purchase can come back later (the server's word). */
+  const backToPlan = async () => {
+    leaving.current = true;
+    series.current++;
+    if (timer.current) clearTimeout(timer.current);
+    await setFlag('mustSecure', false);
+    router.replace('/tarif');
   };
 
   return (
@@ -338,6 +389,14 @@ export default function SecureAccount() {
               onEmailStep={setOnEmail}
             />
           </Card>
+          {stillPending && profile?.secure !== undefined && profile.secure !== 'required' && (
+            <Button
+              label={t('securePendingBack')}
+              variant="ghost"
+              onPress={() => void backToPlan()}
+              testID="secure-back-to-plan"
+            />
+          )}
         </>
       )}
     </Screen>

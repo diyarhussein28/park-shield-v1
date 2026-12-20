@@ -3,12 +3,13 @@ import * as Notifications from 'expo-notifications';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 import { getFlag } from './prefs';
+import { getSessionKind } from './session';
 
 /**
  * The animated intro (redesign 2027, spec §4.5): only a plain cold start shows it, once per app
  * process. Never in front of an alert: a start from a notification, from any link (alert, sign-in,
  * Stripe's return, a scanner link …) or with the app lock on skips it, so the alert opens as fast as
- * before.
+ * before. Never in front of „Konto sichern“ either (pay first): a provisional session skips it.
  */
 
 /** The intro's length: its last step (the fade-out) ends here and `onDone` is called. */
@@ -29,10 +30,22 @@ export interface IntroFacts {
   initialUrl: string | null;
   /** The owner switched the app lock on (Face ID / fingerprint). */
   lockEnabled: boolean;
+  /**
+   * Pay first (plan 2026-12-20): the saved session is a provisional one. It either still owes the
+   * e-mail for a purchase (the gate opens „Konto sichern“ at once, and nothing may cover it) or has
+   * bought nothing yet; the server's word is not known this early, so both skip the intro.
+   */
+  provisional: boolean;
 }
 
 export function shouldShowIntro(s: IntroFacts): boolean {
-  return s.coldStart && !s.openedFromNotification && s.initialUrl === null && !s.lockEnabled;
+  return (
+    s.coldStart &&
+    !s.openedFromNotification &&
+    s.initialUrl === null &&
+    !s.lockEnabled &&
+    !s.provisional
+  );
 }
 
 /**
@@ -70,12 +83,18 @@ async function launchUrl(): Promise<string | null> {
 
 /** Reads the start facts (a rejection means: unknown, so no intro). */
 export async function readIntroFacts(): Promise<Omit<IntroFacts, 'coldStart'>> {
-  const [response, initialUrl, lockEnabled] = await Promise.all([
+  const [response, initialUrl, lockEnabled, kind] = await Promise.all([
     Notifications.getLastNotificationResponseAsync(),
     launchUrl(),
     getFlag('lockEnabled'),
+    getSessionKind(),
   ]);
-  return { openedFromNotification: response != null, initialUrl, lockEnabled };
+  return {
+    openedFromNotification: response != null,
+    initialUrl,
+    lockEnabled,
+    provisional: kind === 'provisional',
+  };
 }
 
 /** Set once the root layout started in this JS process: later mounts are no cold start. */

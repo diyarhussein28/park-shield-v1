@@ -196,23 +196,17 @@ describe('routing gate (e-mail-only sign-up, 2026-12-18)', () => {
     const out = { ...base, signedIn: false, signInIntent: 'kim@example.de' };
     const target = { pathname: '/anmelden', params: { email: 'kim@example.de' } };
     // From any screen, also a stale one while a navigation is still queued: one target every run.
-    for (const first of [
-      'konto-sichern',
-      '(tabs)',
-      'willkommen',
-      'registrieren',
-      'tarif',
-      'app',
-      '',
-    ])
+    for (const first of ['konto-sichern', '(tabs)', 'willkommen', 'registrieren', 'tarif', ''])
       expect(gateTarget({ ...out, first })).toEqual(target);
     // Before the welcome slides and the ad-measurement question too (the person has just paid).
     expect(gateTarget({ ...out, onboarded: false })).toEqual(target);
     expect(gateTarget({ ...out, onboarded: false, askMeasure: true })).toEqual(target);
     expect(gateTarget({ ...out, newAccount: undefined, lockEnabled: undefined })).toEqual(target);
-    // On the sign-in itself, or the ad-measurement choice it links to (iOS): stay.
-    expect(gateTarget({ ...out, first: 'anmelden' })).toBeNull();
-    expect(gateTarget({ ...out, first: 'messung' })).toBeNull();
+    // On the sign-in itself, or the ad-measurement choice it links to (iOS): stay. So do the link
+    // landings (task 11): the e-mail's sign-in link opens /auth/callback or /app/auth/callback, and every
+    // other /app/… landing redirects on its own (then this rule applies again).
+    for (const first of ['anmelden', 'messung', 'auth', 'app'])
+      expect(gateTarget({ ...out, first })).toBeNull();
     // Signed in (the sign-in worked): the intent changes nothing.
     expect(gateTarget({ ...base, signInIntent: 'kim@example.de' })).toBeNull();
     expect(gateTarget({ ...base, first: 'anmelden', signInIntent: 'kim@example.de' })).toBe('/');

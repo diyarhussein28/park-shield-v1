@@ -13,6 +13,7 @@ import * as reminders from '@/lib/subscribe-reminders';
 const mockPush = jest.fn();
 const mockStartDemo = jest.fn();
 let mockNewAccount = true;
+let mockSecure: string | undefined;
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
@@ -54,6 +55,7 @@ jest.mock('@/lib/profile', () => {
       profile: { firstName: 'Kim', lastName: 'Muster' },
     },
     newAccount: mockNewAccount,
+    secure: mockSecure,
   });
   return { useProfile: state, useOptionalProfile: state };
 });
@@ -99,6 +101,7 @@ const inAlerts = (ui: React.ReactElement) => render(<AlertsProvider>{ui}</Alerts
 beforeEach(async () => {
   jest.clearAllMocks();
   mockNewAccount = true;
+  mockSecure = undefined;
   await clearAccountFlags();
   // The paywall on start is not under test here.
   await setValue('paywallShownAt', new Date().toISOString());
@@ -151,6 +154,24 @@ describe('Start without a plan', () => {
     await inAlerts(<Home />);
     await screen.findByText(t('homeNoPlanTitle'));
     expect(screen.queryByTestId('how-it-works')).toBeNull();
+  });
+});
+
+describe('Start after „Konto sichern“ joined an existing account (pay first, task 11)', () => {
+  it('Start shows the move-purchase banner only while secure is move_purchase', async () => {
+    mockNewAccount = false;
+    mockSecure = 'move_purchase';
+    api(ACTIVE);
+    const view = await inAlerts(<Home />);
+    expect(await screen.findByText(t('movePurchaseBanner'))).toBeTruthy();
+    await view.unmount();
+    for (const secure of ['none', undefined]) {
+      mockSecure = secure;
+      const other = await inAlerts(<Home />);
+      expect(await screen.findByTestId('hello')).toBeTruthy();
+      expect(screen.queryByText(t('movePurchaseBanner'))).toBeNull();
+      await other.unmount();
+    }
   });
 });
 

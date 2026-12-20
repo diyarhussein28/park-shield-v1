@@ -88,7 +88,7 @@ export default function ProfileScreen() {
           inList
           icon="mail"
           title={t('contactEmailRow')}
-          text={data?.email}
+          text={data?.email ?? undefined}
           value={t('change')}
           onPress={() => router.push('/email-aendern')}
           testID="row-email"

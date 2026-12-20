@@ -79,6 +79,7 @@ const PLAIN = {
   openedFromNotification: false,
   initialUrl: null,
   lockEnabled: false,
+  provisional: false,
 };
 
 /** Lets pending promises (Keychain reads, the facts) settle without moving the fake clock. */
@@ -97,6 +98,7 @@ beforeEach(async () => {
   lastResponse.mockResolvedValue(null);
   (AccessibilityInfo.isReduceMotionEnabled as jest.Mock).mockResolvedValue(false);
   await setFlag('lockEnabled', false);
+  await setFlag('mustSecure', false);
   await clearSession();
   // A signed-in start loads the alert list and the profile; nothing else matters here.
   global.fetch = jest.fn(async (url: string) => ({
@@ -132,6 +134,10 @@ describe('shouldShowIntro', () => {
 
   it('is false with the app lock on', () => {
     expect(shouldShowIntro({ ...PLAIN, lockEnabled: true })).toBe(false);
+  });
+
+  it('is false for a pay-first session that has not secured its e-mail yet', () => {
+    expect(shouldShowIntro({ ...PLAIN, provisional: true })).toBe(false);
   });
 
   it('Expo Go’s own project URL is no deep link, every real link is', () => {
@@ -433,6 +439,18 @@ describe('the intro in the root layout', () => {
     await render(<RootLayout />);
     await flush();
     expect(screen.queryByTestId('intro-cover')).toBeNull();
+    await advance(INTRO_MAX_MS);
+    expect(IntroSpy).not.toHaveBeenCalled();
+  });
+
+  it('a cold start with a purchase that waits for „Konto sichern“ never shows it (pay first)', async () => {
+    await setSession('p'.repeat(43), 'provisional');
+    await setFlag('mustSecure', true);
+    mockSegments = [''];
+    await render(<RootLayout />);
+    await flush();
+    expect(screen.queryByTestId('intro-cover')).toBeNull();
+    expect(mockRouter.replace).toHaveBeenCalledWith('/konto-sichern');
     await advance(INTRO_MAX_MS);
     expect(IntroSpy).not.toHaveBeenCalled();
   });
