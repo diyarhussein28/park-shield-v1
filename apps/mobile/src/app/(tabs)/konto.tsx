@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { isLifetimePlan } from '@/lib/billing';
 import { biometricInfo, biometricName, type BiometricKind } from '@/lib/biometrics';
+import { useDemo } from '@/lib/demo-mode';
 import { APP_VERSION } from '@/lib/config';
 import { lang, t } from '@/lib/i18n';
 import { LANG_NAMES, switchLanguage } from '@/lib/language';
@@ -68,6 +69,8 @@ export default function Account() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signOut } = useAuth();
+  // In the read-only demo „Abmelden“ stays visible but cannot be pressed (owner request 2026-12-20).
+  const demo = useDemo().active;
   const { data: profile, newAccount } = useProfile();
   const lock = useLock();
   const [me, setMe] = useState<PortalMe | null>(null);
@@ -287,6 +290,8 @@ export default function Account() {
           testID="sign-out"
           accessibilityRole="button"
           accessibilityLabel={t('signOut')}
+          accessibilityState={{ disabled: demo }}
+          disabled={demo}
           onPress={() =>
             void signOut().then(() => {
               // Back to the first onboarding slide, with nothing of the app left to go back to.
@@ -294,7 +299,7 @@ export default function Account() {
               router.replace('/willkommen');
             })
           }
-          style={({ pressed }) => [s.signOut, { opacity: pressed ? 0.7 : 1 }]}
+          style={({ pressed }) => [s.signOut, { opacity: demo ? 0.4 : pressed ? 0.7 : 1 }]}
         >
           <Text style={[typeScale.body, s.signOutText, { color: c.tileRedFg }]}>
             {t('signOut')}

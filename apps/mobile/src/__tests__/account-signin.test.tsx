@@ -5,6 +5,7 @@ import { lang, setLang, t } from '@/lib/i18n';
 import { loadLang, saveLang } from '@/lib/language';
 import { pt } from '@/lib/portal-i18n';
 import { setSession } from '@/lib/session';
+import { endDemo, startDemo } from '@/lib/demo-mode';
 import SignIn from '@/app/anmelden';
 import Account from '@/app/(tabs)/konto';
 
@@ -356,5 +357,29 @@ describe('the plan row says „Abo“ only for a subscription (owner recording 2
     await waitFor(() => expect(within(row).getByText(t('planRowLifetime'))).toBeTruthy());
     expect(t('planRowLifetime')).toBe('Tarif & Rechnungen');
     expect(within(row).queryByText(t('planRow'))).toBeNull();
+  });
+});
+
+describe('„Abmelden“ in the demo (owner request 2026-12-20)', () => {
+  afterEach(() => endDemo());
+
+  it('is shown but cannot be pressed while the demo runs', async () => {
+    startDemo();
+    await render(<Account />);
+    await screen.findByText('Kim Muster');
+    const out = screen.getByTestId('sign-out');
+    expect(screen.getByText(t('signOut'))).toBeTruthy();
+    expect(out.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(out);
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalledWith('/willkommen');
+  });
+
+  it('works again outside the demo', async () => {
+    await render(<Account />);
+    await screen.findByText('Kim Muster');
+    expect(screen.getByTestId('sign-out').props.accessibilityState).toMatchObject({
+      disabled: false,
+    });
   });
 });

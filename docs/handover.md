@@ -4023,3 +4023,7 @@ stock codes `in_stock`; from then on orders ship only after packing in ops.
 Gerät öffnen“) and the start button showed together; a second „QR testen“ only reopened the same window and looked
 dead. While the window is open the start buttons (QR, NFC, demo) are hidden; they come back when it ends
 (`sticker-test.tsx`, tests in `sticker-test.test.tsx`).
+
+**Owner request the same evening:** in the read-only demo „Abmelden“ (Konto) stays visible but is disabled (dimmed,
+`accessibilityState.disabled`); before, it ended the demo and jumped to the welcome slides. Tests in
+`account-signin.test.tsx`.
