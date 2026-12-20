@@ -4064,5 +4064,11 @@ that same sticker's chip and ships it. One code per car from the first day, no c
   sticker number next to each code.
 - **App:** the print confirmation says „denselben Code … zusätzlich mit NFC-Chip“ when `sameCode` (1.6.0 on
   production still shows „neuer Code“ until 1.7.0).
+- **Review fixes (same day):** the app shows the sticker number and „NFC aktiv“ only once the sticker went out
+  (packed, or shipped and not returned: `stickerSentOut` in `vehicles/sticker-out.ts`), never for the QR code
+  printed at home; the order page shows the „take it from the shelf“ hint only for a sticker still on the shelf
+  (`ownSticker`); „Beschädigt“ and „Charge verloren“ check and lock the row inside the transaction, so a code a
+  sign-up just took cannot be revoked; after „Sperren“ and a new code the open order packs the new reserved
+  sticker; the batch print file and export keep reserved stickers (they must exist on paper).
 - **Rollout:** test server first. Production needs the owner's OK: `fulfillment.mode = from_stock` and the
   numbers on hand chosen in ops. Existing cars keep their code.

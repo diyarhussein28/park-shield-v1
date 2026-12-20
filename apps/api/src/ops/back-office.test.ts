@@ -561,11 +561,22 @@ async function stockBatch(s: Staff, quantity: number) {
     .orderBy('serial_no')
     .execute();
   return rows.map((r) => ({
+    batchId: batch.json().id as string,
     id: r.id,
     no: r.serial_no!,
     serial: `PS-${String(r.serial_no).padStart(6, '0')}`,
     code: crypto.decrypt(r.code_enc),
   }));
+}
+
+/** The serial number of a vehicle's code, straight from the table (the app shows it only later). */
+async function serialOf(tokenId: string) {
+  const t = await h.db
+    .selectFrom('qr_tokens')
+    .select('serial_no')
+    .where('id', '=', tokenId)
+    .executeTakeFirstOrThrow();
+  return t.serial_no === null ? null : `PS-${String(t.serial_no).padStart(6, '0')}`;
 }
 
 /** „Diese Nummern sind vorrätig“ on the stock page (2026-12-21). */
@@ -607,8 +618,10 @@ describe('one code from stock (owner decision 2026-12-21)', () => {
     expect(audit.meta).toMatchObject({ key: 'stock.assign_range' });
 
     const a = await customer('stock-a@example.de');
-    expect(a.v.decal.serial).toBe(stickers[0]!.serial);
+    expect(await serialOf(a.v.decal.tokenId)).toBe(stickers[0]!.serial);
     expect(a.code).toBe(stickers[0]!.code);
+    // The sticker is still on our shelf, its chip not written: the app shows no NFC yet.
+    expect(a.v.decal.serial).toBeNull();
     expect((await h.app.inject({ method: 'GET', url: `/v1/scan/${a.code}` })).statusCode).toBe(200);
     const event = await h.db
       .selectFrom('tag_events')
@@ -623,7 +636,10 @@ describe('one code from stock (owner decision 2026-12-21)', () => {
     });
 
     const b = await customer('stock-b@example.de');
-    expect(b.v.decal.serial).toBe(stickers[1]!.serial);
+    expect(await serialOf(b.v.decal.tokenId)).toBe(stickers[1]!.serial);
+    // Reserved stickers stay in the batch print file: they must exist on paper to be packed.
+    const pdf = await get(lager, `/ops/v1/batches/${stickers[0]!.batchId}/print.pdf`);
+    expect(pdf.rawPayload.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(3);
 
     // Back office new code (a stolen sticker): the next sticker from the chosen numbers.
     const admin = await staffAs(['admin']);
@@ -633,12 +649,12 @@ describe('one code from stock (owner decision 2026-12-21)', () => {
     expect(override.statusCode).toBe(200);
     expect(override.json().codeHint).toBe(stickers[2]!.code.slice(-4));
     const after = (await pub(a.s, 'GET', `/v1/vehicles/${a.v.id}`)).json();
-    expect(after.decal.serial).toBe(stickers[2]!.serial);
+    expect(await serialOf(after.decal.tokenId)).toBe(stickers[2]!.serial);
     expect((await get(lager, '/ops/v1/stickers/stats')).json().assignable).toBe(0);
 
     // The chosen numbers are used up: a random code as before, never a sticker outside them.
     const c = await customer('stock-c@example.de');
-    expect(c.v.decal.serial).toBeNull();
+    expect(await serialOf(c.v.decal.tokenId)).toBeNull();
     expect((await stickerOf(lager, outside[0]!.code)).status).toBe('in_stock');
   });
 
@@ -649,10 +665,10 @@ describe('one code from stock (owner decision 2026-12-21)', () => {
     expect(
       (await assignRange(lager, { from: stickers[0]!.no, to: stickers[0]!.no })).statusCode,
     ).toBe(200);
-    expect((await customer('demand@example.de')).v.decal.serial).toBeNull();
+    expect(await serialOf((await customer('demand@example.de')).v.decal.tokenId)).toBeNull();
     await stockMode('from_stock');
     expect((await assignRange(lager, null)).statusCode).toBe(200);
-    expect((await customer('nostock@example.de')).v.decal.serial).toBeNull();
+    expect(await serialOf((await customer('nostock@example.de')).v.decal.tokenId)).toBeNull();
   });
 
   it('ops packs the car’s own sticker: same code, no change-over, no second code', async () => {
@@ -661,7 +677,7 @@ describe('one code from stock (owner decision 2026-12-21)', () => {
     const stickers = await stockBatch(lager, 2);
     await assignRange(lager, { from: stickers[0]!.no, to: stickers[1]!.no });
     const c = await customer('own@example.de');
-    expect(c.v.decal.serial).toBe(stickers[0]!.serial);
+    expect(await serialOf(c.v.decal.tokenId)).toBe(stickers[0]!.serial);
     // The app says the sticker will carry the same code.
     const options = (await pub(c.s, 'GET', `/v1/vehicles/${c.v.id}/print-options`)).json();
     expect(options.shipped).toMatchObject({ stock: true, sameCode: true });
@@ -676,6 +692,7 @@ describe('one code from stock (owner decision 2026-12-21)', () => {
     expect((await get(lager, `/ops/v1/orders/${orderId}`)).json().order).toMatchObject({
       serial: stickers[0]!.serial,
       stickerId: own.id,
+      ownSticker: true,
     });
     // Not ready yet: the chip must be written, checked and locked first.
     expect(
@@ -712,6 +729,32 @@ describe('one code from stock (owner decision 2026-12-21)', () => {
     // That sticker is on its way: a further order gets another sticker (today's change-over).
     const later = (await pub(c.s, 'GET', `/v1/vehicles/${c.v.id}/print-options`)).json();
     expect(later.shipped.sameCode).toBe(false);
+  });
+
+  it('a new code while the order is open: the new reserved sticker is the one packed', async () => {
+    await stockMode('from_stock');
+    const lager = await staffAs(['admin', 'fulfillment']);
+    const stickers = await stockBatch(lager, 2);
+    await assignRange(lager, { from: stickers[0]!.no, to: stickers[1]!.no });
+    const c = await customer('reissue@example.de');
+    const orderId = await includedOrder(c);
+    // A stolen sticker: back office gives a new code, from the next sticker on the shelf.
+    const admin = await staffAs(['admin']);
+    expect(
+      (await post(admin, `/ops/v1/vehicles/${c.v.id}/new-code`, { reason: 'gestohlen' }))
+        .statusCode,
+    ).toBe(200);
+    // The order still names the old code: no „take it from the shelf“ hint for a revoked code.
+    expect((await get(lager, `/ops/v1/orders/${orderId}`)).json().order.ownSticker).toBe(false);
+    await readySticker(lager, stickers[1]!.code);
+    const packed = await post(lager, `/ops/v1/orders/${orderId}/scan`, {
+      scanned: stickers[1]!.code,
+    });
+    expect(packed.statusCode).toBe(200);
+    const order = (await get(lager, `/ops/v1/orders/${orderId}`)).json().order;
+    expect(order).toMatchObject({ status: 'packed', serial: stickers[1]!.serial });
+    const vehicle = (await pub(c.s, 'GET', `/v1/vehicles/${c.v.id}`)).json();
+    expect(vehicle.decal).toMatchObject({ serial: stickers[1]!.serial, changeOver: null });
   });
 });
 

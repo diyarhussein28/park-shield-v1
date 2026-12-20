@@ -1,3 +1,4 @@
+import { stickerSentOut } from '../vehicles/sticker-out';
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { Env } from '../config/env';
@@ -148,11 +149,15 @@ export class StickersService {
     if (!b) throw new NotFoundException({ error: 'batch_not_found' });
     if (b.kind !== 'inhouse_nfc') throw new ConflictException({ error: 'not_inhouse_batch' });
     const revoked = await this.db.transaction().execute(async (trx) => {
+      // Locked: a sticker a sign-up takes meanwhile (TokensService.assign) drops out, because the
+      // WHERE is checked again after the lock, and assign() skips the rows locked here.
       const stock = await trx
         .selectFrom('qr_tokens')
         .select('id')
         .where('batch_id', '=', batchId)
         .where('status', '=', 'in_stock')
+        .where('vehicle_id', 'is', null)
+        .forUpdate()
         .execute();
       for (const t of stock)
         await this.tags.transition(trx, t.id, 'revoked', 'admin', 'batch_lost');
@@ -183,17 +188,7 @@ export class StickersService {
         'n.verified_at as verifiedAt',
         'n.locked_at as lockedAt',
         // Already packed or sent (one-code-from-stock, 2026-12-21): such a sticker is not on the shelf.
-        (eb) =>
-          eb
-            .exists(
-              eb
-                .selectFrom('decal_order_items as i')
-                .innerJoin('decal_orders as o', 'o.id', 'i.order_id')
-                .select('i.id')
-                .whereRef('i.qr_token_id', '=', 't.id')
-                .where('o.status', 'in', ['packed', 'shipped', 'delivered']),
-            )
-            .as('sentOut'),
+        stickerSentOut('t.id').as('sentOut'),
       ])
       .where('b.kind', '=', 'inhouse_nfc');
   }
@@ -360,6 +355,17 @@ export class StickersService {
   async damaged(by: StaffContext, id: string, note: string) {
     await this.workable(id, false);
     await this.db.transaction().execute(async (trx) => {
+      // Checked again under the lock: a sign-up may have taken this sticker a moment ago, and its
+      // code must not stop working.
+      const free = await trx
+        .selectFrom('qr_tokens')
+        .select('id')
+        .where('id', '=', id)
+        .where('status', '=', 'in_stock')
+        .where('vehicle_id', 'is', null)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!free) throw new ConflictException({ error: 'not_in_stock' });
       await this.tags.transition(trx, id, 'revoked', 'admin', 'damaged');
     });
     await this.staff.audit(by.userId, 'sticker.damaged', 'qr_tokens', id, { note });

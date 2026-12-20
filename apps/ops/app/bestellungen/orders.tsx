@@ -26,6 +26,8 @@ export interface OrderRow {
   serial: string | null;
   stickerId: string | null;
   tokenStatus: string;
+  /** The order's sticker is reserved for the vehicle and still on our shelf. */
+  ownSticker: boolean;
   nickname: string | null;
   customerId: string | null;
   customer: string | null;

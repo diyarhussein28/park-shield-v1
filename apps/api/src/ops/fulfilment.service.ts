@@ -1,3 +1,4 @@
+import { stickerSentOut } from '../vehicles/sticker-out';
 import {
   BadRequestException,
   ConflictException,
@@ -83,34 +84,30 @@ export class FulfilmentService {
       if (o.status !== 'paid' && o.status !== 'in_production')
         throw new ConflictException({ error: 'wrong_status' });
       if (!o.vehicleId) throw new ConflictException({ error: 'no_vehicle' });
-      // One code from stock (2026-12-21): the vehicle's own sticker, reserved at registration and
-      // still on the shelf. It already carries the vehicle's code: packed, nothing else changes.
+      // One code from stock (2026-12-21): a sticker reserved for this vehicle and still on the
+      // shelf. It already carries a live code of the vehicle: packed, no new code, no change-over.
+      // Matched by the vehicle, not only by the order's code: after „Sperren“ and a new code the
+      // open order still names the old code, and the new reserved sticker is the one to send.
       const own = await trx
         .selectFrom('qr_tokens as t')
         .innerJoin('token_batches as b', 'b.id', 't.batch_id')
         .leftJoin('nfc_tags as n', 'n.qr_token_id', 't.id')
         .select(['t.id', 'n.locked_at as lockedAt'])
-        .where('t.id', '=', o.tokenId)
         .where('t.code_hash', '=', sha256(code))
         .where('t.status', '=', 'assigned')
         .where('t.vehicle_id', '=', o.vehicleId)
         .where('b.kind', '=', 'inhouse_nfc')
-        .where(({ not, exists, selectFrom }) =>
-          not(
-            exists(
-              selectFrom('decal_order_items as i2')
-                .innerJoin('decal_orders as o2', 'o2.id', 'i2.order_id')
-                .select('i2.id')
-                .whereRef('i2.qr_token_id', '=', 't.id')
-                .where('o2.id', '<>', orderId)
-                .where('o2.status', 'in', ['packed', 'shipped', 'delivered']),
-            ),
-          ),
-        )
+        .where(sql<boolean>`NOT ${stickerSentOut('t.id', orderId)}`)
         .executeTakeFirst();
       if (own) {
         if (!own.lockedAt) throw new ConflictException({ error: 'nfc_not_ready' });
         ownSticker = true;
+        if (own.id !== o.tokenId)
+          await trx
+            .updateTable('decal_order_items')
+            .set({ qr_token_id: own.id })
+            .where('id', '=', o.itemId)
+            .execute();
         await trx
           .updateTable('decal_orders')
           .set({ status: 'packed' })
@@ -189,6 +186,9 @@ export class FulfilmentService {
         't.status as tokenStatus',
         't.serial_no as serialNo',
         't.id as tokenId',
+        // The order's sticker is reserved for the vehicle and still on our shelf (2026-12-21).
+        sql<boolean>`(t.serial_no IS NOT NULL AND t.status = 'assigned'
+          AND NOT ${stickerSentOut('t.id', sql.ref('o.id'))})`.as('ownSticker'),
         'v.nickname',
         'u.id as customerId',
         'u.email',
@@ -615,12 +615,19 @@ export class FulfilmentService {
       .executeTakeFirst();
     if (!b) throw new NotFoundException({ error: 'batch_not_found' });
     if (b.kind !== 'inhouse_nfc') throw new ConflictException({ error: 'not_inhouse_batch' });
+    // Free stickers and those reserved for a vehicle but still on the shelf (2026-12-21): a reserved
+    // sticker must still exist on paper to be packed.
     const rows = await this.db
-      .selectFrom('qr_tokens')
-      .select(['code_enc', 'serial_no'])
-      .where('batch_id', '=', batchId)
-      .where('status', '=', 'in_stock')
-      .orderBy('serial_no')
+      .selectFrom('qr_tokens as t')
+      .select(['t.code_enc', 't.serial_no'])
+      .where('t.batch_id', '=', batchId)
+      .where((eb) =>
+        eb.or([
+          eb('t.status', '=', 'in_stock'),
+          eb.and([eb('t.status', '=', 'assigned'), eb.not(stickerSentOut('t.id'))]),
+        ]),
+      )
+      .orderBy('t.serial_no')
       .execute();
     if (!rows.length) throw new NotFoundException({ error: 'batch_empty' });
     const base = this.env.SCANNER_BASE_URL.replace(/\/$/, '');
@@ -681,14 +688,20 @@ export class FulfilmentService {
     format: StockStickerFormat = '80x80',
     sheet?: 'a4',
   ): Promise<Buffer> {
+    // Not yet anyone's, or (own stock, 2026-12-21) reserved for a vehicle but still on the shelf.
     const tokens = await this.db
-      .selectFrom('qr_tokens')
-      .select(['code_enc', 'serial_no'])
-      .where('batch_id', '=', batchId)
-      .where('vehicle_id', 'is', null)
-      .where('status', '<>', 'revoked')
-      .orderBy('serial_no')
-      .orderBy('created_at')
+      .selectFrom('qr_tokens as t')
+      .select(['t.code_enc', 't.serial_no'])
+      .where('t.batch_id', '=', batchId)
+      .where('t.status', '<>', 'revoked')
+      .where((eb) =>
+        eb.or([
+          eb('t.vehicle_id', 'is', null),
+          eb.and([eb('t.serial_no', 'is not', null), eb.not(stickerSentOut('t.id'))]),
+        ]),
+      )
+      .orderBy('t.serial_no')
+      .orderBy('t.created_at')
       .execute();
     if (!tokens.length) throw new NotFoundException({ error: 'batch_empty' });
     // The A4 print-at-home sheet (4 per sheet, owner decision 2026-12-04) is for our own stock only.

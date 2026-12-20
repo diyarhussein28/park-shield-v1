@@ -1,3 +1,4 @@
+import { stickerSentOut } from './sticker-out';
 import {
   ConflictException,
   HttpException,
@@ -92,6 +93,9 @@ export class VehiclesService {
         't.last_test_at',
         't.test_window_until',
         't.serial_no',
+        // One code from stock (2026-12-21): a reserved sticker is still on our shelf, its chip not
+        // written yet; the app shows NFC only once the sticker went out (as before: from packing).
+        stickerSentOut('t.id').as('stickerOut'),
         // NFC stickers (2026-11-27): an older code that still works during a change-over.
         (eb) =>
           eb
@@ -138,7 +142,10 @@ export class VehiclesService {
                 ? row.test_window_until
                 : null,
             // An in-house stock sticker: its printed serial number (`PS-000001`).
-            serial: row.serial_no === null ? null : `PS-${String(row.serial_no).padStart(6, '0')}`,
+            serial:
+              row.serial_no === null || !row.stickerOut
+                ? null
+                : `PS-${String(row.serial_no).padStart(6, '0')}`,
             // Change-over: the old code still works until the new sticker is tested, at the latest
             // until `oldCodeUntil` (null while the sticker is not shipped yet).
             changeOver:

@@ -230,7 +230,7 @@ export function StickerDetail({
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={s.ready ? 'success' : s.status === 'revoked' ? 'danger' : 'info'}>
                 {t(
-                  `opsSticker.status_${s.ready ? 'ready' : s.reserved ? 'reserved' : s.status}` as MessageKey,
+                  `opsSticker.status_${s.reserved ? 'reserved' : s.ready ? 'ready' : s.status}` as MessageKey,
                 )}
               </Badge>
               {s.chip && <Badge>{s.chip}</Badge>}

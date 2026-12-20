@@ -196,7 +196,7 @@ export function OrderDetail({
 
         {open && (
           <Box title={t('opsOrders.packTitle')}>
-            {o.serial && o.stickerId && o.tokenStatus === 'assigned' ? (
+            {o.ownSticker && o.serial && o.stickerId ? (
               <>
                 {/* One code from stock (2026-12-21): the vehicle's own sticker waits on the shelf. */}
                 <Text>{t('opsOrders.packOwn', { serial: o.serial })}</Text>

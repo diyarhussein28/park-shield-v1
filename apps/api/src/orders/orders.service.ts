@@ -1,3 +1,4 @@
+import { stickerSentOut } from '../vehicles/sticker-out';
 import {
   ConflictException,
   Inject,
@@ -117,16 +118,17 @@ export class OrdersService {
     // we ship carries the same code (plus the chip). Not once that sticker went out: a further one
     // is another sticker with a new code (change-over).
     const decal = vehicle.decal;
-    const sameCode =
-      stock && decal !== null && decal.serial !== null && decal.changeOver === null
-        ? !(await this.db
-            .selectFrom('decal_order_items as i')
-            .innerJoin('decal_orders as o', 'o.id', 'i.order_id')
-            .select('i.id')
-            .where('i.qr_token_id', '=', decal.tokenId)
-            .where('o.status', 'in', ['packed', 'shipped', 'delivered'])
-            .executeTakeFirst())
-        : false;
+    const own =
+      stock && decal !== null && decal.changeOver === null
+        ? await this.db
+            .selectFrom('qr_tokens as t')
+            .innerJoin('token_batches as b', 'b.id', 't.batch_id')
+            .select(['t.serial_no', stickerSentOut('t.id').as('out')])
+            .where('t.id', '=', decal.tokenId)
+            .where('b.kind', '=', 'inhouse_nfc')
+            .executeTakeFirst()
+        : undefined;
+    const sameCode = Boolean(own && own.serial_no !== null && !own.out);
     return {
       selfPrint: { priceCents: 0 },
       // `stock`: the generic QR + NFC sticker from our stock (2026-11-27), no name or design printed.
