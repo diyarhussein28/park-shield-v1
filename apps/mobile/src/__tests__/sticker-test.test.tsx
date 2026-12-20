@@ -639,7 +639,7 @@ describe('a pre-printed partner sticker', () => {
     },
   };
 
-  it('no car yet: the set-up comes back to the claim (no sticker order of ours), then step 3', async () => {
+  it('no car yet: the set-up comes back to the claim (no sticker order of ours), then the test', async () => {
     let vehicles: PortalVehicle[] = [];
     api({
       'GET /v1/claim/K7QX4M2R9T': () => json({ partner: 'HV Süd', promoCode: null }),
@@ -684,10 +684,14 @@ describe('a pre-printed partner sticker', () => {
     await fireEvent.press(await screen.findByTestId('claim-submit'));
     expect(await screen.findByTestId('claim-done')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('claim-test'));
+    // The plain test: step 2 (our order) was skipped, so never „Schritt 3 von 3“.
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/fahrzeug/[id]',
-      params: { id: VEHICLE, test: '1', setup: '1' },
+      params: { id: VEHICLE, test: '1' },
     });
+    expect(mockReplace).not.toHaveBeenCalledWith(
+      expect.objectContaining({ params: expect.objectContaining({ setup: '1' }) }),
+    );
   });
 
   it('with a car already: after the claim the test of that car, outside the set-up', async () => {

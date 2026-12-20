@@ -25,8 +25,8 @@ interface ClaimInfo {
  * page's link (`/app/aktivieren#c=…` or `parkshield://aktivieren#c=…`) or is typed in. Checked with
  * `GET /v1/claim/:code`, set up with `POST /v1/vehicles/:id/claim` (the vehicle's old code stops).
  * Without a car: step 1 of the car set-up comes back here (no sticker order of ours: the partner's
- * sticker is the one), and after the claim „Jetzt testen“ opens the sticker test of that car (step 3
- * when the car was just created here).
+ * sticker is the one), and after the claim „Jetzt testen“ opens the sticker test of that car — the
+ * plain test, never as „Schritt 3 von 3“, because the set-up's step 2 (our order) was skipped.
  */
 export default function Claim() {
   const params = useLocalSearchParams<{ c?: string }>();
@@ -41,11 +41,10 @@ export default function Claim() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Back from creating the car: read the vehicles again. `addedHere`: the first read had no car.
+  // Back from creating the car: read the vehicles again.
   const navigation = useNavigation();
   const [focusCount, setFocusCount] = useState(0);
   useEffect(() => navigation.addListener('focus', () => setFocusCount((n) => n + 1)), [navigation]);
-  const [firstCount, setFirstCount] = useState<number | null>(null);
 
   const check = useCallback(async (raw: string) => {
     setInvalid(false);
@@ -81,14 +80,12 @@ export default function Claim() {
         setSubscribed(Boolean(s.subscription));
         setVehicles(v.vehicles);
         setVehicleId((current) => current ?? v.vehicles[0]?.id ?? null);
-        setFirstCount((n) => n ?? v.vehicles.length);
       })
       .catch((err) => live && setError(errorText(err)));
     return () => {
       live = false;
     };
   }, [info, focusCount]);
-  const addedHere = firstCount === 0;
 
   const claim = async () => {
     if (!vehicleId) return;
@@ -117,7 +114,7 @@ export default function Claim() {
         </Banner>
         <Button
           label={pt('claim.testNow')}
-          onPress={() => router.replace(stickerTestHref(done, addedHere))}
+          onPress={() => router.replace(stickerTestHref(done))}
           testID="claim-test"
         />
       </Screen>
