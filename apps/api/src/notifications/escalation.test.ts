@@ -205,6 +205,23 @@ describe('badge: alerts not opened yet (2026-11-22)', () => {
     });
     expect(r.json()).toEqual({ count: 0 });
   });
+
+  it('an expired alert never counts, opened or not (owner test 2026-12-20: badge 1, „Offen · 0“)', async () => {
+    const x = await setup();
+    const count = async () =>
+      (
+        await h.app.inject({ method: 'GET', url: '/v1/app/alerts/unseen-count', headers: x.app })
+      ).json().count as number;
+    const a = await alert(x.code);
+    expect(await count()).toBe(1);
+    // The app's „Offen“ list leaves expired alerts out; the badge must say the same.
+    await h.db.updateTable('alerts').set({ status: 'expired' }).where('id', '=', a.alertId).execute();
+    expect(await count()).toBe(0);
+    const list = (
+      await h.app.inject({ method: 'GET', url: '/v1/app/alerts', headers: x.app })
+    ).json() as { unseenCount: number };
+    expect(list.unseenCount).toBe(0);
+  });
 });
 
 describe('reminder push after 10 minutes', () => {

@@ -3948,6 +3948,7 @@ The owner tested build 21 on his iPhone against the test server. What the API lo
 | E-mail still before payment | pay first is built but off (`signup.pay_first`) | none; switch it on on the test server for the sandbox run on the owner's word |
 
 | „Code senden“ stays grey (owner's screenshot, sign-in) | the iOS keyboard added a space after a word suggestion („name 97@…“); the address no longer matched the check, and the screen said nothing | every e-mail field (`Field` with the e-mail keyboard: sign-in, sign-up, „Konto sichern“, e-mail change, help, cancel, withdraw) drops whitespace while typing (`emailInput` in `lib/text.ts`); test `email-field.test.tsx` |
+| Badge „1“ on Warnungen, but „Offen · 0“ (owner's own older account) | the server's badge (`unseenCount`) counted an unopened but **expired** test alert of 3 Dec; the app's „Offen“ list leaves expired alerts out | `unseenCount` skips `expired` as well as `blocked` (tab badge, icon badge, push badge); test in `escalation.test.ts`. Server only; production gets it with the next release |
 
 Seen in the simulator, to watch on the phone: twice, right after pasting through the iOS edit menu, the first tap on
 „Code senden“ only closed the keyboard; the second tap sent. A guard that ended the demo whenever the sign-in or sign-up
