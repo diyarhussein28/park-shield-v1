@@ -77,6 +77,21 @@ export function legalPlainText(
   return [doc.title, ...doc.sections.flatMap((s) => [s.heading, ...s.paragraphs])].join('\n');
 }
 
+/**
+ * What `sendContractConfirmation` did: `sent` (mail out, record stored), `already_sent` (a record exists),
+ * `deferred` (no verified recipient yet: nothing sent, nothing stored; pay first, 2026-12-20) or
+ * `missing` (no such subscription, or no contract number / user).
+ */
+export type ConfirmationOutcome = 'sent' | 'already_sent' | 'deferred' | 'missing';
+
+/** The account a contract confirmation goes to (`BillingService.contractRecipient`). */
+export interface ContractRecipient {
+  userId: string;
+  email: string;
+  lang: 'de' | 'en';
+  customerNo: string | null;
+}
+
 export interface CheckoutConsents {
   immediateStartVersion: number;
   termsVersion: number;
@@ -799,50 +814,127 @@ export class BillingService {
    * Widerrufsbelehrung, the Muster-Widerrufsformular and the immediate-start declaration. Store
    * subscriptions get a „Vertragsbestätigung“ that says the receipt comes from Apple/Google (A6).
    * Once per subscription (`contract_confirmations`); renewals never resend it.
+   *
+   * Pay first (2026-12-20, design §7.1 and §8): a provisional account buys before it has an address.
+   * Without a verified recipient (`contractRecipient`) nothing is sent and nothing is recorded
+   * (`'deferred'`); the `account.secured` handler and every later store sync try again. Exactly once:
+   * the check, the mail and the record run in one transaction that holds the subscription row
+   * (`FOR UPDATE`), so a store sync and the `account.secured` handler racing for the same contract send
+   * one mail; the second waits for the lock and then finds the record. Only a crash between the
+   * provider call and the commit can still send twice (at least once, as before). Callers run it after
+   * their own transaction committed: it reads the recipient's state as committed.
    */
   async sendContractConfirmation(
     subscriptionId: string,
     opts: { resend?: boolean } = {},
-  ): Promise<void> {
-    // Once per subscription. `resend` (staff only, e.g. a corrected price) sends it again and adds a
-    // second `contract_confirmations` row; the first record stays.
-    const sent = opts.resend
-      ? undefined
-      : await this.db
+  ): Promise<ConfirmationOutcome> {
+    return this.db.transaction().execute(async (trx) => {
+      const locked = await trx
+        .selectFrom('subscriptions')
+        .select('id')
+        .where('id', '=', subscriptionId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!locked) return 'missing';
+      // Once per subscription. `resend` (staff only, e.g. a corrected price) sends it again and adds a
+      // second `contract_confirmations` row; the first record stays.
+      if (!opts.resend) {
+        const sent = await trx
           .selectFrom('contract_confirmations')
           .select('id')
           .where('subscription_id', '=', subscriptionId)
           .executeTakeFirst();
-    if (sent) return;
-    const sub = await this.db
-      .selectFrom('subscriptions as s')
-      .innerJoin('users as u', 'u.id', 's.user_id')
-      .select([
-        's.id',
-        's.plan',
-        's.provider',
-        's.contract_no',
-        's.renewal_mode',
-        's.promo_code_id',
-        's.immediate_start_consent_id',
-        's.current_period_start',
-        's.current_period_end',
-        's.created_at',
-        's.status',
-        's.will_renew',
-        's.original_purchase_at',
-        's.sticker_value_cents',
-        's.store_price_cents',
-        's.interval',
-        's.user_id',
-        'u.email',
-        'u.preferred_lang',
-        'u.customer_no',
-      ])
-      .where('s.id', '=', subscriptionId)
-      .executeTakeFirst();
-    if (!sub || !sub.contract_no) return;
-    const locale = sub.preferred_lang;
+        if (sent) return 'already_sent';
+      }
+      const sub = await trx
+        .selectFrom('subscriptions')
+        .select([
+          'id',
+          'provider',
+          'contract_no',
+          'renewal_mode',
+          'promo_code_id',
+          'immediate_start_consent_id',
+          'current_period_start',
+          'current_period_end',
+          'created_at',
+          'status',
+          'will_renew',
+          'original_purchase_at',
+          'sticker_value_cents',
+          'store_price_cents',
+          'interval',
+          'user_id',
+        ])
+        .where('id', '=', subscriptionId)
+        .executeTakeFirstOrThrow();
+      // A contract without a user (account deleted) has nobody to confirm to, as before.
+      if (!sub.contract_no || !sub.user_id) return 'missing';
+      const recipient = await this.contractRecipient(trx, sub.user_id);
+      if (!recipient) return 'deferred';
+      await this.deliverContractConfirmation(
+        trx,
+        { ...sub, contract_no: sub.contract_no },
+        recipient,
+      );
+      return 'sent';
+    });
+  }
+
+  /**
+   * Who receives a contract's confirmation (design §7.1, plan decision 6): the contract's user when its
+   * e-mail is verified; else, for a provisional account merged into another one (§8 E3), that account
+   * when its e-mail is verified (the contract moves there: its address, language, customer number and
+   * name/address go on the confirmation); else nobody yet.
+   */
+  async contractRecipient(db: Db, userId: string): Promise<ContractRecipient | null> {
+    const users = (id: string) =>
+      db
+        .selectFrom('users')
+        .select([
+          'id',
+          'email',
+          'email_verified_at',
+          'preferred_lang',
+          'customer_no',
+          'merged_into',
+        ])
+        .where('id', '=', id)
+        .executeTakeFirst();
+    const verified = (u: Awaited<ReturnType<typeof users>>): ContractRecipient | null =>
+      u?.email && u.email_verified_at
+        ? { userId: u.id, email: u.email, lang: u.preferred_lang, customerNo: u.customer_no }
+        : null;
+    const user = await users(userId);
+    if (!user) return null;
+    const own = verified(user);
+    if (own || !user.merged_into) return own;
+    return verified(await users(user.merged_into));
+  }
+
+  /** Renders, sends and records one confirmation; runs inside `sendContractConfirmation`'s lock. */
+  private async deliverContractConfirmation(
+    trx: Db,
+    sub: {
+      id: string;
+      provider: string;
+      contract_no: string;
+      renewal_mode: string;
+      promo_code_id: string | null;
+      immediate_start_consent_id: string | null;
+      current_period_start: Date | null;
+      current_period_end: Date | null;
+      created_at: Date;
+      status: string;
+      will_renew: boolean;
+      original_purchase_at: Date | null;
+      sticker_value_cents: number;
+      store_price_cents: number | null;
+      interval: string;
+    },
+    recipient: ContractRecipient,
+  ): Promise<void> {
+    const locale = recipient.lang;
     const store =
       sub.provider === 'app_store' || sub.provider === 'play_store' ? sub.provider : null;
     const consent = sub.immediate_start_consent_id
@@ -859,7 +951,7 @@ export class BillingService {
       fullYear !== null && sub.store_price_cents !== null && sub.store_price_cents < fullYear
         ? euro(fullYear, locale)
         : null;
-    const customerNo = sub.customer_no ?? '–';
+    const customerNo = recipient.customerNo ?? '–';
     // Contract start = the first purchase; the renewal = the end of the current period as Stripe /
     // Apple / Google report it (never computed here). Store sandbox periods last minutes or hours,
     // so dates then carry the time.
@@ -871,7 +963,7 @@ export class BillingService {
     const renewalMode = sub.renewal_mode as 'annual' | 'monthly_after_first_term';
     const sticker = sub.sticker_value_cents ? euro(sub.sticker_value_cents, locale) : null;
     const company = (await this.company.current()).data;
-    const profile = sub.user_id ? await this.profiles.get(sub.user_id) : null;
+    const profile = await this.profiles.get(recipient.userId);
     const countryName = (code: string) =>
       new Intl.DisplayNames([locale === 'de' ? 'de-DE' : 'en-GB'], { type: 'region' }).of(code) ??
       code;
@@ -909,7 +1001,7 @@ export class BillingService {
       contractNo: sub.contract_no,
     });
     await this.mail.send({
-      to: sub.email,
+      to: recipient.email,
       template: 'contract_confirmation',
       locale,
       values: {
@@ -941,7 +1033,7 @@ export class BillingService {
       ],
     });
     // Which document versions went out with this contract (the PDF is not stored, its hash is).
-    await this.db
+    await trx
       .insertInto('contract_confirmations')
       .values({
         subscription_id: sub.id,
