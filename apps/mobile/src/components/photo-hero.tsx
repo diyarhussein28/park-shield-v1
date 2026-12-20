@@ -54,16 +54,24 @@ export function PhotoHero({
       testID="photo-hero"
     >
       {fit === 'contain' && (
-        <Image
-          testID="photo-hero-fill"
-          cachePolicy={cachePolicy}
-          recyclingKey={recyclingKey}
-          source={source}
-          contentFit="cover"
-          blurRadius={30}
-          style={StyleSheet.absoluteFill}
-          accessible={false}
-        />
+        <>
+          <Image
+            testID="photo-hero-fill"
+            cachePolicy={cachePolicy}
+            recyclingKey={recyclingKey}
+            source={source}
+            contentFit="cover"
+            blurRadius={30}
+            style={StyleSheet.absoluteFill}
+            accessible={false}
+          />
+          {/* A navy veil over the blur: a light photo never turns the header area white (owner
+              test 2026-12-20: „Hallo“ on a white band). */}
+          <View
+            testID="photo-hero-veil"
+            style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: 0.6 }]}
+          />
+        </>
       )}
       <Image
         testID={imageTestID}
@@ -74,7 +82,13 @@ export function PhotoHero({
         contentPosition={
           fit === 'contain' ? 'center' : { left: '50%', top: `${Math.round(focusY * 100)}%` }
         }
-        style={StyleSheet.absoluteFill}
+        // The whole photo sits below the header (the top scrim's height), so the header and the
+        // greeting stand on the dark veil, never on the photo.
+        style={
+          fit === 'contain'
+            ? [StyleSheet.absoluteFill, { top: Math.min(topScrim ?? 0, height / 2) }]
+            : StyleSheet.absoluteFill
+        }
         accessible={false}
       />
       {dim ? (

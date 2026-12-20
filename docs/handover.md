@@ -4033,3 +4033,11 @@ came out cropped. Now a picked photo is a preview with „Speichern“ (✕ disc
 photo); the picker keeps the whole photo (`allowsEditing: false`, iOS had cropped it square); the photo screen, Start
 and the Fahrzeuge card show the owner's photo whole (`PhotoHero fit="contain"` over a blurred copy). Tests in
 `vehicle-photo.test.tsx`, `photo-hero.test.tsx`. Not checked on a device.
+
+**Owner's screenshot right after (light photo on Start):** the blurred fill of a light photo made a white band behind
+the header, „Hallo“ was unreadable. `PhotoHero fit="contain"` now lays a navy veil (`c.bg`, 60 %) over the blurred
+copy and places the whole photo below the top scrim, so the header always stands on the dark veil. The Start bell
+shows the number of open alerts (yellow badge, `useAlerts().open`, „99+“ above 99) and follows the alerts store
+live: it changes as soon as an alert is answered or ends and disappears with the last one (tests in
+`feed.test.tsx`). Owner's answer on the sticker: the sticker a customer orders in the app comes **from stock** (NFC +
+QR stock sticker, `fulfillment.mode = from_stock`).

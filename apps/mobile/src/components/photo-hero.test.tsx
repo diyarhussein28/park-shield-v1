@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { PhotoHero } from './photo-hero';
 
@@ -53,6 +54,22 @@ describe('the owner’s own photo (owner test 2026-12-20: it came out cropped)',
     const fill = screen.getByTestId('photo-hero-fill', { includeHiddenElements: true });
     expect(fill.props.contentFit).toBe('cover');
     expect(fill.props.blurRadius).toBeGreaterThan(0);
+    // A navy veil over the blur keeps the header readable over a light photo.
+    expect(screen.getByTestId('photo-hero-veil', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('contain puts the photo below the header (the top scrim), never under the greeting', async () => {
+    await render(
+      <PhotoHero
+        source={{ uri: 'file:///p.jpg' }}
+        height={500}
+        topScrim={180}
+        fit="contain"
+        imageTestID="photo"
+      />,
+    );
+    const photo = screen.getByTestId('photo', { includeHiddenElements: true });
+    expect(StyleSheet.flatten(photo.props.style)).toEqual(expect.objectContaining({ top: 180 }));
   });
 
   it('the bundled photos keep filling the box', async () => {

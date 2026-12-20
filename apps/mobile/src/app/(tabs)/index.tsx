@@ -269,7 +269,9 @@ export default function Home() {
           <Pressable
             testID="home-bell"
             accessibilityRole="button"
-            accessibilityLabel={t('tabAlerts')}
+            accessibilityLabel={
+              open > 0 ? t('homeOpenAlertsLink', { count: open }) : t('tabAlerts')
+            }
             onPress={() => router.navigate('/alerts')}
             style={({ pressed }) => [
               s.bell,
@@ -277,6 +279,17 @@ export default function Home() {
             ]}
           >
             <Icon name="bell" size={20} color={c.fg} />
+            {/* The open alerts on the bell, live with the alerts store (owner request 2026-12-20). */}
+            {open > 0 && (
+              <View
+                testID="home-bell-badge"
+                style={[s.bellBadge, { backgroundColor: c.highlightYellow, borderColor: c.bg }]}
+              >
+                <Text maxFontSizeMultiplier={1.3} style={[s.bellBadgeText, { color: '#422006' }]}>
+                  {open > 99 ? '99+' : String(open)}
+                </Text>
+              </View>
+            )}
           </Pressable>
         </View>
 
@@ -484,6 +497,19 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bellBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 20,
+    minHeight: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellBadgeText: { fontSize: 11, fontWeight: '800' },
   photoSpace: { marginTop: -space.sm },
   carBlock: { gap: 6, alignItems: 'flex-start' },
   center: { textAlign: 'center' },

@@ -230,6 +230,23 @@ describe('Start (Home)', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/alerts/[id]', params: { id: 'a1' } });
   });
 
+  it('the bell carries the number of open alerts (owner request 2026-12-20)', async () => {
+    api({ alerts: [alert(), alert({ id: 'a2' }), alert({ id: 'a3', acknowledged: true })] });
+    await show();
+    await screen.findByTestId('home-alerts-link');
+    const bell = screen.getByTestId('home-bell');
+    expect(screen.getByTestId('home-bell-badge')).toHaveTextContent('2');
+    expect(bell.props.accessibilityLabel).toBe(t('homeOpenAlertsLink', { count: 2 }));
+  });
+
+  it('the bell has no number when nothing is open', async () => {
+    api({ alerts: [alert({ acknowledged: true })] });
+    await show();
+    await screen.findByTestId('home-quiet');
+    expect(screen.queryByTestId('home-bell-badge')).toBeNull();
+    expect(screen.getByTestId('home-bell').props.accessibilityLabel).toBe(t('tabAlerts'));
+  });
+
   it('a closed („Erledigt“) alert is not open on Start either', async () => {
     api({ alerts: [alert({ resolved: true })] });
     await show();
