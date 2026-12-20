@@ -51,7 +51,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   icon: './assets/icon.png',
   scheme: 'parkshield',
-  userInterfaceStyle: 'automatic',
+  // Always dark (redesign 2027, Task 18): the app has one look, so the system's light mode must not turn
+  // keyboards, pickers, alerts or the status bar light. Native config: reaches only a new build.
+  userInterfaceStyle: 'dark',
   ios: {
     bundleIdentifier: 'de.parkshield.app',
     supportsTablet: false,
@@ -116,6 +118,19 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-status-bar',
     'expo-secure-store',
     'expo-image',
+    // The native splash is the intro's first frame (Task 18): the intro's navy and the real shield, 150 pt,
+    // centred (`scripts/splash-assets.ts` renders the whole 32-unit grid, so image width = the intro's
+    // MARK). One look for light and dark; the system splash of Android 12+ shows the same image.
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-shield.png',
+        imageWidth: 150,
+        resizeMode: 'contain',
+        backgroundColor: '#070c18',
+        dark: { image: './assets/splash-shield.png', backgroundColor: '#070c18' },
+      },
+    ],
     // The heading typeface, embedded in the native build (Expo Go loads it at start instead).
     [
       'expo-font',
