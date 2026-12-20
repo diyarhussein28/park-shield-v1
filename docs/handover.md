@@ -3706,3 +3706,22 @@ the fixed store prices until the purchase starts). Runs after redesign Task 18.
 `alertsHistory`, `chatPrivacy` „ParkShield zeigt dem Finder weder Ihre Nummer noch Ihren Namen oder Ihr Kennzeichen.“,
 `brbHint`, `brbButtonHint`, `revokeFactFree`, `newCodeFreeInfo`, `printPdf`.
 
+**Phase 5 built (2026-12-20, `66b0996`…`cd870c1`, app tests 48 suites / 489 green, typecheck clean):**
+- Task 17: Konto grouped „Konto · Tarif · Einstellungen · Ihre Daten · Hilfe“; Abo, Benachrichtigungen, Ihre Angaben,
+  Datenschutz-Einstellungen (ad-measurement card with „Wahl ändern“ → `/messung`), Hilfe and Kündigen in the new look;
+  the withdrawal and cancel flows keep their behaviour and approved texts. Unused drawings (`art.tsx`) and 21 unused
+  i18n keys removed. **The account-deletion path is now „Konto → Ihre Daten → Datenschutz-Einstellungen → Konto
+  löschen“**: the Google Play deletion article (`apps/web/lib/help-articles.ts`) and `docs/store-listing.md` were
+  updated — **the website change needs a server deploy before the 1.7.0 store submission.**
+- Task 18: native splash navy `#070c18` with the real shield (150 pt, the intro's first frame), `userInterfaceStyle:
+  'dark'`, version stays 1.7.0. New dependency `expo-splash-screen` (~58.0.14): a native change, so only a new build
+  carries it (TestFlight 1.7.0 (20) does not).
+- **For the lawyer:** the cancel screen (§ 312k) now shows a card „Ihr Schutz läuft bis …“ / „Danach wird nichts mehr
+  abgebucht.“ (only for an ordinary cancellation at the next possible date, where it is certain) and puts „Abo
+  behalten“ above the red „Jetzt kündigen“ (canvas 6.7; same size); the website `/kuendigen` stays one button.
+- **For the owner (wording):** „Mitteilungen an, mit eigenem ParkShield-Ton.“; „Server in Deutschland. Keine Werbung in
+  der App.“ next to „Werbemessung (Google)“.
+**All 18 redesign tasks are built.** Next: one whole-branch review and its fixes, then pay before e-mail
+(`docs/superpowers/plans/2026-12-20-pay-first.md`), then the screen test on several simulator sizes, then the 1.7.0
+TestFlight / Play internal build.
+
