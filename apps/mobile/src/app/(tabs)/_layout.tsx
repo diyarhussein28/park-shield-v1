@@ -33,7 +33,11 @@ export default function TabsLayout() {
       />
       {/* Own header in the screen: logo, wordmark and the large title (design 2026-11-22). */}
       <Tabs.Screen name="alerts" options={{ title: t('alertsTitle'), headerShown: false }} />
-      <Tabs.Screen name="fahrzeuge" options={{ title: pt('portal.vehiclesTitle') }} />
+      {/* Own large title in the screen (redesign 2027, frame 5.1). */}
+      <Tabs.Screen
+        name="fahrzeuge"
+        options={{ title: pt('portal.vehiclesTitle'), headerShown: false }}
+      />
       <Tabs.Screen name="konto" options={{ title: t('tabAccount') }} />
     </Tabs>
   );

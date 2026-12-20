@@ -58,7 +58,66 @@ export interface Theme {
    */
   introBg: string;
   introMuted: string;
+  /**
+   * Icon tiles (canvas `.ic`, `.ic.y`, `.ic.g`, `.ic.r`): a translucent tint behind a light icon (and
+   * the red row's title). Each `…Fg` reads ≥ 4.5:1 on its tile over the glass.
+   */
+  tileBlue: string;
+  tileBlueFg: string;
+  tileYellow: string;
+  tileYellowFg: string;
+  tileGreen: string;
+  tileGreenFg: string;
+  tileRed: string;
+  tileRedFg: string;
+  /** The hairline between rows of one glass list (canvas `.row + .row`). */
+  separator: string;
+  /** Timeline (canvas `.tl`): a done dot, the ring of a dot still to come, the line between dots. */
+  timelineDone: string;
+  timelineIdle: string;
+  timelineLine: string;
+  /** A numbered step (canvas `.num`): the blue disc and its digit. */
+  stepNumBg: string;
+  stepNumFg: string;
+  /** A success card on the navy (the sticker test's result): green tint and its rim. */
+  okCardBg: string;
+  okCardBorder: string;
+  /** The hairline rim of a photo box, and the navy veil under a chip on a photo. */
+  photoRim: string;
+  photoVeil: string;
+  /** Bottom sheets (canvas `.sheet`): the scrim behind, the sheet's top rim and its grabber. */
+  scrim: string;
+  sheetRim: string;
+  grabber: string;
+  /** The white behind a decal image (the sticker as printed). */
+  paper: string;
 }
+
+/** The redesign's own colours (app-only, the same in both themes; tokens.test.ts checks the pairs). */
+const APP_ONLY = {
+  tileBlue: 'rgba(96,165,250,0.14)',
+  tileBlueFg: '#93c5fd',
+  tileYellow: 'rgba(250,204,21,0.14)',
+  tileYellowFg: '#facc15',
+  tileGreen: 'rgba(74,222,128,0.14)',
+  tileGreenFg: '#86efac',
+  tileRed: 'rgba(248,113,113,0.14)',
+  tileRedFg: '#fca5a5',
+  separator: 'rgba(255,255,255,0.07)',
+  timelineDone: '#22c55e',
+  timelineIdle: 'rgba(255,255,255,0.22)',
+  timelineLine: 'rgba(255,255,255,0.14)',
+  stepNumBg: 'rgba(96,165,250,0.18)',
+  stepNumFg: '#bfdbfe',
+  okCardBg: 'rgba(34,197,94,0.1)',
+  okCardBorder: 'rgba(74,222,128,0.35)',
+  photoRim: 'rgba(255,255,255,0.1)',
+  photoVeil: 'rgba(15,23,42,0.85)',
+  scrim: 'rgba(2,6,14,0.62)',
+  sheetRim: 'rgba(255,255,255,0.12)',
+  grabber: 'rgba(255,255,255,0.25)',
+  paper: '#ffffff',
+} as const;
 
 export const light: Theme = {
   bg: '#ffffff',
@@ -102,6 +161,7 @@ export const light: Theme = {
   coachAlt: '#e2e8f0',
   introBg: '#070c18',
   introMuted: '#a5b4c8',
+  ...APP_ONLY,
 };
 
 export const dark: Theme = {
@@ -146,6 +206,7 @@ export const dark: Theme = {
   coachAlt: '#e2e8f0',
   introBg: '#070c18',
   introMuted: '#a5b4c8',
+  ...APP_ONLY,
 };
 
 /** The app is always dark (redesign 2027): the system setting is ignored. `light` stays for the website mirror. */

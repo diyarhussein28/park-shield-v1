@@ -45,9 +45,10 @@ it('the button still adds the car', async () => {
   expect(screen.getByLabelText(t('addCarCta'))).toBeTruthy();
 });
 
-it('after the first QR code the old success moment stays', async () => {
-  mockParams = { kind: 'qr', vehicleId: 'v1', nickname: 'Golf' };
+it('complimentary access gets the same welcome and the same way to the car', async () => {
+  mockParams = { kind: 'free' };
   await render(<Success />);
-  expect(screen.queryByTestId('success-logo')).toBeNull();
-  expect(screen.getByText(t('qrSuccessTitle'))).toBeTruthy();
+  expect(screen.getByTestId('success-logo')).toBeTruthy();
+  expect(screen.getByText(t('complimentarySuccessText'))).toBeTruthy();
+  expect(screen.getByLabelText(t('addCarCta'))).toBeTruthy();
 });

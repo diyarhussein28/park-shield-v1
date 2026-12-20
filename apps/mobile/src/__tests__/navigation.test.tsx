@@ -185,13 +185,12 @@ it('content clears the bar by a visible gap at insets 0, 22 and 34', () => {
 });
 
 it('every tab screen applies the tab-bar space and the bottom safe-area edge', () => {
-  for (const f of ['index', 'alerts', 'konto']) {
+  // Fahrzeuge has its own large title since the redesign (frame 5.1), like Warnungen.
+  for (const f of ['index', 'alerts', 'fahrzeuge', 'konto']) {
     const src = readFileSync(join(__dirname, '../app/(tabs)', `${f}.tsx`), 'utf8');
     expect([f, src.includes('paddingBottom: TAB_BAR_SPACE')]).toEqual([f, true]);
     expect([f, /edges=\{\[[^\]]*'bottom'/.test(src)]).toEqual([f, true]);
   }
-  const veh = readFileSync(join(__dirname, '../app/(tabs)/fahrzeuge.tsx'), 'utf8');
-  expect(veh).toContain('<Screen tabBar>');
   const ui = readFileSync(join(__dirname, '../components/ui.tsx'), 'utf8');
   expect(ui).toContain('paddingBottom: TAB_BAR_SPACE');
   expect(ui).toMatch(/edges=\{\['bottom'/);

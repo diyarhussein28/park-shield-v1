@@ -78,6 +78,8 @@ const APP_PAIRS: [keyof Theme, keyof Theme][] = [
   ['coachFg', 'coachBg'],
   ['actionFg', 'coachAccent'],
   ['coachFg', 'coachAlt'],
+  // The demo vehicle's tip (frame 7.2): the row's label in coach blue inside the light card.
+  ['coachAccent', 'coachBg'],
   ['fg', 'introBg'],
   ['highlight', 'introBg'],
   ['highlightYellow', 'introBg'],
@@ -110,6 +112,44 @@ it('the redesign text pairs meet WCAG AA on the dark theme', () => {
 it('blend composites an rgba colour over a hex colour', () => {
   expect(blend('rgba(255,255,255,0.5)', '#000000')).toBe('#808080');
   expect(blend('rgba(255,255,255,1)', '#0b1220')).toBe('#ffffff');
+});
+
+it('the canvas tiles, timeline, step discs, result card and photo chips meet AA', () => {
+  const glass = blend(dark.glass, dark.bg);
+  // Icon tiles sit on glass cards and rows; the red tile's colour is also the red row's title.
+  for (const [tile, fg] of [
+    ['tileBlue', 'tileBlueFg'],
+    ['tileYellow', 'tileYellowFg'],
+    ['tileGreen', 'tileGreenFg'],
+    ['tileRed', 'tileRedFg'],
+  ] as const) {
+    expect([tile, contrast(dark[fg], blend(dark[tile], glass)) >= 4.5]).toEqual([tile, true]);
+  }
+  expect(contrast(dark.tileRedFg, glass)).toBeGreaterThanOrEqual(4.5);
+  // The digit on its disc, and the result card's title and line.
+  expect(contrast(dark.stepNumFg, blend(dark.stepNumBg, dark.bg))).toBeGreaterThanOrEqual(4.5);
+  const okCard = blend(dark.okCardBg, dark.bg);
+  expect(contrast(dark.fg, okCard)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(dark.muted, okCard)).toBeGreaterThanOrEqual(4.5);
+  // A done dot (graphic, 3:1) and its check in the page colour.
+  expect(contrast(dark.timelineDone, dark.bg)).toBeGreaterThanOrEqual(3);
+  // A chip on a photo stays readable even over a white photo.
+  expect(contrast(dark.fg, blend(dark.photoVeil, '#ffffff'))).toBeGreaterThanOrEqual(4.5);
+  // Text in a bottom sheet (its surface) behind the scrim.
+  expect(contrast(dark.fg, dark.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(dark.muted, dark.surface)).toBeGreaterThanOrEqual(4.5);
+});
+
+it('the app-only colours have the canvas values in both themes', () => {
+  for (const theme of [light, dark]) {
+    expect(theme.tileBlue).toBe('rgba(96,165,250,0.14)');
+    expect(theme.tileYellowFg).toBe('#facc15');
+    expect(theme.tileGreen).toBe('rgba(74,222,128,0.14)');
+    expect(theme.tileRedFg).toBe('#fca5a5');
+    expect(theme.separator).toBe('rgba(255,255,255,0.07)');
+    expect(theme.timelineDone).toBe('#22c55e');
+    expect(theme.scrim).toBe('rgba(2,6,14,0.62)');
+  }
 });
 
 it('text on glass meets AA', () => {

@@ -76,6 +76,19 @@ export function decalPreviewUrl(vehicle: {
   return `${API_URL}/v1/vehicles/${vehicle.id}/decal.svg?${new URLSearchParams({ k: d.tokenId })}`;
 }
 
+/**
+ * What a decal may claim (redesign 2027, Start and the vehicle screens alike): „aktiv“ only once the
+ * sticker has been tested, and not during a change-over (the new sticker's code is not tested yet);
+ * NFC only on our chip stickers, which carry a serial number. A self-printed sticker is QR only.
+ */
+export function stickerStatus(decal: {
+  lastTestAt: string | null;
+  serial?: string | null;
+  changeOver?: { oldCodeUntil: string | null } | null;
+}): { tested: boolean; nfc: boolean } {
+  return { tested: Boolean(decal.lastTestAt && !decal.changeOver), nfc: Boolean(decal.serial) };
+}
+
 /*
  * „Sperren“ and „Neuen Code erstellen“ change what every screen shows of a decal.
  * Screens that show one (Start, Fahrzeuge, the vehicle page) subscribe and reload at once, so the new

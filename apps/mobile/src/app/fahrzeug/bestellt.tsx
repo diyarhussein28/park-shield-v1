@@ -70,7 +70,7 @@ export default function OrderPlaced() {
       {setup ? (
         <>
           <Card style={s.hint} testID="order-self-print">
-            <View style={s.hintIcon} accessible={false}>
+            <View style={[s.hintIcon, { backgroundColor: c.tileYellow }]} accessible={false}>
               <Icon name="printer" size={20} color={c.highlightYellow} />
             </View>
             <Text style={[typeScale.label, s.flex, { color: c.fg, fontWeight: '400' }]}>
@@ -107,7 +107,5 @@ const s = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    // Canvas `.ic.y`: the yellow tile.
-    backgroundColor: 'rgba(250,204,21,0.14)',
   },
 });

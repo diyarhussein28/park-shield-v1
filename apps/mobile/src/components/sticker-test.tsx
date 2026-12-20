@@ -245,8 +245,8 @@ function NumberedLine({ n, text }: { n: number; text: string }) {
   const c = useTheme();
   return (
     <View style={s.line}>
-      <View style={s.num} accessible={false}>
-        <Text maxFontSizeMultiplier={1.4} style={s.numText}>
+      <View style={[s.num, { backgroundColor: c.stepNumBg }]} accessible={false}>
+        <Text maxFontSizeMultiplier={1.4} style={[s.numText, { color: c.stepNumFg }]}>
           {n}
         </Text>
       </View>
@@ -306,9 +306,13 @@ function ResultCard() {
       testID="sticker-test-result"
       accessibilityRole="summary"
       accessibilityLiveRegion="polite"
-      style={[s.result, !reduced && { opacity: o, transform: [{ translateY: y }] }]}
+      style={[
+        s.result,
+        { backgroundColor: c.okCardBg, borderColor: c.okCardBorder },
+        !reduced && { opacity: o, transform: [{ translateY: y }] },
+      ]}
     >
-      <View style={s.resultIcon} accessible={false}>
+      <View style={[s.resultIcon, { backgroundColor: c.tileBlue }]} accessible={false}>
         <LogoMark size={26} />
       </View>
       <View style={s.flex}>
@@ -335,9 +339,8 @@ const s = StyleSheet.create({
     marginTop: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(96,165,250,0.18)',
   },
-  numText: { color: '#bfdbfe', fontSize: 13, fontWeight: '700' },
+  numText: { fontSize: 13, fontWeight: '700' },
   // Side by side on a phone; below each other at 320 pt or with large text.
   ways: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   way: { flexGrow: 1, flexBasis: 140 },
@@ -349,9 +352,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    // Canvas: a green tint on the navy (muted text ≥ 6:1 on it).
-    backgroundColor: 'rgba(34,197,94,0.1)',
-    borderColor: 'rgba(74,222,128,0.35)',
+    // Canvas: a green tint on the navy (okCardBg; muted text ≥ 6:1 on it, tokens.test).
   },
   resultIcon: {
     width: 40,
@@ -359,6 +360,5 @@ const s = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(96,165,250,0.14)',
   },
 });

@@ -16,7 +16,7 @@ import { showWelcomePrintCta } from '@/lib/billing';
 import { stickerTestHref } from '@/lib/car-setup';
 import { useAlerts } from '@/lib/alerts-store';
 import { HAS_FIREBASE } from '@/lib/config';
-import { onDecalChange } from '@/lib/decal';
+import { onDecalChange, stickerStatus } from '@/lib/decal';
 import { t } from '@/lib/i18n';
 import {
   longDate,
@@ -171,14 +171,15 @@ export default function Home() {
             : { tone: 'warn', text: t('homeStepsLeft', { count: summary.left }) }
       : null;
 
-  // Only what is true: a sticker is „active“ once it has been tested; NFC only for our own chip
-  // stickers (serial). A change-over or an untested code makes no claim.
-  const stickerLine =
-    decal?.lastTestAt && !decal.changeOver
-      ? decal.serial
-        ? t('startStickerActive')
-        : t('startQrActive')
-      : null;
+  // Only what is true (`stickerStatus`, the vehicle screens' rule too): a sticker is „active“ once it
+  // has been tested; NFC only for our own chip stickers (serial). A change-over or an untested code
+  // makes no claim.
+  const sticker = decal ? stickerStatus(decal) : null;
+  const stickerLine = sticker?.tested
+    ? sticker.nfc
+      ? t('startStickerActive')
+      : t('startQrActive')
+    : null;
   const carLine = first ? [first.plate, stickerLine].filter(Boolean).join(' · ') : '';
   const photoSource = photo ? { uri: photo } : heroCar;
 

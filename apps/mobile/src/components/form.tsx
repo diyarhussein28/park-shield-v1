@@ -1,6 +1,14 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { type, useTheme } from '@/theme/tokens';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from 'react-native';
+import { dark, type, useTheme } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Chip } from './ui';
 
@@ -166,15 +174,67 @@ export function Check({
 
 export type RowTone = 'blue' | 'yellow' | 'green' | 'red';
 
-/** Icon tile colours (canvas `.ic`, `.ic.y`, `.ic.g`, `.ic.r`): a translucent tint behind a light icon. */
+/** Icon tile colours (canvas `.ic`, `.ic.y`, `.ic.g`, `.ic.r`), from the app-only tokens. */
 export const TILE: Record<RowTone, { bg: string; fg: string }> = {
-  blue: { bg: 'rgba(96,165,250,0.14)', fg: '#93c5fd' },
-  yellow: { bg: 'rgba(250,204,21,0.14)', fg: '#facc15' },
-  green: { bg: 'rgba(74,222,128,0.14)', fg: '#86efac' },
-  red: { bg: 'rgba(248,113,113,0.14)', fg: '#fca5a5' },
+  blue: { bg: dark.tileBlue, fg: dark.tileBlueFg },
+  yellow: { bg: dark.tileYellow, fg: dark.tileYellowFg },
+  green: { bg: dark.tileGreen, fg: dark.tileGreenFg },
+  red: { bg: dark.tileRed, fg: dark.tileRedFg },
 };
 
-/** A row that opens another screen (the portal's navigation and quick links). */
+/** The canvas' 40 pt icon tile (`.ic`) on its own (rows, cards, sheets). */
+export function IconTile({
+  icon,
+  tone = 'blue',
+  size = 40,
+}: {
+  icon: IconName;
+  tone?: RowTone;
+  /** 40 (rows) or 64 (`.ic.big`, a sheet's head). */
+  size?: 40 | 64;
+}) {
+  return (
+    <View
+      testID="row-icon-tile"
+      accessible={false}
+      style={[
+        s.rowIcon,
+        { backgroundColor: TILE[tone].bg },
+        size === 64 && { width: 64, height: 64, borderRadius: 20 },
+      ]}
+    >
+      <Icon name={icon} size={size === 64 ? 30 : 20} color={TILE[tone].fg} />
+    </View>
+  );
+}
+
+/**
+ * Rows in one glass list (canvas `.list`): one rounded glass group, a hairline between rows. Its rows
+ * are `ListRow inList` (or any row of the same height).
+ */
+export function GlassList({ children, testID }: { children: ReactNode; testID?: string }) {
+  const c = useTheme();
+  const rows = Children.toArray(children).filter(isValidElement);
+  return (
+    <View
+      testID={testID}
+      style={[s.list, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
+    >
+      {rows.map((row, i) => (
+        <Fragment key={row.key ?? i}>
+          {i > 0 && <View style={[s.separator, { backgroundColor: c.separator }]} />}
+          {row}
+        </Fragment>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * A row that opens another screen (the portal's navigation and quick links). `inList`: a row of a
+ * `GlassList` (the list draws the glass). `disabled`: shown, not pressable, no chevron (the demo's
+ * „In der Demo nicht möglich“ rows, frame 7.2).
+ */
 export function ListRow({
   icon,
   iconTone = 'blue',
@@ -183,6 +243,10 @@ export function ListRow({
   value,
   onPress,
   badge,
+  inList,
+  disabled,
+  accessibilityHint,
+  testID,
 }: {
   icon?: IconName;
   iconTone?: RowTone;
@@ -192,24 +256,29 @@ export function ListRow({
   value?: string;
   onPress: () => void;
   badge?: ReactNode;
+  inList?: boolean;
+  disabled?: boolean;
+  accessibilityHint?: string;
+  testID?: string;
 }) {
   const c = useTheme();
   const tone = TILE[iconTone];
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={[title, text, value].filter(Boolean).join(', ')}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={disabled ? { disabled: true } : undefined}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         s.row,
-        { backgroundColor: c.glass, borderColor: c.glassBorder, opacity: pressed ? 0.85 : 1 },
+        inList ? s.inList : { backgroundColor: c.glass, borderColor: c.glassBorder },
+        { opacity: disabled ? 0.55 : pressed ? 0.85 : 1 },
       ]}
     >
-      {icon && (
-        <View testID="row-icon-tile" style={[s.rowIcon, { backgroundColor: tone.bg }]}>
-          <Icon name={icon} size={20} color={tone.fg} />
-        </View>
-      )}
+      {icon && <IconTile icon={icon} tone={iconTone} />}
       <View style={s.optionText}>
         <Text
           style={[
@@ -227,10 +296,59 @@ export function ListRow({
         <Text style={[type.label, { color: c.muted, fontWeight: '400' }]}>{value}</Text>
       ) : null}
       {badge}
-      <View testID="row-chevron">
-        <Icon name="chevronRight" size={18} color={c.muted} />
-      </View>
+      {!disabled && (
+        <View testID="row-chevron">
+          <Icon name="chevronRight" size={18} color={c.muted} />
+        </View>
+      )}
     </Pressable>
+  );
+}
+
+/**
+ * A row with an on/off switch (canvas `.row` + `.switch`), for a `GlassList`: the switch carries the
+ * title as its label; the line below says what is on now.
+ */
+export function ListSwitchRow({
+  icon,
+  title,
+  text,
+  value,
+  onChange,
+  disabled,
+  accessibilityHint,
+  testID,
+}: {
+  icon?: IconName;
+  title: string;
+  text?: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+  accessibilityHint?: string;
+  testID?: string;
+}) {
+  const c = useTheme();
+  return (
+    <View style={[s.row, s.inList, disabled && { opacity: 0.55 }]}>
+      {icon && <IconTile icon={icon} />}
+      <View style={s.optionText}>
+        <Text style={[type.body, { color: c.fg, fontWeight: '600', fontSize: 16 }]}>{title}</Text>
+        {text ? (
+          <Text style={[type.label, { color: c.muted, fontWeight: '400' }]}>{text}</Text>
+        ) : null}
+      </View>
+      <Switch
+        testID={testID}
+        accessibilityLabel={title}
+        accessibilityHint={accessibilityHint}
+        value={value}
+        onValueChange={onChange}
+        disabled={disabled}
+        trackColor={{ true: c.action, false: c.borderStrong }}
+        ios_backgroundColor={c.borderStrong}
+      />
+    </View>
   );
 }
 
@@ -365,4 +483,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
   },
+  inList: { borderWidth: 0, borderRadius: 0 },
+  list: { borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
+  separator: { height: 1 },
 });

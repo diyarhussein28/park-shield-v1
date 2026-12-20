@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radius, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
+import { Icon, type IconName } from './icons';
 import { TAB_BAR_SPACE } from './tab-bar';
 import { Illustration, type IllustrationName } from './illustration';
 
@@ -261,12 +262,15 @@ export function Chip({
   children,
   tone = 'info',
   dot,
+  icon,
   testID,
 }: {
   children: string;
   tone?: 'info' | 'ok' | 'warn' | 'urgent' | 'neutral' | 'yellow';
   /** An 8 pt live dot before the text. */
   dot?: boolean;
+  /** A 14 pt icon before the text (canvas `.chip svg`), in the text colour. */
+  icon?: IconName;
   testID?: string;
 }) {
   const c = useTheme();
@@ -281,6 +285,7 @@ export function Chip({
   return (
     <View testID={testID} style={[s.chip, { backgroundColor: bg }]}>
       {dot ? <View testID="chip-dot" style={[s.chipDot, { backgroundColor: fg }]} /> : null}
+      {icon ? <Icon name={icon} size={14} color={fg} /> : null}
       <Text style={[typeScale.caption, { color: fg, fontWeight: '700' }]}>{children}</Text>
     </View>
   );

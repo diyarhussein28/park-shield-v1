@@ -2,10 +2,12 @@ import { Image } from 'expo-image';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { SetupPhoto } from '@/components/car-setup';
+import { IconTile } from '@/components/form';
 import { NoCodeCard } from '@/components/no-code';
 import { StickerSetupHead } from '@/components/sticker-order';
 import { AddressForm } from '@/components/vehicle-forms';
-import { Banner, Button, Card, Chip, Loading, P, Screen, Title, useTheme } from '@/components/ui';
+import { Banner, Button, Card, Chip, Loading, P, Screen, Section, useTheme } from '@/components/ui';
 import { api, authHeaders } from '@/lib/api';
 import { isComplimentary } from '@/lib/billing';
 import { stickerTestHref } from '@/lib/car-setup';
@@ -24,7 +26,11 @@ import {
   type SubscriptionSummary,
 } from '@/lib/portal';
 import { pt, type MessageKey } from '@/lib/portal-i18n';
-import { type as typeScale } from '@/theme/tokens';
+import { space, type as typeScale } from '@/theme/tokens';
+
+// The real sticker in front of its envelope (Gemini, Task 9), the canvas photo of frame 5.4.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- bundled photo (Metro asset id)
+const envelope = require('../../../../assets/images/sticker-envelope.jpg');
 
 type OrderResult = { id?: string; url: string; free: boolean };
 
@@ -35,10 +41,12 @@ function shipPriceText(o: PrintOptions): string {
 }
 
 /**
- * The print options (2026-11-21), one screen with the price on each option before anything is
- * confirmed. First „Drucken und zusenden lassen“ (free once as the welcome print, then 3 € incl. VAT,
- * paid on Stripe's page inside the app; owner decision 2026-11-29: the order comes first), then
- * „Selbst drucken – kostenlos“ (PDF 80 × 80 mm with cut marks, PNG, SVG; always free). Opened with
+ * „Drucken & bestellen“ (redesign 2027, frame 5.4; the print options of 2026-11-21): one screen with
+ * the price on each option before anything is confirmed. First „Drucken und zusenden lassen“ with the
+ * sticker photo and „Empfohlen“ (free once as the welcome print, then 3 € incl. VAT, paid on Stripe's
+ * page inside the app; owner decision 2026-11-29: the order comes first), then „Selbst drucken –
+ * kostenlos“ (print, or the PDF 80 × 80 mm with cut marks, PNG, SVG to share or save; always free; this
+ * is also where the vehicle page's „Drucken“ and „Teilen oder sichern“ moved). Opened with
  * `bestellen=1` (sticker card, success screen) the order confirmation is open at once. Below: this
  * vehicle's print orders and their status.
  */
@@ -103,7 +111,7 @@ export default function PrintScreen() {
         </>
       ) : (
         <>
-          <Title>{t('printTitle')}</Title>
+          <Stack.Screen options={{ title: t('printOrderTitle') }} />
           <P muted>{t('printIntro')}</P>
         </>
       )}
@@ -137,8 +145,7 @@ export default function PrintScreen() {
         />
       )}
       {orders.length > 0 && (
-        <Card>
-          <Title>{t('printOrders')}</Title>
+        <Section title={t('printOrders')}>
           {orders.map((o) => (
             <View key={o.id}>
               <P>
@@ -153,7 +160,7 @@ export default function PrintScreen() {
               )}
             </View>
           ))}
-        </Card>
+        </Section>
       )}
     </Screen>
   );
@@ -186,12 +193,21 @@ function SelfPrint({ vehicleId }: { vehicleId: string }) {
       setBusy(null);
     }
   };
+  // The three files side by side (canvas PDF · PNG · SVG), each shared or saved through the share sheet.
+  const files: [DecalFile, string][] = [
+    ['pdf', t('printPdf')],
+    ['png', t('printPng')],
+    ['svg', t('printSvg')],
+  ];
   return (
     <Card>
-      <View testID="print-self">
-        <PriceHead title={t('printSelfTitle')} tone="ok" />
+      <View testID="print-self" style={s.selfHead}>
+        <IconTile icon="printer" />
+        <View style={s.flex}>
+          <PriceHead title={t('printSelfTitle')} tone="ok" />
+        </View>
       </View>
-      <P>{t('printSelfText')}</P>
+      <P muted>{t('printSelfText')}</P>
       <Banner tone="warn">{t('printPaper')}</Banner>
       <Button
         label={t('decalPrint')}
@@ -199,32 +215,18 @@ function SelfPrint({ vehicleId }: { vehicleId: string }) {
         busy={busy === 'print'}
         testID="self-print"
       />
-      <Button
-        label={t('decalShare')}
-        variant="secondary"
-        onPress={() => void run('pdf')}
-        busy={busy === 'pdf'}
-        testID="self-pdf"
-      />
-      <View style={s.row}>
-        <View style={s.half}>
-          <Button
-            label={t('printPng')}
-            variant="secondary"
-            onPress={() => void run('png')}
-            busy={busy === 'png'}
-            testID="self-png"
-          />
-        </View>
-        <View style={s.half}>
-          <Button
-            label={t('printSvg')}
-            variant="secondary"
-            onPress={() => void run('svg')}
-            busy={busy === 'svg'}
-            testID="self-svg"
-          />
-        </View>
+      <View style={s.files}>
+        {files.map(([kind, label]) => (
+          <View key={kind} style={s.file}>
+            <Button
+              label={label}
+              variant="secondary"
+              onPress={() => void run(kind)}
+              busy={busy === kind}
+              testID={`self-${kind}`}
+            />
+          </View>
+        ))}
       </View>
       {error && <Banner tone="err">{error}</Banner>}
     </Card>
@@ -278,116 +280,130 @@ function Shipped({
   }, []);
 
   return (
-    <Card>
-      <View testID="print-ship">
-        <PriceHead
-          title={t('printShipTitle')}
-          price={shipPriceText(options)}
-          tone={free ? 'ok' : 'info'}
-        />
-      </View>
-      {result === 'done' && <Banner tone="ok">{t('printShipDone')}</Banner>}
-      {result === 'canceled' && <Banner tone="info">{t('payCanceled')}</Banner>}
-      {step === 'choose' ? (
-        <>
-          <P>{t(stock ? 'printShipText' : 'printShipTextOwn')}</P>
-          <Button
-            label={t('printShipStart')}
-            onPress={() => {
-              setResult(null);
-              setStep('confirm');
-            }}
-            testID="ship-start"
-          />
-        </>
-      ) : (
-        <View style={s.confirm} testID="ship-confirm">
-          <Text accessibilityRole="header" style={[typeScale.heading, { color: c.fg }]}>
-            {t('printConfirmTitle')}
-          </Text>
-          <P muted>{stock ? t('printConfirmIntro') : t('printConfirmIntroOwn')}</P>
-          {stock && (
-            <View testID="ship-new-code">
-              <Banner tone="info">{t('printConfirmNewCode')}</Banner>
+    <Card style={!setup && s.photoCard}>
+      {/* The sticker photo (frame 5.4); the set-up's head above already shows it. */}
+      {!setup && (
+        <SetupPhoto source={envelope} height={170} focusY={0.6} style={s.flatPhoto}>
+          <View style={s.chipSpot}>
+            <View style={[s.recommended, { backgroundColor: c.accent }]}>
+              <Text style={[typeScale.caption, { color: c.accentFg, fontWeight: '800' }]}>
+                {t('printRecommended')}
+              </Text>
             </View>
-          )}
-          {!stock && preview && headers && (
-            <View style={[s.preview, { borderColor: c.border }]}>
-              <Image
-                testID="ship-preview"
-                source={{ uri: preview, headers }}
-                contentFit="contain"
-                style={s.previewImage}
-                accessible={false}
-              />
-            </View>
-          )}
-          {!stock && <P>{t('printConfirmLabel', { label })}</P>}
-          {!labelValid && (
-            <>
-              <Banner tone="err">{t('printLabelInvalid', { label })}</Banner>
-              <Button
-                variant="secondary"
-                label={t('printEditName')}
-                onPress={() =>
-                  router.push({ pathname: '/fahrzeug/[id]', params: { id: vehicle.id } })
-                }
-                testID="ship-edit-name"
-              />
-            </>
-          )}
-          <Text accessibilityRole="header" style={[typeScale.heading, { color: c.fg }]}>
-            {t('printAddressTitle')}
-          </Text>
-          {/* TODO [LEGAL REVIEW] LEGAL_REVIEW.md §16: the sticker's value on a withdrawal. */}
-          {!complimentary && (
-            <View testID="ship-notice">
-              <Banner tone="info">{t('printPersonalNotice')}</Banner>
-            </View>
-          )}
-          <AddressForm
-            intro={t(stock ? 'printShipText' : 'printShipTextOwn')}
-            initial={options.addressPrefill ?? null}
-            disabled={!labelValid}
-            submitLabel={free ? t('printConfirmFree') : t('printConfirmPaid', { price })}
-            onSubmit={async (address) => {
-              setResult(null);
-              const order = await api<OrderResult>(`/v1/vehicles/${vehicle.id}/order-print`, {
-                body: { address, personalizationConfirmed: true, appReturn: appReturnUrl() },
-              });
-              let done = order.free;
-              if (!order.free) {
-                // The order exists unpaid; Stripe's page with the price opens inside the app.
-                const pay = await payInApp(async () => order);
-                done = pay.result === 'success';
-                if (!done) setResult('canceled');
-              }
-              setStep('choose');
-              await onOrdered();
-              // Owner request 2026-11-29: a real confirmation screen, not only a banner.
-              if (done) {
-                track('sticker_order_done');
-                setResult('done');
-                router.push({
-                  pathname: '/fahrzeug/bestellt',
-                  params: {
-                    orderId: order.id ?? '',
-                    name: address.name,
-                    line1: address.line1,
-                    line2: address.line2 ?? '',
-                    postalCode: address.postalCode,
-                    city: address.city,
-                    paidCents: String(order.free ? 0 : options.shipped.priceCents),
-                    vehicleId: vehicle.id,
-                    ...(setup ? { setup: '1' } : {}),
-                  },
-                });
-              }
-            }}
-          />
-          <Button variant="ghost" label={t('back')} onPress={() => setStep('choose')} />
-        </View>
+          </View>
+        </SetupPhoto>
       )}
+      <View style={[s.shipBody, setup && s.shipBodyFlat]}>
+        <View testID="print-ship">
+          <PriceHead
+            title={t('printShipTitle')}
+            price={shipPriceText(options)}
+            tone={free ? 'ok' : 'info'}
+          />
+        </View>
+        {result === 'done' && <Banner tone="ok">{t('printShipDone')}</Banner>}
+        {result === 'canceled' && <Banner tone="info">{t('payCanceled')}</Banner>}
+        {step === 'choose' ? (
+          <>
+            <P>{t(stock ? 'printShipText' : 'printShipTextOwn')}</P>
+            <Button
+              label={t('printShipStart')}
+              onPress={() => {
+                setResult(null);
+                setStep('confirm');
+              }}
+              testID="ship-start"
+            />
+          </>
+        ) : (
+          <View style={s.confirm} testID="ship-confirm">
+            <Text accessibilityRole="header" style={[typeScale.heading, { color: c.fg }]}>
+              {t('printConfirmTitle')}
+            </Text>
+            <P muted>{stock ? t('printConfirmIntro') : t('printConfirmIntroOwn')}</P>
+            {stock && (
+              <View testID="ship-new-code">
+                <Banner tone="info">{t('printConfirmNewCode')}</Banner>
+              </View>
+            )}
+            {!stock && preview && headers && (
+              <View style={[s.preview, { borderColor: c.border }]}>
+                <Image
+                  testID="ship-preview"
+                  source={{ uri: preview, headers }}
+                  contentFit="contain"
+                  style={s.previewImage}
+                  accessible={false}
+                />
+              </View>
+            )}
+            {!stock && <P>{t('printConfirmLabel', { label })}</P>}
+            {!labelValid && (
+              <>
+                <Banner tone="err">{t('printLabelInvalid', { label })}</Banner>
+                <Button
+                  variant="secondary"
+                  label={t('printEditName')}
+                  onPress={() =>
+                    router.push({ pathname: '/fahrzeug/[id]', params: { id: vehicle.id } })
+                  }
+                  testID="ship-edit-name"
+                />
+              </>
+            )}
+            <Text accessibilityRole="header" style={[typeScale.heading, { color: c.fg }]}>
+              {t('printAddressTitle')}
+            </Text>
+            {/* TODO [LEGAL REVIEW] LEGAL_REVIEW.md §16: the sticker's value on a withdrawal. */}
+            {!complimentary && (
+              <View testID="ship-notice">
+                <Banner tone="info">{t('printPersonalNotice')}</Banner>
+              </View>
+            )}
+            <AddressForm
+              intro={t(stock ? 'printShipText' : 'printShipTextOwn')}
+              initial={options.addressPrefill ?? null}
+              disabled={!labelValid}
+              submitLabel={free ? t('printConfirmFree') : t('printConfirmPaid', { price })}
+              onSubmit={async (address) => {
+                setResult(null);
+                const order = await api<OrderResult>(`/v1/vehicles/${vehicle.id}/order-print`, {
+                  body: { address, personalizationConfirmed: true, appReturn: appReturnUrl() },
+                });
+                let done = order.free;
+                if (!order.free) {
+                  // The order exists unpaid; Stripe's page with the price opens inside the app.
+                  const pay = await payInApp(async () => order);
+                  done = pay.result === 'success';
+                  if (!done) setResult('canceled');
+                }
+                setStep('choose');
+                await onOrdered();
+                // Owner request 2026-11-29: a real confirmation screen, not only a banner.
+                if (done) {
+                  track('sticker_order_done');
+                  setResult('done');
+                  router.push({
+                    pathname: '/fahrzeug/bestellt',
+                    params: {
+                      orderId: order.id ?? '',
+                      name: address.name,
+                      line1: address.line1,
+                      line2: address.line2 ?? '',
+                      postalCode: address.postalCode,
+                      city: address.city,
+                      paidCents: String(order.free ? 0 : options.shipped.priceCents),
+                      vehicleId: vehicle.id,
+                      ...(setup ? { setup: '1' } : {}),
+                    },
+                  });
+                }
+              }}
+            />
+            <Button variant="ghost" label={t('back')} onPress={() => setStep('choose')} />
+          </View>
+        )}
+      </View>
     </Card>
   );
 }
@@ -404,6 +420,22 @@ const s = StyleSheet.create({
   },
   previewImage: { width: '100%', height: '100%' },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  row: { flexDirection: 'row', gap: 10 },
-  half: { flex: 1 },
+  flex: { flex: 1 },
+  selfHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  // Side by side on a phone; below each other at 320 pt or with large text.
+  files: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  file: { flexGrow: 1, flexBasis: 96 },
+  photoCard: { padding: 0, gap: 0, overflow: 'hidden' },
+  flatPhoto: { borderRadius: 0, borderWidth: 0 },
+  shipBody: { padding: space.lg, gap: space.sm },
+  shipBodyFlat: { padding: 0 },
+  // Room to wrap on the photo with large text, never past its edge.
+  chipSpot: { position: 'absolute', left: 12, right: 12, top: 12, alignItems: 'flex-start' },
+  recommended: {
+    minHeight: 30,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 15,
+  },
 });

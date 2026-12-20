@@ -450,6 +450,24 @@ describe('the sticker test', () => {
     expect(screen.queryByTestId('sticker-test-result')).toBeNull();
   });
 
+  it('a successful start clears an earlier error (device test 2026-12-19, moved from the vehicle page)', async () => {
+    let calls = 0;
+    api({
+      [`GET /v1/vehicles/${VEHICLE}`]: () => json(vehicle()),
+      [`POST /v1/vehicles/${VEHICLE}/test-window`]: () =>
+        ++calls === 1
+          ? json({ error: 'demo_read_only' }, 403)
+          : json({ until: until(), scanUrl: 'https://pkshd.de/s/K3Q9ABCDEFGH' }),
+    });
+    mockParams = { id: VEHICLE, test: '1' };
+    await render(<VehicleRoute />);
+    await fireEvent.press(await screen.findByLabelText(t('stickerTestQr')));
+    expect(await screen.findByText(t('demoReadOnly'))).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(t('stickerTestQr')));
+    expect(await screen.findByLabelText(pt('decalTest.openHere'))).toBeTruthy();
+    expect(screen.queryByText(t('demoReadOnly'))).toBeNull();
+  });
+
   it('in the set-up, „Fertig“ and „Später testen“ lead to Start', async () => {
     api({ [`GET /v1/vehicles/${VEHICLE}`]: () => json(vehicle()) });
     mockParams = { id: VEHICLE, test: '1', setup: '1' };
@@ -480,6 +498,45 @@ describe('the sticker test', () => {
     // The demo's fixed data is no test result: its answer is the demo alert's push.
     await backInTheApp();
     expect(screen.queryByTestId('sticker-test-result')).toBeNull();
+  });
+});
+
+describe('the demo vehicle (frame 7.2)', () => {
+  it('shows the tested sticker, the tip and „Aufkleber testen“; printing and locking are off', async () => {
+    api({ 'POST /v1/app/funnel': () => json({}) });
+    startDemo();
+    mockParams = { id: DEMO_VEHICLE_ID };
+    await render(<VehicleRoute />);
+    // The demo sticker is our chip sticker and was tested: both active, as on the demo's Start.
+    expect(await screen.findByTestId('chip-qr')).toHaveTextContent(t('vehicleQrActive'));
+    expect(screen.getByTestId('chip-nfc')).toHaveTextContent(t('vehicleNfcActive'));
+    expect(screen.getByTestId('demo-vehicle-tip')).toHaveTextContent(
+      t('demoVehicleTip', { button: `„${pt('decalTest.button')}“` }),
+    );
+    // The coach's way (Fahrzeuge → Ihr Auto → „Aufkleber testen“) opens the one test screen, which
+    // opens the real scanner page in the demo (above).
+    await fireEvent.press(
+      screen.getByLabelText(`${pt('decalTest.button')}, ${t('vehicleTestRowDemo')}`),
+    );
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/[id]',
+      params: { id: DEMO_VEHICLE_ID, test: '1' },
+    });
+    for (const id of ['vehicle-print', 'revoke']) {
+      const row = screen.getByTestId(id);
+      expect(row.props.accessibilityState).toEqual({ disabled: true });
+      expect(row).toHaveTextContent(t('demoNotHere'), { exact: false });
+    }
+    // Nothing else of the owner's page: no photo, no switch, no new code, no delete.
+    expect(screen.queryByTestId('vehicle-photo')).toBeNull();
+    expect(screen.queryByTestId('protection-switch')).toBeNull();
+    expect(screen.queryByText(t('newCodeTitle'))).toBeNull();
+    expect(screen.queryByText(pt('vehicles.delete'))).toBeNull();
+    // Read-only: no request reached the owner API.
+    const owner = (global.fetch as jest.Mock).mock.calls.filter(([u]: [string]) =>
+      u.includes('/v1/vehicles'),
+    );
+    expect(owner).toHaveLength(0);
   });
 });
 

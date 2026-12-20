@@ -43,6 +43,7 @@ export async function waitForNewCode(
  * postal address), then Stripe's page inside the app — never an in-app purchase (a physical product).
  * The payment issues the new code on the server; this screen then shows it with „Drucken“ and the PDF.
  * Within the 10-day wait the API refuses before any payment page opens; the screen shows the date.
+ * Redesign 2027 (frames 5.2/5.3): the sticker as on the vehicle page, centred, on its white paper.
  */
 export default function PaidNewCode() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -123,7 +124,7 @@ export default function PaidNewCode() {
               <Banner tone="ok">{t('newCodePaidDone')}</Banner>
             </View>
             {preview && (
-              <View style={[s.preview, { borderColor: c.border }]}>
+              <View style={[s.preview, { backgroundColor: c.paper, borderColor: c.glassBorder }]}>
                 <Image
                   testID="new-code-preview"
                   source={{ uri: preview, headers: headers! }}
@@ -160,9 +161,9 @@ export default function PaidNewCode() {
   return (
     <Screen>
       <View style={s.head}>
-        <Text accessibilityRole="header" style={[typeScale.title, { color: c.fg, flexShrink: 1 }]}>
-          {t('newCodePaidTitle')}
-        </Text>
+        <View style={s.shrink}>
+          <Title>{t('newCodePaidTitle')}</Title>
+        </View>
         <Chip tone="info">{price}</Chip>
       </View>
       {phase === 'canceled' && <Banner tone="info">{t('payCanceled')}</Banner>}
@@ -185,7 +186,7 @@ export default function PaidNewCode() {
           <P>{t('newCodePaidIntro')}</P>
           <P muted>{t('newCodeLimit', { days: options.cooldownDays })}</P>
           {preview && (
-            <View style={[s.preview, { borderColor: c.border }]}>
+            <View style={[s.preview, { backgroundColor: c.paper, borderColor: c.glassBorder }]}>
               <Image
                 source={{ uri: preview, headers: headers! }}
                 contentFit="contain"
@@ -258,6 +259,16 @@ export default function PaidNewCode() {
 
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  preview: { borderWidth: 1, borderRadius: 16, padding: 12, alignItems: 'center' },
-  previewImage: { width: '100%', aspectRatio: 1 },
+  shrink: { flexShrink: 1 },
+  // Canvas `.decal`: 196 pt, radius 20, a faint ring (the same sticker as on the vehicle page).
+  preview: {
+    alignSelf: 'center',
+    width: 196,
+    height: 196,
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 6,
+    overflow: 'hidden',
+  },
+  previewImage: { width: '100%', height: '100%' },
 });

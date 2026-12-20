@@ -19,11 +19,6 @@ export interface PlacedOrder {
 /** The short reference staff and customer can quote (the first 8 characters of the order id). */
 export const orderRef = (id: string) => id.replace(/-/g, '').slice(0, 8).toUpperCase();
 
-/** Canvas `.ic.g` (the green tile of frame 3.4) and the timeline's dots. */
-const GREEN = { tile: 'rgba(74,222,128,0.14)', icon: '#86efac', done: '#22c55e' };
-const DOT_IDLE = 'rgba(255,255,255,0.22)';
-const LINE = 'rgba(255,255,255,0.14)';
-
 /**
  * The order confirmation (owner request 2026-11-29): after „Jetzt bestellen“ (the free sticker) and
  * after a paid sticker or new code, a calm success moment instead of a one-line banner: the order
@@ -46,8 +41,9 @@ export function OrderConfirmation({ order }: { order: PlacedOrder }) {
   return (
     <View style={s.wrap} testID="order-confirmation">
       <View style={s.head} accessibilityLiveRegion="polite">
-        <View style={[s.bigIcon, { backgroundColor: GREEN.tile }]} accessible={false}>
-          <Icon name="truck" size={30} color={GREEN.icon} />
+        {/* Canvas `.ic.g`: the green tile of frame 3.4. */}
+        <View style={[s.bigIcon, { backgroundColor: c.tileGreen }]} accessible={false}>
+          <Icon name="truck" size={30} color={c.tileGreenFg} />
         </View>
         <Title highlight={t('orderDoneTitleHl')}>{t('orderDoneTitle')}</Title>
         <P muted>{order.newCode ? t('orderDoneTextNewCode') : t('orderDoneText')}</P>
@@ -81,20 +77,20 @@ export function OrderConfirmation({ order }: { order: PlacedOrder }) {
                       s.dot,
                       { backgroundColor: c.bg },
                       step.state === 'done' && {
-                        backgroundColor: GREEN.done,
-                        borderColor: GREEN.done,
+                        backgroundColor: c.timelineDone,
+                        borderColor: c.timelineDone,
                       },
                       step.state === 'current' && {
                         borderColor: c.highlight,
                         shadowColor: c.highlight,
                         ...s.dotNow,
                       },
-                      step.state === 'next' && { borderColor: DOT_IDLE },
+                      step.state === 'next' && { borderColor: c.timelineIdle },
                     ]}
                   >
                     {step.state === 'done' && <Icon name="check" size={14} color={c.bg} />}
                   </View>
-                  {!last && <View style={[s.line, { backgroundColor: LINE }]} />}
+                  {!last && <View style={[s.line, { backgroundColor: c.timelineLine }]} />}
                 </View>
                 <View style={[s.stepText, last && { paddingBottom: 0 }]}>
                   <Text

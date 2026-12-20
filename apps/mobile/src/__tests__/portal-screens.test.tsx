@@ -292,6 +292,34 @@ describe('vehicles tab (redesign)', () => {
     expect(screen.getByText(pt('portal.howTitle'))).toBeTruthy();
   });
 
+  it('a photo card per car with an honest status chip and the last test (frame 5.1)', async () => {
+    const decal = vehicle().decal!;
+    const show = async (d: Partial<NonNullable<PortalVehicle['decal']>>) => {
+      api({
+        'GET /v1/vehicles': () => json({ vehicles: [vehicle({ decal: { ...decal, ...d } })] }),
+        'GET /v1/billing/subscription': () => json({ subscription: subscription() }),
+        'GET /v1/orders': () => json({ orders: [] }),
+      });
+      return render(<Vehicles />);
+    };
+    let view = await show({ lastTestAt: null });
+    expect(await screen.findByText(t('vehicleCardUntested'))).toBeTruthy();
+    expect(screen.getByText(pt('decalTest.never'))).toBeTruthy();
+    // No „aktiv“ before a test (the old chip said „Aufkleber: aktiv“ for any assigned code).
+    expect(screen.queryByText(/aktiv/)).toBeNull();
+    expect(screen.getByText(pt('vehicles.title'))).toBeTruthy();
+    await view.unmount();
+
+    view = await show({ lastTestAt: '2026-12-18T10:00:00Z', serial: 'PS-000042' });
+    expect(await screen.findByText(t('startStickerActive'))).toBeTruthy();
+    await view.unmount();
+    view = await show({ lastTestAt: '2026-12-18T10:00:00Z' });
+    expect(await screen.findByText(t('startQrActive'))).toBeTruthy();
+    // The bundled car until the owner picks a photo of their own.
+    expect(screen.getAllByTestId('photo').length).toBeGreaterThan(0);
+    await view.unmount();
+  });
+
   it('no vehicles yet: a friendly empty state', async () => {
     api({
       'GET /v1/vehicles': () => json({ vehicles: [] }),
@@ -330,6 +358,123 @@ describe('vehicle detail', () => {
       ...over,
     });
 
+  it('the vehicle shows its sticker with QR and NFC status', async () => {
+    const decal = vehicle().decal!;
+    const show = async (d: Partial<NonNullable<PortalVehicle['decal']>>) => {
+      routes({
+        [`GET /v1/vehicles/${VEHICLE}`]: () => json(vehicle({ decal: { ...decal, ...d } })),
+      });
+      const view = await render(<VehicleDetail />);
+      await screen.findAllByTestId('decal-image');
+      return view;
+    };
+
+    // Our QR + NFC sticker, tested: both active, and its serial number.
+    let view = await show({ serial: 'PS-000042', lastTestAt: '2026-12-18T10:00:00Z' });
+    const [sticker] = screen.getAllByTestId('decal-image');
+    expect(sticker!.props.children).toContain(`/v1/vehicles/${VEHICLE}/decal.svg?k=t1`);
+    expect(screen.getByTestId('chip-qr')).toHaveTextContent(t('vehicleQrActive'));
+    expect(screen.getByTestId('chip-nfc')).toHaveTextContent(t('vehicleNfcActive'));
+    expect(screen.getByText('PS-000042')).toBeTruthy();
+    expect(screen.getByLabelText(t('stickerSerial', { serial: 'PS-000042' }))).toBeTruthy();
+    await view.unmount();
+
+    // Not tested yet: nothing says „aktiv“ (as on Start).
+    view = await show({ serial: 'PS-000042', lastTestAt: null });
+    expect(screen.getByTestId('chip-qr')).toHaveTextContent(t('vehicleQrUntested'));
+    expect(screen.getByTestId('chip-nfc')).toHaveTextContent(t('vehicleNfcUntested'));
+    expect(screen.queryByText(t('vehicleQrActive'))).toBeNull();
+    await view.unmount();
+
+    // A new sticker on its way (change-over): its code is not tested yet either.
+    view = await show({
+      serial: 'PS-000042',
+      lastTestAt: '2026-12-18T10:00:00Z',
+      changeOver: { oldCodeUntil: null },
+    });
+    expect(screen.getByTestId('chip-qr')).toHaveTextContent(t('vehicleQrUntested'));
+    await view.unmount();
+
+    // Self-printed (no chip): QR only, never NFC.
+    view = await show({ lastTestAt: '2026-12-18T10:00:00Z' });
+    expect(screen.getByTestId('chip-qr')).toHaveTextContent(t('vehicleQrActive'));
+    expect(screen.queryByTestId('chip-nfc')).toBeNull();
+    expect(within(screen.getByTestId('vehicle-sticker')).queryByText(/NFC/)).toBeNull();
+    await view.unmount();
+  });
+
+  it('locking a code shows the three facts and Jetzt sperren', async () => {
+    let current = vehicle();
+    routes({
+      [`GET /v1/vehicles/${VEHICLE}`]: () => json(current),
+      [`POST /v1/vehicles/${VEHICLE}/tokens/revoke`]: () => {
+        current = vehicle({ decal: null });
+        return json(current);
+      },
+      [`GET /v1/vehicles/${VEHICLE}/new-code`]: () => json(newCode()),
+    });
+    const posts = () =>
+      (global.fetch as jest.Mock).mock.calls
+        .filter(([, i]: [string, RequestInit | undefined]) => i?.method === 'POST')
+        .map(([u]: [string]) => u.replace('https://api.test', ''));
+    await render(<VehicleDetail />);
+
+    // „Code sperren“ opens the sheet (frame 5.3); „Abbrechen“ closes it, nothing is locked.
+    await fireEvent.press(await screen.findByTestId('revoke'));
+    expect(await screen.findByText(t('revokeSheetTitle'))).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(pt('common.cancel')));
+    expect(posts()).toHaveLength(0);
+
+    await fireEvent.press(screen.getByTestId('revoke'));
+    // Three facts, in the approved wording: the old code, the lock itself, a new code and its cost.
+    const facts = [1, 2, 3].map((n) => screen.getByTestId(`revoke-fact-${n}`));
+    expect(facts[0]).toHaveTextContent(t('revokeConfirm1'));
+    expect(facts[1]).toHaveTextContent(`${t('revokeFactFree')} ${t('revokeConfirm2')}`);
+    expect(facts[2]).toHaveTextContent(
+      `${t('revokeConfirm3', { days: 10 })} ${t('revokeConfirm4', { price: euro(300, 'de') })}`,
+    );
+    expect(t('revokeNow')).toBe('Jetzt sperren');
+    await fireEvent.press(screen.getByLabelText(t('revokeNow')));
+
+    expect(await screen.findByText(t('noCodeTitle'))).toBeTruthy();
+    expect(screen.getByText(t('revokeDone'))).toBeTruthy();
+    expect(sent('POST', '/tokens/revoke')).toEqual({ confirm: true, reason: 'leaked' });
+    // No new code was requested: only the explicit button does that.
+    expect(posts()).not.toContain(`/v1/vehicles/${VEHICLE}/tokens`);
+    expect(screen.queryAllByTestId('decal-image')).toHaveLength(0);
+    expect(screen.queryByText(t('revokeSheetTitle'))).toBeNull();
+  });
+
+  it('the actions are one list: test, print and order, photo, protected mode, lock', async () => {
+    routes({
+      [`PUT /v1/vehicles/${VEHICLE}/protection`]: () =>
+        json({ active: true, source: 'manual', activeUntil: null }),
+    });
+    await render(<VehicleDetail />);
+    // One test (the new screen, frame 3.5) and the coach's way to it: „Fahrzeuge → Ihr Auto → Aufkleber testen“.
+    await fireEvent.press(await screen.findByTestId('vehicle-test'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/[id]',
+      params: { id: VEHICLE, test: '1' },
+    });
+    expect(t('coachTry2')).toContain(`„${pt('decalTest.button')}“`);
+    expect(screen.getByLabelText(pt('decalTest.button'))).toBeTruthy();
+    expect(screen.queryByTestId('decal-print')).toBeNull();
+    await fireEvent.press(screen.getByTestId('vehicle-print'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/drucken/[id]',
+      params: { id: VEHICLE },
+    });
+    await fireEvent.press(screen.getByTestId('vehicle-photo'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/foto/[id]',
+      params: { id: VEHICLE, nickname: 'Der Blaue' },
+    });
+    await fireEvent(screen.getByTestId('protection-switch'), 'valueChange', true);
+    await waitFor(() => expect(sent('PUT', '/protection')).toEqual({ active: true }));
+    expect(await screen.findByText(pt('protectedMode.activeManual'))).toBeTruthy();
+  });
+
   it('shows the QR code, loaded with the session', async () => {
     routes();
     await render(<VehicleDetail />);
@@ -354,7 +499,8 @@ describe('vehicle detail', () => {
         ),
     });
     await render(<VehicleDetail />);
-    expect(await screen.findByText(t('stickerSerial', { serial: 'PS-000042' }))).toBeTruthy();
+    expect(await screen.findByLabelText(t('stickerSerial', { serial: 'PS-000042' }))).toBeTruthy();
+    expect(screen.getByTestId('sticker-card')).toHaveTextContent('PS-000042');
     expect(screen.getByTestId('change-over')).toBeTruthy();
     expect(screen.getByText(t('changeOverTitle'), { exact: false })).toBeTruthy();
   });
@@ -367,80 +513,18 @@ describe('vehicle detail', () => {
     expect(screen.queryByTestId('change-over')).toBeNull();
   });
 
-  it('QR with print and share; the guide is folded; no design to choose (2026-11-29)', async () => {
+  it('one QR preview; print and share are on „Drucken & bestellen“; the guide is folded (2026-11-29)', async () => {
     routes();
     await render(<VehicleDetail />);
     expect(await screen.findAllByTestId('decal-image')).toHaveLength(1); // one preview only
-    expect(screen.getByTestId('decal-print')).toBeTruthy();
-    expect(screen.getByTestId('decal-share')).toBeTruthy();
+    // Printing and sharing the PDF moved to the print screen's „Selbst drucken“ (frame 5.4).
+    expect(screen.queryByTestId('decal-print')).toBeNull();
+    expect(screen.queryByTestId('decal-share')).toBeNull();
+    expect(screen.getByLabelText(t('printOrderTitle'))).toBeTruthy();
     expect(screen.queryByText(t('decalGuideStep1'), { exact: false })).toBeNull();
     await fireEvent.press(screen.getByTestId('decal-guide'));
     expect(screen.getByText(`1. ${t('decalGuideStep1')}`)).toBeTruthy();
     expect(screen.queryByTestId('design-open')).toBeNull();
-  });
-
-  it('„Aufkleber testen" opens the test window and the scan page', async () => {
-    routes({
-      [`POST /v1/vehicles/${VEHICLE}/test-window`]: () =>
-        json({ until: '2026-11-19T12:10:00Z', scanUrl: 'https://pkshd.de/s/K3Q9ABCDEFGH' }),
-    });
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await render(<VehicleDetail />);
-    await fireEvent.press(await screen.findByLabelText(pt('decalTest.button')));
-    await fireEvent.press(await screen.findByLabelText(pt('decalTest.openHere')));
-    expect(open).toHaveBeenCalledWith('https://pkshd.de/s/K3Q9ABCDEFGH');
-  });
-
-  it('a successful „Aufkleber testen“ clears an earlier error (device test 2026-12-19)', async () => {
-    let calls = 0;
-    routes({
-      [`POST /v1/vehicles/${VEHICLE}/test-window`]: () =>
-        ++calls === 1
-          ? json({ error: 'demo_read_only' }, 403)
-          : json({ until: '2026-11-19T12:10:00Z', scanUrl: 'https://pkshd.de/s/K3Q9ABCDEFGH' }),
-    });
-    await render(<VehicleDetail />);
-    await fireEvent.press(await screen.findByLabelText(pt('decalTest.button')));
-    expect(await screen.findByText(t('demoReadOnly'))).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(pt('decalTest.button')));
-    expect(await screen.findByLabelText(pt('decalTest.openHere'))).toBeTruthy();
-    expect(screen.queryByText(t('demoReadOnly'))).toBeNull();
-  });
-
-  it('„Sperren“ explains what happens, revokes the code and creates NO new one', async () => {
-    let current = vehicle();
-    routes({
-      [`GET /v1/vehicles/${VEHICLE}`]: () => json(current),
-      [`POST /v1/vehicles/${VEHICLE}/tokens/revoke`]: () => {
-        current = vehicle({ decal: null });
-        return json(current);
-      },
-      [`GET /v1/vehicles/${VEHICLE}/new-code`]: () => json(newCode()),
-    });
-    const ask = jest
-      .spyOn(Alert, 'alert')
-      .mockImplementation((_t, _m, buttons) => buttons?.[1]?.onPress?.());
-    await render(<VehicleDetail />);
-    await fireEvent.press(await screen.findByTestId('revoke'));
-    const [title, message] = ask.mock.calls[0]!;
-    expect(title).toBe(t('revokeConfirmTitle'));
-    for (const line of [
-      t('revokeConfirm1'),
-      t('revokeConfirm2'),
-      t('revokeConfirm3', { days: 10 }),
-      t('revokeConfirm4', { price: euro(300, 'de') }),
-    ]) {
-      expect(message).toContain(line);
-    }
-    expect(await screen.findByText(t('noCodeTitle'))).toBeTruthy();
-    expect(screen.getByText(t('revokeDone'))).toBeTruthy();
-    expect(sent('POST', '/tokens/revoke')).toEqual({ confirm: true, reason: 'leaked' });
-    // No new code was requested: only the explicit button does that.
-    const posts = (global.fetch as jest.Mock).mock.calls
-      .filter(([, i]: [string, RequestInit | undefined]) => i?.method === 'POST')
-      .map(([u]: [string]) => u.replace('https://api.test', ''));
-    expect(posts).not.toContain(`/v1/vehicles/${VEHICLE}/tokens`);
-    expect(screen.queryAllByTestId('decal-image')).toHaveLength(0);
   });
 
   it('without a code: „Neuen Code erstellen“ (free) brings the QR code back', async () => {

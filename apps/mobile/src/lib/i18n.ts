@@ -329,8 +329,6 @@ const de = {
   signUpNext3: 'Handynummer bestätigen – für die SMS, wenn Sie nicht reagieren',
   signUpNext4: 'Tarif wählen',
   signUpNext5: 'Auto anlegen – Ihr QR-Code ist sofort fertig',
-  qrSuccessNext:
-    'Aufkleber mit NFC-Chip bestellen – der erste ist kostenlos. Bis er da ist, können Sie den QR-Code selbst ausdrucken.',
   setupChannelInfo:
     'Warnungen kommen als Mitteilung aufs Handy. Dafür braucht die App Ihre Erlaubnis.',
   setupPhoneInfo: 'Reagieren Sie 30 Minuten nicht, schicken wir eine SMS an diese Nummer.',
@@ -478,12 +476,6 @@ const de = {
   successStep3: 'Aufkleber testen',
   successStep3Text: 'Kleben, scannen, fertig',
   addCarCta: 'Auto anlegen',
-  qrSuccessTitle: 'Ihr Auto ist geschützt',
-  qrSuccessText:
-    'Der QR-Code für „{nickname}“ ist fertig. Jetzt fehlt nur noch der Aufkleber an der Scheibe.',
-  qrSuccessCta: 'Zum QR-Code',
-  // 2026-11-29: the first sticker is the next step, so the button opens its order at once.
-  qrSuccessCtaFree: 'Ersten Aufkleber kostenlos bestellen',
   // The sticker card at the top of the vehicle screen (2026-11-29): first the free one, then a new one.
   stickerFirstTitle: 'Ihr erster Aufkleber ist kostenlos',
   stickerFirstText:
@@ -648,16 +640,11 @@ const de = {
   newCodeDone:
     'Ihr neuer Code ist fertig. Drucken Sie ihn selbst aus oder lassen Sie ihn drucken und zusenden.',
   codeActive: 'Dieses Fahrzeug hat bereits einen aktiven Code.',
-  revokeTitle: 'Aufkleber sperren',
-  revokeIntro:
-    'Aufkleber verloren, beschädigt oder Auto verkauft? Sperren Sie den Code, dann funktioniert der Aufkleber sofort nicht mehr.',
   revokeReason: 'Grund',
   revokeReason_leaked: 'Code ist in falsche Hände geraten',
   revokeReason_car_sold: 'Auto verkauft',
   revokeReason_damaged: 'Aufkleber beschädigt oder verloren',
   revokeReason_other: 'Anderer Grund',
-  revokeButton: 'Sperren',
-  revokeConfirmTitle: 'Aufkleber wirklich sperren?',
   revokeConfirm1: 'Der alte Aufkleber funktioniert sofort nicht mehr.',
   revokeConfirm2: 'Es wird nicht automatisch ein neuer Code erstellt.',
   revokeConfirm3:
@@ -869,9 +856,25 @@ const de = {
     'Ihr erster Aufkleber mit QR-Code und NFC-Chip inklusive Versand ist im Abo enthalten.',
   welcomeCtaButton: 'Jetzt bestellen',
   // NFC sticker from stock (2026-11-27): the card on the vehicle screen and the change-over.
-  stickerCardTitle: 'Ihr Aufkleber',
   stickerSerial: 'Seriennummer {serial}',
-  stickerNfc: 'QR-Code und NFC-Chip: scannen oder Handy anhalten.',
+  // Vehicles in the new look (redesign 2027, frames 5.1–5.4, 7.2). „aktiv“ only after a successful
+  // test, NFC only for our chip stickers (as on Start).
+  vehicleQrActive: 'QR aktiv',
+  vehicleNfcActive: 'NFC aktiv',
+  vehicleQrUntested: 'QR noch nicht getestet',
+  vehicleNfcUntested: 'NFC noch nicht getestet',
+  vehicleCardUntested: 'Aufkleber noch nicht getestet',
+  vehicleTestRowDemo: 'Seite des Finders öffnen',
+  revokeRow: 'Code sperren',
+  revokeSheetTitle: 'Code sperren?',
+  revokeFactFree: 'Sperren ist kostenlos und gilt sofort.',
+  revokeNow: 'Jetzt sperren',
+  printOrderTitle: 'Drucken & bestellen',
+  printRecommended: 'Empfohlen',
+  printPdf: 'PDF-Datei',
+  demoNotHere: 'In der Demo nicht möglich',
+  // {button} is drawn in the coach blue: the row's own label („Aufkleber testen“).
+  demoVehicleTip: 'Tippen Sie auf {button} – dann sehen Sie, was der Finder sieht.',
   changeOverTitle: 'Neuer Aufkleber unterwegs',
   changeOverText:
     'Bringen Sie ihn innen an der Scheibe an und prüfen Sie ihn mit „Aufkleber testen“. Bis dahin funktioniert auch Ihr bisheriger Code.',
@@ -1208,8 +1211,6 @@ const en: Record<Key, string> = {
   signUpNext3: 'Confirm your mobile number – for the SMS if you do not respond',
   signUpNext4: 'Choose the plan',
   signUpNext5: 'Add your car – its QR code is ready at once',
-  qrSuccessNext:
-    'Order the sticker with NFC chip – the first one is free. Until it arrives, you can print the QR code yourself.',
   setupChannelInfo:
     'Alerts arrive as notifications on your phone. The app needs your permission for that.',
   setupPhoneInfo: 'If you do not respond for 30 minutes, we send an SMS to this number.',
@@ -1352,11 +1353,6 @@ const en: Record<Key, string> = {
   successStep3: 'Test the sticker',
   successStep3Text: 'Stick it, scan it, done',
   addCarCta: 'Add your car',
-  qrSuccessTitle: 'Your car is protected',
-  qrSuccessText:
-    'The QR code for “{nickname}” is ready. All that is missing is the sticker on the windscreen.',
-  qrSuccessCta: 'Go to the QR code',
-  qrSuccessCtaFree: 'Order your first sticker free',
   stickerFirstTitle: 'Your first sticker is free',
   stickerFirstText:
     'With QR code and NFC chip, shipping included. Order it now and it comes to you by post.',
@@ -1511,16 +1507,11 @@ const en: Record<Key, string> = {
   newCode: 'Create a new code',
   newCodeDone: 'Your new code is ready. Print it yourself or have it printed and sent to you.',
   codeActive: 'This vehicle already has an active code.',
-  revokeTitle: 'Block the decal',
-  revokeIntro:
-    'Decal lost, damaged or car sold? Block the code and the decal stops working at once.',
   revokeReason: 'Reason',
   revokeReason_leaked: 'The code got into the wrong hands',
   revokeReason_car_sold: 'Car sold',
   revokeReason_damaged: 'Decal damaged or lost',
   revokeReason_other: 'Other reason',
-  revokeButton: 'Block',
-  revokeConfirmTitle: 'Really block the decal?',
   revokeConfirm1: 'The old decal stops working at once.',
   revokeConfirm2: 'No new code is created automatically.',
   revokeConfirm3:
@@ -1715,9 +1706,22 @@ const en: Record<Key, string> = {
   welcomeCtaText:
     'Your first decal with a QR code and an NFC chip including shipping is included in your plan.',
   welcomeCtaButton: 'Order now',
-  stickerCardTitle: 'Your decal',
   stickerSerial: 'Serial number {serial}',
-  stickerNfc: 'QR code and NFC chip: scan it or hold a phone to it.',
+  vehicleQrActive: 'QR active',
+  vehicleNfcActive: 'NFC active',
+  vehicleQrUntested: 'QR not tested yet',
+  vehicleNfcUntested: 'NFC not tested yet',
+  vehicleCardUntested: 'Sticker not tested yet',
+  vehicleTestRowDemo: 'Open the finder’s page',
+  revokeRow: 'Block the code',
+  revokeSheetTitle: 'Block the code?',
+  revokeFactFree: 'Blocking is free and takes effect at once.',
+  revokeNow: 'Block now',
+  printOrderTitle: 'Print & order',
+  printRecommended: 'Recommended',
+  printPdf: 'PDF file',
+  demoNotHere: 'Not possible in the demo',
+  demoVehicleTip: 'Tap {button} – then you see what the finder sees.',
   changeOverTitle: 'New decal on its way',
   changeOverText:
     'Stick it on the inside of the window and check it with “Test decal”. Until then your current code keeps working too.',

@@ -1,14 +1,13 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import { CarArt } from '@/components/art';
-import { Celebration, useReducedMotion } from '@/components/celebration';
+import { useReducedMotion } from '@/components/celebration';
 import { LogoMark } from '@/components/icons';
-import { Banner, Button, Card, P, Screen, Title } from '@/components/ui';
+import { Button, Card, P, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { newCarHref } from '@/lib/car-setup';
 import { t } from '@/lib/i18n';
-import type { PrintOptions, SubscriptionSummary } from '@/lib/portal';
+import type { SubscriptionSummary } from '@/lib/portal';
 import { getFlag } from '@/lib/prefs';
 import { permission } from '@/lib/push';
 import { space, type as typeScale, useTheme } from '@/theme/tokens';
@@ -72,12 +71,15 @@ function NextSteps() {
             <View
               style={[
                 s.dot,
+                { backgroundColor: c.bg },
                 i === 0
                   ? { borderColor: c.highlight, shadowColor: c.highlight, ...s.dotNow }
-                  : { borderColor: 'rgba(255,255,255,0.22)' },
+                  : { borderColor: c.timelineIdle },
               ]}
             />
-            {i < NEXT_STEPS.length - 1 && <View style={s.line} />}
+            {i < NEXT_STEPS.length - 1 && (
+              <View style={[s.line, { backgroundColor: c.timelineLine }]} />
+            )}
           </View>
           <View style={[s.tx, i === NEXT_STEPS.length - 1 && { paddingBottom: 0 }]}>
             <Text style={[typeScale.label, { color: c.fg }]}>{t(title)}</Text>
@@ -92,22 +94,16 @@ function NextSteps() {
 }
 
 /**
- * The two success moments (§5.5, P8): after the payment („Willkommen bei ParkShield“ → add the car)
- * and after the first QR code („Ihr Auto ist geschützt“). The notification permission (our explanation
- * first, P6) is asked right after the payment (owner decision 2026-11-29) and, if still open, again
- * after the first QR code. While the free first sticker is open, the
- * button is „Ersten Aufkleber kostenlos bestellen“ and opens its order confirmation on top of the
- * vehicle screen (owner decision 2026-11-29); otherwise „Zum QR-Code“.
+ * The success moment after the payment (§5.5, P8; redesign 2027, frame 2.7): „Willkommen bei
+ * ParkShield“ with the three next steps, then „Auto anlegen“ starts the car set-up. `kind=paid` after a
+ * purchase, `kind=free` for complimentary access. The notification permission (our explanation first,
+ * P6) is asked right after the payment (owner decision 2026-11-29); the car set-up asks again after the
+ * car is created if it is still open. (The former second moment after the first QR code is gone: every
+ * new car goes through the set-up's sticker step and test, Task 14.)
  */
 export default function Success() {
   const router = useRouter();
-  const { kind, vehicleId, nickname } = useLocalSearchParams<{
-    kind?: string;
-    vehicleId?: string;
-    nickname?: string;
-  }>();
-  const paid = kind !== 'qr';
-  const [freeSticker, setFreeSticker] = useState(false);
+  const { kind } = useLocalSearchParams<{ kind?: string }>();
   // A Lifetime purchase is no subscription: „Ihr Abo läuft“ would be wrong (device test 2026-12-10).
   const [lifetime, setLifetime] = useState(false);
 
@@ -122,13 +118,6 @@ export default function Success() {
     };
   }, [kind]);
 
-  useEffect(() => {
-    if (paid || !vehicleId) return;
-    void api<PrintOptions>(`/v1/vehicles/${vehicleId}/print-options`)
-      .then((o) => setFreeSticker(o.shipped.free))
-      .catch(() => undefined);
-  }, [paid, vehicleId]);
-
   // Our explanation, then the system prompt; only once and only while iOS / Android can still ask.
   const askPush = async () => {
     const asked = await getFlag('pushAsked');
@@ -137,62 +126,34 @@ export default function Success() {
   };
 
   const next = async () => {
-    if (paid) {
-      // „Auto anlegen“ starts the car set-up (redesign 2027, frame 2.7 → 3.1).
-      router.replace(newCarHref);
-      // Owner decision 2026-11-29: right after the payment, before anything else, the app asks for
-      // notifications (alerts arrive by push only). Still asked after the first QR code if skipped.
-      await askPush();
-      return;
-    }
-    router.replace({ pathname: '/fahrzeug/[id]', params: { id: vehicleId ?? '' } });
-    if (freeSticker)
-      router.push({
-        pathname: '/fahrzeug/drucken/[id]',
-        params: { id: vehicleId ?? '', bestellen: '1' },
-      });
+    // „Auto anlegen“ starts the car set-up (redesign 2027, frame 2.7 → 3.1).
+    router.replace(newCarHref);
+    // Owner decision 2026-11-29: right after the payment, before anything else, the app asks for
+    // notifications (alerts arrive by push only). The set-up asks again after the car if skipped.
     await askPush();
   };
 
   return (
     <Screen>
       <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
-      {paid ? (
-        <>
-          <View style={s.hero}>
-            <PulsingLogo />
-            <View style={s.center}>
-              <Title highlight={t('paySuccessTitleHl')}>{t('paySuccessTitle')}</Title>
-            </View>
-            <P muted style={s.centerText}>
-              {kind === 'free'
-                ? t('complimentarySuccessText')
-                : t(lifetime ? 'paySuccessLifetimeText' : 'paySuccessText')}
-            </P>
-          </View>
-          <NextSteps />
-        </>
-      ) : (
-        <View style={s.body}>
-          <Celebration
-            title={t('qrSuccessTitle')}
-            text={t('qrSuccessText', { nickname: nickname ?? '' })}
-          />
-          <CarArt width={180} protectedBadge />
-          <Banner testID="success-next-hint">{t('nextHint', { text: t('qrSuccessNext') })}</Banner>
+      <View style={s.hero}>
+        <PulsingLogo />
+        <View style={s.center}>
+          <Title highlight={t('paySuccessTitleHl')}>{t('paySuccessTitle')}</Title>
         </View>
-      )}
-      <Button
-        label={paid ? t('addCarCta') : freeSticker ? t('qrSuccessCtaFree') : t('qrSuccessCta')}
-        onPress={() => void next()}
-        testID="success-next"
-      />
+        <P muted style={s.centerText}>
+          {kind === 'free'
+            ? t('complimentarySuccessText')
+            : t(lifetime ? 'paySuccessLifetimeText' : 'paySuccessText')}
+        </P>
+      </View>
+      <NextSteps />
+      <Button label={t('addCarCta')} onPress={() => void next()} testID="success-next" />
     </Screen>
   );
 }
 
 const s = StyleSheet.create({
-  body: { flex: 1, justifyContent: 'center', gap: 16 },
   hero: { alignItems: 'center', gap: space.md, marginTop: space.xl },
   logo: { width: 132, height: 132, alignItems: 'center', justifyContent: 'center' },
   pulse: {
@@ -214,9 +175,8 @@ const s = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    backgroundColor: '#0b1220',
   },
   dotNow: { shadowOpacity: 0.35, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
-  line: { width: 2, flexGrow: 1, minHeight: 22, backgroundColor: 'rgba(255,255,255,0.14)' },
+  line: { width: 2, flexGrow: 1, minHeight: 22 },
   tx: { flex: 1, paddingBottom: 18 },
 });

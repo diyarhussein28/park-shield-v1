@@ -53,8 +53,9 @@ export function SetupPhoto({
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
+  const c = useTheme();
   return (
-    <View style={[s.photo, { height }, style]}>
+    <View style={[s.photo, { height, borderColor: c.photoRim }, style]}>
       <Image
         testID={imageTestID}
         source={source}
@@ -74,7 +75,7 @@ export function SetupPhoto({
 export function PhotoChip({ children, icon }: { children: string; icon?: 'camera' | 'lock' }) {
   const c = useTheme();
   return (
-    <View style={s.photoChip}>
+    <View style={[s.photoChip, { backgroundColor: c.photoVeil }]}>
       {icon ? <Icon name={icon} size={14} color={c.fg} /> : null}
       <Text style={[typeScale.caption, s.shrink, { color: c.fg, fontWeight: '700' }]}>
         {children}
@@ -199,12 +200,7 @@ export function NewCarScreen({ forClaim = false }: { forClaim?: boolean }) {
 
 const s = StyleSheet.create({
   head: { gap: 6, marginTop: space.sm },
-  photo: {
-    borderRadius: 24,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
+  photo: { borderRadius: 24, overflow: 'hidden', borderWidth: 1 },
   photoChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -212,9 +208,9 @@ const s = StyleSheet.create({
     minHeight: 30,
     paddingHorizontal: 12,
     paddingVertical: 4,
+    // Navy veil (`photoVeil`, canvas rgba(15,23,42,.8)): ≥ 7:1 for the light text even over a white
+    // photo (tokens.test).
     borderRadius: 15,
-    // Navy veil (canvas rgba(15,23,42,.8)): ≥ 7:1 for the light text even over a white photo.
-    backgroundColor: 'rgba(15,23,42,0.85)',
   },
   photoAction: { position: 'absolute', left: 12, right: 12, bottom: 12, alignItems: 'flex-end' },
   form: { marginTop: space.sm },

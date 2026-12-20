@@ -2,31 +2,26 @@ import { ADDON_PRICES_CENTS } from '@parkshield/shared/plans';
 import { Image } from 'expo-image';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
-import { Badge, Choice, H3 } from '@/components/form';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { WindscreenArt } from '@/components/art';
-import { Collapsible } from '@/components/list';
-import { BeRightBack } from '@/components/be-right-back';
+import { BeRightBack, useVehicleStatus } from '@/components/be-right-back';
 import { NewCarScreen } from '@/components/car-setup';
+import { Choice, GlassList, ListRow, ListSwitchRow } from '@/components/form';
+import { Collapsible } from '@/components/list';
+import { LockCodeSheet } from '@/components/lock-code';
 import { NewCodeActions, useNewCodeOptions } from '@/components/new-code';
 import { NoCodeCard } from '@/components/no-code';
 import { StickerOrderCard } from '@/components/sticker-order';
 import { StickerTestScreen } from '@/components/sticker-test';
 import { VehicleForm } from '@/components/vehicle-forms';
-import { Banner, Button, Card, Loading, P, Screen, Title, useTheme } from '@/components/ui';
+import { Banner, Button, Card, Chip, Loading, P, Screen, Section } from '@/components/ui';
 import { api, authHeaders } from '@/lib/api';
-import { NEW_CAR_ID } from '@/lib/car-setup';
-import {
-  decalChanged,
-  decalPreviewUrl,
-  onDecalChange,
-  printDecalPdf,
-  shareDecalPdf,
-} from '@/lib/decal';
+import { NEW_CAR_ID, stickerTestHref } from '@/lib/car-setup';
+import { decalPreviewUrl, onDecalChange, stickerStatus } from '@/lib/decal';
+import { useDemo } from '@/lib/demo-mode';
 import { lang, t } from '@/lib/i18n';
 import {
   errorText,
-  euro,
   type OrderSummary,
   type PortalVehicle,
   type PrintOptions,
@@ -34,7 +29,8 @@ import {
   type VehicleModeKind,
   type VehicleProtection,
 } from '@/lib/portal';
-import { pt, type MessageKey } from '@/lib/portal-i18n';
+import { pt } from '@/lib/portal-i18n';
+import { space, type as typeScale, useTheme } from '@/theme/tokens';
 
 /**
  * The vehicle route: `/fahrzeug/neu` is step 1 of the car set-up (frame 3.1; `claim=1` from a
@@ -54,14 +50,18 @@ export default function VehicleRoute() {
 }
 
 /**
- * One vehicle: first the sticker step (the free first sticker, later a new one; 2026-11-29), its QR
- * code (print PDF, test) or „Kein aktiver Code“, vehicle modes, Protected Mode, details, „Sperren“ (no
- * new code is created; that is an explicit, free action), and deleting it. The design is the same for
- * every decal (owner decision 2026-11-29), so there is nothing to choose.
+ * One vehicle (redesign 2027, frame 5.2): the sticker with its QR and NFC status, then one list of
+ * actions — „Aufkleber testen“ (the test screen, frame 3.5), „Drucken & bestellen“ (frame 5.4), „Bin
+ * gleich zurück“, „Foto ändern“, the Protected Mode switch and „Code sperren“ (the sheet of frame 5.3:
+ * no new code is created). Below the list: a new code, the temporary mode, the vehicle's details and
+ * deleting it. The free first sticker stays the first thing on the screen (owner decision
+ * 2026-11-29). In the read-only demo (frame 7.2) only the sticker, a tip and the three rows of the
+ * frame show; printing and locking say „In der Demo nicht möglich“.
  */
 function VehicleDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const demo = useDemo().active;
   const [v, setV] = useState<PortalVehicle | null>(null);
   const [options, setOptions] = useState<PrintOptions | null>(null);
   const [lastOrder, setLastOrder] = useState<OrderSummary | null>(null);
@@ -71,8 +71,13 @@ function VehicleDetail() {
   const [protection, setProtection] = useState<VehicleProtection | null>(null);
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // „Code sperren?“: a new key per opening, so the sheet starts with the first reason every time.
+  const [lock, setLock] = useState<{ open: boolean; key: number }>({ open: false, key: 0 });
   // „Neuer Code“ (2026-11-24): reloaded whenever the vehicle's code changes.
   const newCode = useNewCodeOptions(id, v?.decal?.tokenId ?? 'none');
+  // „Bin gleich zurück“ (owner spec 2026-11-26), only while the decal works: one status for the
+  // running banner above the list and the row in it.
+  const brb = useVehicleStatus(v?.decal ? id : null);
 
   const load = useCallback(async () => {
     try {
@@ -101,7 +106,7 @@ function VehicleDetail() {
   useEffect(() => {
     void authHeaders().then(setHeaders);
   }, []);
-  // Again when coming back from the print screen, and at once on any decal change (Stage 4.3).
+  // Again when coming back from the print or test screen, and at once on any decal change (Stage 4.3).
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -118,6 +123,7 @@ function VehicleDetail() {
       <Loading />
     );
 
+  const decal = v.decal;
   const remove = () =>
     Alert.alert(pt('vehicles.delete'), pt('vehicles.deleteConfirm'), [
       { text: pt('common.cancel'), style: 'cancel' },
@@ -130,155 +136,201 @@ function VehicleDetail() {
             .catch((err) => setError(errorText(err))),
       },
     ]);
+  const onCreated = async (fresh: PortalVehicle | null) => {
+    if (fresh) setV(fresh);
+    else await load();
+    setRevoked(false);
+    setCreated(true);
+  };
+  // The 3 € of a printed sticker on the lock sheet (after the free welcome print; else the list price).
+  const shipPriceCents =
+    options && !options.shipped.free ? options.shipped.priceCents : ADDON_PRICES_CENTS.printShipped;
+  const brbRow = !demo && decal && brb.enabled && !brb.status;
 
   return (
     <Screen>
       <Stack.Screen options={{ title: v.nickname }} />
-      <P muted>{[v.plate, v.color, v.makeModel].filter(Boolean).join(' · ')}</P>
-      {/* The sticker step first (2026-11-29): the free first sticker, after it a new one. */}
-      {v.decal && options && (
+      {/* The free first sticker first (owner decision 2026-11-29): a half-done set-up finds it at once. */}
+      {!demo && decal && options?.shipped.free && (
         <StickerOrderCard vehicleId={v.id} options={options} lastOrder={lastOrder} />
       )}
-      {revoked && !v.decal && <Banner tone="ok">{t('revokeDone')}</Banner>}
-      {!v.decal && (
-        <NoCodeCard
-          vehicle={v}
-          onCreated={async (fresh) => {
-            if (fresh) setV(fresh);
-            else await load();
-            setRevoked(false);
-            setCreated(true);
-          }}
-        />
-      )}
-      {created && v.decal && <Banner tone="ok">{t('newCodeDone')}</Banner>}
-      {/* „Bin gleich zurück“ (owner spec 2026-11-26): only while the decal works. */}
-      {v.decal && <BeRightBack vehicleId={v.id} />}
-      {v.decal && <QrHero key={v.decal.tokenId} vehicle={v} headers={headers} />}
+      {revoked && !decal && <Banner tone="ok">{t('revokeDone')}</Banner>}
+      {!decal && <NoCodeCard vehicle={v} onCreated={onCreated} />}
+      {created && decal && <Banner tone="ok">{t('newCodeDone')}</Banner>}
+      {decal && <StickerHero key={decal.tokenId} vehicle={v} headers={headers} />}
+      {demo && <DemoTip />}
+      {decal && !demo && <BeRightBack vehicleId={v.id} controller={brb} mode="banner" />}
 
-      <ModeCard vehicleId={v.id} initial={mode} />
-      {protection && <ProtectionCard vehicleId={v.id} initial={protection} />}
-
-      <Details vehicle={v} onSaved={setV} />
-
-      {v.decal && (
-        <Card>
-          <Title>{t('newCodeTitle')}</Title>
-          <NewCodeActions
-            vehicle={v}
-            options={newCode.options}
-            onCreated={async (fresh) => {
-              if (fresh) setV(fresh);
-              else await load();
-              setCreated(true);
-            }}
+      <GlassList testID="vehicle-actions">
+        {decal && (
+          <ListRow
+            inList
+            icon="qr"
+            title={pt('decalTest.button')}
+            text={demo ? t('vehicleTestRowDemo') : undefined}
+            onPress={() => router.push(stickerTestHref(v.id))}
+            testID="vehicle-test"
           />
-        </Card>
-      )}
+        )}
+        <ListRow
+          inList
+          icon="printer"
+          title={t('printOrderTitle')}
+          text={demo ? t('demoNotHere') : undefined}
+          disabled={demo}
+          onPress={() => router.push({ pathname: '/fahrzeug/drucken/[id]', params: { id: v.id } })}
+          testID="vehicle-print"
+        />
+        {brbRow && <BeRightBack vehicleId={v.id} controller={brb} mode="row" />}
+        {!demo && (
+          <ListRow
+            inList
+            icon="camera"
+            title={t('newCarPhoto')}
+            onPress={() =>
+              router.push({
+                pathname: '/fahrzeug/foto/[id]',
+                params: { id: v.id, nickname: v.nickname },
+              })
+            }
+            testID="vehicle-photo"
+          />
+        )}
+        {!demo && protection && <ProtectionRow vehicleId={v.id} initial={protection} />}
+        {decal && (
+          <ListRow
+            inList
+            icon="ban"
+            iconTone="red"
+            title={t('revokeRow')}
+            text={demo ? t('demoNotHere') : undefined}
+            disabled={demo}
+            onPress={() => setLock((l) => ({ open: true, key: l.key + 1 }))}
+            testID="revoke"
+          />
+        )}
+      </GlassList>
 
-      {v.decal && (
-        <RevokeCard
+      {!demo && (
+        <>
+          {decal && options && !options.shipped.free && (
+            <StickerOrderCard vehicleId={v.id} options={options} lastOrder={lastOrder} />
+          )}
+          {decal && (
+            <Section title={t('newCodeTitle')}>
+              <NewCodeActions vehicle={v} options={newCode.options} onCreated={onCreated} />
+            </Section>
+          )}
+          {decal && (
+            <Card>
+              <Collapsible title={t('decalGuideTitle')} testID="decal-guide">
+                <WindscreenArt width={220} />
+                {(['decalGuideStep1', 'decalGuideStep2', 'decalGuideStep3'] as const).map(
+                  (k, i) => (
+                    <P key={k}>
+                      {i + 1}. {t(k)}
+                    </P>
+                  ),
+                )}
+              </Collapsible>
+            </Card>
+          )}
+          <ModeCard vehicleId={v.id} initial={mode} />
+          <Details vehicle={v} onSaved={setV} />
+          <Section title={pt('vehicles.delete')} intro={pt('portal.deleteIntro')}>
+            <Button label={pt('vehicles.delete')} variant="danger" onPress={remove} />
+          </Section>
+        </>
+      )}
+      {error && <Banner tone="err">{error}</Banner>}
+
+      {decal && !demo && (
+        <LockCodeSheet
+          key={lock.key}
+          visible={lock.open}
+          vehicleId={v.id}
+          shipPriceCents={shipPriceCents}
           cooldownDays={newCode.options?.cooldownDays ?? 10}
-          vehicle={v}
-          shipPriceCents={
-            options && !options.shipped.free
-              ? options.shipped.priceCents
-              : ADDON_PRICES_CENTS.printShipped
-          }
+          onClose={() => setLock((l) => ({ ...l, open: false }))}
           onRevoked={(fresh) => {
+            setLock((l) => ({ ...l, open: false }));
             setCreated(false);
             setRevoked(true);
             setV(fresh);
           }}
         />
       )}
-
-      <Card>
-        <Title>{pt('vehicles.delete')}</Title>
-        <P muted>{pt('portal.deleteIntro')}</P>
-        <Button label={pt('vehicles.delete')} variant="danger" onPress={remove} />
-      </Card>
-      {error && <Banner tone="err">{error}</Banner>}
     </Screen>
   );
 }
 
 /**
- * The vehicle's QR code first (P10): the decal, then „Drucken“ and „Teilen oder sichern“ right
- * under it, how to put it on folded away, and „Aufkleber testen“.
+ * The sticker first (frame 5.2): the vehicle's own decal (its real QR code, loaded with the session),
+ * the QR and NFC status chips and the serial number of our chip sticker, the plate line and the last
+ * test. A change-over says the old code still works until the new sticker is tested.
  */
-function QrHero({ vehicle, headers }: { vehicle: PortalVehicle; headers: Record<string, string> }) {
+function StickerHero({
+  vehicle,
+  headers,
+}: {
+  vehicle: PortalVehicle;
+  headers: Record<string, string>;
+}) {
   const c = useTheme();
   const decal = vehicle.decal!;
-  const [open, setOpen] = useState<{ until: string; scanUrl: string } | null>(null);
-  const [busy, setBusy] = useState<'print' | 'share' | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const start = async () => {
-    setError(null);
-    try {
-      setOpen(
-        await api<{ until: string; scanUrl: string }>(`/v1/vehicles/${vehicle.id}/test-window`, {
-          body: {},
-        }),
-      );
-    } catch (err) {
-      setError(errorText(err));
-    }
-  };
-  const run = async (what: 'print' | 'share') => {
-    setBusy(what);
-    setError(null);
-    try {
-      await (what === 'print' ? printDecalPdf(vehicle.id) : shareDecalPdf(vehicle.id));
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(null);
-    }
-  };
-
+  const { tested, nfc } = stickerStatus(decal);
+  const line = [vehicle.plate, vehicle.color, vehicle.makeModel].filter(Boolean).join(' · ');
   return (
-    <Card style={{ borderColor: c.primary, borderWidth: 2 }}>
-      <Title>{pt('portal.qrHeroTitle')}</Title>
-      <Badge tone={decal.status === 'assigned' ? 'ok' : 'info'}>
-        {pt('vehicles.decalStatus', {
-          hint: decal.codeHint,
-          status: pt(`vehicles.status_${decal.status}` as MessageKey),
-        })}
-      </Badge>
+    <View style={s.hero} testID="vehicle-sticker">
       {decal.status !== 'revoked' && (
-        <View style={[s.decal, { borderColor: c.border }]}>
+        <View style={[s.sticker, { backgroundColor: c.paper, borderColor: c.glassBorder }]}>
           <Image
             source={{ uri: decalPreviewUrl(vehicle)!, headers }}
             contentFit="contain"
-            style={s.square}
+            style={s.stickerImage}
             accessibilityLabel={pt('portal.qrAlt', { nickname: vehicle.nickname })}
           />
         </View>
       )}
-      <View style={s.actions}>
-        <View style={s.action}>
-          <Button
-            label={t('decalPrint')}
-            onPress={() => void run('print')}
-            busy={busy === 'print'}
-            testID="decal-print"
-          />
-        </View>
-        <View style={s.action}>
-          <Button
-            label={t('decalShare')}
-            variant="secondary"
-            onPress={() => void run('share')}
-            busy={busy === 'share'}
-            testID="decal-share"
-          />
-        </View>
+      <View style={s.chips}>
+        {decal.status === 'revoked' ? (
+          <Chip tone="urgent">
+            {pt('vehicles.decalStatus', { status: pt('vehicles.status_revoked') })}
+          </Chip>
+        ) : (
+          <>
+            <Chip testID="chip-qr" tone={tested ? 'ok' : 'warn'} dot={tested}>
+              {tested ? t('vehicleQrActive') : t('vehicleQrUntested')}
+            </Chip>
+            {nfc && (
+              <Chip testID="chip-nfc" tone={tested ? 'ok' : 'warn'} icon="nfc">
+                {tested ? t('vehicleNfcActive') : t('vehicleNfcUntested')}
+              </Chip>
+            )}
+          </>
+        )}
+        {decal.serial && (
+          <View
+            testID="sticker-card"
+            accessible
+            accessibilityLabel={t('stickerSerial', { serial: decal.serial })}
+          >
+            <Chip tone="neutral">{decal.serial}</Chip>
+          </View>
+        )}
       </View>
-      <P muted>{pt('decal.homePdfHint')}</P>
+      {line ? (
+        <Text style={[typeScale.label, s.center, { color: c.muted, fontWeight: '400' }]}>
+          {line}
+        </Text>
+      ) : null}
+      <Text style={[typeScale.caption, s.center, { color: c.muted }]}>
+        {decal.lastTestAt
+          ? pt('decalTest.lastTest', { date: new Date(decal.lastTestAt) })
+          : pt('decalTest.never')}
+      </Text>
       {decal.changeOver && (
-        <View testID="change-over">
+        <View testID="change-over" style={s.stretch}>
           <Banner tone="info">
             {[
               `${t('changeOverTitle')}.`,
@@ -292,42 +344,82 @@ function QrHero({ vehicle, headers }: { vehicle: PortalVehicle; headers: Record<
           </Banner>
         </View>
       )}
-      {decal.serial && (
-        <View testID="sticker-card">
-          <H3>{t('stickerCardTitle')}</H3>
-          <P>{t('stickerSerial', { serial: decal.serial })}</P>
-          <P muted>{t('stickerNfc')}</P>
+    </View>
+  );
+}
+
+/** The demo's tip (frame 7.2): a light coach bubble that points at „Aufkleber testen“. */
+function DemoTip() {
+  const c = useTheme();
+  const button = `„${pt('decalTest.button')}“`;
+  // The row's own label, drawn in the coach blue inside the sentence.
+  const [before, after] = t('demoVehicleTip', { button: '\u0000' }).split('\u0000');
+  return (
+    <View
+      testID="demo-vehicle-tip"
+      accessibilityRole="text"
+      style={[s.tip, { backgroundColor: c.coachBg }]}
+    >
+      <Text style={[typeScale.body, { color: c.coachFg }]}>
+        {before}
+        <Text style={{ color: c.coachAccent, fontWeight: '700' }}>{button}</Text>
+        {after}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * Abuse protection §4: Protected Mode per vehicle, as a switch in the list. The line below says what
+ * is on (and until when, or why: switched on automatically after blocks).
+ */
+function ProtectionRow({ vehicleId, initial }: { vehicleId: string; initial: VehicleProtection }) {
+  const [state, setState] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = async (active: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setState(
+        await api<VehicleProtection>(`/v1/vehicles/${vehicleId}/protection`, {
+          method: 'PUT',
+          body: { active },
+        }),
+      );
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const text = state.active
+    ? state.activeUntil
+      ? pt(state.source === 'auto' ? 'protectedMode.activeAuto' : 'protectedMode.activeUntil', {
+          until: new Date(state.activeUntil),
+        })
+      : pt('protectedMode.activeManual')
+    : pt('protectedMode.off');
+  return (
+    <View>
+      <ListSwitchRow
+        icon="eyeOff"
+        title={pt('protectedMode.title')}
+        text={text}
+        value={state.active}
+        onChange={(active) => void toggle(active)}
+        disabled={busy}
+        accessibilityHint={pt('protectedMode.intro')}
+        testID="protection-switch"
+      />
+      {error && (
+        <View style={s.rowError}>
+          <Banner tone="err">{error}</Banner>
         </View>
       )}
-      <Collapsible title={t('decalGuideTitle')} testID="decal-guide">
-        <WindscreenArt width={220} />
-        {(['decalGuideStep1', 'decalGuideStep2', 'decalGuideStep3'] as const).map((k, i) => (
-          <P key={k}>
-            {i + 1}. {t(k)}
-          </P>
-        ))}
-      </Collapsible>
-      <H3>{pt('decalTest.title')}</H3>
-      <P>{pt('decalTest.intro')}</P>
-      <P muted>
-        {decal.lastTestAt
-          ? pt('decalTest.lastTest', { date: new Date(decal.lastTestAt) })
-          : pt('decalTest.never')}
-      </P>
-      {open ? (
-        <>
-          <Banner tone="info">{pt('decalTest.open', { time: new Date(open.until) })}</Banner>
-          <Button
-            label={pt('decalTest.openHere')}
-            variant="secondary"
-            onPress={() => void Linking.openURL(open.scanUrl)}
-          />
-        </>
-      ) : (
-        <Button label={pt('decalTest.button')} variant="secondary" onPress={() => void start()} />
-      )}
-      {error && <Banner tone="err">{error}</Banner>}
-    </Card>
+    </View>
   );
 }
 
@@ -373,9 +465,7 @@ function ModeCard({ vehicleId, initial }: { vehicleId: string; initial: VehicleM
   };
 
   return (
-    <Card>
-      <Title>{pt('modes.title')}</Title>
-      <P>{pt('modes.intro')}</P>
+    <Section title={pt('modes.title')} intro={pt('modes.intro')}>
       {active ? (
         <>
           <Banner tone="info">
@@ -411,59 +501,7 @@ function ModeCard({ vehicleId, initial }: { vehicleId: string; initial: VehicleM
         </>
       )}
       {message && <Banner tone={message.tone}>{message.text}</Banner>}
-    </Card>
-  );
-}
-
-/** Abuse protection §4: Protected Mode per vehicle. */
-function ProtectionCard({ vehicleId, initial }: { vehicleId: string; initial: VehicleProtection }) {
-  const [state, setState] = useState(initial);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const toggle = async (active: boolean) => {
-    setBusy(true);
-    setError(null);
-    try {
-      setState(
-        await api<VehicleProtection>(`/v1/vehicles/${vehicleId}/protection`, {
-          method: 'PUT',
-          body: { active },
-        }),
-      );
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Card>
-      <Title>{pt('protectedMode.title')}</Title>
-      <P muted>{pt('protectedMode.intro')}</P>
-      {state.active ? (
-        <Banner tone="info">
-          {state.activeUntil
-            ? pt(
-                state.source === 'auto' ? 'protectedMode.activeAuto' : 'protectedMode.activeUntil',
-                {
-                  until: new Date(state.activeUntil),
-                },
-              )
-            : pt('protectedMode.activeManual')}
-        </Banner>
-      ) : (
-        <P muted>{pt('protectedMode.off')}</P>
-      )}
-      <Button
-        label={state.active ? pt('protectedMode.turnOff') : pt('protectedMode.turnOn')}
-        variant={state.active ? 'secondary' : 'primary'}
-        busy={busy}
-        onPress={() => void toggle(!state.active)}
-      />
-      {error && <Banner tone="err">{error}</Banner>}
-    </Card>
+    </Section>
   );
 }
 
@@ -477,8 +515,7 @@ function Details({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <Card>
-      <Title>{pt('vehicles.details')}</Title>
+    <Section title={pt('vehicles.details')}>
       {saved && <Banner tone="ok">{pt('vehicles.saved')}</Banner>}
       <VehicleForm
         initial={vehicle}
@@ -499,88 +536,31 @@ function Details({
         }}
       />
       {error && <Banner tone="err">{error}</Banner>}
-    </Card>
-  );
-}
-
-const REASONS = ['leaked', 'car_sold', 'damaged', 'other'] as const;
-
-/**
- * „Sperren“ (2026-11-21): the code stops working at once and NO new code is created. The dialog says
- * exactly that, and what comes next costs: a new code is free once per contract year and at most every
- * 10 days (2026-11-24), self-printing is free, printing and shipping costs 3 € (after the free welcome
- * print). Afterwards the vehicle shows „Kein aktiver Code“.
- */
-function RevokeCard({
-  vehicle,
-  shipPriceCents,
-  cooldownDays,
-  onRevoked,
-}: {
-  vehicle: PortalVehicle;
-  shipPriceCents: number;
-  cooldownDays: number;
-  onRevoked: (v: PortalVehicle) => void;
-}) {
-  const [reason, setReason] = useState<(typeof REASONS)[number]>('leaked');
-  const [error, setError] = useState<string | null>(null);
-  const price = euro(shipPriceCents, lang());
-
-  const revoke = () =>
-    Alert.alert(
-      t('revokeConfirmTitle'),
-      [
-        t('revokeConfirm1'),
-        t('revokeConfirm2'),
-        t('revokeConfirm3', { days: cooldownDays }),
-        t('revokeConfirm4', { price }),
-      ]
-        .map((line) => `• ${line}`)
-        .join('\n'),
-      [
-        { text: pt('common.cancel'), style: 'cancel' },
-        {
-          text: t('revokeButton'),
-          style: 'destructive',
-          onPress: () =>
-            void api<PortalVehicle>(`/v1/vehicles/${vehicle.id}/tokens/revoke`, {
-              body: { confirm: true, reason },
-            })
-              .then((v) => {
-                onRevoked(v);
-                decalChanged();
-              })
-              .catch((err) => setError(errorText(err))),
-        },
-      ],
-    );
-
-  return (
-    <Card>
-      <Title>{t('revokeTitle')}</Title>
-      <P muted>{t('revokeIntro')}</P>
-      <Choice
-        legend={t('revokeReason')}
-        options={REASONS}
-        value={reason}
-        onChange={setReason}
-        label={(r) => t(`revokeReason_${r}`)}
-      />
-      <Button label={t('revokeButton')} variant="danger" onPress={revoke} testID="revoke" />
-      {error && <Banner tone="err">{error}</Banner>}
-    </Card>
+    </Section>
   );
 }
 
 const s = StyleSheet.create({
-  decal: {
+  hero: { alignItems: 'center', gap: space.sm, paddingTop: space.sm },
+  // Canvas `.decal` (196 pt, radius 20, a faint ring); the decal itself is the real sticker design.
+  sticker: {
+    width: 196,
+    height: 196,
+    borderRadius: 20,
     borderWidth: 1,
-    borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#ffffff',
-    padding: 8,
+    padding: 6,
   },
-  square: { width: '100%', aspectRatio: 1 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  action: { flexGrow: 1, flexBasis: 140 },
+  stickerImage: { width: '100%', height: '100%' },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: space.sm,
+    marginTop: space.xs,
+  },
+  center: { textAlign: 'center' },
+  stretch: { alignSelf: 'stretch' },
+  tip: { borderRadius: 18, paddingVertical: space.md, paddingHorizontal: 14 },
+  rowError: { paddingHorizontal: space.lg, paddingBottom: space.md },
 });

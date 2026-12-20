@@ -41,7 +41,7 @@ import {
 } from '@/lib/vehicle-status';
 import { HEADING_FONT, radius, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
 import { useReducedMotion } from './celebration';
-import { TILE } from './form';
+import { ListRow, TILE } from './form';
 import { Icon } from './icons';
 import { Banner, Button, Chip, YELLOW_CHIP } from './ui';
 
@@ -151,8 +151,11 @@ export function BeRightBack({
   vehicleId: string;
   /** The status of this vehicle, when the screen already loads it (Start); else loaded here. */
   controller?: ReturnType<typeof useVehicleStatus>;
-  /** `banner`: only the running status; `tile`: only the start tile (Start). */
-  mode?: 'full' | 'banner' | 'tile';
+  /**
+   * `banner`: only the running status; `tile`: only the start tile (Start); `row`: only the row of the
+   * vehicle's action list (frame 5.2), with a `banner` of the same controller above the list.
+   */
+  mode?: 'full' | 'banner' | 'tile' | 'row';
 }) {
   const own = useVehicleStatus(controller ? null : vehicleId);
   const { enabled, status, setStatus: put, reload } = controller ?? own;
@@ -162,11 +165,39 @@ export function BeRightBack({
   const c = useTheme();
   if (!enabled) return null;
   if (mode === 'banner' && !status) return null;
-  if (mode === 'tile' && status) return null;
+  if ((mode === 'tile' || mode === 'row') && status) return null;
   const openSheet = () => {
     setSheetKey((k) => k + 1);
     setOpen(true);
   };
+  const sheet = (
+    <StatusSheet
+      key={sheetKey}
+      visible={open}
+      vehicleId={vehicleId}
+      onClose={() => setOpen(false)}
+      onActivated={(next) => {
+        put(next);
+        setOpen(false);
+        statusChanged(vehicleId);
+      }}
+    />
+  );
+  if (mode === 'row')
+    return (
+      <View>
+        <ListRow
+          inList
+          icon="clock"
+          iconTone="yellow"
+          title={t('brbButton')}
+          accessibilityHint={t('brbButtonHint')}
+          onPress={openSheet}
+          testID="brb-open"
+        />
+        {sheet}
+      </View>
+    );
   return (
     <View style={mode === 'tile' ? s.tileWrap : s.full}>
       {status && mode !== 'tile' ? (
@@ -205,19 +236,7 @@ export function BeRightBack({
           testID="brb-open"
         />
       )}
-      {mode !== 'banner' && (
-        <StatusSheet
-          key={sheetKey}
-          visible={open}
-          vehicleId={vehicleId}
-          onClose={() => setOpen(false)}
-          onActivated={(next) => {
-            put(next);
-            setOpen(false);
-            statusChanged(vehicleId);
-          }}
-        />
-      )}
+      {mode !== 'banner' && sheet}
     </View>
   );
 }
@@ -444,7 +463,7 @@ export function StatusSheet({
       transparent
       onRequestClose={onClose}
     >
-      <View style={[s.scrim, { backgroundColor: 'rgba(2,6,14,0.62)' }]}>
+      <View style={[s.scrim, { backgroundColor: c.scrim }]}>
         <Pressable
           style={s.flex}
           accessibilityRole="button"
@@ -453,10 +472,10 @@ export function StatusSheet({
         />
         <View
           testID="brb-sheet"
-          style={[s.sheet, { backgroundColor: c.surface, borderColor: 'rgba(255,255,255,0.12)' }]}
+          style={[s.sheet, { backgroundColor: c.surface, borderColor: c.sheetRim }]}
         >
           <SafeAreaView edges={['bottom']} style={s.sheetInner}>
-            <View style={[s.grabber, { backgroundColor: 'rgba(255,255,255,0.25)' }]} />
+            <View style={[s.grabber, { backgroundColor: c.grabber }]} />
             <ScrollView
               ref={scroll}
               testID="brb-scroll"
