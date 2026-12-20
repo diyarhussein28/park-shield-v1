@@ -1,25 +1,22 @@
 import { TAB_BAR_SPACE } from '@/components/tab-bar';
-import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { CarArt } from '@/components/art';
-import { BeRightBack } from '@/components/be-right-back';
-import { CarPicture } from '@/components/car-picture';
-import { Icon } from '@/components/icons';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BeRightBack, useVehicleStatus } from '@/components/be-right-back';
+import { Icon, LogoMark, Wordmark } from '@/components/icons';
 import { NoCodeCard } from '@/components/no-code';
 import { HowItWorks } from '@/components/no-plan';
-import { quoted } from '@/components/open-alert-card';
+import { PhotoHero } from '@/components/photo-hero';
 import { PushOffBanner } from '@/components/push-warning';
 import { PastDue } from '@/components/subscription';
 import { WelcomePrintCta } from '@/components/welcome-print-cta';
-import { Banner, Button, Chip } from '@/components/ui';
-import { api, authHeaders } from '@/lib/api';
+import { Banner, Button, Card, Chip } from '@/components/ui';
+import { api } from '@/lib/api';
 import { showWelcomePrintCta } from '@/lib/billing';
 import { useAlerts } from '@/lib/alerts-store';
 import { HAS_FIREBASE } from '@/lib/config';
-import { decalPreviewUrl, onDecalChange } from '@/lib/decal';
+import { onDecalChange } from '@/lib/decal';
 import { t } from '@/lib/i18n';
 import {
   longDate,
@@ -27,24 +24,32 @@ import {
   type Protection,
   type SubscriptionSummary,
 } from '@/lib/portal';
-import { pt, type MessageKey } from '@/lib/portal-i18n';
 import { getFlag, getValue, setFlag, setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
 import { setupSteps, setupSummary, type SetupOrder } from '@/lib/setup';
+import { startStatus } from '@/lib/start-status';
 import { shouldShowPaywall, syncReminders } from '@/lib/subscribe-reminders';
 import { vehiclePhoto } from '@/lib/vehicle-photo';
-import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
+import { space, type as typeScale, useTheme } from '@/theme/tokens';
+
+// The unbranded car: shown when the owner has no photo of their own (and while nothing is loaded yet).
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- bundled photo (Metro asset id)
+const heroCar = require('../../../assets/images/hero-car.jpg');
+
+const HERO_HEIGHT = 440;
+/** The photo part under the greeting: a tap on it opens the photo picker of the car. */
+const PHOTO_SPACE = 190;
 
 /**
- * Start (Home, Stage 4.1): „Hallo {Vorname}“, then the car (the owner's own photo or the
- * illustration; a tap picks a photo) with its protection status (protected, steps left, no active
- * code, plan ending), the current QR decal in small (status) with „Ansehen / Testen“ (one design
- * for every decal since 2026-11-29), and one set-up step. Alerts are not listed here any more: they
- * live in the Warnungen tab with its badge; Home only links there.
+ * Start (redesign 2027, frame 4.1): a photo hero (the owner's own car photo from this phone, else the
+ * bundled unbranded car), the car's name with its protection chip, ONE status card (an open alert ›
+ * „Bin gleich zurück“ › the next set-up step › „Alles ruhig“, see `startStatus`) and two tiles
+ * („Bin gleich zurück“, „Aufkleber testen“). Alerts are not listed here: they live in the Warnungen tab.
  */
 export default function Home() {
   const c = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { data, error, reload, open } = useAlerts();
   const profile = useOptionalProfile();
   const firstName = profile?.data?.profile?.firstName?.trim();
@@ -56,7 +61,6 @@ export default function Home() {
   const [protection, setProtection] = useState<Protection | null>(null);
   const [vehicles, setVehicles] = useState<PortalVehicle[] | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   const [hidden, setHidden] = useState(true);
   const [welcomeFree, setWelcomeFree] = useState(false);
   const [orders, setOrders] = useState<SetupOrder[]>([]);
@@ -87,9 +91,6 @@ export default function Home() {
     setHidden(await getFlag('setupDismissed'));
   }, [reload]);
 
-  useEffect(() => {
-    void authHeaders().then(setHeaders);
-  }, []);
   // On focus (back from the photo or print screen) and at once when a decal changes (Stage 4.3).
   useFocusEffect(
     useCallback(() => {
@@ -115,7 +116,6 @@ export default function Home() {
   const summary = steps ? setupSummary(steps) : null;
   const first = vehicles?.[0] ?? null;
   const decal = first?.decal ?? null;
-  const preview = first ? decalPreviewUrl(first) : null;
   const ending = sub?.cancelAtPeriodEnd && sub.currentPeriodEnd ? sub.currentPeriodEnd : null;
   const welcomeCta = showWelcomePrintCta({
     includedAvailable: welcomeFree,
@@ -126,7 +126,23 @@ export default function Home() {
   const stickerStep = summary?.next?.key === 'decal';
   const showStrip = stickerStep ? !welcomeCta : !hidden;
 
-  // The status pill: no active code beats everything, then a plan that ends, then the set-up steps.
+  // „Bin gleich zurück“ of the first car, loaded once here for the status card and the tile.
+  const brb = useVehicleStatus(first && decal ? first.id : null);
+  // A running status ends itself: at zero the banner reloads it (`onExpired`) and the card moves on.
+  const brbUntil = brb.enabled && brb.status ? brb.status.expiresAt : null;
+
+  // The newest alert the owner has not answered yet (the card opens it; several: the Warnungen tab).
+  const openAlerts = (data?.alerts ?? [])
+    .filter((a) => !a.acknowledged && a.status !== 'expired')
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const card = startStatus({
+    openAlertId: sub ? (openAlerts[0]?.id ?? null) : null,
+    beRightBackUntil: sub ? brbUntil : null,
+    next: sub && decal && showStrip ? (summary?.next ?? null) : null,
+  });
+  const showCard = Boolean(sub) && (card.kind !== 'quiet' || Boolean(data));
+
+  // The status chip: no active code beats everything, then a plan that ends, then the set-up steps.
   const status: { tone: 'ok' | 'warn' | 'urgent'; text: string } | null =
     first && summary
       ? !decal
@@ -137,23 +153,21 @@ export default function Home() {
             ? { tone: 'ok', text: t('homeProtected') }
             : { tone: 'warn', text: t('homeStepsLeft', { count: summary.left }) }
       : null;
-  const title = first
-    ? !decal
-      ? quoted(first.nickname)
-      : summary?.complete
-        ? t('homeProtectedTitle', { nickname: first.nickname })
-        : t('homeAlmostTitle', { nickname: first.nickname })
+
+  const carLine = first
+    ? [first.plate, decal ? t('startStickerActive') : null].filter(Boolean).join(' · ')
     : '';
+  const photoSource = photo ? { uri: photo } : heroCar;
 
   return (
     <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['left', 'right', 'bottom']}>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={s.body}
+        contentContainerStyle={[s.body, { paddingTop: insets.top + space.sm }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
+            progressViewOffset={insets.top}
             onRefresh={async () => {
               setRefreshing(true);
               await load();
@@ -162,9 +176,81 @@ export default function Home() {
           />
         }
       >
-        <Text accessibilityRole="header" style={[typeScale.title, { color: c.fg }]} testID="hello">
+        {/* Never an empty box: the owner's photo, else the bundled car (also with no car yet). */}
+        <PhotoHero
+          source={photoSource}
+          height={HERO_HEIGHT + insets.top}
+          focusY={0.75}
+          imageTestID={photo ? 'car-photo' : 'hero-car'}
+        />
+
+        <View style={s.top}>
+          <View style={s.brand} accessible accessibilityLabel="ParkShield">
+            <LogoMark size={30} />
+            <Wordmark size={19} maxScale={1.3} />
+          </View>
+          <Pressable
+            testID="home-bell"
+            accessibilityRole="button"
+            accessibilityLabel={t('tabAlerts')}
+            onPress={() => router.navigate('/alerts')}
+            style={({ pressed }) => [
+              s.bell,
+              { backgroundColor: c.glass, borderColor: c.glassBorder, opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <Icon name="bell" size={20} color={c.fg} />
+          </Pressable>
+        </View>
+
+        <Text
+          accessibilityRole="header"
+          style={[typeScale.label, { color: c.fg, marginTop: space.sm }]}
+          testID="hello"
+        >
           {firstName ? t('homeHello', { name: firstName }) : t('homeHelloNoName')}
         </Text>
+
+        {/* The photo area: a tap opens the picker for the car's own photo. */}
+        {first && sub ? (
+          <Pressable
+            testID="car"
+            accessibilityRole="button"
+            accessibilityLabel={t('carPhotoTitle')}
+            accessibilityHint={t('carPhotoHint')}
+            onPress={() =>
+              router.push({
+                pathname: '/fahrzeug/foto/[id]',
+                params: { id: first.id, nickname: first.nickname },
+              })
+            }
+            style={s.photoSpace}
+          />
+        ) : (
+          <View style={s.photoSpace} />
+        )}
+
+        {sub && first && status && (
+          <View testID="home-status" style={s.carBlock}>
+            <Chip tone={status.tone} dot>
+              {status.text}
+            </Chip>
+            <Text accessibilityRole="header" style={[typeScale.display, { color: c.fg }]}>
+              {first.nickname}
+            </Text>
+            {carLine ? (
+              <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
+                {carLine}
+              </Text>
+            ) : null}
+            {vehicles && vehicles.length > 1 && (
+              <Text style={[typeScale.caption, { color: c.muted }]}>
+                {t('homeMoreCars', { count: vehicles.length - 1 })}
+              </Text>
+            )}
+          </View>
+        )}
+
         {error && <Banner tone="err">{t('offline')}</Banner>}
 
         {sub?.status === 'past_due' && <PastDue sub={sub} />}
@@ -173,11 +259,7 @@ export default function Home() {
         {sub && <PushOffBanner pushReady={data?.pushReady} onChanged={reload} />}
 
         {sub === null && (
-          <View
-            testID="home-no-plan"
-            style={[s.hero, { backgroundColor: c.surface, borderColor: c.border }]}
-          >
-            <CarArt width={260} />
+          <Card testID="home-no-plan" style={s.centerCard}>
             <Text accessibilityRole="header" style={[typeScale.title, s.center, { color: c.fg }]}>
               {t('homeNoPlanTitle')}
             </Text>
@@ -189,137 +271,81 @@ export default function Home() {
               onPress={() => router.push('/tarif')}
               testID="home-plans"
             />
-          </View>
+          </Card>
         )}
 
         {sub === null && newAccount && <HowItWorks />}
 
         {sub && vehicles && vehicles.length === 0 && (
-          <View style={[s.hero, { backgroundColor: c.surface, borderColor: c.border }]}>
-            <CarArt width={260} />
+          <Card style={s.centerCard}>
             <Text accessibilityRole="header" style={[typeScale.title, s.center, { color: c.fg }]}>
               {t('homeNoCarTitle')}
             </Text>
             <Text style={[typeScale.body, s.center, { color: c.muted }]}>{t('homeNoCarText')}</Text>
             <Button label={t('addCarCta')} onPress={() => router.navigate('/fahrzeuge')} />
-          </View>
+          </Card>
         )}
 
         {sub && first && !decal && <NoCodeCard vehicle={first} onCreated={() => load()} />}
 
-        {sub && first && status && (
-          <View
-            testID="home-status"
-            style={[s.hero, { backgroundColor: c.surface, borderColor: c.border }]}
+        {/* The one status card. */}
+        {showCard && card.kind === 'alert' && (
+          <Pressable
+            testID="home-alerts-link"
+            accessibilityRole="button"
+            accessibilityLabel={t('homeOpenAlertsLink', { count: open })}
+            onPress={() =>
+              open > 1 || !card.target ? router.navigate('/alerts') : router.push(card.target)
+            }
+            style={({ pressed }) => [
+              s.cardRow,
+              s.alertCard,
+              { backgroundColor: c.accent, opacity: pressed ? 0.9 : 1 },
+            ]}
           >
-            <Pressable
-              testID="car"
-              accessibilityRole="button"
-              accessibilityLabel={t('carPhotoTitle')}
-              accessibilityHint={t('carPhotoHint')}
-              onPress={() =>
-                router.push({
-                  pathname: '/fahrzeug/foto/[id]',
-                  params: { id: first.id, nickname: first.nickname },
-                })
-              }
-              style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
-            >
-              <CarPicture
-                uri={photo}
-                nickname={first.nickname}
-                protectedBadge={Boolean(decal) && summary?.complete && !ending}
-              />
-            </Pressable>
-            <Text style={[typeScale.title, s.center, { color: c.fg }]}>{title}</Text>
-            {status.tone === 'ok' ? (
-              <View style={[s.badge, { backgroundColor: c.successBg }]}>
-                <Icon name="shieldCheck" size={18} color={c.successFg} />
-                <Text style={[typeScale.label, { color: c.successFg }]}>{status.text}</Text>
-              </View>
-            ) : (
-              <Chip tone={status.tone}>{status.text}</Chip>
-            )}
-            {first.plate && (
-              <Text style={[typeScale.caption, { color: c.muted }]}>
-                {[first.plate, first.makeModel].filter(Boolean).join(' · ')}
-              </Text>
-            )}
-            {/* „Bin gleich zurück“: the button, or the running status with its countdown. */}
-            {decal && <BeRightBack vehicleId={first.id} />}
-
-            {decal && preview && (
-              <View testID="home-decal" style={[s.decal, { borderColor: c.border }]}>
-                <View style={[s.thumb, { borderColor: c.border }]}>
-                  {headers && (
-                    <Image
-                      testID="home-decal-image"
-                      source={{ uri: preview, headers }}
-                      contentFit="contain"
-                      style={s.thumbImage}
-                      accessible={false}
-                    />
-                  )}
-                </View>
-                <View style={s.decalText}>
-                  <Text style={[typeScale.label, { color: c.fg }]}>{t('homeDecalTitle')}</Text>
-                  <Chip tone={decal.status === 'assigned' ? 'ok' : 'info'}>
-                    {pt(`vehicles.status_${decal.status}` as MessageKey)}
-                  </Chip>
-                </View>
-              </View>
-            )}
-            {decal && (
-              <View style={s.actions}>
-                <View style={s.action}>
-                  <Button
-                    label={t('homeViewTest')}
-                    variant="secondary"
-                    onPress={() =>
-                      router.push({ pathname: '/fahrzeug/[id]', params: { id: first.id } })
-                    }
-                    testID="home-view"
-                  />
-                </View>
-              </View>
-            )}
-            {vehicles && vehicles.length > 1 && (
-              <Text style={[typeScale.caption, { color: c.muted }]}>
-                {t('homeMoreCars', { count: vehicles.length - 1 })}
-              </Text>
-            )}
-          </View>
+            <View style={[s.cardIcon, { backgroundColor: 'rgba(66,32,6,0.12)' }]}>
+              <Icon name="bell" size={22} color={c.accentFg} />
+            </View>
+            <Text style={[typeScale.body, s.flex, { color: c.accentFg, fontWeight: '700' }]}>
+              {t('homeOpenAlertsLink', { count: open })}
+            </Text>
+            <Icon name="chevronRight" size={20} color={c.accentFg} />
+          </Pressable>
         )}
 
-        {sub && first && welcomeCta && <WelcomePrintCta vehicleId={first.id} />}
+        {showCard && card.kind === 'brb' && first && (
+          <BeRightBack vehicleId={first.id} controller={brb} mode="banner" />
+        )}
 
-        {sub && decal && summary?.next && showStrip && (
-          <View testID="setup-strip" style={[s.strip, { backgroundColor: c.infoBg }]}>
+        {showCard && card.kind === 'setup' && summary?.next && (
+          <Card testID="setup-strip" style={s.setup}>
             <View style={s.stripHead}>
-              <Text style={[typeScale.caption, { color: c.infoFg, flex: 1 }]}>
+              <Text style={[typeScale.caption, { color: c.highlight, flex: 1 }]}>
                 {t('setupNext').toUpperCase()} ·{' '}
                 {t('setupProgress', { done: summary.done, total: summary.total })}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={10}
-                onPress={() => {
-                  setHidden(true);
-                  void setFlag('setupDismissed', true);
-                }}
-              >
-                <Text
-                  style={[typeScale.caption, { color: c.infoFg, textDecorationLine: 'underline' }]}
+              {!stickerStep && (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={12}
+                  onPress={() => {
+                    setHidden(true);
+                    void setFlag('setupDismissed', true);
+                  }}
                 >
-                  {t('setupHide')}
-                </Text>
-              </Pressable>
+                  <Text
+                    style={[typeScale.caption, { color: c.muted, textDecorationLine: 'underline' }]}
+                  >
+                    {t('setupHide')}
+                  </Text>
+                </Pressable>
+              )}
             </View>
-            <Text style={[typeScale.body, { color: c.infoFg, fontWeight: '700' }]}>
+            <Text style={[typeScale.body, { color: c.fg, fontWeight: '700' }]}>
               {summary.next.title}
             </Text>
             {summary.next.info && (
-              <Text testID="setup-info" style={[typeScale.caption, { color: c.infoFg }]}>
+              <Text testID="setup-info" style={[typeScale.caption, { color: c.muted }]}>
                 {summary.next.info}
               </Text>
             )}
@@ -328,26 +354,52 @@ export default function Home() {
               onPress={() => router.push(summary.next!.href)}
               testID="setup-go"
             />
+          </Card>
+        )}
+
+        {showCard && card.kind === 'quiet' && (
+          <Card testID="home-quiet" style={[s.cardRow, s.quietCard]}>
+            <View style={[s.cardIcon, { backgroundColor: 'rgba(96,165,250,0.14)' }]}>
+              <LogoMark size={26} />
+            </View>
+            <View style={s.flex}>
+              <Text style={[typeScale.body, { color: c.fg, fontWeight: '700' }]}>
+                {t('startQuietTitle')}
+              </Text>
+              <Text style={[typeScale.caption, { color: c.muted }]}>{t('startQuietSub')}</Text>
+            </View>
+          </Card>
+        )}
+
+        {/* The two tiles. */}
+        {sub && first && decal && (
+          <View testID="home-tiles" style={s.tiles}>
+            <BeRightBack vehicleId={first.id} controller={brb} mode="tile" />
+            <Pressable
+              testID="home-view"
+              accessibilityRole="button"
+              accessibilityLabel={t('startTileTest')}
+              onPress={() => router.push({ pathname: '/fahrzeug/[id]', params: { id: first.id } })}
+              style={({ pressed }) => [
+                s.tile,
+                {
+                  backgroundColor: c.glass,
+                  borderColor: c.glassBorder,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <View style={[s.cardIcon, { backgroundColor: 'rgba(96,165,250,0.14)' }]}>
+                <Icon name="qr" size={20} color={c.highlight} />
+              </View>
+              <Text style={[typeScale.label, { color: c.fg, fontSize: 15 }]}>
+                {t('startTileTest')}
+              </Text>
+            </Pressable>
           </View>
         )}
 
-        {/* No alert cards on Home (Stage 4.1): one line, and the badge on the Warnungen tab. */}
-        {sub && data && open > 0 && (
-          <Button
-            label={t('homeOpenAlertsLink', { count: open })}
-            variant="ghost"
-            onPress={() => router.navigate('/alerts')}
-            testID="home-alerts-link"
-          />
-        )}
-        {sub && data && open === 0 && (
-          <View style={s.quiet}>
-            <Icon name="shieldCheck" size={20} color={c.muted} />
-            <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
-              {t('homeAllQuiet')}
-            </Text>
-          </View>
-        )}
+        {sub && first && welcomeCta && <WelcomePrintCta vehicleId={first.id} />}
 
         {!HAS_FIREBASE && (
           <Text testID="dev-note" style={[typeScale.caption, s.center, { color: c.muted }]}>
@@ -361,45 +413,39 @@ export default function Home() {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  body: { padding: space.lg, gap: space.lg, paddingBottom: TAB_BAR_SPACE },
-  hero: {
-    borderWidth: 1,
-    borderRadius: radius.lg + 4,
-    padding: space.xl,
-    gap: space.md,
-    alignItems: 'center',
-  },
-  center: { textAlign: 'center' },
-  badge: {
+  // Content sits over the photo, which is drawn absolutely at the top of the scrolling content.
+  body: { paddingHorizontal: 22, gap: space.md, paddingBottom: TAB_BAR_SPACE },
+  top: {
     flexDirection: 'row',
-    gap: 6,
     alignItems: 'center',
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    justifyContent: 'space-between',
+    minHeight: 44,
   },
-  decal: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    gap: space.md,
-    borderTopWidth: 1,
-    paddingTop: space.md,
-  },
-  thumb: {
-    width: 84,
-    height: 84,
-    borderRadius: radius.md,
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  bell: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
-    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
-  thumbImage: { width: 76, height: 76 },
-  decalText: { flex: 1, gap: 4, alignItems: 'flex-start' },
-  actions: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  action: { flexGrow: 1, flexBasis: 140 },
-  strip: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },
+  photoSpace: { height: PHOTO_SPACE, marginTop: -space.sm },
+  carBlock: { gap: 6, alignItems: 'flex-start' },
+  center: { textAlign: 'center' },
+  centerCard: { gap: space.md, alignItems: 'center', padding: space.xl },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  alertCard: { borderRadius: 22, padding: 14, paddingHorizontal: 16, minHeight: 64 },
+  quietCard: { paddingVertical: 14 },
+  cardIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  setup: { gap: space.sm },
   stripHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  quiet: { flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center' },
+  tiles: { flexDirection: 'row', gap: space.md },
+  tile: { flex: 1, minHeight: 96, gap: 10, padding: 14, borderRadius: 22, borderWidth: 1 },
 });

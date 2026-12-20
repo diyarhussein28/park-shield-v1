@@ -13,10 +13,13 @@ export function PhotoHero({
   source,
   height,
   focusY = 0.5,
+  imageTestID,
 }: {
   source: ImageSource | number;
   height: number;
   focusY?: number;
+  /** testID of the photo itself (tests find which photo is shown). */
+  imageTestID?: string;
 }) {
   const c = useTheme();
   return (
@@ -28,6 +31,7 @@ export function PhotoHero({
       testID="photo-hero"
     >
       <Image
+        testID={imageTestID}
         source={source}
         contentFit="cover"
         contentPosition={{ left: '50%', top: `${Math.round(focusY * 100)}%` }}

@@ -133,15 +133,33 @@ function useCountdown(expiresAt: string | null, onZero: () => void) {
  * with the defaults: button → „Aktivieren“); while a status runs, the banner with the message, a
  * live mm:ss countdown, „+5 Min“, „Beenden“ and how many people are waiting.
  */
-export function BeRightBack({ vehicleId }: { vehicleId: string }) {
-  const { enabled, status, setStatus: put, reload } = useVehicleStatus(vehicleId);
+export function BeRightBack({
+  vehicleId,
+  controller,
+  mode = 'full',
+}: {
+  vehicleId: string;
+  /** The status of this vehicle, when the screen already loads it (Start); else loaded here. */
+  controller?: ReturnType<typeof useVehicleStatus>;
+  /** `banner`: only the running status; `tile`: only the start tile (Start). */
+  mode?: 'full' | 'banner' | 'tile';
+}) {
+  const own = useVehicleStatus(controller ? null : vehicleId);
+  const { enabled, status, setStatus: put, reload } = controller ?? own;
   const [open, setOpen] = useState(false);
   // A new key per opening: the sheet starts with the defaults every time (first preset, 10 min).
   const [sheetKey, setSheetKey] = useState(0);
+  const c = useTheme();
   if (!enabled) return null;
+  if (mode === 'banner' && !status) return null;
+  if (mode === 'tile' && status) return null;
+  const openSheet = () => {
+    setSheetKey((k) => k + 1);
+    setOpen(true);
+  };
   return (
-    <View style={s.full}>
-      {status ? (
+    <View style={mode === 'tile' ? s.tileWrap : s.full}>
+      {status && mode !== 'tile' ? (
         <ActiveBanner
           vehicleId={vehicleId}
           status={status}
@@ -151,29 +169,45 @@ export function BeRightBack({ vehicleId }: { vehicleId: string }) {
           }}
           onExpired={() => void reload()}
         />
+      ) : mode === 'tile' ? (
+        <Pressable
+          testID="brb-open"
+          accessibilityRole="button"
+          accessibilityLabel={t('brbButton')}
+          accessibilityHint={t('brbButtonHint')}
+          onPress={openSheet}
+          style={({ pressed }) => [
+            s.tile,
+            { backgroundColor: c.glass, borderColor: c.glassBorder, opacity: pressed ? 0.85 : 1 },
+          ]}
+        >
+          <View style={[s.tileIcon, { backgroundColor: 'rgba(250,204,21,0.14)' }]}>
+            <Icon name="clock" size={20} color={c.highlightYellow} />
+          </View>
+          <Text style={[typeScale.label, { color: c.fg, fontSize: 15 }]}>{t('brbButton')}</Text>
+        </Pressable>
       ) : (
         <Button
           label={t('brbButton')}
           variant="secondary"
           accessibilityHint={t('brbButtonHint')}
-          onPress={() => {
-            setSheetKey((k) => k + 1);
-            setOpen(true);
-          }}
+          onPress={openSheet}
           testID="brb-open"
         />
       )}
-      <StatusSheet
-        key={sheetKey}
-        visible={open}
-        vehicleId={vehicleId}
-        onClose={() => setOpen(false)}
-        onActivated={(next) => {
-          put(next);
-          setOpen(false);
-          statusChanged(vehicleId);
-        }}
-      />
+      {mode !== 'banner' && (
+        <StatusSheet
+          key={sheetKey}
+          visible={open}
+          vehicleId={vehicleId}
+          onClose={() => setOpen(false)}
+          onActivated={(next) => {
+            put(next);
+            setOpen(false);
+            statusChanged(vehicleId);
+          }}
+        />
+      )}
     </View>
   );
 }
@@ -531,6 +565,22 @@ export function StatusSheet({
 
 const s = StyleSheet.create({
   full: { alignSelf: 'stretch', gap: space.sm },
+  tileWrap: { flex: 1 },
+  tile: {
+    flex: 1,
+    minHeight: 96,
+    gap: 10,
+    padding: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+  },
+  tileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: { flex: 1 },
   row: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   banner: { borderWidth: 2, borderRadius: radius.lg, padding: space.lg, gap: space.sm },

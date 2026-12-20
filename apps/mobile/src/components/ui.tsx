@@ -204,10 +204,21 @@ export function Banner({
 }
 
 /** Glass surface, 1 px glass border, radius 22, padding 16. */
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Card({
+  children,
+  style,
+  testID,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
   const c = useTheme();
   return (
-    <View style={[s.card, { backgroundColor: c.glass, borderColor: c.glassBorder }, style]}>
+    <View
+      testID={testID}
+      style={[s.card, { backgroundColor: c.glass, borderColor: c.glassBorder }, style]}
+    >
       {children}
     </View>
   );

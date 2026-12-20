@@ -1,6 +1,4 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
-import { LogoMark, Wordmark } from '@/components/icons';
 import { BrandTabBar } from '@/components/tab-bar';
 import { useAlerts } from '@/lib/alerts-store';
 import { t } from '@/lib/i18n';
@@ -28,17 +26,9 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: t('homeTitle'),
-          // The website's header brand: the mark and „ParkShield“ (the screen title stays for VoiceOver).
-          headerTitle: () => (
-            <View
-              accessibilityRole="header"
-              accessibilityLabel={`ParkShield, ${t('homeTitle')}`}
-              style={s.brand}
-            >
-              <LogoMark size={28} />
-              <Wordmark size={20} maxScale={1.3} />
-            </View>
-          ),
+          // Own header over the photo in the screen (redesign 2027, Start 4.1); the title stays the
+          // tab's label for VoiceOver.
+          headerShown: false,
         }}
       />
       {/* Own header in the screen: logo, wordmark and the large title (design 2026-11-22). */}
@@ -48,5 +38,3 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
-
-const s = StyleSheet.create({ brand: { flexDirection: 'row', alignItems: 'center', gap: 8 } });

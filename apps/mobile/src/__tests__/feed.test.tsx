@@ -20,19 +20,21 @@ jest.mock('expo-router', () => ({
   }),
   useFocusEffect: (cb: () => void) => {
     const { useEffect } = jest.requireActual<typeof import('react')>('react');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    useEffect(cb, []);
+    // Like the real hook: again when the callback changes (the vehicle is known after loading).
+    useEffect(cb, [cb]);
   },
 }));
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ signedIn: true }) }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('@/lib/profile', () => ({
   useOptionalProfile: () => ({ data: { profile: { firstName: 'Kim' } } }),
 }));
-// No car photo stored on this device: the illustration.
-jest.mock('@/lib/vehicle-photo', () => ({ vehiclePhoto: () => null }));
+// No car photo stored on this device (unless a test sets one): the bundled hero car.
+const mockPhoto: { value: string | null } = { value: null };
+jest.mock('@/lib/vehicle-photo', () => ({ vehiclePhoto: () => mockPhoto.value }));
 jest.mock('expo-image', () => {
   const { Text } = jest.requireActual<typeof RN>('react-native');
   return {
@@ -110,6 +112,7 @@ function api({
   vehicles = [vehicle] as object[],
   pushReady = true,
   orders = [] as object[],
+  brb = null as { enabled: boolean; status: object | null } | null,
 }: {
   alerts?: AlertListItem[] | 'down';
   sub?: object | null;
@@ -117,6 +120,7 @@ function api({
   vehicles?: object[];
   pushReady?: boolean;
   orders?: object[];
+  brb?: { enabled: boolean; status: object | null } | null;
 }) {
   calls.length = 0;
   global.fetch = jest.fn(async (url: string, init?: { body?: string }) => {
@@ -142,7 +146,9 @@ function api({
                   ? NEW_CODE_FREE
                   : path === '/v1/orders'
                     ? { includedAvailable: false, orders }
-                    : {};
+                    : path === '/v1/vehicles/v1/status'
+                      ? (brb ?? { enabled: false, status: null })
+                      : {};
     if (body === null) throw new Error('offline');
     return { ok: true, status: 200, json: async () => body } as Response;
   }) as unknown as typeof fetch;
@@ -157,11 +163,12 @@ const show = () =>
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockPhoto.value = null;
   await setSession('session-token-0000000000000000000001');
 });
 
 describe('Start (Home)', () => {
-  it('no alert cards on Home (Stage 4.1): one link to the Warnungen tab with the count', async () => {
+  it('no alert cards on Home: one yellow status card with the count that opens the alert', async () => {
     api({ alerts: [alert(), alert({ id: 'a2', acknowledged: true })] });
     await show();
     const link = await screen.findByTestId('home-alerts-link');
@@ -169,23 +176,87 @@ describe('Start (Home)', () => {
     expect(screen.queryByTestId('open-alert')).toBeNull();
     expect(screen.queryByTestId('home-coming')).toBeNull();
     expect(screen.queryByText('Fahrzeug versperrt Ausfahrt')).toBeNull();
+    // The alert beats „Alles ruhig“ and the set-up step: it is the only status card.
+    expect(screen.queryByTestId('home-quiet')).toBeNull();
     await fireEvent.press(link);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/alerts/[id]', params: { id: 'a1' } });
+  });
+
+  it('several open alerts: the card leads to the Warnungen tab', async () => {
+    api({ alerts: [alert(), alert({ id: 'a2' })] });
+    await show();
+    await fireEvent.press(await screen.findByTestId('home-alerts-link'));
     expect(mockNavigate).toHaveBeenCalledWith('/alerts');
   });
 
-  it('greets by first name; the car card shows the decal with „Ansehen / Testen“, no design button', async () => {
+  it('greets by first name; the car with its sticker line and the tile „Aufkleber testen“', async () => {
     api({});
     await show();
     expect(await screen.findByText('Hallo Kim')).toBeTruthy();
-    expect(screen.getByTestId('home-decal-image').props.children).toBe(
-      'https://api.test/v1/vehicles/v1/decal.svg?k=t1',
-    );
-    expect(screen.getByText(pt('vehicles.status_assigned'))).toBeTruthy();
+    expect(screen.getByText('Blue')).toBeTruthy();
+    expect(screen.getByText(`K-AB 1 · ${t('startStickerActive')}`)).toBeTruthy();
     // One design for every decal (2026-11-29): nothing to choose.
     expect(screen.queryByTestId('home-design')).toBeNull();
     expect(screen.queryByText('Klassisch')).toBeNull();
     await fireEvent.press(screen.getByTestId('home-view'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/fahrzeug/[id]', params: { id: 'v1' } });
+  });
+
+  it('shows the owner photo when there is one, the hero car otherwise, and never an empty box', async () => {
+    api({});
+    await show();
+    // Nothing loaded yet and no photo on the phone: the bundled car, not an empty box.
+    expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy();
+    await screen.findByText('Blue');
+    expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByTestId('car-photo', { includeHiddenElements: true })).toBeNull();
+    mockPhoto.value = 'file:///docs/vehicle-v1-1.jpg';
+    await screen.unmount();
+    api({});
+    await show();
+    expect(
+      (await screen.findByTestId('car-photo', { includeHiddenElements: true })).props.children,
+    ).toBe('file:///docs/vehicle-v1-1.jpg');
+  });
+
+  it('also with no car yet the hero shows the bundled car', async () => {
+    api({ vehicles: [] });
+    await show();
+    expect(await screen.findByText(t('homeNoCarTitle'))).toBeTruthy();
+    expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('has the two tiles Bin gleich zurück and Aufkleber testen', async () => {
+    api({ brb: { enabled: true, status: null } });
+    await show();
+    expect(await screen.findByTestId('brb-open')).toBeTruthy();
+    expect(screen.getByLabelText(t('brbButton'))).toBeTruthy();
+    expect(screen.getByLabelText(t('startTileTest'))).toBeTruthy();
+    // „Bin gleich zurück“ is switched off on the server: only the other tile.
+    await screen.unmount();
+    api({});
+    await show();
+    await screen.findByTestId('home-view');
+    expect(screen.queryByTestId('brb-open')).toBeNull();
+  });
+
+  it('a running „Bin gleich zurück“ is the status card, with its time left', async () => {
+    const status = {
+      presetKey: null,
+      customText: 'Bin gleich da',
+      durationMin: 15,
+      startedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      canExtend: true,
+      waitingCount: 0,
+    };
+    api({ brb: { enabled: true, status } });
+    await show();
+    expect(await screen.findByTestId('brb-banner')).toBeTruthy();
+    expect(screen.getByTestId('brb-countdown')).toBeTruthy();
+    expect(screen.queryByTestId('home-quiet')).toBeNull();
+    // The banner has the controls; the tile for starting one is not shown twice.
+    expect(screen.queryByTestId('brb-open')).toBeNull();
   });
 
   it('a tap on the car opens the photo picker screen', async () => {
@@ -204,22 +275,14 @@ describe('Start (Home)', () => {
     expect(await screen.findByText(t('homeEnding', { date: '19. November 2027' }))).toBeTruthy();
   });
 
-  it('a new code shows at once, without leaving Home (Stage 4.3)', async () => {
-    let current = vehicle;
+  it('a new code is loaded at once, without leaving Home (Stage 4.3)', async () => {
     api({});
-    const base = global.fetch as jest.Mock;
-    global.fetch = jest.fn((url: string, init?: object) =>
-      url.endsWith('/v1/vehicles')
-        ? Promise.resolve({ ok: true, status: 200, json: async () => ({ vehicles: [current] }) })
-        : base(url, init),
-    ) as unknown as typeof fetch;
     await show();
-    expect((await screen.findByTestId('home-decal-image')).props.children).toContain('k=t1');
-    current = { ...vehicle, decal: { ...decal, tokenId: 't2' } };
+    await screen.findByText('Blue');
+    const vehicleCalls = () => calls.filter((c) => c.path === '/v1/vehicles').length;
+    const before = vehicleCalls();
     await act(async () => decalChanged());
-    await waitFor(() =>
-      expect(screen.getByTestId('home-decal-image').props.children).toContain('k=t2'),
-    );
+    await waitFor(() => expect(vehicleCalls()).toBeGreaterThan(before));
   });
 
   it('without a plan: the car and one button to the plans, no three-step explainer (P9)', async () => {
@@ -231,12 +294,13 @@ describe('Start (Home)', () => {
     expect(mockPush).toHaveBeenCalledWith('/tarif');
   });
 
-  it('protected: the car with „Geschützt“ and „Alles ruhig“', async () => {
+  it('protected: the car with „Geschützt“ and the card „Alles ruhig“', async () => {
     api({});
     await show();
-    expect(await screen.findByText(t('homeProtectedTitle', { nickname: 'Blue' }))).toBeTruthy();
+    expect(await screen.findByText('Blue')).toBeTruthy();
     expect(screen.getByText(t('homeProtected'))).toBeTruthy();
-    expect(screen.getByText(t('homeAllQuiet'))).toBeTruthy();
+    expect(screen.getByText(t('startQuietTitle'))).toBeTruthy();
+    expect(screen.getByText(t('startQuietSub'))).toBeTruthy();
     expect(screen.queryByTestId('setup-strip')).toBeNull();
   });
 
@@ -286,7 +350,7 @@ describe('Start (Home)', () => {
   it('never opens the notification permission by itself (P6)', async () => {
     api({});
     await show();
-    await screen.findByText(t('homeAllQuiet'));
+    await screen.findByText(t('startQuietTitle'));
     expect(mockPush).not.toHaveBeenCalledWith('/push-erlauben');
   });
 
@@ -302,7 +366,7 @@ describe('Start (Home)', () => {
   it('no warning while this phone gets alerts', async () => {
     api({});
     await show();
-    await screen.findByText(t('homeAllQuiet'));
+    await screen.findByText(t('startQuietTitle'));
     expect(screen.queryByTestId('push-off')).toBeNull();
   });
 

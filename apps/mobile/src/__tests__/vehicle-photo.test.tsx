@@ -64,6 +64,7 @@ jest.mock('expo-router', () => ({
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ signedIn: true }) }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: unknown }) => children,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
 const vehicle = {
@@ -164,7 +165,9 @@ describe('vehicle photo (on this device only)', () => {
         <Home />
       </AlertsProvider>,
     );
-    expect((await screen.findByTestId('car-photo')).props.children).toBe(stored);
+    expect(
+      (await screen.findByTestId('car-photo', { includeHiddenElements: true })).props.children,
+    ).toBe(stored);
     expectNeverUploaded();
   });
 
