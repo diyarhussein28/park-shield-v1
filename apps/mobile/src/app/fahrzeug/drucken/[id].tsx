@@ -1,12 +1,14 @@
 import { Image } from 'expo-image';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NoCodeCard } from '@/components/no-code';
+import { StickerSetupHead } from '@/components/sticker-order';
 import { AddressForm } from '@/components/vehicle-forms';
 import { Banner, Button, Card, Chip, Loading, P, Screen, Title, useTheme } from '@/components/ui';
 import { api, authHeaders } from '@/lib/api';
 import { isComplimentary } from '@/lib/billing';
+import { stickerTestHref } from '@/lib/car-setup';
 import { decalPreviewUrl, printDecalPdf, shareDecalFile, type DecalFile } from '@/lib/decal';
 import { track } from '@/lib/funnel';
 import { lang, t } from '@/lib/i18n';
@@ -41,7 +43,14 @@ function shipPriceText(o: PrintOptions): string {
  * vehicle's print orders and their status.
  */
 export default function PrintScreen() {
-  const { id, bestellen } = useLocalSearchParams<{ id: string; bestellen?: string }>();
+  const router = useRouter();
+  const { id, bestellen, setup } = useLocalSearchParams<{
+    id: string;
+    bestellen?: string;
+    /** Step 2 of the car set-up (frame 3.3): its head above the same order, then on to the test. */
+    setup?: string;
+  }>();
+  const inSetup = setup === '1';
   const [v, setV] = useState<PortalVehicle | null>(null);
   const [options, setOptions] = useState<PrintOptions | null>(null);
   // Complimentary access has no contract to withdraw from: no notice about the sticker's value.
@@ -87,8 +96,17 @@ export default function PrintScreen() {
 
   return (
     <Screen>
-      <Title>{t('printTitle')}</Title>
-      <P muted>{t('printIntro')}</P>
+      {inSetup ? (
+        <>
+          <Stack.Screen options={{ title: '' }} />
+          <StickerSetupHead options={options} />
+        </>
+      ) : (
+        <>
+          <Title>{t('printTitle')}</Title>
+          <P muted>{t('printIntro')}</P>
+        </>
+      )}
       {!v.decal ? (
         <>
           <NoCodeCard vehicle={v} onCreated={() => load()} />
@@ -102,9 +120,19 @@ export default function PrintScreen() {
             onOrdered={load}
             startOpen={bestellen === '1'}
             complimentary={complimentary}
+            setup={inSetup}
           />
           <SelfPrint vehicleId={v.id} />
         </>
+      )}
+      {/* Self-printed or ordered later: the set-up still goes on to the test (step 3). */}
+      {inSetup && (
+        <Button
+          variant="ghost"
+          label={t('setupSkipOrder')}
+          onPress={() => router.replace(stickerTestHref(v.id, true))}
+          testID="setup-skip-order"
+        />
       )}
       {orders.length > 0 && (
         <Card>
@@ -218,6 +246,7 @@ function Shipped({
   onOrdered,
   startOpen,
   complimentary,
+  setup,
 }: {
   vehicle: PortalVehicle;
   options: PrintOptions;
@@ -225,6 +254,8 @@ function Shipped({
   startOpen: boolean;
   /** Complimentary access: no contract to withdraw from, so no notice about the sticker's value. */
   complimentary: boolean;
+  /** Step 2 of the car set-up: the confirmation screen goes on to the test. */
+  setup: boolean;
 }) {
   const c = useTheme();
   const router = useRouter();
@@ -345,6 +376,8 @@ function Shipped({
                     postalCode: address.postalCode,
                     city: address.city,
                     paidCents: String(order.free ? 0 : options.shipped.priceCents),
+                    vehicleId: vehicle.id,
+                    ...(setup ? { setup: '1' } : {}),
                   },
                 });
               }

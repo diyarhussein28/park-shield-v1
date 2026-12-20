@@ -71,6 +71,9 @@ export const APP_ICON_PATHS = {
   ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M5.6 5.6l12.8 12.8',
   /** „Blockierung aufheben“: an open circle with a check. */
   unlock: 'M7 11V7a5 5 0 0 1 9.9-1 M5 11h14v10H5z',
+  /** „Foto ändern“ (car set-up, canvas 3.1): a camera. */
+  camera:
+    'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z M12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
   /** Test alerts: a laboratory flask. */
   flask: 'M9 3h6 M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3 M7.5 15h9',
 } as const;

@@ -6,11 +6,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { HowItWorks } from '@/components/how-it-works';
 import { Icon } from '@/components/icons';
 import { NoCodeCard } from '@/components/no-code';
-import { VehicleForm, type VehicleInput } from '@/components/vehicle-forms';
 import { WelcomePrintCta } from '@/components/welcome-print-cta';
 import { Banner, Button, Chip, EmptyState, P, Screen, Section, useTheme } from '@/components/ui';
-import { api, ApiError, authHeaders } from '@/lib/api';
+import { api, authHeaders } from '@/lib/api';
 import { showWelcomePrintCta } from '@/lib/billing';
+import { newCarHref } from '@/lib/car-setup';
 import { decalPreviewUrl, onDecalChange } from '@/lib/decal';
 import { t } from '@/lib/i18n';
 import { errorText, type PortalVehicle, type SubscriptionSummary } from '@/lib/portal';
@@ -21,7 +21,7 @@ import { radius, space, type as typeScale } from '@/theme/tokens';
  * Fahrzeuge (web: /konto/fahrzeuge): one card per vehicle with its QR code (or „Kein aktiver Code“
  * with „Neuen Code erstellen“), „Fahrzeug hinzufügen“ while the plan's vehicle limit allows (one
  * vehicle for now; no upgrade prompt), and „Was passiert beim Scannen?“. Without a plan the notice
- * leads to the plan.
+ * leads to the plan. Adding a car opens the car set-up (redesign 2027, frame 3.1).
  */
 export default function Vehicles() {
   const c = useTheme();
@@ -30,10 +30,9 @@ export default function Vehicles() {
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [welcomeFree, setWelcomeFree] = useState(false);
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
-  const [formKey, setFormKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  // The API's limit (setting `limits.vehicles`) when it told us, else the plan default.
-  const [limit, setLimit] = useState(PLAN_LIMIT_DEFAULTS.vehicles);
+  // The plan's vehicle limit (the set-up says when the API's `limits.vehicles` is reached).
+  const limit = PLAN_LIMIT_DEFAULTS.vehicles;
 
   const load = useCallback(async () => {
     try {
@@ -64,32 +63,6 @@ export default function Vehicles() {
   );
   // A saved design, a blocked or a new code shows at once (Stage 4.3).
   useEffect(() => onDecalChange(() => void load()), [load]);
-
-  const add = async (v: VehicleInput) => {
-    setError(null);
-    try {
-      const firstCar = (vehicles?.length ?? 0) === 0;
-      const created = await api<PortalVehicle>('/v1/vehicles', { body: v });
-      setFormKey((k) => k + 1);
-      await load();
-      // The first QR code is a success moment (P8); further cars open their page directly.
-      if (firstCar)
-        router.push({
-          pathname: '/erfolg',
-          params: { kind: 'qr', vehicleId: created.id, nickname: created.nickname },
-        });
-      else router.push({ pathname: '/fahrzeug/[id]', params: { id: created.id } });
-    } catch (err) {
-      if (err instanceof ApiError && err.body?.error === 'vehicle_limit') {
-        const body = err.body as { limit?: number };
-        if (typeof body.limit === 'number') setLimit(body.limit);
-        await load();
-      } else if (err instanceof ApiError && err.status === 400) {
-        // Say what is wrong instead of „Etwas ist schiefgelaufen“ (QA 2026-11-20).
-        setError(t('vehicleInvalid'));
-      } else setError(errorText(err));
-    }
-  };
 
   const printable = vehicles?.find((v) => v.decal && v.decal.status !== 'revoked') ?? null;
   return (
@@ -169,7 +142,12 @@ export default function Vehicles() {
                   vehicles?.length === 0 ? { borderColor: c.primary, borderWidth: 2 } : undefined
                 }
               >
-                <VehicleForm key={formKey} submitLabel={pt('vehicles.add')} onSubmit={add} />
+                {/* The car set-up creates the car (frames 3.1–3.5), with the same request as before. */}
+                <Button
+                  label={t('addCarCta')}
+                  onPress={() => router.push(newCarHref)}
+                  testID="vehicle-add"
+                />
               </Section>
             )}
           </>

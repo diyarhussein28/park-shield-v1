@@ -6,6 +6,7 @@ import { Celebration, useReducedMotion } from '@/components/celebration';
 import { LogoMark } from '@/components/icons';
 import { Banner, Button, Card, P, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
+import { newCarHref } from '@/lib/car-setup';
 import { t } from '@/lib/i18n';
 import type { PrintOptions, SubscriptionSummary } from '@/lib/portal';
 import { getFlag } from '@/lib/prefs';
@@ -137,7 +138,8 @@ export default function Success() {
 
   const next = async () => {
     if (paid) {
-      router.replace('/fahrzeuge');
+      // „Auto anlegen“ starts the car set-up (redesign 2027, frame 2.7 → 3.1).
+      router.replace(newCarHref);
       // Owner decision 2026-11-29: right after the payment, before anything else, the app asks for
       // notifications (alerts arrive by push only). Still asked after the first QR code if skipped.
       await askPush();

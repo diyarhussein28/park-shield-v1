@@ -48,6 +48,16 @@ export function vehiclePhoto(vehicleId: string): string | null {
  */
 export async function pickVehiclePhoto(vehicleId: string): Promise<string | null> {
   if (!ID.test(vehicleId)) throw new Error('invalid_vehicle');
+  const picked = await pickPhoto();
+  return picked ? saveVehiclePhoto(vehicleId, picked) : null;
+}
+
+/**
+ * Only the system photo picker: the chosen image's temporary file on this phone, or null when
+ * cancelled. The car set-up (frame 3.1) shows it before the car exists and keeps it with
+ * `saveVehiclePhoto` once the car is created; nothing of it ever goes to the API.
+ */
+export async function pickPhoto(): Promise<string | null> {
   const r = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsEditing: true,
@@ -56,11 +66,16 @@ export async function pickVehiclePhoto(vehicleId: string): Promise<string | null
     exif: false,
   });
   const asset = r.canceled ? null : r.assets?.[0];
-  if (!asset) return null;
-  const ext = /\.(png|heic|webp)$/i.exec(asset.uri)?.[1]?.toLowerCase() ?? 'jpg';
+  return asset?.uri ?? null;
+}
+
+/** Copies a picked image into the document directory as this vehicle's photo; returns its URI. */
+export async function saveVehiclePhoto(vehicleId: string, pickedUri: string): Promise<string> {
+  if (!ID.test(vehicleId)) throw new Error('invalid_vehicle');
+  const ext = /\.(png|heic|webp)$/i.exec(pickedUri)?.[1]?.toLowerCase() ?? 'jpg';
   const name = `vehicle-${vehicleId}-${Date.now()}.${ext}`;
   const target = new File(Paths.document, name);
-  await new File(asset.uri).copy(target);
+  await new File(pickedUri).copy(target);
   const index = readIndex();
   const old = index[vehicleId];
   index[vehicleId] = name;

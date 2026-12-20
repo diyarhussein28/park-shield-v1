@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { labelProblem, type LabelProblem } from '@/lib/billing';
 import { t } from '@/lib/i18n';
 import { errorText } from '@/lib/portal';
@@ -23,11 +23,16 @@ export const labelErrorText = (p: LabelProblem) =>
       ? t('labelErrLength')
       : t('labelErrChars');
 
-/** Nickname, plate, colour, make and model (web: VehicleForm). */
+/**
+ * Nickname, plate, colour, make and model (web: VehicleForm). `short` (the car set-up, frame 3.1)
+ * shows only the name and the plate; colour and model stay empty and can be added later in „Details“.
+ */
 export function VehicleForm({
   initial,
   submitLabel,
   onSubmit,
+  short = false,
+  submitTestID,
 }: {
   initial?: {
     nickname: string;
@@ -37,6 +42,8 @@ export function VehicleForm({
   };
   submitLabel: string;
   onSubmit: (v: VehicleInput) => Promise<void>;
+  short?: boolean;
+  submitTestID?: string;
 }) {
   const [form, setForm] = useState<VehicleInput>({
     nickname: initial?.nickname ?? '',
@@ -82,25 +89,30 @@ export function VehicleForm({
         autoCapitalize="characters"
         autoCorrect={false}
       />
-      <Field
-        label={pt('vehicles.color')}
-        optional={pt('common.optional')}
-        value={form.color}
-        onChangeText={set('color')}
-        maxLength={30}
-      />
-      <Field
-        label={pt('vehicles.makeModel')}
-        optional={pt('common.optional')}
-        value={form.makeModel}
-        onChangeText={set('makeModel')}
-        maxLength={80}
-      />
+      {!short && (
+        <>
+          <Field
+            label={pt('vehicles.color')}
+            optional={pt('common.optional')}
+            value={form.color}
+            onChangeText={set('color')}
+            maxLength={30}
+          />
+          <Field
+            label={pt('vehicles.makeModel')}
+            optional={pt('common.optional')}
+            value={form.makeModel}
+            onChangeText={set('makeModel')}
+            maxLength={80}
+          />
+        </>
+      )}
       <Button
         label={submitLabel}
         busy={busy}
         disabled={Boolean(problem) || form.plate.trim().length < 2}
         onPress={() => void submit()}
+        testID={submitTestID}
       />
     </View>
   );
@@ -196,15 +208,22 @@ export function AddressForm({
         onChangeText={set('line2')}
         autoComplete="address-line2"
       />
-      <Field
-        label={pt('order.postalCode')}
-        value={a.postalCode}
-        onChangeText={(v) => set('postalCode')(v.replace(/\D/g, ''))}
-        keyboardType="number-pad"
-        maxLength={5}
-        autoComplete="postal-code"
-      />
-      <Field label={pt('order.city')} value={a.city} onChangeText={set('city')} />
+      {/* Postcode and town side by side (frame 3.3); they wrap below each other at 320 pt or large text. */}
+      <View style={s.pair}>
+        <View style={s.postal}>
+          <Field
+            label={pt('order.postalCode')}
+            value={a.postalCode}
+            onChangeText={(v) => set('postalCode')(v.replace(/\D/g, ''))}
+            keyboardType="number-pad"
+            maxLength={5}
+            autoComplete="postal-code"
+          />
+        </View>
+        <View style={s.city}>
+          <Field label={pt('order.city')} value={a.city} onChangeText={set('city')} />
+        </View>
+      </View>
       <P muted>{pt('order.countryNote')}</P>
       {error && <Banner tone="err">{error}</Banner>}
       <Button
@@ -217,3 +236,9 @@ export function AddressForm({
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  postal: { flexBasis: 120, flexGrow: 1 },
+  city: { flexBasis: 160, flexGrow: 2 },
+});

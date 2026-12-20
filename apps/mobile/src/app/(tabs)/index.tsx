@@ -13,6 +13,7 @@ import { PastDue } from '@/components/subscription';
 import { Banner, Button, Card, Chip } from '@/components/ui';
 import { api } from '@/lib/api';
 import { showWelcomePrintCta } from '@/lib/billing';
+import { stickerTestHref } from '@/lib/car-setup';
 import { useAlerts } from '@/lib/alerts-store';
 import { HAS_FIREBASE } from '@/lib/config';
 import { onDecalChange } from '@/lib/decal';
@@ -386,7 +387,8 @@ export default function Home() {
               testID="home-view"
               accessibilityRole="button"
               accessibilityLabel={t('startTileTest')}
-              onPress={() => router.push({ pathname: '/fahrzeug/[id]', params: { id: first.id } })}
+              // Straight to the test (frame 3.5), not the vehicle page.
+              onPress={() => router.push(stickerTestHref(first.id))}
               style={({ pressed }) => [
                 s.tile,
                 {

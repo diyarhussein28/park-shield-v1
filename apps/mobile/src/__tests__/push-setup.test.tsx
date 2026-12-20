@@ -102,7 +102,8 @@ describe('after the payment', () => {
     mockPermission.mockResolvedValue('undetermined');
     await render(<Success />);
     await fireEvent.press(screen.getByTestId('success-next'));
-    expect(mockReplace).toHaveBeenCalledWith('/fahrzeuge');
+    // „Auto anlegen“ starts the car set-up (redesign 2027, step 1 „Ihr Auto“).
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/fahrzeug/[id]', params: { id: 'neu' } });
     expect(mockPush).toHaveBeenCalledWith('/push-erlauben');
   });
 

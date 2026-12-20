@@ -6,6 +6,8 @@ import { t } from '@/lib/i18n';
 import { setSession } from '@/lib/session';
 import { vehiclePhoto } from '@/lib/vehicle-photo';
 import CarPhotoScreen from '@/app/fahrzeug/foto/[id]';
+import { NewCarScreen } from '@/components/car-setup';
+import { pt } from '@/lib/portal-i18n';
 import Home from '@/app/(tabs)/index';
 import { AlertsProvider } from '@/lib/alerts-store';
 
@@ -60,6 +62,7 @@ jest.mock('expo-router', () => ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(cb, []);
   },
+  Stack: { Screen: () => null },
 }));
 jest.mock('@/lib/auth', () => ({ useAuth: () => ({ signedIn: true }) }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -131,10 +134,10 @@ describe('vehicle photo (on this device only)', () => {
   it('is copied into the document directory, remembered per vehicle, and shown at once', async () => {
     await render(<CarPhotoScreen />);
     expect(screen.getByText(t('carPhotoNote'))).toBeTruthy();
-    expect(screen.getByTestId('art-car', { includeHiddenElements: true })).toBeTruthy(); // the illustration by default
+    expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy(); // the bundled car by default
     await fireEvent.press(screen.getByTestId('photo-pick'));
 
-    const shown = await screen.findByTestId('car-photo');
+    const shown = await screen.findByTestId('car-photo', { includeHiddenElements: true });
     const stored = shown.props.children as string;
     // Persistent storage, not the picker's temporary cache file.
     expect(stored).toMatch(
@@ -171,22 +174,27 @@ describe('vehicle photo (on this device only)', () => {
     expectNeverUploaded();
   });
 
-  it('a new photo replaces the old file (new name = cache-busting key); removing it brings back the car', async () => {
+  it('a new photo replaces the old file (new name = cache-busting key); removing it brings back the bundled car', async () => {
     await render(<CarPhotoScreen />);
     await fireEvent.press(screen.getByTestId('photo-pick'));
-    const first = (await screen.findByTestId('car-photo')).props.children as string;
+    const first = (await screen.findByTestId('car-photo', { includeHiddenElements: true })).props
+      .children as string;
     jest.spyOn(Date, 'now').mockReturnValueOnce(Date.parse('2030-01-01T00:00:00Z'));
     await fireEvent.press(screen.getByTestId('photo-pick'));
-    await waitFor(() => expect(screen.getByTestId('car-photo').props.children).not.toBe(first));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('car-photo', { includeHiddenElements: true }).props.children,
+      ).not.toBe(first),
+    );
     expect(mockDisk.has(first)).toBe(false);
 
     await fireEvent.press(screen.getByTestId('photo-remove'));
-    expect(screen.getByTestId('art-car', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy();
     expect(vehiclePhoto(VEHICLE)).toBeNull();
     expect([...mockDisk.keys()].filter((k) => k.includes('vehicle-7c2e'))).toEqual([]);
   });
 
-  it('a missing file (new phone, reinstall) falls back to the illustration', () => {
+  it('a missing file (new phone, reinstall) falls back to the bundled car', () => {
     mockDisk.set('file:///docs/vehicle-photos.json', JSON.stringify({ [VEHICLE]: 'gone.jpg' }));
     expect(vehiclePhoto(VEHICLE)).toBeNull();
   });
@@ -196,7 +204,34 @@ describe('vehicle photo (on this device only)', () => {
     await render(<CarPhotoScreen />);
     await fireEvent.press(screen.getByTestId('photo-pick'));
     await waitFor(() => expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled());
-    expect(screen.getByTestId('art-car', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy();
     expect(mockDisk.has('file:///docs/vehicle-photos.json')).toBe(false);
+  });
+
+  it('a photo chosen while the car is set up is shown at once and kept on this phone with the new car', async () => {
+    const fetchMock = global.fetch as jest.Mock;
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      init?.method === 'POST' && url.endsWith('/v1/vehicles')
+        ? ({ ok: true, status: 200, json: async () => vehicle } as Response)
+        : base(url, init),
+    );
+    await render(<NewCarScreen />);
+    // The bundled car until a photo is chosen; the chosen one shows before the car exists.
+    expect(screen.getByTestId('hero-car')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('new-car-photo'));
+    expect((await screen.findByTestId('car-photo')).props.children).toBe(PICKED);
+    expect(vehiclePhoto(VEHICLE)).toBeNull();
+
+    await fireEvent.changeText(screen.getByLabelText(pt('vehicles.nickname')), 'Blue');
+    await fireEvent.changeText(screen.getByLabelText(pt('vehicles.plate')), 'K-AB 1');
+    await fireEvent.press(screen.getByTestId('new-car-next'));
+    // Copied into the document directory under the new car's id, like a photo picked later.
+    await waitFor(() =>
+      expect(vehiclePhoto(VEHICLE)).toMatch(
+        /^file:\/\/\/docs\/vehicle-7c2e1f40-5b6a-4d3e-9f10-2a3b4c5d6e7f-\d+\.jpg$/,
+      ),
+    );
+    expectNeverUploaded();
   });
 });

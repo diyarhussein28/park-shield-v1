@@ -54,12 +54,16 @@ jest.mock('expo-router', () => ({
 jest.mock('expo-image', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    // A decal loads with the session; a bundled photo (the sticker card's envelope) is no decal.
     Image: (p: {
-      source: { uri: string; headers: Record<string, string> };
+      source: { uri: string; headers?: Record<string, string> } | number;
       accessibilityLabel: string;
-    }) => (
-      <Text testID="decal-image">{`${p.source.uri}|${p.source.headers.authorization}|${p.accessibilityLabel}`}</Text>
-    ),
+    }) =>
+      typeof p.source === 'object' && p.source.headers ? (
+        <Text testID="decal-image">{`${p.source.uri}|${p.source.headers.authorization}|${p.accessibilityLabel}`}</Text>
+      ) : (
+        <Text testID="photo">photo</Text>
+      ),
   };
 });
 jest.mock('expo-sharing', () => ({
@@ -228,42 +232,17 @@ describe('vehicles', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/fahrzeug/[id]', params: { id: VEHICLE } });
   });
 
-  it('adds a vehicle and opens it', async () => {
+  // Adding a car (the request, its validation, the vehicle limit) moved into the car set-up:
+  // sticker-test.test.tsx („car set-up“).
+  it('„Auto anlegen“ opens the car set-up', async () => {
     api({
       'GET /v1/vehicles': () => json({ vehicles: [] }),
       'GET /v1/billing/subscription': () => json({ subscription: subscription() }),
-      'POST /v1/vehicles': () => json(vehicle()),
+      'GET /v1/orders': () => json({ orders: [] }),
     });
     await render(<Vehicles />);
-    await fireEvent.changeText(await screen.findByLabelText(pt('vehicles.nickname')), 'Der Blaue');
-    await fireEvent.changeText(screen.getByLabelText(pt('vehicles.plate')), 'K-AB 123');
-    await fireEvent.press(screen.getAllByLabelText(pt('vehicles.add')).at(-1)!);
-    // The first QR code is a success moment (P8).
-    await waitFor(() =>
-      expect(mockPush).toHaveBeenCalledWith({
-        pathname: '/erfolg',
-        params: { kind: 'qr', vehicleId: VEHICLE, nickname: 'Der Blaue' },
-      }),
-    );
-    expect(sent('POST', '/v1/vehicles')).toEqual({
-      nickname: 'Der Blaue',
-      plate: 'K-AB 123',
-      color: '',
-      makeModel: '',
-    });
-  });
-
-  it('an invalid plate says what to check, not „something went wrong“ (QA)', async () => {
-    api({
-      'GET /v1/vehicles': () => json({ vehicles: [] }),
-      'GET /v1/billing/subscription': () => json({ subscription: subscription() }),
-      'POST /v1/vehicles': () => json({ error: 'invalid_request' }, 400),
-    });
-    await render(<Vehicles />);
-    await fireEvent.changeText(await screen.findByLabelText(pt('vehicles.nickname')), 'Der Blaue');
-    await fireEvent.changeText(screen.getByLabelText(pt('vehicles.plate')), 'BßQA 1');
-    await fireEvent.press(screen.getAllByLabelText(pt('vehicles.add')).at(-1)!);
-    expect(await screen.findByText(t('vehicleInvalid'))).toBeTruthy();
+    await fireEvent.press(await screen.findByLabelText(t('addCarCta')));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/fahrzeug/[id]', params: { id: 'neu' } });
   });
 
   it('one vehicle per plan: „Fahrzeug hinzufügen“ is hidden at the limit, no upgrade prompt', async () => {

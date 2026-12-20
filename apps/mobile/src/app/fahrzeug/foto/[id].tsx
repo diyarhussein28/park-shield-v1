@@ -1,15 +1,30 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { CarPicture } from '@/components/car-picture';
-import { Banner, Button, P, Screen, Title } from '@/components/ui';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PhotoChip } from '@/components/car-setup';
+import { Icon } from '@/components/icons';
+import { PhotoHero } from '@/components/photo-hero';
+import { Banner, Button, P } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { pickVehiclePhoto, removeVehiclePhoto, vehiclePhoto } from '@/lib/vehicle-photo';
+import { space, type as typeScale, useTheme } from '@/theme/tokens';
+
+// The unbranded car until the owner picks a photo of their own.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- bundled photo (Metro asset id)
+const heroCar = require('../../../../assets/images/hero-car.jpg');
 
 /**
- * „Foto Ihres Autos“ (Stage 4.2): pick a photo from the library or remove it. The photo stays on this
- * device (document directory) and is never sent to the API; the screen says so.
+ * „Foto Ihres Autos“ (Stage 4.2, redesign 2027 frame 3.2): the photo full screen behind a viewfinder,
+ * and below it: pick a photo from the library or remove it. The photo stays on this device (document
+ * directory) and is never sent to the API; the screen says so. The app has no camera access (no
+ * permission in app.config.ts), so the frame's shutter is the library picker.
  */
 export default function CarPhotoScreen() {
+  const c = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { id, nickname = '' } = useLocalSearchParams<{ id: string; nickname?: string }>();
   const [uri, setUri] = useState<string | null>(() => vehiclePhoto(id));
   const [busy, setBusy] = useState(false);
@@ -29,28 +44,140 @@ export default function CarPhotoScreen() {
   };
 
   return (
-    <Screen>
-      <Title>{t('carPhotoTitle')}</Title>
-      <CarPicture uri={uri} nickname={nickname} />
-      <P muted>{t('carPhotoNote')}</P>
-      <Button
-        label={uri ? t('carPhotoChange') : t('carPhotoPick')}
-        busy={busy}
-        onPress={() => void pick()}
-        testID="photo-pick"
+    <View style={[s.flex, { backgroundColor: c.bg }]}>
+      <Stack.Screen options={{ headerShown: false }} />
+      {/* The owner's photo stays out of the image disk cache (it is deleted with „Abmelden“). */}
+      <PhotoHero
+        source={uri ? { uri } : heroCar}
+        height={height}
+        focusY={0.6}
+        imageTestID={uri ? 'car-photo' : 'hero-car'}
+        cachePolicy={uri ? 'memory' : undefined}
+        recyclingKey={uri ?? undefined}
+        topScrim={insets.top + 110}
       />
-      {uri && (
-        <Button
-          label={t('carPhotoRemove')}
-          variant="secondary"
-          onPress={() => {
-            removeVehiclePhoto(id);
-            setUri(null);
-          }}
-          testID="photo-remove"
+      <View
+        style={[s.viewfinder, { top: insets.top + 110, height: height * 0.4 }]}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <View style={[s.corner, s.tl]} />
+        <View style={[s.corner, s.tr]} />
+        <View style={[s.corner, s.bl]} />
+        <View style={[s.corner, s.br]} />
+      </View>
+
+      <View style={[s.top, { paddingTop: insets.top + space.sm }]}>
+        <Pressable
+          testID="photo-close"
+          accessibilityRole="button"
+          accessibilityLabel={t('close')}
+          onPress={() => router.back()}
+          style={({ pressed }) => [
+            s.iconBtn,
+            { backgroundColor: c.glass, borderColor: c.glassBorder, opacity: pressed ? 0.85 : 1 },
+          ]}
+        >
+          <Icon name="close" size={20} color={c.fg} />
+        </Pressable>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={2}
+          style={[typeScale.heading, s.title, { color: c.fg }]}
+        >
+          {t('carPhotoTitle')}
+        </Text>
+        <View style={s.iconSpace} />
+      </View>
+
+      <ScrollView
+        style={s.flex}
+        contentContainerStyle={s.scroll}
+        // The photo is the screen's picture; the panel below holds everything to read and tap.
+        showsVerticalScrollIndicator={false}
+      >
+        <View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={uri ? t('carPhotoAlt', { nickname }) : t('carPhotoTitle')}
+          style={s.photoSpace}
         />
-      )}
-      {error && <Banner tone="err">{t('carPhotoFailed')}</Banner>}
-    </Screen>
+        <View style={[s.panel, { backgroundColor: c.bg, paddingBottom: insets.bottom + space.lg }]}>
+          <View style={s.center}>
+            <PhotoChip icon="lock">{t('carPhotoLocal')}</PhotoChip>
+          </View>
+          <P muted>{t('carPhotoNote')}</P>
+          <Button
+            label={uri ? t('carPhotoChange') : t('carPhotoPick')}
+            busy={busy}
+            onPress={() => void pick()}
+            testID="photo-pick"
+          />
+          {uri && (
+            <Button
+              label={t('carPhotoRemove')}
+              variant="ghost"
+              onPress={() => {
+                removeVehiclePhoto(id);
+                setUri(null);
+              }}
+              testID="photo-remove"
+            />
+          )}
+          {error && <Banner tone="err">{t('carPhotoFailed')}</Banner>}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
+
+const CORNER = { position: 'absolute', width: 44, height: 44, borderColor: '#f8fafc' } as const;
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: 22,
+  },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconSpace: { width: 44 },
+  title: { flex: 1, textAlign: 'center' },
+  viewfinder: { position: 'absolute', left: 22, right: 22 },
+  corner: CORNER,
+  tl: { left: 18, top: 18, borderLeftWidth: 4, borderTopWidth: 4, borderTopLeftRadius: 14 },
+  tr: { right: 18, top: 18, borderRightWidth: 4, borderTopWidth: 4, borderTopRightRadius: 14 },
+  bl: {
+    left: 18,
+    bottom: 18,
+    borderLeftWidth: 4,
+    borderBottomWidth: 4,
+    borderBottomLeftRadius: 14,
+  },
+  br: {
+    right: 18,
+    bottom: 18,
+    borderRightWidth: 4,
+    borderBottomWidth: 4,
+    borderBottomRightRadius: 14,
+  },
+  scroll: { flexGrow: 1, justifyContent: 'flex-end' },
+  photoSpace: { flexGrow: 1, minHeight: 160 },
+  panel: {
+    gap: space.md,
+    paddingHorizontal: 22,
+    paddingTop: space.lg,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+  },
+  center: { alignItems: 'center' },
+});

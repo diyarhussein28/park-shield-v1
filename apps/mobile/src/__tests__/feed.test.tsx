@@ -203,8 +203,12 @@ describe('Start (Home)', () => {
     // One design for every decal (2026-11-29): nothing to choose.
     expect(screen.queryByTestId('home-design')).toBeNull();
     expect(screen.queryByText('Klassisch')).toBeNull();
+    // The tile opens the sticker test itself (frame 3.5), not the vehicle page.
     await fireEvent.press(screen.getByTestId('home-view'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/fahrzeug/[id]', params: { id: 'v1' } });
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/[id]',
+      params: { id: 'v1', test: '1' },
+    });
   });
 
   it('shows the owner photo when there is one, the hero car otherwise, and never an empty box', async () => {

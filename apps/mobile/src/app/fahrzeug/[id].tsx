@@ -7,12 +7,15 @@ import { Badge, Choice, H3 } from '@/components/form';
 import { WindscreenArt } from '@/components/art';
 import { Collapsible } from '@/components/list';
 import { BeRightBack } from '@/components/be-right-back';
+import { NewCarScreen } from '@/components/car-setup';
 import { NewCodeActions, useNewCodeOptions } from '@/components/new-code';
 import { NoCodeCard } from '@/components/no-code';
 import { StickerOrderCard } from '@/components/sticker-order';
+import { StickerTestScreen } from '@/components/sticker-test';
 import { VehicleForm } from '@/components/vehicle-forms';
 import { Banner, Button, Card, Loading, P, Screen, Title, useTheme } from '@/components/ui';
 import { api, authHeaders } from '@/lib/api';
+import { NEW_CAR_ID } from '@/lib/car-setup';
 import {
   decalChanged,
   decalPreviewUrl,
@@ -34,12 +37,24 @@ import {
 import { pt, type MessageKey } from '@/lib/portal-i18n';
 
 /**
+ * The vehicle route: `/fahrzeug/neu` is step 1 of the car set-up (frame 3.1), `?test=1` opens the
+ * sticker test directly (frame 3.5; with `setup=1` it is step 3 of the set-up), everything else is the
+ * vehicle page.
+ */
+export default function VehicleRoute() {
+  const { id, test, setup } = useLocalSearchParams<{ id: string; test?: string; setup?: string }>();
+  if (id === NEW_CAR_ID) return <NewCarScreen />;
+  if (test === '1') return <StickerTestScreen vehicleId={id} setup={setup === '1'} />;
+  return <VehicleDetail />;
+}
+
+/**
  * One vehicle: first the sticker step (the free first sticker, later a new one; 2026-11-29), its QR
  * code (print PDF, test) or „Kein aktiver Code“, vehicle modes, Protected Mode, details, „Sperren“ (no
  * new code is created; that is an explicit, free action), and deleting it. The design is the same for
  * every decal (owner decision 2026-11-29), so there is nothing to choose.
  */
-export default function VehicleDetail() {
+function VehicleDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [v, setV] = useState<PortalVehicle | null>(null);
