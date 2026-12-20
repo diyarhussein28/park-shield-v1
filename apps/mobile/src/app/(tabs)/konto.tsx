@@ -20,7 +20,7 @@ import { useProfile } from '@/lib/profile';
 import { reminderChoice, setRemindersEnabled } from '@/lib/subscribe-reminders';
 import { HEADING_FONT, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
 
-/** „19.12.2027“ (de) / „19/12/2027“ (en): the date on the protection chip (frame 6.1). */
+/** „19.12.2027“ (de) / „19/12/2027“ (en): the date on the plan chip (frame 6.1). */
 const shortDate = (iso: string) =>
   new Intl.DateTimeFormat(lang() === 'en' ? 'en-GB' : 'de-DE', {
     day: '2-digit',
@@ -29,26 +29,35 @@ const shortDate = (iso: string) =>
   }).format(new Date(iso));
 
 /**
- * The chip under the name, only what is true: no plan › payment open › Lifetime › paid (or free) until
- * the period's end › protected. A paused Google Play plan is no live plan, so it says „Nicht geschützt“.
+ * The chip under the name, in plan wording only and never „Geschützt“ (whether the car is reachable
+ * depends on its set-up, which Start shows): no plan › payment open › Lifetime › a plan that ends
+ * (cancelled, not renewing in the store, a free access) „Aktiv bis …“ › a renewing plan „Aktiv ·
+ * verlängert sich am …“. A paused Google Play plan is no live plan, so it says „Nicht geschützt“.
  */
-function protection(
+function planChip(
   sub: SubscriptionSummary | null | undefined,
 ): { tone: 'ok' | 'warn'; text: string } | null {
   if (sub === undefined) return null;
   if (sub === null) return { tone: 'warn', text: t('homeNoPlanChip') };
   if (sub.status === 'past_due') return { tone: 'warn', text: pt('account.statusPastDue') };
-  if (sub.lifetime) return { tone: 'ok', text: t('lifetimeActive') };
-  if (sub.currentPeriodEnd)
-    return {
-      tone: 'ok',
-      text: t('accountProtectedUntil', { date: shortDate(sub.currentPeriodEnd) }),
-    };
-  return { tone: 'ok', text: t('homeProtected') };
+  if (sub.lifetime || sub.interval === 'lifetime')
+    return { tone: 'ok', text: `${pt('account.statusActive')} · ${t('planTermLifetime')}` };
+  if (!sub.currentPeriodEnd) return { tone: 'ok', text: pt('account.statusActive') };
+  const ends =
+    sub.cancelAtPeriodEnd ||
+    sub.unifiedStatus === 'CANCEL_SCHEDULED' ||
+    sub.willRenew === false ||
+    sub.provider === 'complimentary';
+  return {
+    tone: 'ok',
+    text: t(ends ? 'accountActiveUntil' : 'accountRenewsOn', {
+      date: shortDate(sub.currentPeriodEnd),
+    }),
+  };
 }
 
 /**
- * Konto (redesign 2027, frame 6.1): the large title, who is signed in with the protection chip, then
+ * Konto (redesign 2027, frame 6.1): the large title, who is signed in with the plan chip, then
  * four glass groups — Tarif (plan and invoices, the subscribe reminders while there was never a plan),
  * Einstellungen (notifications, the app lock, the language), Ihre Daten („Ihre Angaben“ with e-mail and
  * number, „Datenschutz-Einstellungen“) and Hilfe (help and contact, „Warnung nicht erhalten?“) — and
@@ -95,7 +104,7 @@ export default function Account() {
   const name = p ? `${p.firstName} ${p.lastName}` : (email ?? '');
   const initials = p ? `${p.firstName[0] ?? ''}${p.lastName[0] ?? ''}`.toUpperCase() : '·';
   const method = biometricName(kind);
-  const chip = protection(sub);
+  const chip = planChip(sub);
   const planDetail = sub
     ? sub.provider === 'complimentary'
       ? `${t('planName')} · ${t('complimentaryBadge')}`

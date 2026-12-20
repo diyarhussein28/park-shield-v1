@@ -155,16 +155,17 @@ it('Konto groups Tarif, Einstellungen, Ihre Daten, Hilfe', async () => {
   expect(screen.queryByTestId('row-email')).toBeNull();
   expect(screen.queryByTestId('row-phone')).toBeNull();
   expect(screen.getByTestId('row-data').props.accessibilityLabel).toContain(t('measureLink'));
-  // Who is signed in, with the protection chip (an active plan without a period end: „Geschützt“).
+  // Who is signed in, with the plan chip (an active plan without a period end: „Aktiv“).
   const card = screen.getByTestId('account-card');
   expect(within(card).getByText('kim@example.de')).toBeTruthy();
-  expect(within(card).getByText(t('homeProtected'))).toBeTruthy();
+  expect(within(card).getByText(pt('account.statusActive'))).toBeTruthy();
+  expect(within(card).queryByText(t('homeProtected'))).toBeNull();
   // Sign-out stays a red, full-width target at the end (≥ 44 pt).
   const out = screen.getByTestId('sign-out');
   expect(StyleSheet.flatten(out.props.style).minHeight).toBeGreaterThanOrEqual(44);
 });
 
-it('the protection chip says until when (frame 6.1) and „Nicht geschützt“ without a plan', async () => {
+describe('the plan chip (frame 6.1): plan wording, never „Geschützt“', () => {
   const answer = (subscription: object | null) => {
     global.fetch = jest.fn(async (url: string) => ({
       ok: true,
@@ -172,18 +173,83 @@ it('the protection chip says until when (frame 6.1) and „Nicht geschützt“ w
       json: async () => (url.endsWith('/v1/billing/subscription') ? { subscription } : {}),
     })) as unknown as typeof fetch;
   };
-  answer({
+  const plan = (over: object = {}) => ({
     plan: 'standard',
     status: 'active',
     contractNo: 'PS-1',
     currentPeriodEnd: '2027-12-19T12:00:00Z',
     cancelAtPeriodEnd: false,
+    interval: 'year',
+    ...over,
   });
-  await render(<Account />);
-  expect(await screen.findByText(t('accountProtectedUntil', { date: '19.12.2027' }))).toBeTruthy();
-  answer(null);
-  await render(<Account />);
-  expect(await screen.findByText(t('homeNoPlanChip'))).toBeTruthy();
+  /** The chip's text (the chip appears once the subscription is loaded). */
+  const chipShows = async (text: string) =>
+    expect(within(await screen.findByTestId('account-chip')).getByText(text)).toBeTruthy();
+
+  it('a renewing plan: „Aktiv · verlängert sich am …“', async () => {
+    answer(plan());
+    await render(<Account />);
+    await chipShows('Aktiv · verlängert sich am 19.12.2027');
+    expect(t('accountRenewsOn', { date: '19.12.2027' })).toBe(
+      'Aktiv · verlängert sich am 19.12.2027',
+    );
+  });
+
+  it.each([
+    ['a cancellation scheduled', { cancelAtPeriodEnd: true }],
+    ['a store plan that will not renew', { provider: 'app_store', willRenew: false }],
+    [
+      'the store says CANCEL_SCHEDULED',
+      { provider: 'play_store', unifiedStatus: 'CANCEL_SCHEDULED' },
+    ],
+    ['a free access with an end', { provider: 'complimentary' }],
+  ])('%s: „Aktiv bis …“', async (_name, over) => {
+    answer(plan(over));
+    await render(<Account />);
+    await chipShows('Aktiv bis 19.12.2027');
+  });
+
+  it('Lifetime: „Aktiv · Lifetime“', async () => {
+    answer(plan({ lifetime: true, interval: 'lifetime', currentPeriodEnd: null }));
+    await render(<Account />);
+    await chipShows(`${pt('account.statusActive')} · ${t('planTermLifetime')}`);
+    await chipShows('Aktiv · Lifetime');
+  });
+
+  it('payment open and no plan keep their honest chips', async () => {
+    answer(plan({ status: 'past_due' }));
+    const view = await render(<Account />);
+    await chipShows(pt('account.statusPastDue'));
+    await view.unmount();
+    // No plan (also a paused Google Play plan: no live subscription): „Nicht geschützt“.
+    answer(null);
+    await render(<Account />);
+    await chipShows(t('homeNoPlanChip'));
+  });
+
+  it('English: „Active · renews on …“ and „Active until …“', async () => {
+    setLang('en');
+    try {
+      answer(plan());
+      const view = await render(<Account />);
+      await chipShows('Active · renews on 19/12/2027');
+      await view.unmount();
+      answer(plan({ cancelAtPeriodEnd: true }));
+      await render(<Account />);
+      await chipShows('Active until 19/12/2027');
+    } finally {
+      setLang('de');
+    }
+  });
+
+  it('never says „Geschützt“ / „Protected“ for any plan', () => {
+    for (const l of ['de', 'en'] as const) {
+      setLang(l);
+      expect(t('accountRenewsOn', { date: 'x' })).not.toMatch(/geschützt|protected/i);
+      expect(t('accountActiveUntil', { date: 'x' })).not.toMatch(/geschützt|protected/i);
+    }
+    setLang('de');
+  });
 });
 
 it('„Sprache“ in Konto: German by default; English is saved on the device and in the account', async () => {
