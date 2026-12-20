@@ -4040,4 +4040,6 @@ copy and places the whole photo below the top scrim, so the header always stands
 shows the number of open alerts (yellow badge, `useAlerts().open`, „99+“ above 99) and follows the alerts store
 live: it changes as soon as an alert is answered or ends and disappears with the last one (tests in
 `feed.test.tsx`). Owner's answer on the sticker: the sticker a customer orders in the app comes **from stock** (NFC +
-QR stock sticker, `fulfillment.mode = from_stock`).
+QR stock sticker, `fulfillment.mode = from_stock`). Test server switched the same evening (SQL with an audit row
+`settings.update`, version 3; 12 stock codes `in_stock` there). Production stays `on_demand` until the owner says so
+(1182 stock codes `in_stock`; from then on every order ships only after packing in ops).
