@@ -1,6 +1,13 @@
 import type * as ReactTypes from 'react';
 import type * as RN from 'react-native';
-import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
+import {
+  DeviceEventEmitter,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+} from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Field, ListRow, Segmented } from './form';
 import { StepProgress } from './list';
@@ -14,6 +21,11 @@ import {
   Screen,
   Section,
   Title,
+  FIELD_GAP,
+  FOCUS_POLL_MS,
+  SETTLE_MS,
+  focusScrollDelta,
+  ownsField,
   keyboardLift,
   keyboardOverlap,
   scrollEndPadding,
@@ -316,6 +328,8 @@ describe('the keyboard on Android (simulator screen test 2026-12-20, D10)', () =
   };
   beforeEach(() => {
     mockFrame = { y: 0, height: 923 };
+    // RN's Keyboard module remembers an open keyboard across tests: start closed.
+    DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { height: 0, screenY: 923 } });
   });
 
   it('keyboardOverlap: how far the keyboard reaches into the frame, never below 0', () => {
@@ -390,5 +404,183 @@ describe('the keyboard on Android (simulator screen test 2026-12-20, D10)', () =
     await layout(923);
     expect(lift()).toBe(0);
     expect(screen.getByTestId('screen-scroll').props.automaticallyAdjustKeyboardInsets).toBe(true);
+  });
+});
+
+describe('the focused field on Android (simulator screen test 2026-12-20, D10 round 3)', () => {
+  /** The Screen's scroll view (its host element) and what lies between it and a field. */
+  const scrollHost = { nodeName: 'RN:ScrollView', parentNode: null };
+  let between: { nodeName: string }[] = [];
+  /** A focused field at `y` (window), 48 dp high, inside the Screen's content (unless `between` says). */
+  const field = (y: number) => ({
+    nodeName: 'RN:AndroidTextInput',
+    parentNode: [{ nodeName: 'RN:View' }, ...between].reduceRight<object>(
+      (parent, n) => ({ ...n, parentNode: parent }),
+      { nodeName: 'RN:View', parentNode: scrollHost },
+    ),
+    measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) =>
+      cb(24, y, 363, 48),
+  });
+  const keyboard = (event: 'keyboardDidShow' | 'keyboardDidHide', screenY = 923, height = 0) =>
+    act(() => {
+      DeviceEventEmitter.emit(event, {
+        endCoordinates: { height, screenX: 0, screenY, width: 411 },
+      });
+    });
+  const wait = (ms: number) =>
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+  let focused: ReturnType<typeof field> | null;
+  let scrollTo: jest.SpyInstance;
+  let os: { restore: () => void };
+  beforeEach(() => {
+    jest.useFakeTimers();
+    DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { height: 0, screenY: 923 } });
+    mockFrame = { y: 0, height: 923 };
+    between = [];
+    focused = field(600);
+    jest
+      .spyOn(TextInput.State, 'currentlyFocusedInput')
+      .mockImplementation(
+        () => focused as unknown as ReturnType<typeof TextInput.State.currentlyFocusedInput>,
+      );
+    jest
+      .spyOn(ScrollView.prototype, 'getNativeScrollRef')
+      .mockImplementation(() => scrollHost as never);
+    // The preset's ScrollView mock shares one jest.fn per method across tests: start with no calls.
+    scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    scrollTo.mockClear();
+    os = jest.replaceProperty(Platform, 'OS', 'android');
+  });
+  afterEach(() => {
+    os.restore();
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+  const show = () =>
+    render(
+      <Screen>
+        <Text>Inhalt</Text>
+      </Screen>,
+    );
+
+  it('focusScrollDelta: nothing while the field is visible with its gap, else the overlap plus the gap', () => {
+    const visible = { visibleTop: 88, visibleBottom: 628 };
+    // Ends 16 dp or more above the keyboard: no scroll.
+    expect(focusScrollDelta({ inputTop: 500, inputBottom: 548, ...visible })).toBe(0);
+    expect(focusScrollDelta({ inputTop: 564, inputBottom: 612, ...visible })).toBe(0);
+    // The label at the keyboard's edge, the box 20–30 dp under it (the Pixel 9 finding).
+    expect(focusScrollDelta({ inputTop: 610, inputBottom: 658, ...visible })).toBe(
+      658 - 628 + FIELD_GAP,
+    );
+    // Wholly under the keyboard.
+    expect(focusScrollDelta({ inputTop: 700, inputBottom: 748, ...visible })).toBe(136);
+    // Never so far that the field's top leaves the visible area (a tall multiline field).
+    expect(focusScrollDelta({ inputTop: 300, inputBottom: 900, ...visible })).toBe(212);
+    expect(FIELD_GAP).toBe(16);
+  });
+
+  it('scrolls the hidden field above the keyboard once the keyboard and the margin have settled', async () => {
+    await show();
+    // The user had scrolled 100 dp before tapping the field.
+    await act(() =>
+      fireEvent.scroll(screen.getByTestId('screen-scroll'), {
+        nativeEvent: { contentOffset: { x: 0, y: 100 } },
+      }),
+    );
+    await keyboard('keyboardDidShow', 628, 247);
+    expect(scrollTo).not.toHaveBeenCalled();
+    await wait(SETTLE_MS);
+    // Field bottom 648 + 16 − keyboard top 628 = 36, from the current offset 100.
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 136, animated: true });
+  });
+
+  it('does not scroll a field that is already visible', async () => {
+    focused = field(400);
+    await show();
+    await keyboard('keyboardDidShow', 628, 247);
+    await wait(SETTLE_MS);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('checks again after the frame changed (the margin converged), not before it settled', async () => {
+    await show();
+    await keyboard('keyboardDidShow', 628, 247);
+    await wait(SETTLE_MS - 50);
+    // Android shrank the root as well: a layout pass restarts the wait.
+    mockFrame = { y: 0, height: 628 };
+    await act(() => {
+      fireEvent(screen.getByTestId('safe-area'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 411, height: 628 } },
+      });
+    });
+    await wait(SETTLE_MS - 50);
+    expect(scrollTo).not.toHaveBeenCalled();
+    await wait(50);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 36, animated: true });
+  });
+
+  it('a field that gets the focus while the keyboard stays open is brought into view too', async () => {
+    focused = field(400);
+    await show();
+    await keyboard('keyboardDidShow', 628, 247);
+    await wait(SETTLE_MS);
+    expect(scrollTo).not.toHaveBeenCalled();
+    // The next field (no keyboard event: same keyboard).
+    focused = field(700);
+    await wait(FOCUS_POLL_MS + SETTLE_MS);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 136, animated: true });
+  });
+
+  it("ownsField: the first scroll view or modal above the field must be this screen's", () => {
+    const own = { nodeName: 'RN:ScrollView' };
+    const chain = (...names: string[]) =>
+      names.reduceRight<{ nodeName: string; parentNode: unknown }>(
+        (parent, n) => ({ nodeName: n, parentNode: parent }),
+        own as never,
+      );
+    expect(ownsField(own, { parentNode: chain('RN:View', 'RN:View') as never })).toBe(true);
+    // The „Bin gleich zurück“ sheet: a modal with its own scroll view inside this screen's content.
+    expect(
+      ownsField(own, {
+        parentNode: chain('RN:View', 'RN:ScrollView', 'RN:ModalHostView', 'RN:View') as never,
+      }),
+    ).toBe(false);
+    expect(ownsField(own, { parentNode: chain('RN:View', 'RN:ModalHostView') as never })).toBe(
+      false,
+    );
+    // Another screen's field: this scroll view is never met.
+    expect(ownsField(own, { parentNode: { nodeName: 'RN:View', parentNode: null } as never })).toBe(
+      false,
+    );
+  });
+
+  it('leaves a field alone that is not inside this screen (a sheet or a screen above it)', async () => {
+    between = [{ nodeName: 'RN:ScrollView' }, { nodeName: 'RN:ModalHostView' }];
+    focused = field(600);
+    await show();
+    await keyboard('keyboardDidShow', 628, 247);
+    await wait(SETTLE_MS + FOCUS_POLL_MS);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('stops looking once the keyboard is closed', async () => {
+    await show();
+    await keyboard('keyboardDidShow', 628, 247);
+    await keyboard('keyboardDidHide');
+    await wait(SETTLE_MS + FOCUS_POLL_MS * 3);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('iOS: never scrolls itself (automaticallyAdjustKeyboardInsets does)', async () => {
+    os.restore();
+    await show();
+    await keyboard('keyboardDidShow', 628, 247);
+    await wait(SETTLE_MS + FOCUS_POLL_MS);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(screen.getByTestId('screen-scroll').props.onScroll).toBeUndefined();
   });
 });

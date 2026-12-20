@@ -15,9 +15,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type KeyboardMetrics,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type PressableProps,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -62,6 +66,52 @@ export function keyboardLift(keyboardHeight: number, bottomInset: number): numbe
 
 type ScreenFrame = ComponentRef<typeof SafeAreaView>;
 
+/** Space kept between the focused field and the keyboard's top (D10). */
+export const FIELD_GAP = 16;
+/** Android: the wait after the last keyboard event or layout pass before the focused field is checked. */
+export const SETTLE_MS = 250;
+/** Android: how often to look, while the keyboard is open, whether another field got the focus. */
+export const FOCUS_POLL_MS = 300;
+
+/**
+ * How far to scroll so the focused field ends FIELD_GAP above the visible bottom (the keyboard's top),
+ * all in window coordinates; 0 when it already does. Never so far that the field's top leaves the
+ * visible area (a multiline field taller than it).
+ */
+export function focusScrollDelta(a: {
+  inputTop: number;
+  inputBottom: number;
+  visibleTop: number;
+  visibleBottom: number;
+}): number {
+  const hidden = a.inputBottom + FIELD_GAP - a.visibleBottom;
+  if (hidden <= 0) return 0;
+  return Math.max(0, Math.round(Math.min(hidden, a.inputTop - a.visibleTop)));
+}
+
+type Measure = (cb: (x: number, y: number, width: number, height: number) => void) => void;
+/** The parts of a host element used here (Fabric's ReactNativeElement, its DOM-like tree API). */
+export type HostLike = {
+  measureInWindow?: Measure;
+  parentNode?: HostLike | null;
+  nodeName?: string;
+};
+
+/**
+ * Whether the focused field is this screen's: walking up from it, the first scroll view or modal met is
+ * this screen's scroll view. A field in a sheet (a Modal, often with its own scroll view, e.g. „Bin
+ * gleich zurück“) or on another screen is not, so this screen never scrolls for it.
+ */
+export function ownsField(scrollHost: HostLike, input: HostLike): boolean {
+  let node = input.parentNode;
+  for (let depth = 0; node && depth < 256; depth++) {
+    if (node === scrollHost) return true;
+    if (/ScrollView|Modal/.test(node.nodeName ?? '')) return false;
+    node = node.parentNode;
+  }
+  return false;
+}
+
 /**
  * Android only (simulator screen test 2026-12-20, D10): the room to give the keyboard at the bottom of
  * a Screen. Measured, not assumed: the screen's frame (the scroll view's extent without this margin)
@@ -73,17 +123,63 @@ type ScreenFrame = ComponentRef<typeof SafeAreaView>;
  */
 function useAndroidKeyboardLift(
   frame: RefObject<ScreenFrame | null>,
+  scroll: RefObject<ScrollViewInstance | null>,
   bottomInset: number,
-): { lift: number; remeasure: () => void } {
+): {
+  lift: number;
+  remeasure: () => void;
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+} {
   const android = Platform.OS === 'android';
   const [lift, setLift] = useState(0);
   const keyboard = useRef<KeyboardMetrics | null>(
     android && Keyboard.isVisible() ? (Keyboard.metrics() ?? null) : null,
   );
+  const offset = useRef(0);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const poll = useRef<ReturnType<typeof setInterval> | null>(null);
+  const focused = useRef<unknown>(null);
+
+  /**
+   * Round 3: the native scroll view brings the field only partly into view while the margin changes
+   * (Pixel 9: the label at the keyboard's edge, the box under it). Once everything has settled, the
+   * focused field is measured and the scroll view scrolled by what is still hidden, plus FIELD_GAP.
+   * Only a field inside this screen: a sheet's field or one on a screen above it is not ours.
+   */
+  const reveal = useCallback(() => {
+    const k = keyboard.current;
+    const node = frame.current as HostLike | null;
+    const input = TextInput.State.currentlyFocusedInput() as HostLike | null;
+    const host = scroll.current?.getNativeScrollRef?.() as HostLike | null | undefined;
+    if (!k || !host || !node?.measureInWindow || !input?.measureInWindow) return;
+    if (!ownsField(host, input)) return;
+    const measureInput = input.measureInWindow;
+    node.measureInWindow((_fx, frameY, _fw, frameH) => {
+      measureInput((_ix, inputY, _iw, inputH) => {
+        if (keyboard.current !== k) return;
+        const delta = focusScrollDelta({
+          inputTop: inputY,
+          inputBottom: inputY + inputH,
+          visibleTop: frameY,
+          visibleBottom: Math.min(frameY + frameH, k.screenY),
+        });
+        if (delta > 0) scroll.current?.scrollTo({ y: offset.current + delta, animated: true });
+      });
+    });
+  }, [frame, scroll]);
+  /** Every keyboard event, layout pass and focus change restarts the wait: one check when all is still. */
+  const settleThenReveal = useCallback(() => {
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = setTimeout(reveal, SETTLE_MS);
+  }, [reveal]);
+
   const remeasure = useCallback(() => {
     const k = keyboard.current;
     if (!android || !k) return;
-    const fallback = () => setLift(keyboardLift(k.height, bottomInset));
+    const fallback = () => {
+      setLift(keyboardLift(k.height, bottomInset));
+      settleThenReveal();
+    };
     const node = frame.current;
     if (typeof node?.measureInWindow !== 'function') return fallback();
     node.measureInWindow((_x: number, y: number, _w: number, h: number) => {
@@ -91,26 +187,57 @@ function useAndroidKeyboardLift(
       if (keyboard.current !== k) return;
       if (!Number.isFinite(y) || !Number.isFinite(h) || h <= 0) return fallback();
       setLift(keyboardOverlap(y + h, k.screenY));
+      settleThenReveal();
     });
-  }, [android, frame, bottomInset]);
+  }, [android, frame, bottomInset, settleThenReveal]);
+
   useEffect(() => {
     if (!android) return;
+    const stopLooking = () => {
+      if (settle.current) clearTimeout(settle.current);
+      if (poll.current) clearInterval(poll.current);
+      settle.current = null;
+      poll.current = null;
+    };
+    // Focus moving to another field while the keyboard stays open fires no keyboard event, and RN
+    // has no focus event that bubbles to the screen: look every FOCUS_POLL_MS while it is open.
+    const startLooking = () => {
+      focused.current = TextInput.State.currentlyFocusedInput();
+      if (poll.current) return;
+      poll.current = setInterval(() => {
+        const now = TextInput.State.currentlyFocusedInput();
+        if (now && now !== focused.current) {
+          focused.current = now;
+          settleThenReveal();
+        }
+      }, FOCUS_POLL_MS);
+    };
     const show = Keyboard.addListener('keyboardDidShow', (e) => {
       keyboard.current = e.endCoordinates;
+      startLooking();
       remeasure();
     });
     const hide = Keyboard.addListener('keyboardDidHide', () => {
       keyboard.current = null;
+      stopLooking();
       setLift(0);
     });
     // Opened on a screen whose keyboard was already up (no show event for it).
-    remeasure();
+    if (keyboard.current) {
+      startLooking();
+      remeasure();
+    }
     return () => {
       show.remove();
       hide.remove();
+      stopLooking();
     };
-  }, [android, remeasure]);
-  return { lift, remeasure };
+  }, [android, remeasure, settleThenReveal]);
+
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offset.current = e.nativeEvent.contentOffset.y;
+  }, []);
+  return { lift, remeasure, onScroll: android ? onScroll : undefined };
 }
 
 export function Screen({
@@ -126,7 +253,8 @@ export function Screen({
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const frame = useRef<ScreenFrame>(null);
-  const { lift, remeasure } = useAndroidKeyboardLift(frame, insets.bottom);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const { lift, remeasure, onScroll } = useAndroidKeyboardLift(frame, scrollRef, insets.bottom);
   const body = <View style={s.screenBody}>{children}</View>;
   if (!scroll)
     return (
@@ -148,10 +276,14 @@ export function Screen({
       edges={['left', 'right']}
     >
       <ScrollView
+        ref={scrollRef}
         testID="screen-scroll"
-        // Android: the keyboard's room comes off the scroll view; the native scroll view then keeps
-        // the focused field in view as it shrinks (D10). Always 0 on iOS.
+        // Android: the keyboard's room comes off the scroll view, and the focused field is then
+        // scrolled above the keyboard (D10). Always 0 on iOS.
         style={lift ? { marginBottom: lift } : undefined}
+        // Android: the current offset, for scrolling the focused field into view (undefined on iOS).
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           s.scroll,
