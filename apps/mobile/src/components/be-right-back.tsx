@@ -27,6 +27,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/lib/api';
 import { t, type Key } from '@/lib/i18n';
+import { useOptionalLock } from '@/lib/lock';
 import { pt, type MessageKey } from '@/lib/portal-i18n';
 import {
   endStatus,
@@ -395,7 +396,9 @@ function RadioRow({
  * car sees, „Wie lange?“ with the duration chips (10 min preselected, the chosen one yellow), „Ihre
  * Nachricht“ with the presets (the first preselected) or „Eigene Nachricht“ with a live 0/150 counter,
  * the hint and the same check as the API, the preview „So sehen es andere“ exactly as the scan page
- * shows it, the traffic-rules note and the yellow „Status setzen“.
+ * shows it, the traffic-rules note and the yellow „Status setzen“. A modal opens its own window above
+ * the app lock, so the sheet closes when the app goes to the background and never shows while the lock
+ * is on (the vehicle screens are no exception to the lock).
  */
 export function StatusSheet({
   visible,
@@ -415,6 +418,19 @@ export function StatusSheet({
   const [duration, setDuration] = useState<StatusDuration>(STATUS_DEFAULT_DURATION);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Key | null>(null);
+  const appLock = useOptionalLock();
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    if (!visible) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') close.current();
+    });
+    return () => sub.remove();
+  }, [visible]);
+  const lockedOut = Boolean(appLock?.locked);
 
   const custom = choice === 'CUSTOM';
   // The custom text field opens with the keyboard: the scroll view leaves room for it (iOS) and
@@ -458,7 +474,7 @@ export function StatusSheet({
 
   return (
     <Modal
-      visible={visible}
+      visible={visible && !lockedOut}
       animationType={reduced ? 'none' : 'slide'}
       transparent
       onRequestClose={onClose}

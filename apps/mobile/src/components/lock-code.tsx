@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/lib/api';
 import { decalChanged } from '@/lib/decal';
 import { lang, t } from '@/lib/i18n';
+import { useOptionalLock } from '@/lib/lock';
 import { errorText, euro, type PortalVehicle } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
 import { HEADING_FONT, space, type as typeScale, useTheme } from '@/theme/tokens';
@@ -22,6 +23,8 @@ type Reason = (typeof REASONS)[number];
  * stops working at once; 2 the lock is free, at once, and no new code is made; 3 a new code is free once
  * per contract year and at most every {days} days, printing it yourself is free and having it printed
  * and sent costs {price}. The reason goes with the request as before. „Jetzt sperren“ / „Abbrechen“.
+ * A modal opens its own window above the app lock, so the sheet closes when the app goes to the
+ * background and never shows while the lock is on (the vehicle screens are no exception to the lock).
  */
 export function LockCodeSheet({
   visible,
@@ -43,6 +46,19 @@ export function LockCodeSheet({
   const [reason, setReason] = useState<Reason>('leaked');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const appLock = useOptionalLock();
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    if (!visible) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') close.current();
+    });
+    return () => sub.remove();
+  }, [visible]);
+  const lockedOut = Boolean(appLock?.locked);
   const price = euro(shipPriceCents, lang());
   const facts = [
     t('revokeConfirm1'),
@@ -68,7 +84,7 @@ export function LockCodeSheet({
 
   return (
     <Modal
-      visible={visible}
+      visible={visible && !lockedOut}
       animationType={reduced ? 'none' : 'slide'}
       transparent
       onRequestClose={onClose}
