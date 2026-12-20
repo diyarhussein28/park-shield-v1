@@ -372,9 +372,26 @@ export interface StoreSubscriber {
   extra?: StoreSubscriber[];
 }
 
+/**
+ * An HTTP error answer of the store API, with its status so a caller can tell a retry (5xx, 408, 429) from a
+ * refusal (other 4xx). Network failures and timeouts throw the platform's own errors instead.
+ */
+export class StoreApiError extends Error {
+  override readonly name = 'StoreApiError';
+  constructor(readonly status: number) {
+    super(`RevenueCat ${status}`);
+  }
+}
+
 export interface StoreBilling {
   /** null: the subscriber has never had the ParkShield entitlement. */
   getSubscriber(appUserId: string): Promise<StoreSubscriber | null>;
+  /**
+   * Pay first (2026-12-20 §9): deletes the RevenueCat customer of a provisional account that never bought. Done
+   * when it is gone, also when it never existed (idempotent); throws on any other answer. Callers re-check the
+   * entitlement first: never for a customer with a purchase (the store record).
+   */
+  deleteSubscriber(appUserId: string): Promise<void>;
 }
 
 export const APP_STORE_CODES = Symbol('APP_STORE_CODES');

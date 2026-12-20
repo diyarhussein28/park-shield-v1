@@ -4,6 +4,10 @@ import { ACCOUNT_SECURED_TOPIC, AccountSecuredService } from '../account/account
 import { BillingService } from '../billing/billing.service';
 import { ComplimentaryService } from '../complimentary/complimentary.service';
 import { RenewalsService } from '../billing/renewals.service';
+import {
+  REVENUECAT_DELETE_TOPIC,
+  RevenueCatCleanupService,
+} from '../billing/revenuecat-cleanup.service';
 import { EXTRAORDINARY_TOPIC } from '../legal/cancellations.service';
 import { WITHDRAWAL_TOPIC, WithdrawalsService } from '../legal/withdrawals.service';
 import type { Env } from '../config/env';
@@ -84,6 +88,7 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     @Inject(AppleCodesService) private readonly appleCodes: AppleCodesService,
     @Inject(PromoMatchService) private readonly promoMatch: PromoMatchService,
     @Inject(AccountSecuredService) private readonly accountSecured: AccountSecuredService,
+    @Inject(RevenueCatCleanupService) private readonly revenueCatCleanup: RevenueCatCleanupService,
   ) {}
 
   onApplicationBootstrap() {
@@ -130,6 +135,9 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
         accountId: String(p.accountId),
       }),
     );
+    // Pay first: the RevenueCat customer of a provisional account retention deleted (never bought). Skips an id
+    // with the entitlement or one that is an account; RevenueCat's 404 is done, so retries are safe.
+    this.outbox.register(REVENUECAT_DELETE_TOPIC, (p) => this.revenueCatCleanup.handle(p));
     // „Bin gleich zurück“: pre-expiry push and expiry per version (an older version is a no-op).
     this.outbox.register(STATUS_PREWARN_TOPIC, (p) =>
       this.vehicleStatus.prewarn(String(p.vehicleId), Number(p.version)),

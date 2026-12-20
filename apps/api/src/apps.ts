@@ -141,6 +141,7 @@ import {
 import { QrExportService } from './letters/qr-export.service';
 import { WelcomeLettersService } from './letters/welcome-letters.service';
 import { PaymentNotifyService } from './billing/payment-notify.service';
+import { RevenueCatCleanupService } from './billing/revenuecat-cleanup.service';
 import { OutboxService } from './worker/outbox.service';
 import { SchedulerService } from './worker/scheduler.service';
 import { WorkerBootstrap } from './worker/worker.bootstrap';
@@ -341,6 +342,8 @@ export class WorkerModule {
         // payment@ mails with the letter attached (2026-11-22): sent by the worker only.
         PaymentNotifyService,
         WelcomePrintReminderService,
+        // Pay first: deletes RevenueCat customers of deleted provisional accounts (worker only, never the APIs).
+        RevenueCatCleanupService,
         OutboxService,
         SchedulerService,
         WorkerBootstrap,

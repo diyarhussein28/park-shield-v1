@@ -1,5 +1,10 @@
 import type { Redis } from 'ioredis';
-import type { StoreBilling, StoreProvider, StoreSubscriber } from './ports';
+import {
+  StoreApiError,
+  type StoreBilling,
+  type StoreProvider,
+  type StoreSubscriber,
+} from './ports';
 
 interface RcSubscription {
   expires_date: string | null;
@@ -165,7 +170,7 @@ export class RevenueCatStore implements StoreBilling {
       },
     );
     if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`RevenueCat ${res.status}`);
+    if (!res.ok) throw new StoreApiError(res.status);
     return parseSubscriber(
       appUserId,
       (await res.json()) as RcSubscriberResponse,
@@ -173,9 +178,25 @@ export class RevenueCatStore implements StoreBilling {
       this.allowTestStore,
     );
   }
+
+  /** REST v1 „Delete a customer“ with the secret key; 404 = already gone (a retry after it went through). */
+  async deleteSubscriber(appUserId: string): Promise<void> {
+    const res = await fetch(
+      `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${this.secretKey}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (res.ok || res.status === 404) return;
+    throw new StoreApiError(res.status);
+  }
 }
 
 const fakeKey = (appUserId: string) => `dev:store:${appUserId}`;
+/** Ids the fake deleted, oldest first (tests read them with `deleted()`). */
+const FAKE_DELETED_KEY = 'dev:store-deleted';
 
 /**
  * Local stand-in while REVENUECAT_SECRET_KEY is empty: subscribers live in Valkey (shared by API and
@@ -187,6 +208,21 @@ export class FakeStore implements StoreBilling {
   async set(appUserId: string, subscriber: StoreSubscriber | null): Promise<void> {
     if (!subscriber) await this.valkey.del(fakeKey(appUserId));
     else await this.valkey.set(fakeKey(appUserId), JSON.stringify(subscriber), 'EX', 86_400);
+  }
+
+  /** Forgets the subscriber and records the id (an unknown id is fine, as RevenueCat's 404). */
+  async deleteSubscriber(appUserId: string): Promise<void> {
+    await this.valkey
+      .multi()
+      .del(fakeKey(appUserId))
+      .rpush(FAKE_DELETED_KEY, appUserId)
+      .expire(FAKE_DELETED_KEY, 86_400)
+      .exec();
+  }
+
+  /** Every id `deleteSubscriber` was called with, in order. */
+  async deleted(): Promise<string[]> {
+    return this.valkey.lrange(FAKE_DELETED_KEY, 0, -1);
   }
 
   async getSubscriber(appUserId: string): Promise<StoreSubscriber | null> {
