@@ -1,31 +1,23 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
 import { Choice, Field } from '@/components/form';
 import { ReceiptActions } from '@/components/receipt';
 import { StoreManageCard } from '@/components/subscription';
 import { isStoreProvider } from '@/lib/billing';
-import { Banner, Button, Card, P, Screen, Title, useTheme } from '@/components/ui';
+import { Banner, Button, Card, P, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
-import { t } from '@/lib/i18n';
-import { errorText, longDate, type SubscriptionSummary } from '@/lib/portal';
+import { errorText, type SubscriptionSummary } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
-import { HEADING_FONT, type as typeScale } from '@/theme/tokens';
 
 /**
  * Store subscribers (App Store / Google Play) see the store's subscription management instead.
  *
- * § 312k BGB „Verträge hier kündigen“ for the signed-in owner (redesign 2027, frame 6.7; web: /kuendigen,
- * pre-filled): while an ordinary cancellation „Zum nächstmöglichen Zeitpunkt“ is chosen, the date the
- * contract would end (the paid period's end, exactly what the server's § 309 rule gives for that choice;
- * an extraordinary one may end earlier, so the card steps aside); then kind, optional
- * reason, effective date, optional confirmation address; „Abo behalten“ goes back, „Jetzt kündigen“
- * sends it → receipt with date and time, the computed end date, and the confirmation e-mail. No extra
- * step before it takes effect.
+ * § 312k BGB „Verträge hier kündigen“ for the signed-in owner (web: /kuendigen, pre-filled): kind,
+ * optional reason, effective date, optional confirmation address → „Jetzt kündigen“ → receipt with
+ * date and time, and the confirmation e-mail. No extra step before it takes effect. The approved
+ * layout and wording, in the new look (redesign 2027, frame 6.7: title above the glass card).
  */
 export default function Cancel() {
-  const c = useTheme();
-  const router = useRouter();
   const [contract, setContract] = useState<string | null>(null);
   const [sub, setSub] = useState<SubscriptionSummary | null>(null);
   const [type, setType] = useState<'ordinary' | 'extraordinary'>('ordinary');
@@ -104,30 +96,10 @@ export default function Cancel() {
     );
   }
 
-  // The end for „Zum nächstmöglichen Zeitpunkt“: the running paid period's end (only while it lies
-  // ahead; a later chosen date ends with a later period, so the card then steps aside).
-  // Never for Lifetime or a free access (nothing is charged or renewed there).
-  const periodEnd =
-    sub?.currentPeriodEnd &&
-    !sub.lifetime &&
-    sub.provider !== 'complimentary' &&
-    new Date(sub.currentPeriodEnd) > new Date()
-      ? sub.currentPeriodEnd
-      : null;
   return (
     <Screen>
       <Title>{pt('cancel.title')}</Title>
       <P>{pt('cancel.intro')}</P>
-      {/* Only where the end is certain: an extraordinary cancellation may end earlier (support decides). */}
-      {type === 'ordinary' && effective === 'next' && periodEnd && (
-        <Card testID="cancel-ends">
-          <Text style={[s.eyebrow, { color: c.tileBlueFg }]}>{t('cancelEndsEyebrow')}</Text>
-          <Text style={[s.date, { color: c.fg }]}>{longDate(periodEnd)}</Text>
-          <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
-            {t('cancelEndsNote')}
-          </Text>
-        </Card>
-      )}
       <Card>
         {contract && (
           <Banner tone="info">{pt('cancel.signedInHint', { contractNo: contract })}</Banner>
@@ -178,14 +150,6 @@ export default function Cancel() {
         />
       </Card>
       {error && <Banner tone="err">{error}</Banner>}
-      {/* TODO [LEGAL REVIEW] § 312k BGB: „Abo behalten“ next to „Jetzt kündigen“ (frame 6.7). */}
-      <Button
-        label={t('cancelKeep')}
-        variant="secondary"
-        onPress={() => router.back()}
-        disabled={busy}
-        testID="cancel-keep"
-      />
       <Button
         label={pt('cancel.submit')}
         variant="danger"
@@ -197,14 +161,3 @@ export default function Cancel() {
     </Screen>
   );
 }
-
-const s = StyleSheet.create({
-  eyebrow: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '700',
-    letterSpacing: 1.6,
-    textTransform: 'uppercase',
-  },
-  date: { fontFamily: HEADING_FONT, fontSize: 28, lineHeight: 34 },
-});

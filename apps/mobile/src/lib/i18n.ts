@@ -553,10 +553,6 @@ const de = {
   withdrawUntil: 'Sie können bis {date} ohne Angabe von Gründen widerrufen.',
   withdrawButton: 'Vertrag widerrufen',
   cancelButton: 'Vertrag hier kündigen',
-  // Abo kündigen (frame 6.7). TODO [LEGAL REVIEW] § 312k BGB: the card before the form and „Abo behalten“.
-  cancelEndsEyebrow: 'Ihr Schutz läuft bis',
-  cancelEndsNote: 'Danach wird nichts mehr abgebucht.',
-  cancelKeep: 'Abo behalten',
   phoneTitle: 'Ihre Handynummer',
   phoneIntro:
     'Freiwillig: Reagieren Sie 30 Minuten lang nicht auf eine Warnung, schicken wir Ihnen eine SMS. Dafür brauchen wir Ihre Handynummer. Wir bestätigen sie mit einem Code per SMS.',
@@ -1435,9 +1431,6 @@ const en: Record<Key, string> = {
   withdrawUntil: 'You can withdraw until {date} without giving reasons.',
   withdrawButton: 'Withdraw from the contract',
   cancelButton: 'Cancel the contract here',
-  cancelEndsEyebrow: 'Your protection runs until',
-  cancelEndsNote: 'Nothing is charged after that.',
-  cancelKeep: 'Keep my plan',
   phoneTitle: 'Your mobile number',
   phoneIntro:
     'Optional: if you do not react to an alert for 30 minutes, we send you an SMS. For that we need your mobile number. We confirm it with a code by SMS.',

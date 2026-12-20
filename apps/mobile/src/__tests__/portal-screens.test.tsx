@@ -1081,41 +1081,31 @@ describe('subscription and checkout in the app', () => {
     });
   });
 
-  it('cancelling keeps Jetzt kündigen and Abo behalten', async () => {
+  it('cancelling keeps the approved § 312k form: „Jetzt kündigen“ is its only button', async () => {
     api({
       'GET /v1/billing/subscription': () => json({ subscription: subscription() }),
       'POST /v1/portal/cancellations': () =>
         json({ receivedAt: '2026-11-19T12:00:00Z', endsAt: '2027-11-19T12:00:00Z' }),
     });
-    const view = await render(<Cancel />);
-    // „Zum nächstmöglichen Zeitpunkt“: the contract ends with the paid period (frame 6.7).
-    const ends = await screen.findByTestId('cancel-ends');
-    expect(within(ends).getByText(longDate('2027-11-19T12:00:00Z'))).toBeTruthy();
-    expect(within(ends).getByText(t('cancelEndsEyebrow'))).toBeTruthy();
-    // § 312k BGB: the form stays (kind, date, confirmation address) and „Jetzt kündigen“ is the button.
+    await render(<Cancel />);
+    await screen.findByText(pt('cancel.signedInHint', { contractNo: 'PS-7K3Q9X2M' }));
+    // The approved texts and form (kind, date, confirmation address), then „Jetzt kündigen“.
+    expect(screen.getByText(pt('cancel.title'))).toBeTruthy();
+    expect(screen.getByText(pt('cancel.intro'))).toBeTruthy();
     expect(screen.getByLabelText(pt('cancel.ordinary'))).toBeTruthy();
     expect(screen.getByLabelText(pt('cancel.dateNext'))).toBeTruthy();
     expect(screen.getByLabelText(pt('cancel.confirmLabel'))).toBeTruthy();
     expect(screen.getByTestId('cancel-submit').props.accessibilityLabel).toBe(pt('cancel.submit'));
     expect(pt('cancel.submit')).toBe('Jetzt kündigen');
-    const keep = screen.getByTestId('cancel-keep');
-    expect(keep.props.accessibilityLabel).toBe('Abo behalten');
-    // „Abo behalten“ above „Jetzt kündigen“; keeping goes back and sends nothing.
-    const root = view.toJSON() as unknown as TreeNode;
-    expect(treeIndex(root, 'cancel-keep')).toBeLessThan(treeIndex(root, 'cancel-submit'));
-    await fireEvent.press(keep);
-    expect(mockBack).toHaveBeenCalled();
-    expect(sent('POST', '/v1/portal/cancellations')).toBeUndefined();
-    // A chosen date: the end follows from that date, so the next-date card goes.
+    // Nothing added before it (approved layout): no end-date card, no „Abo behalten“ (the header's
+    // back arrow stays the way out).
+    expect(screen.queryByTestId('cancel-ends')).toBeNull();
+    expect(screen.queryByTestId('cancel-keep')).toBeNull();
+    expect(screen.queryByText('Abo behalten')).toBeNull();
+    expect(screen.queryByText(/Ihr Schutz läuft bis/i)).toBeNull();
     await fireEvent.press(screen.getByLabelText(pt('cancel.dateOn')));
-    expect(screen.queryByTestId('cancel-ends')).toBeNull();
+    expect(screen.getByLabelText(pt('cancel.dateValue'))).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(pt('cancel.dateNext')));
-    expect(screen.getByTestId('cancel-ends')).toBeTruthy();
-    // Extraordinary: support may set an earlier end, so no date is promised.
-    await fireEvent.press(screen.getByLabelText(pt('cancel.extraordinary')));
-    expect(screen.queryByTestId('cancel-ends')).toBeNull();
-    await fireEvent.press(screen.getByLabelText(pt('cancel.ordinary')));
-    expect(screen.getByTestId('cancel-ends')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('cancel-submit'));
     expect(await screen.findByText(pt('cancel.receivedTitle'))).toBeTruthy();
     expect(sent('POST', '/v1/portal/cancellations')).toEqual({
