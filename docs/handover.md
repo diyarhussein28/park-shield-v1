@@ -3774,3 +3774,73 @@ independent reviewer per task). **Kill switch `signup.pay_first` defaults to off
 **Before switching it on (release):** the RevenueCat project must transfer purchases to the new App User ID; the API
 part deploys together (Tasks 1–8) with the switch off; lawyer questions in `LEGAL_REVIEW.md` (Task 14).
 
+
+**Phase B — app, built (2026-12-20, `f90e314`…`de36570`, nothing deployed, version stays 1.7.0):**
+- Task 9: plumbing: the session has a kind (`full` / `provisional`, `ps.sessionKind`, old sessions read as `full`),
+  `GET /v1/app/signup-mode` is read at start, a 403 `account_not_secured` keeps the session and routes to „Konto
+  sichern“, RevenueCat is not logged in at start for a provisional session.
+- Task 10: screen `app/konto-sichern.tsx`: e-mail + 6-digit code, no way out (no back arrow, ✕, „Später“, demo,
+  sign-out, gesture or Android back button), store check series after the purchase, `owned_elsewhere` shows the
+  other-account message with „Anmelden“, the E3 result opens the joined account.
+- Task 11: the gate (`gateTarget()`): `required` (server or device flag `ps.mustSecure`, counted only for a
+  provisional session) wins over demo, deep links and every screen; `/tarif` is public; a provisional account
+  without a contract goes back to the plan.
+- Task 12: checkout without an account: a provisional account is created only on a pay tap, a coupon check or a
+  restore tap; the paywall without a session shows the fixed store prices (RevenueCat is not configured yet) and
+  always the Lifetime button; `owned_elsewhere` shows `storeErrOtherAccount` + „Anmelden“.
+- Task 13: entry points: with the switch on and store billing, the last welcome slide opens the paywall first with
+  the link „Schon Kunde oder Gratiszugang? Anmelden“ (`paywallSignIn`) and step bar „Schritt 1 von 3“; with the switch off,
+  or without store billing (Expo Go), the order is e-mail first as today; after a sign-in under the open paywall the
+  coupon is checked again for the signed-in account.
+
+**Decisions of the plan (beyond the spec):** (1) a store purchase is re-owned from any provisional account (same
+contract number, consent link, confirmation state); a verified customer's contract is only held (`store_held_by`).
+(2) Retention keeps a provisional account that holds another account's contract. (3) The spec's „delete 90 days
+after a paid unverified contract ended“ is **not built** (owner Q5: keep; lawyer Q1). (4) The paywall without a
+session cannot read store prices: fixed prices from `@parkshield/shared`. (5) `signup-mode` also returns
+`couponsEnabled` (the coupon field needs it without a session). (6) The confirmation of a merged provisional
+contract goes to the account it was merged into. (7) `ps.mustSecure` counts only for a provisional session and is
+cleared by `owned_elsewhere`. (8) The RevenueCat customer is deleted only for deleted provisional accounts that
+never kept an entitlement. (9) A 401 signs out only when the failing request used the current token. (10)
+`konto-sichern` is not public. (11) The automatic `move_purchase` retry on each start uses `syncPurchases()` (no
+Apple ID prompt). Step numbers: paywall 1, „Konto sichern“ 2, notifications 3 (one 3-step sequence).
+
+**New keys for the owner's OK before the production build:** ten app texts (`signUpNextSecure`, `secureTitle`,
+`secureTitleHighlight`, `secureIntro`, `secureSubmit`, `secureEmailUnavailable`, `securePendingBack`,
+`movePurchaseBanner`, `paywallSignIn`, `couponSessionChanged`), the e-mail `secure_account_code` and 18 ops texts, all
+with German and English wording in [`docs/pay-first-copy-changes.md`](pay-first-copy-changes.md). The lawyer questions
+are `LEGAL_REVIEW.md` §24; the App Review text is in `docs/store-listing.md` („Notes addition for version 1.7.0“).
+
+**Release order:** (1) deploy the API part to production with `signup.pay_first` off (zero change for existing users;
+migrations `20261220000000` and `…0100` apply) → (2) build 1.7.0 for the stores → (3) sandbox run on the **test
+server** with the switch on there only, spec §11 manual steps 1–7 (fresh sandbox Apple ID, Lifetime and coupon,
+Android reinstall + restore, an existing paying test customer on a fresh install, E2 and E3, Play „slow test card“,
+App Review login) → (4) the lawyer's answers to `LEGAL_REVIEW.md` §24 Q1–Q3 → (5) switch on in production (ops
+Einstellungen, audited) → (6) compare the funnel for 14 days against the previous 14 days (ops dashboard, new steps
+`secure_*`, „Bezahlt, Konto nicht gesichert“).
+
+**Open items:**
+- Lawyer Q1: customers who paid and never verify (above all Lifetime); the not-built 90-day deletion.
+- RevenueCat customer deletion on normal account deletion (today only for deleted provisional accounts; changing it
+  would change existing behaviour).
+- The App Review account must not hold a live contract when 1.7.0 is submitted, and the review address shares one
+  budget of 5 code requests per hour between sign-in and „Konto sichern“.
+- Proposal, not built: the recovery sign-in screen (`/anmelden` after „Anmelden“ on „Konto sichern“) has the e-mail
+  address filled in but no explaining line; a new key needs the owner's OK (`docs/pay-first-copy-changes.md`).
+
+**Accepted risks and checks before the release:**
+- Short gap (Task 6): a stale queued `store.sync` of an existing account A landing seconds before the provisional
+  account P's first sync can expire A's row briefly (an active „Bin gleich zurück“ is wiped by the trigger, the
+  sticker is inactive for seconds, no mail). Accepted as rare.
+- A store hold (`store_held_by`) is never released when the held contract ends for good, so P is kept forever
+  (follows the owner's „keep“; lawyer Q1).
+- RevenueCat project setting must be „Transfer to new App User ID“; otherwise P gets `pending`, not
+  `owned_elsewhere`. Sandbox check: no event except TRANSFER names A after the move.
+- Test server Caddyfile: `/v1/account/*` is in the `@scanner_api` matcher (no basic auth); the production Caddyfile
+  has no basic auth and needs no change.
+- Device check before the release: Android predictive back on `/konto-sichern`.
+- A coupon checked for the provisional account keeps its reservation until it expires; after „Schon Kunde?
+  Anmelden“ the coupon is checked again for the signed-in account, so a nearly exhausted code can answer
+  `promo_exhausted` / `promo_unavailable` there (shown, never a silent tap).
+- A deep-link cold start where only the server says `required` can show the paywall for up to 5 s before „Konto
+  sichern“.

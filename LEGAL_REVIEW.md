@@ -756,3 +756,44 @@ for consent. What changed, so a review finds it:
 - **Open for the lawyer:** confirm the final consent-screen text (`apps/mobile/src/lib/i18n.ts`
   `measureTitle` / `measureText`) and the §4 paragraph; confirm that Google may be listed under the Google Ads
   data processing terms; App Store privacy labels for 1.7.0 (`docs/store-listing.md`).
+
+## 24. Pay first, e-mail right after (2026-12-20, app 1.7.0, behind `signup.pay_first`, off)
+
+Owner decision 2026-12-19, design `docs/superpowers/specs/2026-12-20-pay-first-design.md` §10, handover §87.
+New order for a person without an account: plan screen right after the welcome slides, purchase in the store sheet,
+then „Konto sichern“ (e-mail address + 6-digit code) before the app can be used. The contract confirmation (§ 312f
+BGB) is sent exactly once, when the e-mail address is verified. Until then the store holds the contract, the app
+cannot be used and nothing is performed (no vehicle, no code, no sticker). No name, address or phone number is asked
+at that step. The switch stays off in production until the lawyer has answered Q1 to Q3. No text written by us goes
+live before the lawyer has seen it.
+
+**Questions**
+
+1. § 312f Abs. 2 BGB: the confirmation goes out when the e-mail is verified (seconds to days after the purchase);
+   until then the app cannot be used. Is that „within a reasonable time, before performance begins“? What must we
+   do for a customer who pays and never gives an e-mail address (above all Lifetime)? Today such an account is kept
+   indefinitely (nothing personal is stored); a cut-off and a store refund after a period would need your wording.
+   The 90-day deletion after the contract ended, that the design proposed, is **not built**.
+2. Is the immediate-start declaration (§ 356 Abs. 4, § 357a Abs. 2 BGB) still effective when its confirmation
+   reaches the customer only after the e-mail step?
+3. Does the withdrawal period start at the purchase (pre-contract information in the app), unchanged by the later
+   confirmation?
+4. If the address given at „Konto sichern“ already belongs to an account with history and the person proved the
+   mailbox with the code, we join the purchase to that account and send the confirmation to its address. Anything to
+   add to the texts?
+5. Privacy policy: please write the paragraph for the provisional account. Facts: it is created only when someone
+   taps to buy or checks a coupon; it holds no name, e-mail address, phone number or device id; the consent records
+   of the purchase are linked to it; it is deleted after 24 hours without a contract and consent, after 7 days with
+   consent but without a contract, and kept while any contract row exists (also when the contract ended or was
+   refunded) until the e-mail is verified or the account is merged into an existing one. A pending e-mail address
+   and the code check live 15 minutes in the cache (code only as an HMAC).
+6. A real double purchase kept as `incomplete` (the same person buys again with another store account; refund
+   through the store): does it need its own confirmation? Today none is sent.
+
+**For information.** A paid but unverified account keeps the store contract of another customer when that customer
+reinstalls and taps „Kaufen“ or „Käufe wiederherstellen“; the contract stays with its owner and the app shows an
+error with „Anmelden“. No customer data moves without a verified mailbox.
+
+**Texts to see before the switch goes on:** the new German app texts and the e-mail `secure_account_code` are listed
+in [`docs/pay-first-copy-changes.md`](docs/pay-first-copy-changes.md). The paywall buttons, the immediate-start
+declaration and the renewal sentence are unchanged.

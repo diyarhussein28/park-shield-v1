@@ -445,6 +445,18 @@ Storage or IndexedDB (E2E `abuse-protection.spec.ts`).
   for the vehicle or same confirmed phone hash, nothing else. „Blockierung aufheben“:
   `POST /v1/app/alerts/:id/unblock-sender` (also `/v1/alerts/:id/unblock-sender`) sets the owner's
   blocks expired and writes the audit entry `sender.unblock`; the chat the block closed stays closed.
+- **Pay first (2026-12-20, kill switch `signup.pay_first`, off, handover §87)**: a person without an account buys
+  in the store sheet first. `POST /v1/account/provisional` makes a provisional account (`users.email` NULL,
+  `provisional_at`, no name, e-mail or device id; the same UUID RevenueCat gets). Its session reaches only an
+  allowlist; every other route answers 403 `account_not_secured`, never 401, and the chat socket refuses it.
+  `SessionService.resolveAny()` is public: it resolves a session of either kind (full or provisional) and only
+  `SessionGuard` calls it (fails closed); a provisional account merged into another counts as dead, and `resolve()`
+  never returns a provisional session. `POST /v1/account/secure/request` and `/verify` secure it (E1 new address,
+  E2 replaces an empty account, E3 joins an account with history) and queue `account.secured`, whose handler sends
+  the contract confirmation exactly once. Store sync never ends or moves a verified customer's contract for a
+  provisional id: the contract stays and `subscriptions.store_held_by` points at the provisional account.
+  `run_retention()` deletes a provisional account after 24 h (no consent) or 7 days (consent) and never one with any
+  contract row or holding another account's contract.
 - **Live chat**: Socket.io on the public API, namespace `/chat`, path `/v1/socket.io` **without a
   trailing slash** (Next.js would redirect `/v1/socket.io/`). Scanner auth = alert id + chat token
   (URL fragment, handshake payload only); owner auth = app session. Locked until the owner opens it;

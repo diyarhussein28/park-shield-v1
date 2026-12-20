@@ -147,6 +147,24 @@ confirmation stay Apple's (on Android: Google Play offers). No other or cheaper 
 the feature is switched off on our server, so the link is not shown; we are happy to switch it on and send a test
 coupon if you want to see it.“
 
+### Notes addition for version 1.7.0 (pay first)
+
+Add this paragraph to the notes above when 1.7.0 is submitted:
+
+> New sign-up order, switched on by our server (it may be off during the review; then the order is e-mail first as
+> before): a new user sees the plan right after the welcome slides and buys it in Apple's purchase sheet. Right
+> after the purchase the app asks for an e-mail address and a 6-digit code („Konto sichern“) before it can be used:
+> German law (§ 312f BGB) requires the contract confirmation on a durable medium, and the account is needed for the
+> core service (alerts reach the owner's account; Guideline 5.1.1(v)). No name, address or phone number is asked. To
+> review: buy with a sandbox Apple Account, then enter review@park-shield.de and the review code (no e-mail is
+> sent). Existing customers use „Schon Kunde oder Gratiszugang? Anmelden“ on the plan screen; „Käufe
+> wiederherstellen“ is on the same screen.
+
+Internal note (not part of the text for Apple): the review address shares one budget of 5 code requests per hour
+between the sign-in and „Konto sichern“. Nobody should run many test sign-ins with `review@park-shield.de` in the
+hour before a review. Before submitting, check that the review account has no live contract that would route the
+reviewer into the „already a customer“ path instead of the purchase.
+
 ## App Privacy (App Store) — to be confirmed by the lawyer (`LEGAL_REVIEW.md` §7, §8)
 
 Tracking: **No**. Data used to track you: none. Every type below is **linked to the user**, purpose **App
