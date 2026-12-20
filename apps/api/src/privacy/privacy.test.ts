@@ -7,6 +7,7 @@ import {
   createHarness,
   lastMail,
   mailbox,
+  provisionalSession,
   resetState,
   subscribe,
   type Harness,
@@ -257,6 +258,51 @@ describe('account deletion (US-32)', () => {
       .executeTakeFirstOrThrow();
     expect(kept).toEqual({ user_id: null, qr_token_id: null });
     expect((await mailbox(h)).filter((m) => m.tag === 'account_deleted')).toHaveLength(1);
+  });
+
+  it('deletes a provisional account merged into the account (E3) and its contract in the same step (final review F8)', async () => {
+    const { s } = await owner();
+    const a = await h.db
+      .selectFrom('users')
+      .select('id')
+      .where('email', '=', OWNER)
+      .executeTakeFirstOrThrow();
+    const merged = await provisionalSession(h);
+    await h.db
+      .insertInto('subscriptions')
+      .values({
+        user_id: merged.userId,
+        plan: 'standard',
+        status: 'active',
+        provider: 'app_store',
+        contract_no: 'PS-MRG-DEL1',
+      })
+      .execute();
+    await h.db
+      .updateTable('users')
+      .set({ merged_into: a.id })
+      .where('id', '=', merged.userId)
+      .execute();
+    await remove(s);
+    await sql`UPDATE users SET deletion_due_at = now() - interval '1 minute' WHERE id = ${a.id}`.execute(
+      h.db,
+    );
+    const privacy = h.app.get(PrivacyService);
+    expect(await privacy.processDue()).toBe(1);
+    expect(
+      await h.db
+        .selectFrom('users')
+        .select('id')
+        .where('id', 'in', [a.id, merged.userId])
+        .execute(),
+    ).toEqual([]);
+    expect(
+      await h.db
+        .selectFrom('subscriptions')
+        .select('id')
+        .where('contract_no', '=', 'PS-MRG-DEL1')
+        .execute(),
+    ).toEqual([]);
   });
 
   it('sends no „account deleted“ mail while the deletion keeps failing', async () => {

@@ -150,6 +150,29 @@ describe('run_retention() and provisional accounts (pay first)', () => {
     expect(await exists(kept)).toBe(true);
   });
 
+  it('a due account deletion also takes a provisional account merged into it, with its contract (final review F8)', async () => {
+    const a = await emailUser('weg@example.de', '400 days', true);
+    const merged = await provisional('30 days');
+    const other = await provisional('30 days');
+    for (const userId of [merged, other])
+      await h.db
+        .insertInto('subscriptions')
+        .values({ user_id: userId, plan: 'standard', status: 'active', provider: 'app_store' })
+        .execute();
+    await h.db.updateTable('users').set({ merged_into: a }).where('id', '=', merged).execute();
+    await sql`UPDATE users SET status = 'pending_deletion', deletion_due_at = now() - interval '1 minute'
+               WHERE id = ${a}`.execute(h.db);
+    await run();
+    expect(await exists(a)).toBe(false);
+    // The person's paid contract does not stay behind as an orphaned „Konto sichern“ account.
+    expect(await exists(merged)).toBe(false);
+    expect(
+      await h.db.selectFrom('subscriptions').select('id').where('user_id', '=', merged).execute(),
+    ).toEqual([]);
+    // Another paid provisional account is untouched.
+    expect(await exists(other)).toBe(true);
+  });
+
   it('refuses a user without e-mail unless it is a provisional customer', async () => {
     await expect(
       h.db.insertInto('users').values({ email: null, provisional_at: null }).execute(),
