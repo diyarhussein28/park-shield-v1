@@ -286,7 +286,7 @@ describe('the paywall in the new look (Task 7)', () => {
     await render(<Plans />);
     await screen.findByTestId('pay');
     expect(screen.queryByTestId('plan-features')).toBeNull();
-    expect(screen.queryByText(t('paywallIntro'))).toBeNull();
+    expect(screen.queryByText(/Ein Jahr, ein fester Preis/)).toBeNull();
   });
 
   it('shows the close button in the sign-up (no way back)', async () => {

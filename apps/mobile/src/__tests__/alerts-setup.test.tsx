@@ -45,7 +45,7 @@ it('asks for notifications first, then offers the SMS number with „Ohne SMS we
   mockRequest.mockResolvedValue('granted');
   await render(<AlertsSetup />);
   expect(screen.getByText(t('alertsSetupTitle'))).toBeTruthy();
-  expect(screen.getByLabelText(t('alertsSetupStep', { step: 3 }))).toBeTruthy();
+  expect(screen.getByLabelText(t('signUpStep', { step: 3, total: 3 }))).toBeTruthy();
   await fireEvent.press(screen.getByTestId('setup-allow-push'));
   expect(await screen.findByText(t('alertsSetupSmsTitle'))).toBeTruthy();
   expect(mockTrack).toHaveBeenCalledWith('push_allowed');

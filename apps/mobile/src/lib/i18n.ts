@@ -71,7 +71,6 @@ const de = {
   // alert set-up after the payment (2026-12-18)
   alertsSetupTitle: 'Ohne Mitteilungen verpassen Sie Warnungen.',
   alertsSetupTitleHl: 'verpassen',
-  alertsSetupStep: 'Schritt {step} von 3',
   alertsSetupPushText:
     'Wir melden uns nur, wenn es um Ihr Auto geht – nie mit Werbung. Mit eigenem, gut hörbarem Ton.',
   alertsSetupAllow: 'Mitteilungen erlauben',
@@ -424,8 +423,6 @@ const de = {
   planNone: 'Noch kein Abo',
   appLanguage: 'Sprache',
   paywallTitle: 'Schützen Sie Ihr Auto.',
-  paywallIntro:
-    'Ein Jahr, ein fester Preis. Keine Werbung, kein Tracking ohne Ihre Einwilligung, Server in Deutschland.',
   subscribeReminder1: 'Ihr Auto ist noch nicht geschützt. In 2 Minuten ist es erreichbar.',
   subscribeReminder2:
     'Was passiert, wenn jemand Ihr Licht bemerkt? Mit ParkShield erfahren Sie es sofort.',
@@ -983,7 +980,6 @@ const en: Record<Key, string> = {
   coachStay: 'Keep looking around',
   alertsSetupTitle: 'Without notifications you will miss alerts.',
   alertsSetupTitleHl: 'miss',
-  alertsSetupStep: 'Step {step} of 3',
   alertsSetupPushText:
     'We only get in touch when it is about your car – never with advertising. With our own, clearly audible sound.',
   alertsSetupAllow: 'Allow notifications',
@@ -1309,8 +1305,6 @@ const en: Record<Key, string> = {
   planNone: 'No plan yet',
   appLanguage: 'Language',
   paywallTitle: 'Protect your car.',
-  paywallIntro:
-    'One year, one fixed price. No ads, no tracking without your consent, servers in Germany.',
   subscribeReminder1: 'Your car is not protected yet. It takes 2 minutes to make it reachable.',
   subscribeReminder2:
     'What if someone notices your lights are on? With ParkShield you know at once.',

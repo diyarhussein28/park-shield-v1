@@ -128,7 +128,7 @@ export default function AlertsSetup() {
       <StepProgress
         step={SIGNUP_STEP.alerts}
         total={SIGNUP_STEPS}
-        label={t('alertsSetupStep', { step: SIGNUP_STEP.alerts })}
+        label={t('signUpStep', { step: SIGNUP_STEP.alerts, total: SIGNUP_STEPS })}
       />
       {step === 'push' ? (
         <>

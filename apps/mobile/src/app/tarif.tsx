@@ -4,7 +4,7 @@ import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/icons';
 import { StepProgress } from '@/components/list';
 import { CheckoutForm } from '@/components/subscription';
-import { Banner, Button, P, Screen, Title } from '@/components/ui';
+import { Banner, Button, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { isComplimentary } from '@/lib/billing';
 import { track } from '@/lib/funnel';
@@ -24,6 +24,7 @@ import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
  * straight to „Auto anlegen“.
  */
 // Task 9 re-renders this same file as the real 80 × 80 sticker, so the paywall shows it automatically.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- bundled image (Metro asset id)
 const STICKER = require('../../assets/sample-decal.png');
 const BENEFITS = [
   'paywallBenefit1',
