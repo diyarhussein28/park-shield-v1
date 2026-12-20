@@ -7,7 +7,7 @@ import type { Env } from '../config/env';
 import { ipHash, truncateIp } from '../core/ip';
 import { ENV } from '../core/tokens';
 import { ZodPipe } from '../core/zod.pipe';
-import { StoreSyncService, type RcEvent } from './store-sync.service';
+import { StoreSyncService, type RcEvent, type StoreSyncStatus } from './store-sync.service';
 
 const Prepare = z.object({
   platform: z.enum(['ios', 'android']),
@@ -36,11 +36,15 @@ export class StoreController {
     return this.store.prepare(user, body, ipHash(this.env.SESSION_SECRET, truncateIp(req.ip)));
   }
 
-  /** After a purchase or „Käufe wiederherstellen“: read RevenueCat now instead of waiting. */
+  /**
+   * After a purchase or „Käufe wiederherstellen“: read RevenueCat now instead of waiting. `owned_elsewhere`
+   * (pay first, design 2026-12-20 §7.1): the store purchase belongs to another, verified account; this account
+   * only holds it (the app shows `storeErrOtherAccount` with „Anmelden“).
+   */
   @Post('sync')
   @HttpCode(200)
   @AllowProvisional()
-  async sync(@CurrentUser() user: AnyAuthContext) {
+  async sync(@CurrentUser() user: AnyAuthContext): Promise<{ status: StoreSyncStatus }> {
     return { status: await this.store.sync(user.userId) };
   }
 }

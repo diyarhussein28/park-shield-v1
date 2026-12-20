@@ -7,13 +7,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { LEGAL_DOC_VERSION } from '@parkshield/shared';
-import { sql } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 import type { Logger } from 'pino';
 import type { AnyAuthContext } from '../auth/session.service';
 import { isTestEnvironment, type Env } from '../config/env';
 import type { Db } from '../core/core.module';
 import { randomCrockford } from '../core/crypto';
 import { DB, ENV, LOGGER } from '../core/tokens';
+import type { Subscriptions } from '../db/types.generated';
 import { ConsentsService } from '../legal/consents.service';
 import { LegalTextsService } from '../legal/legal-texts.service';
 import { queueWelcomeLetterCheck } from '../letters/trigger';
@@ -175,13 +176,42 @@ export function storeStatus(
 
 const LIVE = ['active', 'past_due'] as const;
 
+/**
+ * What `POST /v1/billing/store/sync` answers (`{ status }`): `active` (this account has a live store contract),
+ * `pending` (nothing live yet), `owned_elsewhere` (pay first, design 2026-12-20 §7.1: the store purchase belongs to
+ * another, verified account; this account only holds it, so the app shows `storeErrOtherAccount` + „Anmelden“).
+ */
+export type StoreSyncStatus = 'active' | 'pending' | 'owned_elsewhere';
+
 interface SyncResult {
   created: string | null;
   existing: string | null;
   refunded: boolean;
   renewal: string | null;
   live: boolean;
+  /** The entitlement's contract is another account's, only held by this one (`store_held_by`). */
+  ownedElsewhere: boolean;
+  /** That other account (renewal notices and refunds are its own). */
+  ownerId: string | null;
 }
+
+type SubscriptionRow = Selectable<Subscriptions>;
+type StoreState = ReturnType<typeof storeStatus> & { live: boolean };
+
+/** The parts of a `SyncResult` with no contract found or changed. */
+const NOTHING = {
+  created: null,
+  existing: null,
+  renewal: null,
+  ownedElsewhere: false,
+  ownerId: null,
+} as const;
+
+/**
+ * A history row of the verified → verified transfer (2026-11-24): its original transaction id carries `#moved:`.
+ * Never held or re-owned (it is no contract any more).
+ */
+const isMovedHistory = (originalId: string | null) => Boolean(originalId?.includes('#moved:'));
 
 /**
  * App Store / Google Play subscriptions through RevenueCat (docs/billing-unified.md, option A): our
@@ -253,10 +283,20 @@ export class StoreSyncService {
       .execute();
   }
 
-  /** Our user ids in an event (TRANSFER: both sides). Only UUIDs of existing accounts. */
+  /**
+   * Our user ids in an event (TRANSFER: both sides). Only UUIDs of existing accounts.
+   *
+   * Pay first (§7.1 rule 3): a TRANSFER to a provisional account (no e-mail) queues no sync for the verified
+   * accounts it came from. Their sync would find no subscriber and end the contract before the provisional
+   * account's sync has put the hold on it (`store_held_by`); that sync alone handles it.
+   */
   private async usersOf(e: RcEvent): Promise<string[]> {
     const ids = new Set<string>();
-    const add = (v: string | null | undefined) => v && UUID.test(v) && ids.add(v.toLowerCase());
+    const norm = (v: string | null | undefined) => (v && UUID.test(v) ? v.toLowerCase() : null);
+    const add = (v: string | null | undefined) => {
+      const id = norm(v);
+      if (id) ids.add(id);
+    };
     if (e.type === 'TRANSFER') {
       e.transferred_from?.forEach(add);
       e.transferred_to?.forEach(add);
@@ -268,9 +308,16 @@ export class StoreSyncService {
     if (!ids.size) return [];
     const rows = await this.db
       .selectFrom('users')
-      .select('id')
+      .select(['id', 'email'])
       .where('id', 'in', [...ids])
       .execute();
+    if (e.type === 'TRANSFER') {
+      const to = new Set((e.transferred_to ?? []).map(norm));
+      const from = new Set((e.transferred_from ?? []).map(norm));
+      if (rows.some((r) => to.has(r.id) && r.email === null)) {
+        return rows.filter((r) => !(from.has(r.id) && r.email !== null)).map((r) => r.id);
+      }
+    }
     return rows.map((r) => r.id);
   }
 
@@ -353,7 +400,7 @@ export class StoreSyncService {
     return sub.lifetime ? this.billing.storeLifetimePrice() : this.billing.storeYearPrice();
   }
 
-  async sync(userId: string, hint?: SyncHint): Promise<'active' | 'pending'> {
+  async sync(userId: string, hint?: SyncHint): Promise<StoreSyncStatus> {
     const sub = await this.store.getSubscriber(userId);
     const result = await this.db.transaction().execute(async (trx) => {
       await sql`SELECT pg_advisory_xact_lock(hashtext(${`store:${userId}`}))`.execute(trx);
@@ -368,104 +415,102 @@ export class StoreSyncService {
     return this.afterSync(userId, sub, hint, result);
   }
 
-  /** The entitlement's contract: update, take over from another of our accounts, or create. */
+  /**
+   * The entitlement's contract: update, re-own from a provisional account, hold for a verified one, take over
+   * from another verified account, or create.
+   *
+   * Pay first (design 2026-12-20, §7.1 and plan decision 1): besides its own store rows the account sees the
+   * rows it only holds (`store_held_by`): an existing customer's purchase that the store moved to this
+   * (provisional) id. A held row gets every update a store event brings (status, period, price, product), so
+   * renewals keep the customer's contract current, but it stays the customer's (`ownedElsewhere`).
+   */
   private async syncMain(
     trx: Db,
     userId: string,
     sub: StoreSubscriber | null,
     hint: SyncHint | undefined,
   ): Promise<SyncResult> {
-    const rows = await trx
-      .selectFrom('subscriptions')
-      .selectAll()
-      .where('user_id', '=', userId)
-      .where('provider', 'in', ['app_store', 'play_store'])
-      .orderBy('created_at', 'desc')
-      .execute();
-
     if (!sub) {
-      // No entitlement any more (e.g. transferred to another account): live store rows end.
+      // No entitlement any more (e.g. transferred to another account): live store rows end. Not a row another
+      // of our accounts holds (§7.1 rule 2): the store moved the purchase there and renewals arrive there. The
+      // hold decides, not the holder's state (it may have secured an address since); only this account's own
+      // sync with the purchase back clears it.
       await trx
         .updateTable('subscriptions')
         .set({ status: 'expired', will_renew: false })
         .where('user_id', '=', userId)
+        .where('store_held_by', 'is', null)
         .where('provider', 'in', ['app_store', 'play_store'])
         .where('status', 'in', LIVE)
         .execute();
-      return { created: null, existing: null, refunded: false, renewal: null, live: false };
+      return { ...NOTHING, refunded: false, live: false };
     }
 
-    const { status, refunded, pausedUntil } = storeStatus(sub, hint);
-    const live = status === 'active' || status === 'past_due';
-    const same = rows.find(
-      (r) =>
-        r.provider === sub.store &&
-        ((hint?.originalTransactionId &&
-          r.store_original_transaction_id === hint.originalTransactionId) ||
-          r.original_purchase_at?.getTime() === sub.originalPurchaseAt.getTime()),
-    );
+    const rows = await trx
+      .selectFrom('subscriptions')
+      .selectAll()
+      .where((eb) => eb.or([eb('user_id', '=', userId), eb('store_held_by', '=', userId)]))
+      .where('provider', 'in', ['app_store', 'play_store'])
+      .orderBy('created_at', 'desc')
+      .execute();
 
-    if (same) {
-      const renewal =
-        hint?.type === 'RENEWAL' &&
-        same.current_period_start?.getTime() !== sub.periodStart.getTime()
-          ? same.id
-          : null;
-      // Never two live contracts: an ended store row only comes back while no other one is live.
-      const blocked =
-        live &&
-        !(LIVE as readonly string[]).includes(same.status) &&
-        Boolean(
-          await trx
-            .selectFrom('subscriptions')
-            .select('id')
-            .where('user_id', '=', userId)
-            .where('id', '<>', same.id)
-            .where('status', 'in', LIVE)
-            .executeTakeFirst(),
-        );
-      if (same.status !== 'withdrawn' && !blocked) {
-        await trx
-          .updateTable('subscriptions')
-          .set({
-            status,
-            will_renew: sub.willRenew && live,
-            cancel_at_period_end: !sub.willRenew && !sub.lifetime,
-            current_period_start: sub.periodStart,
-            current_period_end: sub.lifetime ? null : sub.periodEnd,
-            ...(sub.lifetime ? { interval: 'lifetime' as const } : {}),
-            store_product_id: sub.productId,
-            store_last_transaction_id: hint?.transactionId ?? sub.transactionId,
-            store_price_cents: sub.priceCents ?? (await this.storePrice(sub)),
-            management_url: sub.managementUrl,
-            ...(hint?.originalTransactionId && same.store_original_transaction_id?.startsWith('rc:')
-              ? { store_original_transaction_id: hint.originalTransactionId }
-              : {}),
-            ...(refunded ? { refunded_at: sql`coalesce(refunded_at, now())` } : {}),
-            ...(status === 'past_due'
-              ? { past_due_since: sql`coalesce(past_due_since, now())` }
-              : { past_due_since: null }),
-            // A pause is not an end: no canceled_at, and the contract comes back on resume.
-            paused_until: pausedUntil,
-            ...(!live && !pausedUntil ? { canceled_at: sql`coalesce(canceled_at, now())` } : {}),
-            ...(live && same.paused_until ? { canceled_at: null } : {}),
-          })
-          .where('id', '=', same.id)
-          .execute();
-      }
-      return { created: null, existing: same.id, refunded, renewal, live };
-    }
-
-    if (!live) return { created: null, existing: null, refunded, renewal: null, live };
-
+    const stored = storeStatus(sub, hint);
+    const live = stored.status === 'active' || stored.status === 'past_due';
+    const state: StoreState = { ...stored, live };
+    const purchase = (r: SubscriptionRow) =>
+      r.provider === sub.store &&
+      ((hint?.originalTransactionId &&
+        r.store_original_transaction_id === hint.originalTransactionId) ||
+        r.original_purchase_at?.getTime() === sub.originalPurchaseAt.getTime());
     const originalId =
       hint?.originalTransactionId ?? `rc:${sub.productId}:${sub.originalPurchaseAt.getTime()}`;
-    // Transfer (2026-11-24): the same store purchase (one Apple ID / Google account) was recorded
-    // for another of our accounts, and RevenueCat moved it to this one (TRANSFER event, or a
-    // restore on the other account). The unique key (provider, original transaction) would make
-    // the insert below a silent no-op and the app would wait forever. The other account's rows end
-    // and keep their history under a marked id; this account gets its own contract.
-    await this.takeOver(trx, userId, sub.store, originalId, sub.originalPurchaseAt);
+    // The account's own row first; a held one only when it has none.
+    let same =
+      rows.find((r) => r.user_id === userId && purchase(r)) ?? rows.find((r) => purchase(r));
+    let checked = false;
+
+    if (!same) {
+      if (!live) return { ...NOTHING, refunded: state.refunded, live };
+      // Transfer (2026-11-24): the same store purchase (one Apple ID / Google account) was recorded
+      // for another of our accounts, and RevenueCat moved it to this one (TRANSFER event, or a
+      // restore on the other account). The unique key (provider, original transaction) would make
+      // the insert below a silent no-op and the app would wait forever.
+      const taken = await this.takeOver(trx, userId, sub.store, originalId, sub.originalPurchaseAt);
+      if (taken.reowned) {
+        const reowned = await this.row(trx, taken.reowned);
+        // Never two live contracts (the double-contract rule of a new purchase below): a re-owned purchase
+        // next to another live contract of this account is kept as `incomplete` for ops to refund. A live
+        // second contract of the same store account (`sub.extra`) is no such contract: as for a new purchase it
+        // ends here and `syncExtra` makes it the `incomplete` one right after.
+        const { other, extras } = await this.otherLive(trx, userId, reowned.id, sub.extra ?? []);
+        if (other) {
+          if (reowned.status !== 'withdrawn') {
+            await this.writeContract(trx, reowned, sub, hint, state, {
+              status: 'incomplete',
+              will_renew: sub.willRenew,
+            });
+          }
+          this.logger.error(
+            { userId, storeSubscriptionId: reowned.id, otherProvider: other.provider },
+            'double subscription: store purchase while another contract is live',
+          );
+          return { ...NOTHING, refunded: state.refunded, live: false };
+        }
+        if (extras.length) {
+          await trx
+            .updateTable('subscriptions')
+            .set({ status: 'expired', will_renew: false })
+            .where('id', 'in', extras)
+            .execute();
+        }
+        same = reowned;
+        checked = true;
+      } else if (taken.held) {
+        same = await this.row(trx, taken.held);
+      }
+    }
+
+    if (same) return this.updateSame(trx, userId, same, sub, hint, state, checked);
 
     // A new store contract. An older store contract of this account ends first (re-purchase).
     await trx
@@ -483,6 +528,7 @@ export class StoreSyncService {
       .executeTakeFirst();
     const consent = await this.storeConsent(userId);
     const renewalMode = await this.legalTexts.renewalMode('b2c');
+    const status = state.status;
     const row = await trx
       .insertInto('subscriptions')
       .values({
@@ -523,19 +569,169 @@ export class StoreSyncService {
       );
     }
     return {
+      ...NOTHING,
       created: row && row.status !== 'incomplete' ? row.id : null,
-      existing: null,
-      refunded,
-      renewal: null,
+      refunded: state.refunded,
       live: Boolean(row && row.status !== 'incomplete'),
     };
   }
 
   /**
-   * Transfer (2026-11-24): the same store purchase (one Apple ID / Google account) was recorded for
-   * another of our accounts, and RevenueCat moved it to this one (TRANSFER event, or a restore on the
-   * other account). The unique key (provider, original transaction) would make an insert a silent
-   * no-op. The other account's rows end and keep their history under a marked id.
+   * The contract of this store purchase gets the store's state. Own row: a hold on it ends (§7.1 rule 4: the
+   * customer signed in again and RevenueCat moved the purchase back). Held row: it stays the other account's.
+   * `checked`: the double-contract rule was already applied (a re-owned row).
+   */
+  private async updateSame(
+    trx: Db,
+    userId: string,
+    same: SubscriptionRow,
+    sub: StoreSubscriber,
+    hint: SyncHint | undefined,
+    state: StoreState,
+    checked: boolean,
+  ): Promise<SyncResult> {
+    const own = same.user_id === userId;
+    const renewal =
+      hint?.type === 'RENEWAL' && same.current_period_start?.getTime() !== sub.periodStart.getTime()
+        ? same.id
+        : null;
+    // Never two live contracts: an ended store row only comes back while no other one of its account is live.
+    const blocked =
+      !checked &&
+      state.live &&
+      !(LIVE as readonly string[]).includes(same.status) &&
+      same.user_id !== null &&
+      Boolean(
+        await trx
+          .selectFrom('subscriptions')
+          .select('id')
+          .where('user_id', '=', same.user_id)
+          .where('id', '<>', same.id)
+          .where('status', 'in', LIVE)
+          .executeTakeFirst(),
+      );
+    const releaseHold = own && same.store_held_by !== null;
+    if (same.status !== 'withdrawn' && !blocked) {
+      await this.writeContract(
+        trx,
+        same,
+        sub,
+        hint,
+        state,
+        releaseHold ? { store_held_by: null } : {},
+      );
+    } else if (releaseHold) {
+      await trx
+        .updateTable('subscriptions')
+        .set({ store_held_by: null })
+        .where('id', '=', same.id)
+        .execute();
+    }
+    if (releaseHold) {
+      this.logger.info(
+        { userId, subscriptionId: same.id, heldBy: same.store_held_by },
+        'store purchase back with its owner: hold released',
+      );
+    }
+    return {
+      created: null,
+      existing: same.id,
+      refunded: state.refunded,
+      renewal,
+      live: state.live,
+      ownedElsewhere: !own,
+      ownerId: own ? null : same.user_id,
+    };
+  }
+
+  /** Writes the store's current state onto a contract row (`overrides` last). */
+  private async writeContract(
+    trx: Db,
+    same: SubscriptionRow,
+    sub: StoreSubscriber,
+    hint: SyncHint | undefined,
+    state: StoreState,
+    overrides: { status?: 'incomplete'; will_renew?: boolean; store_held_by?: null },
+  ): Promise<void> {
+    const { status, refunded, pausedUntil, live } = state;
+    await trx
+      .updateTable('subscriptions')
+      .set({
+        status,
+        will_renew: sub.willRenew && live,
+        cancel_at_period_end: !sub.willRenew && !sub.lifetime,
+        current_period_start: sub.periodStart,
+        current_period_end: sub.lifetime ? null : sub.periodEnd,
+        ...(sub.lifetime ? { interval: 'lifetime' as const } : {}),
+        store_product_id: sub.productId,
+        store_last_transaction_id: hint?.transactionId ?? sub.transactionId,
+        store_price_cents: sub.priceCents ?? (await this.storePrice(sub)),
+        management_url: sub.managementUrl,
+        ...(hint?.originalTransactionId && same.store_original_transaction_id?.startsWith('rc:')
+          ? { store_original_transaction_id: hint.originalTransactionId }
+          : {}),
+        ...(refunded ? { refunded_at: sql<Date>`coalesce(refunded_at, now())` } : {}),
+        ...(status === 'past_due'
+          ? { past_due_since: sql<Date>`coalesce(past_due_since, now())` }
+          : { past_due_since: null }),
+        // A pause is not an end: no canceled_at, and the contract comes back on resume.
+        paused_until: pausedUntil,
+        ...(!live && !pausedUntil ? { canceled_at: sql<Date>`coalesce(canceled_at, now())` } : {}),
+        ...(live && same.paused_until ? { canceled_at: null } : {}),
+        ...overrides,
+      })
+      .where('id', '=', same.id)
+      .execute();
+  }
+
+  private row(trx: Db, id: string): Promise<SubscriptionRow> {
+    return trx
+      .selectFrom('subscriptions')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+  }
+
+  /**
+   * The account's other live contracts, for the double-contract rule of a re-owned purchase: `other` is one
+   * that counts, `extras` are live second contracts of the same store account (`sub.extra`). Those do not
+   * count: `syncExtra` makes them the `incomplete` ones right after, exactly as for a new purchase (otherwise
+   * both would end up `incomplete` and the account without protection).
+   */
+  private async otherLive(trx: Db, userId: string, exceptId: string, extras: StoreSubscriber[]) {
+    const others = await trx
+      .selectFrom('subscriptions')
+      .select(['id', 'provider', 'original_purchase_at'])
+      .where('user_id', '=', userId)
+      .where('id', '<>', exceptId)
+      .where('status', 'in', LIVE)
+      .execute();
+    const extra = (o: (typeof others)[number]) =>
+      extras.some(
+        (x) =>
+          o.provider === x.store &&
+          o.original_purchase_at?.getTime() === x.originalPurchaseAt.getTime(),
+      );
+    return {
+      other: others.find((o) => !extra(o)) ?? null,
+      extras: others.filter(extra).map((o) => o.id),
+    };
+  }
+
+  /**
+   * The same store purchase (one Apple ID / Google account) is recorded for another of our accounts and
+   * RevenueCat moved it to this one (TRANSFER event, or a restore on the other account). The unique key
+   * (provider, original transaction) would make an insert a silent no-op. Per found row (pay first, design
+   * 2026-12-20 §7.1 and plan decision 1):
+   * - the row's account is provisional (no e-mail, merged or not): the row is **re-owned** by this account —
+   *   same id, contract number, consent link and confirmation state (Android reinstall P → P′, §8 E3 P → A);
+   * - the row's account is verified and this one provisional: the row is only **held** (`store_held_by`); it
+   *   is never ended or moved (an existing customer who reinstalled and tapped „Kaufen“ / „Wiederherstellen“);
+   * - both verified (2026-11-24, unchanged): the other account's rows end and keep their history under a marked
+   *   id; this account gets its own contract.
+   * History rows of an earlier verified transfer (`#moved:`) are never held or re-owned. One live contract per
+   * account (`subscriptions_one_live_per_user`): a live row re-owned by an account that already has a live one
+   * arrives as `incomplete`, and the caller decides which one stays live.
    */
   private async takeOver(
     trx: Db,
@@ -543,36 +739,100 @@ export class StoreSyncService {
     store: StoreSubscriber['store'],
     originalId: string,
     originalPurchaseAt: Date,
-  ): Promise<void> {
-    const moved = await trx
-      .selectFrom('subscriptions')
-      .select(['id', 'user_id', 'status', 'store_original_transaction_id'])
-      .where('provider', '=', store)
-      .where('user_id', '<>', userId)
+  ): Promise<{ reowned: string | null; held: string | null }> {
+    const target = await trx
+      .selectFrom('users')
+      .select('email')
+      .where('id', '=', userId)
+      .executeTakeFirst();
+    const targetProvisional = target !== undefined && target.email === null;
+    const found = await trx
+      .selectFrom('subscriptions as s')
+      .innerJoin('users as u', 'u.id', 's.user_id')
+      .select(['s.id', 's.user_id', 's.status', 's.store_original_transaction_id', 'u.email'])
+      .where('s.provider', '=', store)
+      .where('s.user_id', '<>', userId)
       .where((eb) =>
         eb.or([
-          eb('store_original_transaction_id', '=', originalId),
-          eb('original_purchase_at', '=', originalPurchaseAt),
+          eb('s.store_original_transaction_id', '=', originalId),
+          eb('s.original_purchase_at', '=', originalPurchaseAt),
         ]),
       )
+      .orderBy('s.created_at', 'desc')
       .execute();
-    for (const m of moved) {
-      const wasLive = (LIVE as readonly string[]).includes(m.status);
-      await trx
-        .updateTable('subscriptions')
-        .set({
-          store_original_transaction_id: `${m.store_original_transaction_id ?? originalId}#moved:${m.id}`,
-          ...(wasLive || m.status === 'incomplete' ? { status: 'expired', will_renew: false } : {}),
-        })
-        .where('id', '=', m.id)
-        .execute();
+    const reowned: typeof found = [];
+    const held: typeof found = [];
+    const moved: typeof found = [];
+    let targetLive = false;
+    if (found.some((m) => m.email === null)) {
+      targetLive = Boolean(
+        await trx
+          .selectFrom('subscriptions')
+          .select('id')
+          .where('user_id', '=', userId)
+          .where('status', 'in', LIVE)
+          .executeTakeFirst(),
+      );
+    }
+    for (const m of found) {
+      const contract = !isMovedHistory(m.store_original_transaction_id);
+      if (contract && m.email === null) {
+        const live = (LIVE as readonly string[]).includes(m.status);
+        await trx
+          .updateTable('subscriptions')
+          .set({
+            user_id: userId,
+            store_held_by: null,
+            ...(live && targetLive ? { status: 'incomplete' as const } : {}),
+          })
+          .where('id', '=', m.id)
+          .execute();
+        if (live) targetLive = true;
+        reowned.push(m);
+      } else if (targetProvisional) {
+        if (!contract) continue;
+        await trx
+          .updateTable('subscriptions')
+          .set({ store_held_by: userId })
+          .where('id', '=', m.id)
+          .execute();
+        held.push(m);
+      } else {
+        const wasLive = (LIVE as readonly string[]).includes(m.status);
+        await trx
+          .updateTable('subscriptions')
+          .set({
+            store_original_transaction_id: `${m.store_original_transaction_id ?? originalId}#moved:${m.id}`,
+            store_held_by: null,
+            ...(wasLive || m.status === 'incomplete'
+              ? { status: 'expired', will_renew: false }
+              : {}),
+          })
+          .where('id', '=', m.id)
+          .execute();
+        moved.push(m);
+      }
+    }
+    const accounts = (rows: typeof found) => [...new Set(rows.map((m) => m.user_id))];
+    if (reowned.length) {
+      this.logger.info(
+        { userId, fromUserIds: accounts(reowned), rows: reowned.length },
+        'store purchase re-owned from a provisional account',
+      );
+    }
+    if (held.length) {
+      this.logger.warn(
+        { userId, ownerIds: accounts(held), rows: held.length },
+        'store purchase of an existing account held by a provisional account',
+      );
     }
     if (moved.length) {
       this.logger.warn(
-        { userId, fromUserIds: [...new Set(moved.map((m) => m.user_id))], rows: moved.length },
+        { userId, fromUserIds: accounts(moved), rows: moved.length },
         'store purchase transferred from another account',
       );
     }
+    return { reowned: reowned[0]?.id ?? null, held: held[0]?.id ?? null };
   }
 
   /**
@@ -580,15 +840,19 @@ export class StoreSyncService {
    * subscription still renewing after a lifetime purchase). Never two live contracts: while the store
    * keeps it running it is an `incomplete` row that every sync keeps current (period, price) for ops
    * to sort out with the customer; it ends (`expired`) when the store ends it.
+   *
+   * Pay first (§7.1): a held row (another, verified account's contract) is kept current but never made
+   * `incomplete` for this account's contract: for its owner it may be the one live contract. It ends only
+   * when the store ends it. A re-owned row is this account's from then on and is treated as its own.
    */
   private async syncExtra(trx: Db, userId: string, x: StoreSubscriber): Promise<void> {
     const { status, refunded } = storeStatus(x, undefined);
     const running = status === 'active' || status === 'past_due';
     const originalId = `rc:${x.productId}:${x.originalPurchaseAt.getTime()}`;
-    const row = await trx
+    const found = await trx
       .selectFrom('subscriptions')
-      .select(['id', 'status'])
-      .where('user_id', '=', userId)
+      .select(['id', 'status', 'user_id', 'store_held_by'])
+      .where((eb) => eb.or([eb('user_id', '=', userId), eb('store_held_by', '=', userId)]))
       .where('provider', '=', x.store)
       .where((eb) =>
         eb.or([
@@ -597,7 +861,9 @@ export class StoreSyncService {
         ]),
       )
       .orderBy('created_at', 'desc')
-      .executeTakeFirst();
+      .execute();
+    let row = found.find((r) => r.user_id === userId) ?? found[0];
+    let reowned = false;
     const current = {
       will_renew: x.willRenew && running,
       cancel_at_period_end: !x.willRenew,
@@ -609,43 +875,78 @@ export class StoreSyncService {
       management_url: x.managementUrl,
       ...(refunded ? { refunded_at: sql<Date>`coalesce(refunded_at, now())` } : {}),
     };
-    if (row) {
-      if (row.status === 'withdrawn') return;
+    if (!row) {
+      if (!running) return;
+      const taken = await this.takeOver(trx, userId, x.store, originalId, x.originalPurchaseAt);
+      const takenId = taken.reowned ?? taken.held;
+      reowned = taken.reowned !== null;
+      if (takenId) {
+        row = await trx
+          .selectFrom('subscriptions')
+          .select(['id', 'status', 'user_id', 'store_held_by'])
+          .where('id', '=', takenId)
+          .executeTakeFirstOrThrow();
+      } else {
+        const inserted = await trx
+          .insertInto('subscriptions')
+          .values({
+            user_id: userId,
+            plan: 'standard',
+            status: 'incomplete',
+            provider: x.store,
+            store_original_transaction_id: originalId,
+            original_purchase_at: x.originalPurchaseAt,
+            interval: 'year',
+            customer_type: 'b2c',
+            renewal_mode: await this.legalTexts.renewalMode('b2c'),
+            contract_no: `PS-${randomCrockford(8)}`,
+            sticker_value_cents: await this.billing.stickerValue(),
+            withdrawal_notice_version: LEGAL_DOC_VERSION,
+            ...current,
+          })
+          .onConflict((oc) => oc.doNothing())
+          .returning('id')
+          .executeTakeFirst();
+        this.logDouble(userId, x, inserted?.id ?? null);
+        return;
+      }
+    }
+    if (row.status === 'withdrawn') return;
+    const ended = {
+      status: 'expired' as const,
+      canceled_at: sql<Date>`coalesce(canceled_at, now())`,
+    };
+    if (row.user_id !== userId) {
+      // Held: an ended row comes back while its account has no other live contract (as the main contract
+      // does; e.g. the owner's own sync ended it before this sync put the hold on it).
+      const revive =
+        running &&
+        row.status === 'expired' &&
+        row.user_id !== null &&
+        !(await trx
+          .selectFrom('subscriptions')
+          .select('id')
+          .where('user_id', '=', row.user_id)
+          .where('status', 'in', LIVE)
+          .executeTakeFirst());
       await trx
         .updateTable('subscriptions')
-        .set({
-          ...current,
-          status: running ? 'incomplete' : 'expired',
-          ...(!running ? { canceled_at: sql<Date>`coalesce(canceled_at, now())` } : {}),
-        })
+        .set({ ...current, ...(!running ? ended : revive ? { status } : {}) })
         .where('id', '=', row.id)
         .execute();
-      if (running && row.status !== 'incomplete') this.logDouble(userId, x, row.id);
       return;
     }
-    if (!running) return;
-    await this.takeOver(trx, userId, x.store, originalId, x.originalPurchaseAt);
-    const inserted = await trx
-      .insertInto('subscriptions')
-      .values({
-        user_id: userId,
-        plan: 'standard',
-        status: 'incomplete',
-        provider: x.store,
-        store_original_transaction_id: originalId,
-        original_purchase_at: x.originalPurchaseAt,
-        interval: 'year',
-        customer_type: 'b2c',
-        renewal_mode: await this.legalTexts.renewalMode('b2c'),
-        contract_no: `PS-${randomCrockford(8)}`,
-        sticker_value_cents: await this.billing.stickerValue(),
-        withdrawal_notice_version: LEGAL_DOC_VERSION,
+    await trx
+      .updateTable('subscriptions')
+      .set({
         ...current,
+        status: running ? 'incomplete' : 'expired',
+        ...(!running ? ended : {}),
+        ...(row.store_held_by !== null ? { store_held_by: null } : {}),
       })
-      .onConflict((oc) => oc.doNothing())
-      .returning('id')
-      .executeTakeFirst();
-    this.logDouble(userId, x, inserted?.id ?? null);
+      .where('id', '=', row.id)
+      .execute();
+    if (running && (row.status !== 'incomplete' || reowned)) this.logDouble(userId, x, row.id);
   }
 
   /** For ops: the customer pays a second store contract next to the live one (no personal data). */
@@ -656,17 +957,22 @@ export class StoreSyncService {
     );
   }
 
-  /** What follows a committed sync: welcome letter, payment notice, contract confirmation, answer. */
+  /**
+   * What follows a committed sync: welcome letter, payment notice, contract confirmation, answer.
+   * A held contract (`ownedElsewhere`) is another account's: no letter, no new-contract payment@ and no
+   * confirmation from this account's sync (its own sync does that); a renewal and a refund are its owner's.
+   */
   private async afterSync(
     userId: string,
     sub: StoreSubscriber | null,
     hint: SyncHint | undefined,
     result: SyncResult,
-  ): Promise<'active' | 'pending'> {
+  ): Promise<StoreSyncStatus> {
+    const owner = result.ownerId ?? userId;
     // A NEW subscription (any provider): welcome letter, payment@ and the contract confirmation, once.
     // Also for a live contract whose confirmation is missing (a worker stopped right after the insert).
-    let fresh = result.created;
-    if (!fresh && result.existing && result.live) {
+    let fresh = result.ownedElsewhere ? null : result.created;
+    if (!fresh && !result.ownedElsewhere && result.existing && result.live) {
       const sent = await this.db
         .selectFrom('contract_confirmations')
         .select('id')
@@ -691,7 +997,7 @@ export class StoreSyncService {
       await queuePaymentNotification(this.db, {
         eventId: `rc:${hint.eventId}`,
         kind: 'renewal',
-        userId,
+        userId: owner,
         subscriptionId: result.renewal,
         amountCents: sub?.priceCents ?? (await this.billing.storeYearPrice()),
         paymentRef: hint.transactionId ?? sub?.transactionId ?? null,
@@ -699,24 +1005,26 @@ export class StoreSyncService {
       });
     }
     // B4: a store refund before personalisation cancels the fulfillment order (nothing is shipped).
-    if (result.refunded) await this.orders.cancelUnpersonalized(userId);
+    if (result.refunded) await this.orders.cancelUnpersonalized(owner);
     if (hint?.eventId) await this.markProcessed(hint.eventId);
+    if (result.ownedElsewhere) return 'owned_elsewhere';
     return result.live ? 'active' : 'pending';
   }
 
   /**
    * Queues `promo.match` for a new purchase and `promo.refund` for a refund. Never throws: a coupon problem
    * must not fail, delay or repeat the sync (the purchase and the entitlement are already committed).
+   * No match for a held contract (another account's purchase, not this account's coupon).
    */
   private async queuePromo(
     userId: string,
     hint: SyncHint | undefined,
-    result: { created: string | null; existing: string | null; refunded: boolean },
+    result: Pick<SyncResult, 'created' | 'existing' | 'refunded' | 'ownedElsewhere'>,
   ): Promise<void> {
     const subscriptionId = result.created ?? result.existing;
     if (!subscriptionId) return;
     const events: { topic: string; payload: string }[] = [];
-    if (hint?.purchase) {
+    if (hint?.purchase && !result.ownedElsewhere) {
       events.push({
         topic: PROMO_MATCH_TOPIC,
         payload: JSON.stringify({ subscriptionId, userId, ...hint.purchase }),
