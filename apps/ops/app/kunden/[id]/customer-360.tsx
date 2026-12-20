@@ -19,7 +19,8 @@ import { OverrideNewCode } from './override-code';
 export interface CustomerView {
   customer: {
     id: string;
-    email: string;
+    /** null: pay-first account that has not secured itself yet. */
+    email: string | null;
     status: string;
     language: string;
     createdAt: string;
@@ -137,7 +138,7 @@ export function Customer360({
     <OpsShell
       me={me}
       back={{ href: '/kunden', label: t('opsCustomers.title') }}
-      title={c.email}
+      title={c.email ?? t('opsCustomers.noEmailTitle')}
       intro={t('opsCustomers.masked')}
       actions={letters && <LetterHeaderActions customerId={c.id} data={letters} />}
     >

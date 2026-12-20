@@ -57,7 +57,9 @@ export function ManageAccount({
         text:
           err instanceof OpsApiError && err.body?.error === 'not_active'
             ? t('opsCustomers.notActive')
-            : t('ops.error'),
+            : err instanceof OpsApiError && err.body?.error === 'no_email'
+              ? t('opsCustomers.noEmail')
+              : t('ops.error'),
       });
     } finally {
       setBusy(null);

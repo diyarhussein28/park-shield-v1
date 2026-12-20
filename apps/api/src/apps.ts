@@ -83,6 +83,7 @@ import { HealthService } from './health/health.service';
 import { MailService } from './mail/mail.service';
 import { OpsHealthController } from './ops/ops-health.controller';
 import { OpsOverviewController, OverviewService } from './ops/overview.service';
+import { OpsUnsecuredController, UnsecuredService } from './ops/unsecured.controller';
 import { ProvidersModule } from './providers/providers.module';
 import { EntitlementService } from './billing/entitlements.service';
 import { OrdersController } from './orders/orders.controller';
@@ -214,6 +215,7 @@ const opsProviders = [
   AuditViewService,
   AccessReviewService,
   OverviewService,
+  UnsecuredService,
   LegalRequestsService,
 ];
 
@@ -306,6 +308,7 @@ export class OpsAppModule {
         OpsSettingsController,
         OpsAuditController,
         OpsOverviewController,
+        OpsUnsecuredController,
         OpsLegalRequestsController,
         OpsLettersController,
       ],

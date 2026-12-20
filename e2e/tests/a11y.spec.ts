@@ -40,6 +40,7 @@ const WEB_PUBLIC = [
 const OPS = [
   '/',
   '/kunden',
+  '/kunden/ungesichert',
   '/break-glass',
   '/datenschutz',
   '/missbrauch',

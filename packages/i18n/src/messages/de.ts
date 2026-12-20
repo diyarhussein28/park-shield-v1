@@ -1418,6 +1418,16 @@ const de = {
     kpiActive: 'Zahlende Abos',
     kpiComplimentary: 'Gratiszugänge',
     kpiNew: 'Neue Kunden (7 Tage)',
+    kpiPaidUnsecured: 'Bezahlt, Konto nicht gesichert',
+    unsecuredTitle: 'Bezahlt, Konto nicht gesichert',
+    unsecuredIntro:
+      'Verträge von Konten ohne E-Mail-Adresse: Der Kauf ist erfolgt, „Konto sichern“ fehlt noch. Keine personenbezogenen Daten, nur Vertragsnummer, Store und Kaufdatum (die neuesten 200).',
+    unsecuredCaption: 'Verträge ohne gesichertes Konto',
+    unsecuredEmpty: 'Keine bezahlten Konten ohne Sicherung.',
+    unsecuredColContract: 'Vertragsnr.',
+    unsecuredColStore: 'Store',
+    unsecuredColStatus: 'Status',
+    unsecuredColDate: 'Kaufdatum',
     kpiAlertsToday: 'Warnungen heute',
     kpiAlertsWeek: 'Warnungen (7 Tage)',
     kpiUrgent: 'Davon dringend',
@@ -1663,6 +1673,9 @@ const de = {
     sendLink: 'Neuen Anmeldelink senden',
     linkSent: 'Anmeldelink gesendet.',
     notActive: 'Nur für aktive Konten möglich.',
+    noEmail:
+      'Dieses Konto hat noch keine E-Mail-Adresse (Kauf ohne „Konto sichern“): Ein Anmeldelink ist nicht möglich.',
+    noEmailTitle: 'Ohne E-Mail-Adresse (nicht gesichert)',
     deleteTitle: 'Konto löschen',
     deleteIntro:
       'Startet die Löschung nach DSGVO: Die Aufkleber funktionieren sofort nicht mehr, der Kunde wird abgemeldet und erhält eine E-Mail, mit der er die Löschung 24 Stunden lang abbrechen kann. Danach werden alle Daten gelöscht.',

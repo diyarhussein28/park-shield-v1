@@ -57,7 +57,7 @@ export function RefundTool({
   initial,
 }: {
   me: StaffMe;
-  customer: { id: string; email: string };
+  customer: { id: string; email: string | null };
   subscription: CustomerView['subscriptions'][number] | null;
   order: CustomerView['orders'][number] | null;
   initial: RefundList | null;
@@ -142,7 +142,7 @@ export function RefundTool({
       <Stack gap={6}>
         <div>
           <Text muted>
-            {customer.email} ·{' '}
+            {customer.email ?? '–'} ·{' '}
             {subscription
               ? t('opsRefund.forSubscription', {
                   plan: subscription.plan,

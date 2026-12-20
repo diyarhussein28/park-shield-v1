@@ -31,6 +31,8 @@ export interface Overview {
     activeSubscriptions: number;
     complimentary: number;
     newLast7Days: number;
+    /** Paid, account not secured yet (pay first, 2026-12-20). */
+    paidUnsecured: number;
   } | null;
   alerts: {
     today: number;

@@ -13,7 +13,8 @@ import { label } from '@/lib/labels';
 
 interface Row {
   id: string;
-  email: string;
+  /** null: pay-first account that has not secured itself yet. */
+  email: string | null;
   status: string;
   plan: string | null;
   subscriptionStatus: string | null;
@@ -239,7 +240,7 @@ function CustomerTable({ rows, caption }: { rows: Row[]; caption: string }) {
                   href={`/kunden/${r.id}`}
                   className="font-semibold text-primary underline wrap-anywhere"
                 >
-                  {r.email}
+                  {r.email ?? '–'}
                 </Link>
               </td>
               <td className="px-3 py-2">

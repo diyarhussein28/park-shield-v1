@@ -95,6 +95,13 @@ export function Dashboard({ me, overview: o }: { me: StaffMe; overview: Overview
       },
       { label: t('ops.kpiNew'), value: o.customers.newLast7Days },
     );
+    if (o.customers.paidUnsecured > 0)
+      kpis.push({
+        label: t('ops.kpiPaidUnsecured'),
+        value: o.customers.paidUnsecured,
+        href: '/kunden/ungesichert',
+        emphasis: true,
+      });
   }
   if (o?.alerts) {
     kpis.push(

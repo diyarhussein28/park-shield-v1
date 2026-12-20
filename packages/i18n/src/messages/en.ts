@@ -1349,6 +1349,16 @@ const en: typeof de = {
     kpiActive: 'Paying plans',
     kpiComplimentary: 'Complimentary access',
     kpiNew: 'New customers (7 days)',
+    kpiPaidUnsecured: 'Paid, account not secured',
+    unsecuredTitle: 'Paid, account not secured',
+    unsecuredIntro:
+      'Contracts of accounts without an e-mail address: the purchase is done, „Secure account“ is still open. No personal data, only contract number, store and purchase date (the newest 200).',
+    unsecuredCaption: 'Contracts without a secured account',
+    unsecuredEmpty: 'No paid accounts waiting to be secured.',
+    unsecuredColContract: 'Contract no.',
+    unsecuredColStore: 'Store',
+    unsecuredColStatus: 'Status',
+    unsecuredColDate: 'Purchase date',
     kpiAlertsToday: 'Alerts today',
     kpiAlertsWeek: 'Alerts (7 days)',
     kpiUrgent: 'Of them urgent',
@@ -1593,6 +1603,9 @@ const en: typeof de = {
     sendLink: 'Send a new sign-in link',
     linkSent: 'Sign-in link sent.',
     notActive: 'Only possible for active accounts.',
+    noEmail:
+      'This account has no e-mail address yet (purchase without „Secure account“): a sign-in link is not possible.',
+    noEmailTitle: 'No e-mail address (not secured)',
     deleteTitle: 'Delete account',
     deleteIntro:
       'Starts the GDPR erasure: the decals stop working at once, the customer is signed out and gets an e-mail with which they can cancel the deletion for 24 hours. After that all data is erased.',

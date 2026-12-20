@@ -7,7 +7,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildOpsApp, OpsAppModule } from '../apps';
 import { loadEnv, repoRoot } from '../config/env';
 import { createLogger } from '../core/logger';
-import { createHarness, mailbox, resetState, signIn, type Harness } from '../test/harness';
+import {
+  createHarness,
+  mailbox,
+  provisionalSession,
+  resetState,
+  signIn,
+  type Harness,
+} from '../test/harness';
 import { OPS_ACCESS, type OpsAccess } from './access';
 import { StaffService } from './staff.service';
 
@@ -292,6 +299,113 @@ describe('dashboard overview', () => {
        WHERE actor_id = ${support.userId} AND action = 'ops.overview_view'`.execute(h.db);
     expect(logged.rows[0]!.n).toBe(1);
     expect((await ops.inject({ method: 'GET', url: '/ops/v1/overview' })).statusCode).toBe(401);
+  });
+});
+
+describe('paid, account not secured (pay first, 2026-12-20)', () => {
+  it('counts paid provisional accounts and lists them without personal data', async () => {
+    const admin = await staffSession('admin-unsecured@parkshield.de', ['admin']);
+    const before = (
+      await ops.inject({ method: 'GET', url: '/ops/v1/overview', headers: admin.headers })
+    ).json();
+    const unpaid = await provisionalSession(h);
+    const paid = await provisionalSession(h);
+    const bought = new Date('2026-12-19T10:00:00Z');
+    await h.db
+      .insertInto('subscriptions')
+      .values({
+        user_id: paid.userId,
+        plan: 'standard',
+        status: 'active',
+        provider: 'app_store',
+        contract_no: 'PS-UNS-0001',
+        original_purchase_at: bought,
+      })
+      .execute();
+    expect(unpaid.userId).not.toBe(paid.userId);
+
+    const after = (
+      await ops.inject({ method: 'GET', url: '/ops/v1/overview', headers: admin.headers })
+    ).json();
+    // An account without an e-mail is not a customer in the counts; only the paid one shows up.
+    expect(after.customers.paidUnsecured).toBe(before.customers.paidUnsecured + 1);
+    expect(after.customers.total).toBe(before.customers.total);
+    expect(after.customers.newLast7Days).toBe(before.customers.newLast7Days);
+
+    const res = await ops.inject({
+      method: 'GET',
+      url: '/ops/v1/customers/unsecured',
+      headers: admin.headers,
+    });
+    expect(res.statusCode).toBe(200);
+    const { rows } = res.json() as { rows: Record<string, unknown>[] };
+    const mine = rows.find((r) => r.contractNo === 'PS-UNS-0001')!;
+    expect(mine).toEqual({
+      contractNo: 'PS-UNS-0001',
+      provider: 'app_store',
+      status: 'active',
+      purchasedAt: bought.toISOString(),
+    });
+    const personal = new Set(['email', 'userId', 'user_id', 'id', 'name']);
+    for (const r of rows) for (const k of Object.keys(r)) expect(personal.has(k), k).toBe(false);
+    expect(JSON.stringify(rows)).not.toContain(paid.userId);
+
+    const logged = await sql<{ n: number }>`
+      SELECT count(*)::int AS n FROM audit_logs
+       WHERE actor_id = ${admin.userId} AND action = 'ops.unsecured_view'`.execute(h.db);
+    expect(logged.rows[0]!.n).toBe(1);
+  });
+
+  it('needs customer.read_masked, and a customer session or no session is refused', async () => {
+    // fulfillment has no customer.read_masked
+    const fulfillment = await staffSession('fulfillment-unsecured@parkshield.de', ['fulfillment']);
+    const denied = await ops.inject({
+      method: 'GET',
+      url: '/ops/v1/customers/unsecured',
+      headers: fulfillment.headers,
+    });
+    expect(denied.statusCode).toBe(403);
+    const o = (
+      await ops.inject({ method: 'GET', url: '/ops/v1/overview', headers: fulfillment.headers })
+    ).json();
+    expect(o.customers).toBeNull();
+    expect(
+      (await ops.inject({ method: 'GET', url: '/ops/v1/customers/unsecured' })).statusCode,
+    ).toBe(401);
+    const logged = await sql<{ n: number }>`
+      SELECT count(*)::int AS n FROM audit_logs
+       WHERE actor_id = ${fulfillment.userId} AND action = 'ops.unsecured_view'`.execute(h.db);
+    expect(logged.rows[0]!.n).toBe(0);
+  });
+
+  it('shows a provisional account without an e-mail in the customer views', async () => {
+    const admin = await staffSession('admin-null-mail@parkshield.de', ['admin']);
+    const p = await provisionalSession(h);
+    const view = await ops.inject({
+      method: 'GET',
+      url: `/ops/v1/customers/${p.userId}`,
+      headers: admin.headers,
+    });
+    expect(view.statusCode).toBe(200);
+    expect(view.json().customer.email).toBeNull();
+    const list = await ops.inject({
+      method: 'GET',
+      url: '/ops/v1/customers?page=1&filter=all',
+      headers: admin.headers,
+    });
+    expect(list.statusCode).toBe(200);
+    const row = (list.json().customers as { id: string; email: string | null }[]).find(
+      (c) => c.id === p.userId,
+    );
+    expect(row?.email).toBeNull();
+    const link = await ops.inject({
+      method: 'POST',
+      url: `/ops/v1/customers/${p.userId}/sign-in-link`,
+      headers: admin.headers,
+      payload: {},
+    });
+    expect(link.statusCode).toBe(409);
+    expect(link.json()).toMatchObject({ error: 'no_email' });
   });
 });
 

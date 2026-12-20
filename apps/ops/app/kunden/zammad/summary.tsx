@@ -12,7 +12,7 @@ export type Summary =
   | {
       found: true;
       id: string;
-      email: string;
+      email: string | null;
       status: string;
       customerSince: string;
       subscription: {
@@ -42,7 +42,7 @@ export function ZammadSummary({ me, data }: { me: StaffMe; data: Summary | null 
         {data?.found && (
           <Card>
             <Stack gap={3}>
-              <Text className="font-semibold">{data.email}</Text>
+              <Text className="font-semibold">{data.email ?? '–'}</Text>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                 <dt>{t('opsZammad.plan')}</dt>
                 <dd>

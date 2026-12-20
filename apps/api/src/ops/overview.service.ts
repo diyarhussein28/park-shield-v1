@@ -17,6 +17,8 @@ export interface Overview {
     /** Complimentary access (Gratiszugang), never counted as paying. */
     complimentary: number;
     newLast7Days: number;
+    /** Pay first: accounts without an e-mail that already hold a contract („Konto sichern“ still open). */
+    paidUnsecured: number;
   } | null;
   alerts: {
     today: number;
@@ -63,14 +65,17 @@ export class OverviewService {
       await Promise.all([
         can('customer.read_masked')
           ? one(sql<Record<string, unknown>>`
-              SELECT (SELECT count(*) FROM users WHERE kind = 'customer') AS total,
+              -- Accounts without an e-mail (pay first, not secured yet) are counted on their own.
+              SELECT (SELECT count(*) FROM users WHERE kind = 'customer' AND email IS NOT NULL) AS total,
                      -- Paying customers only: complimentary access is counted on its own.
                      (SELECT count(DISTINCT user_id) FROM subscriptions
                        WHERE status = 'active' AND provider <> 'complimentary') AS active,
                      (SELECT count(DISTINCT user_id) FROM subscriptions
                        WHERE status = 'active' AND provider = 'complimentary') AS complimentary,
-                     (SELECT count(*) FROM users WHERE kind = 'customer'
-                        AND created_at > now() - interval '7 days') AS recent`)
+                     (SELECT count(*) FROM users WHERE kind = 'customer' AND email IS NOT NULL
+                        AND created_at > now() - interval '7 days') AS recent,
+                     (SELECT count(*) FROM users u WHERE u.email IS NULL
+                        AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id)) AS unsecured`)
           : null,
         can('alerts.read_metadata')
           ? one(sql<Record<string, unknown>>`
@@ -127,6 +132,7 @@ export class OverviewService {
             activeSubscriptions: n(customers.active),
             complimentary: n(customers.complimentary),
             newLast7Days: n(customers.recent),
+            paidUnsecured: n(customers.unsecured),
           }
         : null,
       alerts: alerts
