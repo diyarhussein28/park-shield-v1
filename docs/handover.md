@@ -3725,3 +3725,17 @@ the fixed store prices until the purchase starts). Runs after redesign Task 18.
 (`docs/superpowers/plans/2026-12-20-pay-first.md`), then the screen test on several simulator sizes, then the 1.7.0
 TestFlight / Play internal build.
 
+**Whole-branch review and fix wave (2026-12-20, `d7a4183`…`8eee88d`, app tests 49 suites / 514 green):** one Critical and
+four Important findings fixed: welcome slide 3 again says „kein Tracking ohne Ihre Einwilligung“ (the approved wording
+of the ad-measurement change); the „Code sperren“ and „Bin gleich zurück“ sheets close when the app goes to the
+background and never show above the app lock; **the cancel screen is back to its approved § 312k layout and wording**
+(the design's extra card and „Abo behalten“ are a proposal for the lawyer, not built); the Konto chip uses plan wording
+(„Aktiv · verlängert sich am …“, „Aktiv bis …“, „Aktiv · Lifetime“), never „Geschützt“; Start shows „Alles ruhig“ only
+when it really knows. Also: one meaning of „offen“ everywhere, English screens use English quotes, the intro is one
+accessibility layer and keeps its logo, the help article names both the 1.6.0 and the 1.7.0 path (so the web deploy can
+go out before the store release).
+**All changed, new and removed app texts, the lawyer list and the owner's wording list:**
+[`docs/redesign-2027-copy-changes.md`](redesign-2027-copy-changes.md) — the owner confirms it before the production build.
+Known, left for the release screen test: with only the optional SMS step hidden, Start shows no status card (only the
+chip).
+
