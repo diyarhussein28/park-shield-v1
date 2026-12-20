@@ -251,7 +251,8 @@ export function Gate() {
       <Stack.Screen name="zustellung" options={{ title: pt('deliveryHelp.title') }} />
       <Stack.Screen name="kuendigen" options={{ title: pt('common.footer.cancelContract') }} />
       <Stack.Screen name="widerrufen" options={{ title: pt('common.footer.withdrawContract') }} />
-      <Stack.Screen name="daten" options={{ title: pt('privacy.title') }} />
+      {/* The same name as its Konto row and the help article: „Datenschutz-Einstellungen“. */}
+      <Stack.Screen name="daten" options={{ title: t('measureLink') }} />
       <Stack.Screen name="zurueck" options={{ headerShown: false }} />
       <Stack.Screen name="hilfe" options={{ title: t('help') }} />
       <Stack.Screen name="app/anmelden" options={{ headerShown: false }} />

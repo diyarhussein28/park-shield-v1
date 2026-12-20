@@ -13,6 +13,7 @@ import {
   INTRO_MS,
   shouldShowIntro,
 } from '@/lib/intro';
+import { t } from '@/lib/i18n';
 import { setFlag } from '@/lib/prefs';
 import { clearSession, setSession } from '@/lib/session';
 import { dark } from '@/theme/tokens';
@@ -25,6 +26,7 @@ import RootLayout, { IntroLayer } from '@/app/_layout';
  */
 
 let mockSegments: string[] = ['(tabs)'];
+const mockScreen = jest.fn((_props: { name: string; options?: { title?: string } }) => null);
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 /* eslint-disable @typescript-eslint/no-require-imports -- lazy requires inside the jest.mock factory */
 jest.mock('expo-router', () => ({
@@ -37,7 +39,7 @@ jest.mock('expo-router', () => ({
         { testID: 'stack-child' },
         children,
       ),
-    { Screen: () => null },
+    { Screen: (p: { name: string; options?: { title?: string } }) => mockScreen(p) },
   ),
   usePathname: () => '/',
   useSegments: () => mockSegments,
@@ -461,6 +463,14 @@ describe('the intro in the root layout', () => {
     } finally {
       Object.defineProperty(AppState, 'currentState', real);
     }
+  });
+
+  it('the privacy screen has the name of its Konto row: „Datenschutz-Einstellungen“', async () => {
+    await render(<RootLayout />);
+    await flush();
+    const daten = mockScreen.mock.calls.map(([p]) => p).find((p) => p.name === 'daten');
+    expect(daten?.options?.title).toBe(t('measureLink'));
+    expect(t('measureLink')).toBe('Datenschutz-Einstellungen');
   });
 
   it('a notification tap that arrives while it plays ends it at once', async () => {
