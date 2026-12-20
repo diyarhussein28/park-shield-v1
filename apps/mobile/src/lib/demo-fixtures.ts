@@ -17,9 +17,9 @@ const decal = () => ({
   cta: 'Kontaktieren Sie mich',
   template: 'classic',
   activatedAt: at(-2),
-  lastTestAt: null,
+  lastTestAt: at(-2),
   testWindowUntil: null,
-  serial: null,
+  serial: 'PS-000001',
   changeOver: null,
 });
 

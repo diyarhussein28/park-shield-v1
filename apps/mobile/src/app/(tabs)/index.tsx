@@ -10,7 +10,6 @@ import { HowItWorks } from '@/components/no-plan';
 import { PhotoHero } from '@/components/photo-hero';
 import { PushOffBanner } from '@/components/push-warning';
 import { PastDue } from '@/components/subscription';
-import { WelcomePrintCta } from '@/components/welcome-print-cta';
 import { Banner, Button, Card, Chip } from '@/components/ui';
 import { api } from '@/lib/api';
 import { showWelcomePrintCta } from '@/lib/billing';
@@ -27,7 +26,7 @@ import {
 import { getFlag, getValue, setFlag, setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
 import { setupSteps, setupSummary, type SetupOrder } from '@/lib/setup';
-import { startStatus } from '@/lib/start-status';
+import { startStatus, type SetupNext } from '@/lib/start-status';
 import { shouldShowPaywall, syncReminders } from '@/lib/subscribe-reminders';
 import { vehiclePhoto } from '@/lib/vehicle-photo';
 import { space, type as typeScale, useTheme } from '@/theme/tokens';
@@ -121,15 +120,30 @@ export default function Home() {
     includedAvailable: welcomeFree,
     hasDecal: Boolean(decal),
   });
-  // The sticker step guides through order → packing → stick on and test (2026-11-29): it stays
-  // visible even after „Ausblenden“, except while the free-sticker card above already says the same.
-  const stickerStep = summary?.next?.key === 'decal';
-  const showStrip = stickerStep ? !welcomeCta : !hidden;
-
+  // The card shows the step that matters most (design 2026-12-20): no car yet → „create the car“;
+  // the free sticker still to order → that sticker step (it is the old free-sticker card); then the
+  // next step. „Ausblenden“ only hides the channel step; the car and the sticker never hide.
+  const stickerOpen = steps?.find((x) => x.key === 'decal' && !x.done) ?? null;
+  const nextStep: SetupNext | null = !sub
+    ? null
+    : vehicles?.length === 0
+      ? (summary?.next ?? null)
+      : first && decal
+        ? welcomeCta && stickerOpen
+          ? stickerOpen
+          : summary?.next && (summary.next.key !== 'channel' || !hidden)
+            ? summary.next
+            : null
+        : null;
   // „Bin gleich zurück“ of the first car, loaded once here for the status card and the tile.
   const brb = useVehicleStatus(first && decal ? first.id : null);
-  // A running status ends itself: at zero the banner reloads it (`onExpired`) and the card moves on.
-  const brbUntil = brb.enabled && brb.status ? brb.status.expiresAt : null;
+  // Only a running status of a car with an active code counts; at zero the banner reloads it.
+  // eslint-disable-next-line react-hooks/purity -- the end time is compared with the clock on purpose
+  const now = Date.now();
+  const brbUntil =
+    decal && brb.enabled && brb.status && Date.parse(brb.status.expiresAt) > now
+      ? brb.status.expiresAt
+      : null;
 
   // The newest alert the owner has not answered yet (the card opens it; several: the Warnungen tab).
   const openAlerts = (data?.alerts ?? [])
@@ -138,9 +152,11 @@ export default function Home() {
   const card = startStatus({
     openAlertId: sub ? (openAlerts[0]?.id ?? null) : null,
     beRightBackUntil: sub ? brbUntil : null,
-    next: sub && decal && showStrip ? (summary?.next ?? null) : null,
+    next: nextStep,
   });
-  const showCard = Boolean(sub) && (card.kind !== 'quiet' || Boolean(data));
+  // „Alles ruhig“ only when the car has an active code; without one the code card says what to do.
+  const showCard =
+    Boolean(sub) && (card.kind !== 'quiet' || (Boolean(data) && (!first || Boolean(decal))));
 
   // The status chip: no active code beats everything, then a plan that ends, then the set-up steps.
   const status: { tone: 'ok' | 'warn' | 'urgent'; text: string } | null =
@@ -154,9 +170,15 @@ export default function Home() {
             : { tone: 'warn', text: t('homeStepsLeft', { count: summary.left }) }
       : null;
 
-  const carLine = first
-    ? [first.plate, decal ? t('startStickerActive') : null].filter(Boolean).join(' · ')
-    : '';
+  // Only what is true: a sticker is „active“ once it has been tested; NFC only for our own chip
+  // stickers (serial). A change-over or an untested code makes no claim.
+  const stickerLine =
+    decal?.lastTestAt && !decal.changeOver
+      ? decal.serial
+        ? t('startStickerActive')
+        : t('startQrActive')
+      : null;
+  const carLine = first ? [first.plate, stickerLine].filter(Boolean).join(' · ') : '';
   const photoSource = photo ? { uri: photo } : heroCar;
 
   return (
@@ -182,10 +204,19 @@ export default function Home() {
           height={HERO_HEIGHT + insets.top}
           focusY={0.75}
           imageTestID={photo ? 'car-photo' : 'hero-car'}
+          // The owner's photo stays out of the image disk cache (it is deleted with „Abmelden“).
+          cachePolicy={photo ? 'memory' : undefined}
+          recyclingKey={photo ?? undefined}
+          topScrim={insets.top + 140}
         />
 
         <View style={s.top}>
-          <View style={s.brand} accessible accessibilityLabel="ParkShield">
+          <View
+            style={s.brand}
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={`ParkShield, ${t('homeTitle')}`}
+          >
             <LogoMark size={30} />
             <Wordmark size={19} maxScale={1.3} />
           </View>
@@ -276,16 +307,6 @@ export default function Home() {
 
         {sub === null && newAccount && <HowItWorks />}
 
-        {sub && vehicles && vehicles.length === 0 && (
-          <Card style={s.centerCard}>
-            <Text accessibilityRole="header" style={[typeScale.title, s.center, { color: c.fg }]}>
-              {t('homeNoCarTitle')}
-            </Text>
-            <Text style={[typeScale.body, s.center, { color: c.muted }]}>{t('homeNoCarText')}</Text>
-            <Button label={t('addCarCta')} onPress={() => router.navigate('/fahrzeuge')} />
-          </Card>
-        )}
-
         {sub && first && !decal && <NoCodeCard vehicle={first} onCreated={() => load()} />}
 
         {/* The one status card. */}
@@ -317,17 +338,18 @@ export default function Home() {
           <BeRightBack vehicleId={first.id} controller={brb} mode="banner" />
         )}
 
-        {showCard && card.kind === 'setup' && summary?.next && (
+        {showCard && card.kind === 'setup' && nextStep && summary && (
           <Card testID="setup-strip" style={s.setup}>
             <View style={s.stripHead}>
               <Text style={[typeScale.caption, { color: c.highlight, flex: 1 }]}>
                 {t('setupNext').toUpperCase()} ·{' '}
                 {t('setupProgress', { done: summary.done, total: summary.total })}
               </Text>
-              {!stickerStep && (
+              {nextStep.key === 'channel' && (
                 <Pressable
                   accessibilityRole="button"
                   hitSlop={12}
+                  style={s.hide}
                   onPress={() => {
                     setHidden(true);
                     void setFlag('setupDismissed', true);
@@ -342,16 +364,16 @@ export default function Home() {
               )}
             </View>
             <Text style={[typeScale.body, { color: c.fg, fontWeight: '700' }]}>
-              {summary.next.title}
+              {nextStep.title}
             </Text>
-            {summary.next.info && (
+            {nextStep.info && (
               <Text testID="setup-info" style={[typeScale.caption, { color: c.muted }]}>
-                {summary.next.info}
+                {nextStep.info}
               </Text>
             )}
             <Button
-              label={summary.next.go}
-              onPress={() => router.push(summary.next!.href)}
+              label={nextStep.go}
+              onPress={() => router.push(nextStep.href)}
               testID="setup-go"
             />
           </Card>
@@ -399,8 +421,6 @@ export default function Home() {
           </View>
         )}
 
-        {sub && first && welcomeCta && <WelcomePrintCta vehicleId={first.id} />}
-
         {!HAS_FIREBASE && (
           <Text testID="dev-note" style={[typeScale.caption, s.center, { color: c.muted }]}>
             {t('footerDevNote', { text: t('pushNoFirebase') })}
@@ -445,6 +465,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   setup: { gap: space.sm },
+  hide: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
   stripHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   tiles: { flexDirection: 'row', gap: space.md },
   tile: { flex: 1, minHeight: 96, gap: 10, padding: 14, borderRadius: 22, borderWidth: 1 },

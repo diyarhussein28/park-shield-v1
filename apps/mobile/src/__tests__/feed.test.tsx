@@ -38,8 +38,10 @@ jest.mock('@/lib/vehicle-photo', () => ({ vehiclePhoto: () => mockPhoto.value })
 jest.mock('expo-image', () => {
   const { Text } = jest.requireActual<typeof RN>('react-native');
   return {
-    Image: (p: { testID?: string; source: { uri: string } }) => (
-      <Text testID={p.testID}>{p.source.uri}</Text>
+    Image: (p: { testID?: string; source: { uri: string }; cachePolicy?: string }) => (
+      <Text testID={p.testID} accessibilityHint={p.cachePolicy}>
+        {p.source.uri}
+      </Text>
     ),
   };
 });
@@ -113,6 +115,7 @@ function api({
   pushReady = true,
   orders = [] as object[],
   brb = null as { enabled: boolean; status: object | null } | null,
+  free = false,
 }: {
   alerts?: AlertListItem[] | 'down';
   sub?: object | null;
@@ -121,6 +124,7 @@ function api({
   pushReady?: boolean;
   orders?: object[];
   brb?: { enabled: boolean; status: object | null } | null;
+  free?: boolean;
 }) {
   calls.length = 0;
   global.fetch = jest.fn(async (url: string, init?: { body?: string }) => {
@@ -145,7 +149,7 @@ function api({
                 : path === '/v1/vehicles/v1/new-code'
                   ? NEW_CODE_FREE
                   : path === '/v1/orders'
-                    ? { includedAvailable: false, orders }
+                    ? { includedAvailable: free, orders }
                     : path === '/v1/vehicles/v1/status'
                       ? (brb ?? { enabled: false, status: null })
                       : {};
@@ -194,7 +198,8 @@ describe('Start (Home)', () => {
     await show();
     expect(await screen.findByText('Hallo Kim')).toBeTruthy();
     expect(screen.getByText('Blue')).toBeTruthy();
-    expect(screen.getByText(`K-AB 1 · ${t('startStickerActive')}`)).toBeTruthy();
+    // Not tested yet: no sticker claim, only the plate.
+    expect(screen.getByText('K-AB 1')).toBeTruthy();
     // One design for every decal (2026-11-29): nothing to choose.
     expect(screen.queryByTestId('home-design')).toBeNull();
     expect(screen.queryByText('Klassisch')).toBeNull();
@@ -222,8 +227,78 @@ describe('Start (Home)', () => {
   it('also with no car yet the hero shows the bundled car', async () => {
     api({ vehicles: [] });
     await show();
-    expect(await screen.findByText(t('homeNoCarTitle'))).toBeTruthy();
+    expect(await screen.findByText(pt('setup.vehicleTitle'))).toBeTruthy();
     expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('the owner photo stays out of the image disk cache; the bundled car may use it', async () => {
+    mockPhoto.value = 'file:///docs/vehicle-v1-1.jpg';
+    api({});
+    await show();
+    const own = await screen.findByTestId('car-photo', { includeHiddenElements: true });
+    expect(own.props.accessibilityHint).toBe('memory');
+  });
+
+  it('says only what is true about the sticker', async () => {
+    const tested = { ...decal, lastTestAt: '2026-11-20T10:00:00Z' };
+    api({ vehicles: [{ ...vehicle, decal: { ...tested, serial: 'PS-000001' } }] });
+    await show();
+    expect(await screen.findByText(`K-AB 1 · ${t('startStickerActive')}`)).toBeTruthy();
+    await screen.unmount();
+    api({ vehicles: [{ ...vehicle, decal: tested }] });
+    await show();
+    expect(await screen.findByText(`K-AB 1 · ${t('startQrActive')}`)).toBeTruthy();
+    await screen.unmount();
+    // A change-over (new code, old sticker not replaced yet): no claim.
+    api({
+      vehicles: [
+        {
+          ...vehicle,
+          decal: { ...tested, serial: 'PS-000002', changeOver: { oldCodeUntil: null } },
+        },
+      ],
+    });
+    await show();
+    expect(await screen.findByText('K-AB 1')).toBeTruthy();
+  });
+
+  it('keeps the next set-up step and its funnel step', async () => {
+    // No car yet: the card is the „create the car“ step (no second card, no „Alles ruhig“).
+    api({ vehicles: [], done: false });
+    await show();
+    expect(await screen.findByText(pt('setup.vehicleTitle'))).toBeTruthy();
+    expect(screen.queryByTestId('home-quiet')).toBeNull();
+    await fireEvent.press(screen.getByTestId('setup-go'));
+    expect(mockPush).toHaveBeenCalledWith('/fahrzeuge');
+    await screen.unmount();
+
+    // A car and the free sticker: the card IS the sticker step with the order target.
+    mockPush.mockClear();
+    api({ done: false, free: true });
+    await show();
+    expect(await screen.findByText(t('stickerOrderTitle'))).toBeTruthy();
+    expect(screen.queryByTestId('home-quiet')).toBeNull();
+    expect(screen.queryByTestId('welcome-print-cta')).toBeNull();
+    await fireEvent.press(screen.getByTestId('setup-go'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/drucken/[id]',
+      params: { id: 'v1', bestellen: '1' },
+    });
+    await screen.unmount();
+
+    // No active code: the code card says what to do, never „Alles ruhig“.
+    api({ vehicles: [{ ...vehicle, decal: null }], done: false });
+    await show();
+    expect(await screen.findByText(t('noCodeTitle'))).toBeTruthy();
+    expect(screen.queryByTestId('home-quiet')).toBeNull();
+    expect(screen.queryByTestId('setup-strip')).toBeNull();
+    await screen.unmount();
+
+    // Everything set up: „Alles ruhig“.
+    api({});
+    await show();
+    expect(await screen.findByTestId('home-quiet')).toBeTruthy();
+    expect(screen.queryByTestId('setup-strip')).toBeNull();
   });
 
   it('has the two tiles Bin gleich zurück and Aufkleber testen', async () => {
@@ -376,7 +451,6 @@ describe('Start (Home)', () => {
     expect(await screen.findByText(t('noCodeTitle'))).toBeTruthy();
     // The status says so too; no decal preview without a code.
     expect(screen.getByText(t('noCodeChip'))).toBeTruthy();
-    expect(screen.queryByTestId('home-decal')).toBeNull();
     await fireEvent.press(await screen.findByTestId('new-code'));
     await waitFor(() => expect(calls).toContainEqual({ path: '/v1/vehicles/v1/tokens', body: {} }));
   });
