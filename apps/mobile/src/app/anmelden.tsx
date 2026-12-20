@@ -11,6 +11,7 @@ import { tokenFromLink, useAuth } from '@/lib/auth';
 import { t } from '@/lib/i18n';
 import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 import { clearSignInIntent, peekSignInIntent } from '@/lib/pay-first';
+import { setFlag } from '@/lib/prefs';
 
 /**
  * Sign-in for existing accounts (AUTH.md): e-mail → „Code eingeben“. The e-mail carries a 6-digit code
@@ -26,9 +27,14 @@ export default function SignIn() {
   // first): the person signs in with that address, and the purchase follows (restoreAfterSignIn).
   const params = useLocalSearchParams<{ t?: string; email?: string }>();
   const [startEmail] = useState(() => params.email ?? peekSignInIntent() ?? undefined);
-  /** Leaving the sign-in on purpose (sign-up, demo): the gate no longer brings the person back here. */
+  /**
+   * Leaving the sign-in on purpose (sign-up, demo): the gate no longer brings the person back here, and
+   * the restore meant for the purchase's owner (`owned_elsewhere`) does not run for a new account (a
+   * verified→verified take-over would end the owner's contract; final review F4).
+   */
   const leave = (go: () => void) => {
     clearSignInIntent();
+    void setFlag('restoreAfterSignIn', false);
     go();
   };
   const url = Linking.useURL();

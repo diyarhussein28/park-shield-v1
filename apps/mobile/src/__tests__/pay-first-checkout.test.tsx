@@ -472,6 +472,36 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     expect(await getSession()).toBe(A_TOKEN);
   });
 
+  it('a full session whose store packages fail: button disabled and storeUnavailable, as before (final review F1)', async () => {
+    await setSession(A_TOKEN);
+    serve({
+      'GET /v1/me': ok({ id: A_ID, email: 'kim@example.de', provisional: false }),
+      'POST /v1/billing/store/prepare': ok({ appUserId: A_ID }),
+    });
+    purchases.yearlyPackage.mockImplementationOnce(async () => {
+      mockOrder.push('package:year');
+      throw new Error('store down');
+    });
+    await show();
+    expect(await screen.findByText(t('storeUnavailable'))).toBeTruthy();
+    await tick();
+    await settle();
+    // Disabled with the banner, exactly as before pay first: no tap that re-logs RevenueCat in.
+    expect(screen.getByTestId('pay').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('pay'));
+    await settle();
+    expect(count('POST /v1/billing/store/prepare')).toBe(0);
+    expect(purchases.purchaseYearly).not.toHaveBeenCalled();
+    // The packages were read at once, never after a login by the form.
+    const read = mockOrder.indexOf('package:year');
+    expect(read).toBeGreaterThanOrEqual(0);
+    const firstLogin = mockOrder.findIndex((e) => e.startsWith('login:'));
+    expect(firstLogin === -1 || firstLogin > read).toBe(true);
+    expect(purchases.loginPurchases.mock.calls.length).toBeLessThanOrEqual(1); // the AuthProvider's
+    expect(onSecure).not.toHaveBeenCalled();
+    expect(onNeedAccount).not.toHaveBeenCalled();
+  });
+
   it('a paywall left open under a sign-in buys for that account through today’s path (task 13)', async () => {
     await show();
     await screen.findByTestId('pay');
@@ -673,6 +703,46 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     expect(onSecure).not.toHaveBeenCalled();
   });
 
+  it('… and when the signed-in account could not be read, says the coupon is unavailable, not that it was checked (final review F2)', async () => {
+    await couponForP();
+    await setSession(A_TOKEN);
+    serve({
+      'GET /v1/me': () => ({ status: 500, body: { error: 'internal' } }),
+      'GET /v1/app/config': ok({ couponsEnabled: true }),
+      'POST /v1/billing/store/prepare': ok({ appUserId: A_ID }),
+    });
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    expect(await screen.findByText(t('promo_unavailable'))).toBeTruthy();
+    expect(screen.queryByText(t('couponSessionChanged'))).toBeNull();
+    // The coupon is gone and nothing was bought or checked for anyone on this tap.
+    expect(screen.queryByText('ALEX25 · 25 % Rabatt')).toBeNull();
+    expect(flat(screen.getByTestId('pay').props.accessibilityLabel)).toBe(flat(yearLabel()));
+    expect(count('POST /v1/billing/promo/check')).toBe(0);
+    expect(count('POST /v1/billing/store/prepare')).toBe(0);
+    expect(sdk.purchaseSubscriptionOption).not.toHaveBeenCalled();
+    expect(purchases.purchaseYearly).not.toHaveBeenCalled();
+    expect(onSecure).not.toHaveBeenCalled();
+  });
+
+  it('a session saved as full that the server still calls provisional: the read never logs RevenueCat in (final review F3)', async () => {
+    await show();
+    await screen.findByTestId('pay');
+    await settle();
+    // A session noted as full on this phone, but the server says the account is not secured.
+    await setSession(A_TOKEN);
+    serve({
+      'GET /v1/me': ok({ id: P_ID, email: null, provisional: true }),
+      'POST /v1/billing/store/prepare': ok({ appUserId: P_ID }),
+    });
+    purchases.purchaseYearly.mockResolvedValueOnce('canceled');
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    expect(await screen.findByTestId('pay-canceled')).toBeTruthy();
+    // Rule A1: RevenueCat never got the provisional id from the form's read of the account.
+    expect(purchases.loginPurchases).not.toHaveBeenCalledWith(P_ID);
+  });
+
   it('a coupon checked on a paywall left open under a sign-in is checked and bought for that account (task 13)', async () => {
     Platform.OS = 'android';
     serve({ 'GET /v1/app/signup-mode': ok({ payFirst: true, couponsEnabled: true }) });
@@ -808,14 +878,28 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
   });
 
   it('a store package the paywall could not read is read again by the pay tap (task 13 review)', async () => {
-    await setSession(A_TOKEN);
+    // The paywall opened without a session; the sign-in happened under it (final review F1: a paywall
+    // that opens with a full session keeps the button disabled, as before).
+    let auth!: ReturnType<typeof useOptionalAuth>;
+    const Probe = () => {
+      auth = useOptionalAuth();
+      return null;
+    };
+    await render(
+      <AuthProvider>
+        <Probe />
+        <CheckoutForm onPaid={onPaid} onSecure={onSecure} onNeedAccount={onNeedAccount} />
+      </AuthProvider>,
+    );
+    await screen.findByTestId('pay');
+    await settle();
     serve({
       'GET /v1/me': ok({ id: A_ID, email: 'kim@example.de', provisional: false }),
       'POST /v1/billing/store/prepare': ok({ appUserId: A_ID }),
     });
-    // At mount and on the first tap the store gives no package; on the second tap it does.
+    // After the sign-in and on the first tap the store gives no package; on the second tap it does.
     purchases.yearlyPackage.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-    await show();
+    await act(async () => auth!.adoptSession(A_TOKEN));
     expect(await screen.findByText(t('storeUnavailable'))).toBeTruthy();
     await tick();
     // The paywall leaves the button enabled: the tap logs RevenueCat in and reads the packages again.

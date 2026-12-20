@@ -442,6 +442,14 @@ export function CheckoutForm({
   const requested = useRef<SessionKind | null | undefined>(undefined);
   /** The session kind the form shows (the newest read that was applied). */
   const applied = useRef<SessionKind | null | undefined>(undefined);
+  /**
+   * The paywall opened without a full session (set by the first read): only such a form logs RevenueCat
+   * in before it reads the packages (a sign-in under it), and keeps the pay button enabled when the store
+   * gave none (the tap reads them again). A form that opened with a full session reads them at once and
+   * disables the button on a store error, as before pay first (final review F1).
+   */
+  const startedSessionless = useRef<boolean | undefined>(undefined);
+  const [loginFirst, setLoginFirst] = useState(false);
   const loads = useRef(0);
   /**
    * Reads what the form needs for this session (`k`) and shows it. Resolves with it, or null when the
@@ -455,6 +463,8 @@ export function CheckoutForm({
     const signedIn = k !== null;
     // RevenueCat only for a full session; pay first logs it in after a tap (rule A1).
     const packagesFor = store && k === 'full';
+    startedSessionless.current ??= aware && k !== 'full';
+    const viaLogin = startedSessionless.current;
     const readPackages = () =>
       Promise.all([
         yearlyPackage()
@@ -462,8 +472,9 @@ export function CheckoutForm({
           .catch(() => 'error' as const),
         lifetimePackage().catch(() => null),
       ]);
-    // A caller without the pay-first props (abo.tsx): at once, as before (RevenueCat runs already).
-    let packages = packagesFor && !aware ? readPackages() : null;
+    // A caller without the pay-first props (abo.tsx), and a paywall that opened with a full session: at
+    // once, as before (RevenueCat runs already).
+    let packages = packagesFor && !viaLogin ? readPackages() : null;
     const showPackages = () =>
       void packages?.then(([year, life]) => {
         if (!current()) return;
@@ -491,10 +502,13 @@ export function CheckoutForm({
       const id = me?.id ?? null;
       // The paywall: RevenueCat for this account before its packages. A sign-in under the open form
       // gets here before the AuthProvider has logged it in, and the store SDK throws while it is not set
-      // up. Idempotent for an account already logged in.
+      // up. Idempotent for an account already logged in. Never for an account the server still calls
+      // provisional, whatever kind was saved (rule A1: no provisional id without a tap; review F3).
       const login =
-        packagesFor && aware && id ? loginPurchases(id).catch(() => undefined) : Promise.resolve();
-      if (packagesFor && aware) {
+        packagesFor && viaLogin && id && me?.provisional !== true
+          ? loginPurchases(id).catch(() => undefined)
+          : Promise.resolve();
+      if (packagesFor && viaLogin) {
         packages = login.then(readPackages);
         showPackages();
       }
@@ -522,6 +536,7 @@ export function CheckoutForm({
       const previous = applied.current;
       applied.current = k;
       userIdRef.current = id;
+      setLoginFirst(viaLogin);
       setTexts(tx);
       setResubscribe(Boolean(sub.hadSubscription));
       setLive(sub.subscription ?? null);
@@ -734,9 +749,10 @@ export function CheckoutForm({
     if (!account && !offer && (!known || known === 'error')) {
       // The paywall: the store's packages could not be read (e.g. RevenueCat was not ready right after
       // a sign-in under the open form). The tap logs RevenueCat in and reads them again; still none:
-      // the store's own error text, and the tap may be repeated.
+      // the store's own error text, and the tap may be repeated. A paywall that opened with a full
+      // session keeps the button disabled instead, as before (review F1).
       const owner = fresh?.userId ?? userId;
-      if (!aware || !owner) return;
+      if (!startedSessionless.current || !owner) return;
       await loginPurchases(owner);
       known = await loadPackages(term);
       if (!known) throw notOffered();
@@ -786,8 +802,10 @@ export function CheckoutForm({
    * tap, and each case says so on screen, when its state was unreadable (the texts error), it already has
    * a plan or a Play pause (the form shows it now), Stripe asks the sticker question first, or the button
    * carried a coupon price checked for the session before: the form checked the coupon again for this
-   * account (`couponSessionChanged`, the button shows the price that will be charged) or shows why it no
-   * longer applies (the `promo_*` text set by `load`).
+   * account (`couponSessionChanged`, the button shows the price that will be charged), shows why it no
+   * longer applies (the `promo_*` text set by `load`), or removed it because the account could not be
+   * read (`promo_unavailable`, the button shows the normal price; review F2). A coupon checked for this
+   * very account (nothing changed for it) buys on this tap.
    */
   const submitAsFull = async (term: PlanTerm, fresh: Loaded | null) => {
     if (!fresh || fresh.live || fresh.paused) return;
@@ -795,8 +813,9 @@ export function CheckoutForm({
       setStickerMissing(true);
       return;
     }
-    if (coupon) {
-      if (fresh.coupon !== 'refused') setInfo(t('couponSessionChanged'));
+    if (coupon && fresh.coupon) {
+      if (fresh.coupon === 'kept') setInfo(t('couponSessionChanged'));
+      else if (fresh.coupon === 'dropped') setInfo(t('promo_unavailable'));
       return;
     }
     trackBuy(term);
@@ -1207,9 +1226,9 @@ export function CheckoutForm({
             busy ||
             !immediate ||
             Boolean(iosStep) ||
-            // Without a full session the package loads after the tap (decision 4); on the paywall a
-            // package the store did not give is read again by the tap.
-            (store && !sessionless && !yearOffer && (!pkg || (pkg === 'error' && !aware)))
+            // Without a full session the package loads after the tap (decision 4); on a paywall that
+            // opened without one, a package the store did not give is read again by the tap (F1).
+            (store && !sessionless && !yearOffer && (!pkg || (pkg === 'error' && !loginFirst)))
           }
           testID="pay"
         />

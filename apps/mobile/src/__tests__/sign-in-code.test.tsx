@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { AuthProvider } from '@/lib/auth';
 import { t } from '@/lib/i18n';
 import { clearSignInIntent, peekSignInIntent, setSignInIntent } from '@/lib/pay-first';
-import { clearAccountFlags, setFlag } from '@/lib/prefs';
+import { clearAccountFlags, getFlag, peekFlag, setFlag } from '@/lib/prefs';
 import { clearSession, getSession, setSession } from '@/lib/session';
 import Callback from '@/app/auth/callback';
 import SignIn from '@/app/anmelden';
@@ -195,6 +195,17 @@ describe('sign-in with the 6-digit code', () => {
     await fireEvent.press(screen.getByTestId('to-signup'));
     expect(mockReplace).toHaveBeenCalledWith('/registrieren');
     expect(peekSignInIntent()).toBeNull();
+  });
+
+  it('leaving the sign-in on purpose also ends the restore after a sign-in (final review F4)', async () => {
+    // `owned_elsewhere` → „Anmelden“ set it; „Neues Konto“ must not restore the other customer's
+    // purchase into the new account (and end that customer's contract).
+    await setFlag('restoreAfterSignIn', true);
+    await show(<SignIn />);
+    await fireEvent.press(screen.getByTestId('to-signup'));
+    expect(mockReplace).toHaveBeenCalledWith('/registrieren');
+    expect(peekFlag('restoreAfterSignIn')).toBe(false);
+    expect(await getFlag('restoreAfterSignIn')).toBe(false);
   });
 
   it('too many tries say so (429), for the code request and the code alike', async () => {

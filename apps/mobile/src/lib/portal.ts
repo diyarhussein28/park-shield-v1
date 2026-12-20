@@ -182,6 +182,8 @@ export interface PrintOptions {
 export interface PortalMe {
   /** The user UUID (= RevenueCat app_user_id). */
   id?: string;
+  /** Pay first: the account has no verified e-mail yet (the server's word, whatever kind was saved). */
+  provisional?: boolean;
   email: string;
   customerNo: string | null;
   preferredLang: 'de' | 'en';
