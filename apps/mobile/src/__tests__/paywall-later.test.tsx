@@ -139,6 +139,34 @@ beforeEach(async () => {
   api(null);
 });
 
+describe('the paywall for an account that already has a plan (owner test 2026-12-20)', () => {
+  // „Demo beenden“ and a sign-in through the sign-up open the paywall for any account; with a live plan it
+  // only said „Sie haben bereits ein aktives ParkShield-Abo“ — a dead end, and „Abo“ even for Lifetime.
+  it.each([
+    ['yearly', { provider: 'app_store', interval: 'year', status: 'active' }],
+    ['Lifetime', { provider: 'app_store', interval: 'lifetime', status: 'active' }],
+    ['web', { provider: 'stripe', interval: 'year', status: 'active' }],
+  ])('goes straight to Start with a live %s plan', async (_n, sub) => {
+    api(sub);
+    await render(<Plans />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+  });
+
+  it('stays without a plan', async () => {
+    api(null);
+    await render(<Plans />);
+    await screen.findByTestId('plan-year');
+    expect(mockReplace).not.toHaveBeenCalledWith('/');
+  });
+
+  it('complimentary access keeps its own screen', async () => {
+    api({ provider: 'complimentary', interval: 'year', status: 'active' });
+    await render(<Plans />);
+    await screen.findByTestId('complimentary-no-payment');
+    expect(mockReplace).not.toHaveBeenCalledWith('/');
+  });
+});
+
 describe('„Später“ on the paywall', () => {
   it('is shown for a new account', async () => {
     await render(<Plans />);

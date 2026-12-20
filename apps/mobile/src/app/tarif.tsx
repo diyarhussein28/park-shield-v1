@@ -82,12 +82,20 @@ export default function Plans() {
   const closable = (newAccount || payFirst) && !canGoBack && !confirming;
   // Complimentary access (docs/complimentary-access.md): nothing to buy, straight on to the car. Only a
   // full session can hold it; without one the request would only answer 401.
+  // An account with a live plan has nothing to buy either: „Demo beenden“ and a sign-in through the
+  // sign-up open this screen for every account, which then only said „Sie haben bereits ein aktives
+  // ParkShield-Abo“ (owner test 2026-12-20) — it goes straight to Start. Read once when the screen opens,
+  // so a purchase made here still continues with its own next step.
   const [free, setFree] = useState(false);
   useEffect(() => {
     if (full !== true) return;
     void api<{ subscription: SubscriptionSummary | null }>('/v1/billing/subscription')
-      .then((r) => setFree(isComplimentary(r.subscription)))
+      .then((r) => {
+        if (isComplimentary(r.subscription)) setFree(true);
+        else if (r.subscription) router.replace('/');
+      })
       .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full]);
   // The paywall on app start waits 24 hours from here (design 2026-12-15 §A3), also after the sign-up.
   useEffect(() => {

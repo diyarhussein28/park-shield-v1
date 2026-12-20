@@ -4011,3 +4011,10 @@ Lifetime; RevenueCat transferred it 17:01 → 19:41 → 19:52 UTC, the old accou
 notification prompt on the paywall (it followed „Später“ → „Sollen wir Sie erinnern?“ → „Ja, erinnern“); „In ca.
 30 Min“ keeps an alert open (by design). Still open for the owner: the print preview shows the personalised QR-only
 design while the photos show the NFC stock sticker (§88); „DRINGLICH“ on every alert push.
+
+**Same evening, owner's screenshot:** an account with a live plan landed on the paywall, which only said „Sie haben
+bereits ein aktives ParkShield-Abo“ (and „Abo“ even for Lifetime) — „Demo beenden“ and a sign-in through the sign-up
+open `/tarif` for every account. `/tarif` now goes straight to Start when its first subscription read finds a live,
+non-complimentary plan (test `paywall-later.test.tsx`). Open owner decision: `fulfillment.mode` = `from_stock` (NFC +
+QR stock sticker, owner's choice 2026-12-20) on the test server only or on production too — production has 1182
+stock codes `in_stock`; from then on orders ship only after packing in ops.
