@@ -1,12 +1,14 @@
 import * as Notifications from 'expo-notifications';
-import { api, setUnauthorizedHandler } from './api';
+import { api, ApiError, setNotSecuredHandler, setUnauthorizedHandler } from './api';
 import { tokenFromLink } from './auth';
 import { minutesSince } from './chat';
 import { ACK_ACTION } from './config';
 import { format, messages } from './i18n';
 import { looksPersonal } from './personal';
 import { handleResponse, requestPermission } from './push';
-import { clearSession, setSession } from './session';
+import type * as PurchasesModule from './purchases';
+import { clearSession, getSession, getSessionKind, setSession, setSessionKind } from './session';
+import type * as SessionModule from './session';
 
 const ok = (body: unknown, status = 200) =>
   Promise.resolve({ ok: status < 300, status, json: async () => body } as Response);
@@ -67,6 +69,125 @@ describe('API client', () => {
     global.fetch = jest.fn(() => ok({ error: 'not_signed_in' }, 401));
     await expect(api('/v1/app/alerts')).rejects.toThrow('not_signed_in');
     expect(gone).toHaveBeenCalled();
+  });
+
+  // Pay first (plan 2026-12-20, spec §5.2): a provisional session reaches only the allowlist; every other
+  // route answers 403 `account_not_secured`. That is no sign-out: the session stays, „Konto sichern“ follows.
+  it('403 account_not_secured keeps the session and calls the not-secured handler', async () => {
+    await setSession('provisional-token-00000000000000000001', 'provisional');
+    const gone = jest.fn();
+    const notSecured = jest.fn();
+    setUnauthorizedHandler(gone);
+    setNotSecuredHandler(notSecured);
+    global.fetch = jest.fn(() => ok({ error: 'account_not_secured' }, 403));
+    const err = await api('/v1/vehicles').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(403);
+    expect(notSecured).toHaveBeenCalledTimes(1);
+    expect(gone).not.toHaveBeenCalled();
+    expect(await getSession()).toBe('provisional-token-00000000000000000001');
+    expect(await getSessionKind()).toBe('provisional');
+    // Any other 403 is an ordinary error (demo_read_only, forbidden, …): no detour.
+    global.fetch = jest.fn(() => ok({ error: 'forbidden' }, 403));
+    await expect(api('/v1/vehicles')).rejects.toThrow('forbidden');
+    expect(notSecured).toHaveBeenCalledTimes(1);
+  });
+
+  // Decision 9: „Konto sichern“ for an existing account (E3) swaps the token while other requests are in
+  // flight; the old token is revoked on the server, so their late 401 must not end the new session.
+  it('a 401 for a token that is no longer the session does not sign out', async () => {
+    await setSession('provisional-token-00000000000000000001', 'provisional');
+    const gone = jest.fn();
+    setUnauthorizedHandler(gone);
+    global.fetch = jest.fn(async () => {
+      await setSession('session-token-0000000000000000000002');
+      return ok({ error: 'not_signed_in' }, 401);
+    });
+    await expect(api('/v1/me/profile')).rejects.toThrow('not_signed_in');
+    expect(gone).not.toHaveBeenCalled();
+    expect(await getSession()).toBe('session-token-0000000000000000000002');
+    // The same answer for the current token still signs out.
+    global.fetch = jest.fn(() => ok({ error: 'not_signed_in' }, 401));
+    await expect(api('/v1/me/profile')).rejects.toThrow('not_signed_in');
+    expect(gone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('store sync (plan decision 11)', () => {
+  type PurchasesMock = {
+    configure: jest.Mock;
+    syncPurchases: jest.Mock;
+    restorePurchases: jest.Mock;
+  };
+  const load = () => {
+    let mod!: typeof PurchasesModule;
+    let sdk!: PurchasesMock;
+    jest.isolateModules(() => {
+      /* eslint-disable @typescript-eslint/no-require-imports */
+      sdk = (require('react-native-purchases') as { default: PurchasesMock }).default;
+      mod = require('./purchases') as typeof PurchasesModule;
+      /* eslint-enable @typescript-eslint/no-require-imports */
+    });
+    return { mod, sdk };
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY;
+  });
+
+  it('runs RevenueCat as the user and syncs without the restore prompt', async () => {
+    process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY = 'appl_public_test_key';
+    const { mod, sdk } = load();
+    await mod.syncStorePurchases('2b9e4f70-1c3d-4a5b-8e6f-7a8b9c0d1e22');
+    expect(sdk.configure).toHaveBeenCalledWith({
+      apiKey: 'appl_public_test_key',
+      appUserID: '2b9e4f70-1c3d-4a5b-8e6f-7a8b9c0d1e22',
+    });
+    expect(sdk.syncPurchases).toHaveBeenCalledTimes(1);
+    expect(sdk.restorePurchases).not.toHaveBeenCalled();
+  });
+
+  it('without store billing nothing is configured or synced', async () => {
+    const { mod, sdk } = load();
+    await mod.syncStorePurchases('2b9e4f70-1c3d-4a5b-8e6f-7a8b9c0d1e22');
+    expect(sdk.configure).not.toHaveBeenCalled();
+    expect(sdk.syncPurchases).not.toHaveBeenCalled();
+  });
+});
+
+describe('session kind', () => {
+  it('stores the kind next to the token and clears both', async () => {
+    const store = (jest.requireMock('expo-secure-store') as { __store: Map<string, string> })
+      .__store;
+    expect(await getSessionKind()).toBeNull();
+    await setSession('provisional-token-00000000000000000001', 'provisional');
+    expect(await getSessionKind()).toBe('provisional');
+    expect(store.get('ps.sessionKind')).toBe('provisional');
+    await setSessionKind('full');
+    expect(await getSessionKind()).toBe('full');
+    expect(await getSession()).toBe('provisional-token-00000000000000000001');
+    await setSession('session-token-0000000000000000000002');
+    expect(await getSessionKind()).toBe('full');
+    await clearSession();
+    expect(await getSession()).toBeNull();
+    expect(await getSessionKind()).toBeNull();
+    expect(store.has('ps.session')).toBe(false);
+    expect(store.has('ps.sessionKind')).toBe(false);
+  });
+
+  it('a session saved by an older app version (no kind) is a full one', async () => {
+    // A cold start of 1.7.0 over a session of 1.6.x: the Keychain has the token and no kind.
+    let fresh!: typeof SessionModule;
+    jest.isolateModules(() => {
+      /* eslint-disable @typescript-eslint/no-require-imports */
+      const disk = (require('expo-secure-store') as { __store: Map<string, string> }).__store;
+      disk.set('ps.session', 'session-token-0000000000000000000001');
+      fresh = require('./session') as typeof SessionModule;
+      /* eslint-enable @typescript-eslint/no-require-imports */
+    });
+    expect(await fresh.getSession()).toBe('session-token-0000000000000000000001');
+    expect(await fresh.getSessionKind()).toBe('full');
   });
 });
 

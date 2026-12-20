@@ -8,12 +8,26 @@ const OPTS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
 };
 
-export type Flag = 'onboarded' | 'lockEnabled' | 'setupDismissed' | 'pushAsked';
+/**
+ * Pay first (plan 2026-12-20): `mustSecure` = a store purchase on this phone still waits for „Konto
+ * sichern“ (set before the server synced; counts only for a provisional session, decision 7);
+ * `restoreAfterSignIn` = the purchase belongs to an existing account: after its sign-in the store
+ * purchases are restored once.
+ */
+export type Flag =
+  | 'onboarded'
+  | 'lockEnabled'
+  | 'setupDismissed'
+  | 'pushAsked'
+  | 'mustSecure'
+  | 'restoreAfterSignIn';
 const KEY: Record<Flag, string> = {
   onboarded: 'ps.onboarded',
   lockEnabled: 'ps.lock',
   setupDismissed: 'ps.setupDismissed',
   pushAsked: 'ps.pushAsked',
+  mustSecure: 'ps.mustSecure',
+  restoreAfterSignIn: 'ps.restoreAfterSignIn',
 };
 
 const cache = new Map<Flag, boolean>();
@@ -58,9 +72,16 @@ export async function setValue(key: ValueKey, v: string | null): Promise<void> {
  */
 export async function clearAccountFlags(): Promise<void> {
   await Promise.all(
-    (['onboarded', 'lockEnabled', 'setupDismissed', 'pushAsked'] as const).map((f) =>
-      setFlag(f, false),
-    ),
+    (
+      [
+        'onboarded',
+        'lockEnabled',
+        'setupDismissed',
+        'pushAsked',
+        'mustSecure',
+        'restoreAfterSignIn',
+      ] as const
+    ).map((f) => setFlag(f, false)),
   );
   await Promise.all(
     (['subscribeReminders', 'subscribeRemindersStartedAt', 'paywallShownAt'] as const).map((k) =>

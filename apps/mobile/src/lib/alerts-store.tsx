@@ -51,9 +51,13 @@ const Ctx = createContext<AlertsState | null>(null);
  * cleared at once on sign-out, so the next account never sees the previous owner's alerts.
  */
 export function AlertsProvider({ children }: { children: ReactNode }) {
-  const { signedIn } = useAuth();
+  const { signedIn: authed, provisional } = useAuth();
   // The read-only demo (2026-12-18) switches the data source: load again on every switch.
   const demo = useDemo().active;
+  // A provisional session (pay first) has no alerts and the API refuses it (403): no list, no badge.
+  // The demo answers from its own data whatever the real session is. (`provisional` is a boolean
+  // whenever `signedIn` is; `!== true` only tolerates screens mocked without the field.)
+  const signedIn = Boolean(authed) && (demo || provisional !== true);
   const [data, setData] = useState<AlertList | null>(null);
   const [error, setError] = useState(false);
   const [version, setVersion] = useState(0);

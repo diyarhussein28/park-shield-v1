@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -12,12 +13,19 @@ import { Platform } from 'react-native';
 import { demoActive, endDemo, useDemo } from './demo-mode';
 import { api, setUnauthorizedHandler } from './api';
 import { lang } from './i18n';
-import { clearAccountFlags } from './prefs';
-import { loginPurchases, logoutPurchases } from './purchases';
+import { clearAccountFlags, getFlag, setFlag } from './prefs';
+import { loginPurchases, logoutPurchases, restoreStorePurchases } from './purchases';
 import { registerDevice, unregisterDevice } from './push';
 import { cancelReminders } from './subscribe-reminders';
 import { removeAllVehiclePhotos } from './vehicle-photo';
-import { clearSession, getSession, setSession } from './session';
+import {
+  clearSession,
+  getSession,
+  getSessionKind,
+  setSession,
+  setSessionKind,
+  type SessionKind,
+} from './session';
 
 interface Auth {
   /**
@@ -27,6 +35,12 @@ interface Auth {
   signedIn: boolean | undefined;
   /** A real session on this phone (the demo does not count). */
   account: boolean | undefined;
+  /**
+   * Pay first (plan 2026-12-20): the real session is a provisional one (bought or about to buy, no
+   * verified e-mail yet). undefined exactly while `account` is; false without a session. The demo does
+   * not change it.
+   */
+  provisional: boolean | undefined;
   /** Sends the sign-in e-mail (6-digit code + link to the bridge page) with the app's return address. */
   requestCode: (email: string) => Promise<void>;
   verifyCode: (email: string, code: string) => Promise<void>;
@@ -34,6 +48,16 @@ interface Auth {
   consumeLink: (token: string) => Promise<void>;
   /** Legacy links of older e-mails (/app/anmelden#t=…). */
   consume: (token: string) => Promise<void>;
+  /**
+   * Pay first: creates the provisional account (`POST /v1/account/provisional`) on the first pay, coupon
+   * or restore tap and keeps its session. No device registration and no RevenueCat here: the caller logs
+   * RevenueCat in after `store/prepare` (rule A1).
+   */
+  startProvisional: () => Promise<{ userId: string }>;
+  /** „Konto sichern“ attached the address to this account (E1/E2): the same token is a full session. */
+  secured: () => Promise<void>;
+  /** „Konto sichern“ joined an existing account (E3): its new session replaces the provisional one. */
+  adoptSession: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -54,29 +78,77 @@ export function tokenFromLink(url: string | null | undefined): string | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [signedIn, setSignedIn] = useState<boolean | undefined>(undefined);
+  // undefined while read; null without a session.
+  const [kind, setKind] = useState<SessionKind | null | undefined>(undefined);
+  /** The kind read at start is checked once against the server (`GET /v1/me` says `provisional`). */
+  const checkSaved = useRef(false);
+  /** One store restore at a time (restoreAfterSignIn). */
+  const restoring = useRef(false);
 
   useEffect(() => {
-    void getSession().then((s) => setSignedIn(Boolean(s)));
+    void Promise.all([getSession(), getSessionKind()]).then(([token, saved]) => {
+      checkSaved.current = Boolean(token);
+      setKind(token ? (saved ?? 'full') : null);
+    });
     setUnauthorizedHandler(() => {
       void clearSession()
         .then(() => logoutPurchases())
-        .then(() => setSignedIn(false));
+        .then(() => setKind(null));
     });
   }, []);
 
+  const becomeFull = useCallback(async () => {
+    await setSessionKind('full');
+    checkSaved.current = false;
+    setKind('full');
+    await registerDevice().catch(() => false);
+  }, []);
+
   // The store SDK (RevenueCat) runs as this account's user id, never as an anonymous id (A1). After a
-  // sign-in and when a saved session is restored at start.
+  // sign-in and when a saved session is restored at start; never for a provisional session (pay first:
+  // only its pay, coupon and restore taps log RevenueCat in, after `store/prepare`). The saved kind
+  // follows the server's word: an app killed right after „Konto sichern“ still notes `provisional`.
   useEffect(() => {
-    if (!signedIn) return;
-    void api<{ id?: string }>('/v1/me')
-      .then((me) => (me.id ? loginPurchases(me.id) : undefined))
+    if (!kind) return;
+    if (kind === 'provisional' && !checkSaved.current) return;
+    let live = true;
+    void api<{ id?: string; provisional?: boolean }>('/v1/me')
+      .then(async (me) => {
+        if (!live) return;
+        checkSaved.current = false;
+        if (kind === 'provisional') {
+          if (me.provisional === false) await becomeFull();
+          return;
+        }
+        if (me.provisional === true) {
+          await setSessionKind('provisional');
+          setKind('provisional');
+          return;
+        }
+        if (!me.id) return;
+        await loginPurchases(me.id);
+        // The purchase belonged to this account (pay first, `owned_elsewhere`): once after its sign-in,
+        // the store re-sends it under this id and the server takes it back (spec §7.1 rule 4).
+        if (!(await getFlag('restoreAfterSignIn')) || !live || restoring.current) return;
+        restoring.current = true; // checked and set in the same tick: one restore at a time
+        try {
+          await restoreStorePurchases(me.id).catch(() => undefined);
+          await api('/v1/billing/store/sync', { body: {} }).catch(() => undefined);
+        } finally {
+          await setFlag('restoreAfterSignIn', false);
+          restoring.current = false;
+        }
+      })
       .catch(() => undefined);
-  }, [signedIn]);
+    return () => {
+      live = false;
+    };
+  }, [kind, becomeFull]);
 
   const start = useCallback(async (token: string) => {
-    await setSession(token);
-    setSignedIn(true);
+    await setSession(token, 'full');
+    checkSaved.current = false;
+    setKind('full');
     await registerDevice().catch(() => false);
   }, []);
 
@@ -129,6 +201,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [start],
   );
 
+  const startProvisional = useCallback(async () => {
+    const r = await api<{ token: string; expiresAt: string; userId: string }>(
+      '/v1/account/provisional',
+      { body: { platform: PLATFORM, locale: lang() }, auth: false },
+    );
+    await setSession(r.token, 'provisional');
+    checkSaved.current = false;
+    setKind('provisional');
+    return { userId: r.userId };
+  }, []);
+
+  const secured = becomeFull;
+
+  /** E3: the provisional token is revoked on the server; late 401s for it no longer sign out (api.ts). */
+  const adoptSession = start;
+
   /**
    * „Abmelden“ (2026-11-22): the push token is removed on the server, the session is revoked there,
    * the tokens leave the Keychain/Keystore, and every personal thing on this phone goes (flags, car
@@ -156,21 +244,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // nothing stored
     }
     redeemed.clear();
-    setSignedIn(false);
+    setKind(null);
   }, []);
 
   const demo = useDemo().active;
+  const signedIn = kind === undefined ? undefined : kind !== null;
+  const provisional = kind === undefined ? undefined : kind === 'provisional';
   const value = useMemo(
     () => ({
       signedIn: demo ? true : signedIn,
       account: signedIn,
+      provisional,
       requestCode,
       verifyCode,
       consumeLink,
       consume,
+      startProvisional,
+      secured,
+      adoptSession,
       signOut,
     }),
-    [demo, signedIn, requestCode, verifyCode, consumeLink, consume, signOut],
+    [
+      demo,
+      signedIn,
+      provisional,
+      requestCode,
+      verifyCode,
+      consumeLink,
+      consume,
+      startProvisional,
+      secured,
+      adoptSession,
+      signOut,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

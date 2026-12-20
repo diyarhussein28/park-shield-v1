@@ -103,3 +103,14 @@ export async function restoreStorePurchases(userId: string): Promise<void> {
   await loginPurchases(userId);
   await Purchases.restorePurchases();
 }
+
+/**
+ * Hands the store's transactions to RevenueCat for this user without asking for the Apple Account
+ * password (unlike restore; plan decision 11: the automatic `move_purchase` retry on each start). Without
+ * store billing (Expo Go, no key) there is nothing to sync and the SDK is never configured anonymously.
+ */
+export async function syncStorePurchases(userId: string): Promise<void> {
+  await loginPurchases(userId);
+  if (configuredFor !== userId) return;
+  await Purchases.syncPurchases();
+}

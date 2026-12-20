@@ -20,6 +20,15 @@ export const setUnauthorizedHandler = (fn: () => void) => {
 };
 
 /**
+ * Called when the API refuses a provisional session (pay first, 403 `account_not_secured`): the purchase
+ * still needs a verified e-mail, so „Konto sichern“ follows. The session stays.
+ */
+let onNotSecured: (() => void) | null = null;
+export const setNotSecuredHandler = (fn: () => void) => {
+  onNotSecured = fn;
+};
+
+/**
  * JSON requests to the ParkShield API with the session as bearer token (no cookies, so no CSRF token
  * is needed). Every response that is not 2xx throws ApiError.
  */
@@ -39,7 +48,12 @@ export async function api<T = unknown>(
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
   const data = (await res.json().catch(() => null)) as T | null;
-  if (res.status === 401 && token) onUnauthorized?.();
+  // Only an answer for the session saved now counts (plan decision 9): „Konto sichern“ for an existing
+  // account swaps the token while other requests are in flight, and the old one is revoked.
+  if ((res.status === 401 || res.status === 403) && token && token === (await getSession())) {
+    if (res.status === 401) onUnauthorized?.();
+    else if ((data as ApiError['body'])?.error === 'account_not_secured') onNotSecured?.();
+  }
   if (!res.ok) throw new ApiError(res.status, data as ApiError['body']);
   return data as T;
 }
