@@ -37,3 +37,29 @@ describe('PhotoHero fade (simulator screen test 2026-12-20, D1)', () => {
     expect(withFill('url(#photoTopScrim)')[0].height).toBe(104);
   });
 });
+
+describe('the owner’s own photo (owner test 2026-12-20: it came out cropped)', () => {
+  it('contain shows the whole photo over a blurred copy that fills the box', async () => {
+    await render(
+      <PhotoHero
+        source={{ uri: 'file:///p.jpg' }}
+        height={300}
+        fit="contain"
+        imageTestID="photo"
+      />,
+    );
+    const photo = screen.getByTestId('photo', { includeHiddenElements: true });
+    expect(photo.props.contentFit).toBe('contain');
+    const fill = screen.getByTestId('photo-hero-fill', { includeHiddenElements: true });
+    expect(fill.props.contentFit).toBe('cover');
+    expect(fill.props.blurRadius).toBeGreaterThan(0);
+  });
+
+  it('the bundled photos keep filling the box', async () => {
+    await render(<PhotoHero source={1} height={300} imageTestID="photo" />);
+    expect(screen.getByTestId('photo', { includeHiddenElements: true }).props.contentFit).toBe(
+      'cover',
+    );
+    expect(screen.queryByTestId('photo-hero-fill', { includeHiddenElements: true })).toBeNull();
+  });
+});

@@ -211,14 +211,26 @@ function VehicleCard({
       ]}
     >
       <View style={s.photo}>
+        {/* The owner's photo whole, never cut, over a blurred copy (owner test 2026-12-20). */}
+        {photo && (
+          <Image
+            source={{ uri: photo }}
+            cachePolicy="memory"
+            recyclingKey={photo}
+            contentFit="cover"
+            blurRadius={30}
+            style={StyleSheet.absoluteFill}
+            accessible={false}
+          />
+        )}
         <Image
           testID={photo ? 'car-photo' : 'hero-car'}
           source={photo ? { uri: photo } : heroCar}
           // The owner's photo stays out of the image disk cache (it is deleted with „Abmelden“).
           cachePolicy={photo ? 'memory' : undefined}
           recyclingKey={photo ?? undefined}
-          contentFit="cover"
-          contentPosition={{ left: '50%', top: '72%' }}
+          contentFit={photo ? 'contain' : 'cover'}
+          contentPosition={photo ? 'center' : { left: '50%', top: '72%' }}
           style={StyleSheet.absoluteFill}
           accessible={false}
         />

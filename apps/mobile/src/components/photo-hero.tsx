@@ -24,6 +24,7 @@ export function PhotoHero({
   recyclingKey,
   topScrim,
   dim,
+  fit = 'cover',
 }: {
   source: ImageSource | number;
   height: number;
@@ -37,6 +38,11 @@ export function PhotoHero({
   topScrim?: number;
   /** 0 to 1: a navy veil over the whole photo (the „not protected“ Start shows it muted). */
   dim?: number;
+  /**
+   * `contain`: the whole photo, never cut, over a blurred copy of itself that fills the box — for the
+   * owner's own car photo, which can have any shape (owner test 2026-12-20: it came out cropped).
+   */
+  fit?: 'cover' | 'contain';
 }) {
   const c = useTheme();
   return (
@@ -47,13 +53,27 @@ export function PhotoHero({
       style={[s.box, { height }]}
       testID="photo-hero"
     >
+      {fit === 'contain' && (
+        <Image
+          testID="photo-hero-fill"
+          cachePolicy={cachePolicy}
+          recyclingKey={recyclingKey}
+          source={source}
+          contentFit="cover"
+          blurRadius={30}
+          style={StyleSheet.absoluteFill}
+          accessible={false}
+        />
+      )}
       <Image
         testID={imageTestID}
         cachePolicy={cachePolicy}
         recyclingKey={recyclingKey}
         source={source}
-        contentFit="cover"
-        contentPosition={{ left: '50%', top: `${Math.round(focusY * 100)}%` }}
+        contentFit={fit}
+        contentPosition={
+          fit === 'contain' ? 'center' : { left: '50%', top: `${Math.round(focusY * 100)}%` }
+        }
         style={StyleSheet.absoluteFill}
         accessible={false}
       />

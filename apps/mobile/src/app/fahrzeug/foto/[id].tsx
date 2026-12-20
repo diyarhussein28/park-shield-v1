@@ -7,7 +7,7 @@ import { Icon } from '@/components/icons';
 import { PhotoHero } from '@/components/photo-hero';
 import { Banner, Button, P } from '@/components/ui';
 import { t } from '@/lib/i18n';
-import { pickVehiclePhoto, removeVehiclePhoto, vehiclePhoto } from '@/lib/vehicle-photo';
+import { pickPhoto, removeVehiclePhoto, saveVehiclePhoto, vehiclePhoto } from '@/lib/vehicle-photo';
 import { space, type as typeScale, useTheme } from '@/theme/tokens';
 
 // The unbranded car until the owner picks a photo of their own.
@@ -26,7 +26,11 @@ export default function CarPhotoScreen() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { id, nickname = '' } = useLocalSearchParams<{ id: string; nickname?: string }>();
-  const [uri, setUri] = useState<string | null>(() => vehiclePhoto(id));
+  // The saved photo, and a newly picked one that is only a preview until „Speichern“ (owner test
+  // 2026-12-20: picking used to save at once, so ✕ seemed to save). ✕ discards the preview.
+  const [saved, setSaved] = useState<string | null>(() => vehiclePhoto(id));
+  const [pending, setPending] = useState<string | null>(null);
+  const uri = pending ?? saved;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
@@ -34,8 +38,23 @@ export default function CarPhotoScreen() {
     setBusy(true);
     setError(false);
     try {
-      const next = await pickVehiclePhoto(id);
-      if (next) setUri(next);
+      const next = await pickPhoto();
+      if (next) setPending(next);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async () => {
+    if (!pending) return;
+    setBusy(true);
+    setError(false);
+    try {
+      setSaved(await saveVehiclePhoto(id, pending));
+      setPending(null);
+      router.back();
     } catch {
       setError(true);
     } finally {
@@ -49,24 +68,28 @@ export default function CarPhotoScreen() {
       {/* The owner's photo stays out of the image disk cache (it is deleted with „Abmelden“). */}
       <PhotoHero
         source={uri ? { uri } : heroCar}
-        height={height}
+        // The owner's photo whole above the panel (owner test 2026-12-20: it came out cropped).
+        height={uri ? Math.round(height * 0.62) : height}
+        fit={uri ? 'contain' : 'cover'}
         focusY={0.6}
         imageTestID={uri ? 'car-photo' : 'hero-car'}
         cachePolicy={uri ? 'memory' : undefined}
         recyclingKey={uri ?? undefined}
         topScrim={insets.top + 110}
       />
-      <View
-        style={[s.viewfinder, { top: insets.top + 110, height: height * 0.4 }]}
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <View style={[s.corner, s.tl, { borderColor: c.viewfinder }]} />
-        <View style={[s.corner, s.tr, { borderColor: c.viewfinder }]} />
-        <View style={[s.corner, s.bl, { borderColor: c.viewfinder }]} />
-        <View style={[s.corner, s.br, { borderColor: c.viewfinder }]} />
-      </View>
+      {!uri && (
+        <View
+          style={[s.viewfinder, { top: insets.top + 110, height: height * 0.4 }]}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <View style={[s.corner, s.tl, { borderColor: c.viewfinder }]} />
+          <View style={[s.corner, s.tr, { borderColor: c.viewfinder }]} />
+          <View style={[s.corner, s.bl, { borderColor: c.viewfinder }]} />
+          <View style={[s.corner, s.br, { borderColor: c.viewfinder }]} />
+        </View>
+      )}
 
       <View style={[s.top, { paddingTop: insets.top + space.sm }]}>
         <Pressable
@@ -108,19 +131,29 @@ export default function CarPhotoScreen() {
             <PhotoChip icon="lock">{t('carPhotoLocal')}</PhotoChip>
           </View>
           <P muted>{t('carPhotoNote')}</P>
+          {pending && (
+            <Button
+              label={t('savePhoto')}
+              busy={busy}
+              onPress={() => void save()}
+              testID="photo-save"
+            />
+          )}
           <Button
             label={uri ? t('carPhotoChange') : t('carPhotoPick')}
-            busy={busy}
+            variant={pending ? 'secondary' : 'primary'}
+            busy={busy && !pending}
+            disabled={busy}
             onPress={() => void pick()}
             testID="photo-pick"
           />
-          {uri && (
+          {saved && !pending && (
             <Button
               label={t('carPhotoRemove')}
               variant="ghost"
               onPress={() => {
                 removeVehiclePhoto(id);
-                setUri(null);
+                setSaved(null);
               }}
               testID="photo-remove"
             />

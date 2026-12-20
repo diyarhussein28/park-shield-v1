@@ -4027,3 +4027,9 @@ dead. While the window is open the start buttons (QR, NFC, demo) are hidden; the
 **Owner request the same evening:** in the read-only demo „Abmelden“ (Konto) stays visible but is disabled (dimmed,
 `accessibilityState.disabled`); before, it ended the demo and jumped to the welcome slides. Tests in
 `account-signin.test.tsx`.
+
+**Owner's car-photo test the same evening:** picking a photo saved it at once, so ✕ seemed to save, and the photo
+came out cropped. Now a picked photo is a preview with „Speichern“ (✕ discards it, „Foto entfernen“ only for a saved
+photo); the picker keeps the whole photo (`allowsEditing: false`, iOS had cropped it square); the photo screen, Start
+and the Fahrzeuge card show the owner's photo whole (`PhotoHero fit="contain"` over a blurred copy). Tests in
+`vehicle-photo.test.tsx`, `photo-hero.test.tsx`. Not checked on a device.

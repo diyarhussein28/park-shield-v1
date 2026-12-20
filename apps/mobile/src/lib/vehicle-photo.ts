@@ -60,8 +60,8 @@ export async function pickVehiclePhoto(vehicleId: string): Promise<string | null
 export async function pickPhoto(): Promise<string | null> {
   const r = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect: [4, 3],
+    // The whole photo, never a forced crop (iOS cropped it square; owner test 2026-12-20).
+    allowsEditing: false,
     quality: 0.8,
     exif: false,
   });

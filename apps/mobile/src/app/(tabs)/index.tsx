@@ -253,6 +253,7 @@ export default function Home() {
           recyclingKey={photo ?? undefined}
           topScrim={insets.top + 140}
           dim={sub === null ? 0.45 : undefined}
+          fit={photo ? 'contain' : 'cover'}
         />
 
         <View style={s.top}>

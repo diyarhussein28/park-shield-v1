@@ -54,9 +54,10 @@ jest.mock('expo-image', () => {
     ),
   };
 });
+const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: '7c2e1f40-5b6a-4d3e-9f10-2a3b4c5d6e7f', nickname: 'Blue' }),
-  useRouter: () => ({ push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), navigate: jest.fn(), back: mockBack, replace: jest.fn() }),
   useFocusEffect: (cb: () => void) => {
     const { useEffect } = jest.requireActual<typeof React>('react');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -136,9 +137,15 @@ describe('vehicle photo (on this device only)', () => {
     expect(screen.getByText(t('carPhotoNote'))).toBeTruthy();
     expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy(); // the bundled car by default
     await fireEvent.press(screen.getByTestId('photo-pick'));
+    // A picked photo is only a preview until „Speichern“ (owner test 2026-12-20).
+    expect(
+      (await screen.findByTestId('car-photo', { includeHiddenElements: true })).props.children,
+    ).toBe(PICKED);
+    expect(mockDisk.has('file:///docs/vehicle-photos.json')).toBe(false);
+    await fireEvent.press(screen.getByTestId('photo-save'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
 
-    const shown = await screen.findByTestId('car-photo', { includeHiddenElements: true });
-    const stored = shown.props.children as string;
+    const stored = vehiclePhoto(VEHICLE)!;
     // Persistent storage, not the picker's temporary cache file.
     expect(stored).toMatch(
       /^file:\/\/\/docs\/vehicle-7c2e1f40-5b6a-4d3e-9f10-2a3b4c5d6e7f-\d+\.jpg$/,
@@ -177,21 +184,40 @@ describe('vehicle photo (on this device only)', () => {
   it('a new photo replaces the old file (new name = cache-busting key); removing it brings back the bundled car', async () => {
     await render(<CarPhotoScreen />);
     await fireEvent.press(screen.getByTestId('photo-pick'));
-    const first = (await screen.findByTestId('car-photo', { includeHiddenElements: true })).props
-      .children as string;
+    await fireEvent.press(await screen.findByTestId('photo-save'));
+    await waitFor(() => expect(vehiclePhoto(VEHICLE)).not.toBeNull());
+    const first = vehiclePhoto(VEHICLE)!;
     jest.spyOn(Date, 'now').mockReturnValueOnce(Date.parse('2030-01-01T00:00:00Z'));
     await fireEvent.press(screen.getByTestId('photo-pick'));
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('car-photo', { includeHiddenElements: true }).props.children,
-      ).not.toBe(first),
-    );
+    await fireEvent.press(await screen.findByTestId('photo-save'));
+    await waitFor(() => expect(vehiclePhoto(VEHICLE)).not.toBe(first));
     expect(mockDisk.has(first)).toBe(false);
+    expect(
+      screen.getByTestId('car-photo', { includeHiddenElements: true }).props.children,
+    ).toBe(vehiclePhoto(VEHICLE));
 
     await fireEvent.press(screen.getByTestId('photo-remove'));
     expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy();
     expect(vehiclePhoto(VEHICLE)).toBeNull();
     expect([...mockDisk.keys()].filter((k) => k.includes('vehicle-7c2e'))).toEqual([]);
+  });
+
+  it('✕ after picking discards the new photo and keeps the saved one (owner test 2026-12-20)', async () => {
+    const stored = `file:///docs/vehicle-${VEHICLE}-1700000000000.jpg`;
+    mockDisk.set(stored, 'old-bytes');
+    mockDisk.set(
+      'file:///docs/vehicle-photos.json',
+      JSON.stringify({ [VEHICLE]: `vehicle-${VEHICLE}-1700000000000.jpg` }),
+    );
+    await render(<CarPhotoScreen />);
+    await fireEvent.press(screen.getByTestId('photo-pick'));
+    await screen.findByTestId('photo-save');
+    // While a new photo waits, „Foto entfernen“ is not offered: save or close first.
+    expect(screen.queryByTestId('photo-remove')).toBeNull();
+    await fireEvent.press(screen.getByTestId('photo-close'));
+    expect(mockBack).toHaveBeenCalled();
+    expect(vehiclePhoto(VEHICLE)).toBe(stored);
+    expect(mockDisk.get(stored)).toBe('old-bytes');
   });
 
   it('a missing file (new phone, reinstall) falls back to the bundled car', () => {
