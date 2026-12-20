@@ -183,6 +183,17 @@ export class ComplimentaryService {
     if (live && live.provider !== 'complimentary') {
       return { paid: { provider: live.provider, until: live.current_period_end } };
     }
+    // Pay first (§8 E3): the paid contract of a provisional account merged into this one waits there for the
+    // store transfer; it is this person's paid contract all the same.
+    const merged = await trx
+      .selectFrom('subscriptions as s')
+      .innerJoin('users as m', 'm.id', 's.user_id')
+      .select(['s.provider', 's.current_period_end'])
+      .where('m.merged_into', '=', userId)
+      .where('s.status', 'in', LIVE)
+      .where('s.provider', '<>', 'complimentary')
+      .executeTakeFirst();
+    if (merged) return { paid: { provider: merged.provider, until: merged.current_period_end } };
     const subscriptionId =
       live?.id ??
       (

@@ -1,5 +1,6 @@
 import { Inject, Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { sql } from 'kysely';
+import { ACCOUNT_SECURED_TOPIC, AccountSecuredService } from '../account/account-secured.service';
 import { BillingService } from '../billing/billing.service';
 import { ComplimentaryService } from '../complimentary/complimentary.service';
 import { RenewalsService } from '../billing/renewals.service';
@@ -82,6 +83,7 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     @Inject(VehicleStatusService) private readonly vehicleStatus: VehicleStatusService,
     @Inject(AppleCodesService) private readonly appleCodes: AppleCodesService,
     @Inject(PromoMatchService) private readonly promoMatch: PromoMatchService,
+    @Inject(AccountSecuredService) private readonly accountSecured: AccountSecuredService,
   ) {}
 
   onApplicationBootstrap() {
@@ -120,6 +122,13 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     // Konto → „E-Mail ändern“: the Stripe customer follows the account's e-mail (idempotent).
     this.outbox.register(CUSTOMER_EMAIL_TOPIC, (p) =>
       this.billing.syncCustomerEmail(String(p.userId)),
+    );
+    // Pay first „Konto sichern“: the contract confirmation once, complimentary claim, welcome letter (idempotent).
+    this.outbox.register(ACCOUNT_SECURED_TOPIC, (p) =>
+      this.accountSecured.handle({
+        contractUserId: String(p.contractUserId),
+        accountId: String(p.accountId),
+      }),
     );
     // „Bin gleich zurück“: pre-expiry push and expiry per version (an older version is a no-op).
     this.outbox.register(STATUS_PREWARN_TOPIC, (p) =>

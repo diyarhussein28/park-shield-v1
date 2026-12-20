@@ -2628,6 +2628,64 @@ This is an automated message from ParkShield. Please do not reply to this e-mail
 }
 `;
 
+exports[`mail templates > secure_account_code: snapshot in the shared layout (DE and EN) > de 1`] = `
+{
+  "subject": "Ihr Code zum Sichern Ihres ParkShield-Kontos: 482913",
+  "text": "Hallo,
+
+Sie haben ParkShield gekauft. Mit diesem Code bestätigen Sie Ihre E-Mail-Adresse:
+
+482913
+Gültig für 15 Minuten
+
+Geben Sie den Code in der ParkShield-App ein. Danach senden wir Ihnen die Vertragsbestätigung an diese Adresse. Wenn Sie nichts gekauft haben, können Sie diese E-Mail ignorieren.
+
+Hilfe benötigt? Hilfe-Center: https://park-shield.de/hilfe
+
+— ParkShield · Erreichbar bleiben, ohne Ihre Telefonnummer zu teilen. Smarter QR-Schutz für Ihr Fahrzeug.
+
+Hosted in Germany · https://park-shield.de
+
+Datenschutz: https://park-shield.de/datenschutz
+AGB: https://park-shield.de/agb
+Impressum: https://park-shield.de/impressum
+Widerrufsbelehrung: https://park-shield.de/widerruf
+
+Diyar Hussein Dienstleistungen · Monheimer Str. 24 · 51371 Leverkusen
+
+Dies ist eine automatische Nachricht von ParkShield. Bitte antworten Sie nicht auf diese E-Mail.",
+}
+`;
+
+exports[`mail templates > secure_account_code: snapshot in the shared layout (DE and EN) > en 1`] = `
+{
+  "subject": "Your code to secure your ParkShield account: 482913",
+  "text": "Hello,
+
+You bought ParkShield. With this code you confirm your e-mail address:
+
+482913
+Valid for 15 minutes
+
+Enter the code in the ParkShield app. Then we will send the contract confirmation to this address. If you did not buy anything, you can ignore this e-mail.
+
+Need help? Help Center: https://park-shield.de/hilfe
+
+— ParkShield · Stay reachable without sharing your phone number. Smart QR protection for your vehicle.
+
+Hosted in Germany · https://park-shield.de
+
+Privacy Policy: https://park-shield.de/datenschutz
+Terms & Conditions: https://park-shield.de/agb
+Legal notice: https://park-shield.de/impressum
+Withdrawal policy: https://park-shield.de/widerruf
+
+Diyar Hussein Dienstleistungen · Monheimer Str. 24 · 51371 Leverkusen
+
+This is an automated message from ParkShield. Please do not reply to this e-mail.",
+}
+`;
+
 exports[`mail templates > sign_in_code: snapshot in the shared layout (DE and EN) > de 1`] = `
 {
   "subject": "Ihr ParkShield-Anmeldecode: 482913",

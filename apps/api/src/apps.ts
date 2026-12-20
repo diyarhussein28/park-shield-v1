@@ -1,7 +1,9 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import type { Logger } from 'pino';
-import { AccountController } from './account/account.controller';
+import { AccountController, SecureAccountController } from './account/account.controller';
+import { AccountSecuredService } from './account/account-secured.service';
+import { SecureAccountService } from './account/secure-account.service';
 import { ProvisionalService } from './account/provisional.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
@@ -177,6 +179,7 @@ const domainProviders = [
   FunnelService,
   DemoService,
   ProvisionalService,
+  AccountSecuredService,
   AckService,
   PreferencesService,
   FairUseService,
@@ -244,6 +247,7 @@ export class PublicAppModule {
         FunnelController,
         DemoController,
         AccountController,
+        SecureAccountController,
         EmailAuthController,
         AppController,
         HistoryController,
@@ -263,6 +267,8 @@ export class PublicAppModule {
         SupportService,
         SessionGuard,
         AuthService,
+        // „Konto sichern“ signs in the existing account (E3), so it lives next to AuthService (public API only).
+        SecureAccountService,
         PasskeyService,
         // Live chat (Socket.io on the public API's HTTP server) and its timeout sweeper.
         SchedulerService,

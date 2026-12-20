@@ -43,6 +43,15 @@ const templates = {
       footnote:
         'Geben Sie den Code in der ParkShield-App ein. Erst danach wird Ihre E-Mail-Adresse geändert. Wenn Sie nichts angefordert haben, können Sie diese E-Mail ignorieren; Ihr Konto bleibt unverändert.',
     },
+    // Pay first „Konto sichern“ (2026-12-20): the code after a store purchase; no link, the app asks for the code.
+    secure_account_code: {
+      subject: 'Ihr Code zum Sichern Ihres ParkShield-Kontos: {code}',
+      headline: 'Hallo,',
+      lines: ['Sie haben ParkShield gekauft. Mit diesem Code bestätigen Sie Ihre E-Mail-Adresse:'],
+      highlight: { value: '{code}', note: 'Gültig für 15 Minuten' },
+      footnote:
+        'Geben Sie den Code in der ParkShield-App ein. Danach senden wir Ihnen die Vertragsbestätigung an diese Adresse. Wenn Sie nichts gekauft haben, können Sie diese E-Mail ignorieren.',
+    },
     // Security notice to the OLD address after the change (no new address in it, only masked).
     email_changed: {
       subject: 'Die E-Mail-Adresse Ihres ParkShield-Kontos wurde geändert',
@@ -604,6 +613,14 @@ const templates = {
       highlight: { value: '{code}', note: 'Valid for 15 minutes' },
       footnote:
         'Enter the code in the ParkShield app. Only then is your e-mail address changed. If you did not request anything, you can ignore this e-mail; your account stays unchanged.',
+    },
+    secure_account_code: {
+      subject: 'Your code to secure your ParkShield account: {code}',
+      headline: 'Hello,',
+      lines: ['You bought ParkShield. With this code you confirm your e-mail address:'],
+      highlight: { value: '{code}', note: 'Valid for 15 minutes' },
+      footnote:
+        'Enter the code in the ParkShield app. Then we will send the contract confirmation to this address. If you did not buy anything, you can ignore this e-mail.',
     },
     email_changed: {
       subject: 'The e-mail address of your ParkShield account was changed',

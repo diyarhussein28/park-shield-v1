@@ -137,6 +137,8 @@ const PROVISIONAL = [
   'POST /v1/billing/promo/release',
   'GET /v1/app/config',
   'POST /v1/auth/logout',
+  'POST /v1/account/secure/request',
+  'POST /v1/account/secure/verify',
 ];
 
 describe('public API surface (US-45, ASVS 2.2 / 4.1 / 11.1)', () => {
