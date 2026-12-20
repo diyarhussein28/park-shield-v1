@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import Welcome, { welcomePhotoHeight } from '@/app/willkommen';
 import { track } from '@/lib/funnel';
-import { t } from '@/lib/i18n';
+import { setLang, t } from '@/lib/i18n';
 import { getFlag } from '@/lib/prefs';
 
 /** Redesign 2027, Task 10: three photo slides (frames 1.1 to 1.3), one headline and one line each. */
@@ -136,6 +136,20 @@ describe('layout on short screens and with large text', () => {
   it('the text area starts below the header and the footer scrolls when it is too tall', async () => {
     await render(<Welcome />);
     expect(screen.getByTestId('ob-footer')).toBeTruthy();
+  });
+});
+
+describe('slide 3: the privacy claim', () => {
+  it('names the consent: opt-in ad measurement on iOS since 1.7.0 (privacy policy #werbemessung)', () => {
+    expect(t('ob3Text')).toBe(
+      'Server in Deutschland, keine Werbung, kein Tracking ohne Ihre Einwilligung.',
+    );
+    setLang('en');
+    try {
+      expect(t('ob3Text')).toBe('Servers in Germany, no ads, no tracking without your consent.');
+    } finally {
+      setLang('de');
+    }
   });
 });
 
