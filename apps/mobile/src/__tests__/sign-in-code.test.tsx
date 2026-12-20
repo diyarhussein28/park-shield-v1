@@ -152,6 +152,23 @@ describe('sign-in with the 6-digit code', () => {
     });
   });
 
+  it('too many tries say so (429), for the code request and the code alike', async () => {
+    let request: Route = () => ({ status: 429, body: { error: 'rate_limited' } });
+    api({
+      '/v1/auth/email/request': (b) => request(b),
+      '/v1/auth/email/verify-code': () => ({ status: 429, body: { error: 'rate_limited' } }),
+    });
+    await show(<SignIn />);
+    await fireEvent.changeText(screen.getByLabelText(t('email')), 'kim@example.de');
+    await fireEvent.press(screen.getByLabelText(t('sendCode')));
+    expect(await screen.findByText(t('tooManyTries'))).toBeTruthy();
+    request = () => ({ status: 202, body: { ok: true } });
+    await fireEvent.press(screen.getByLabelText(t('sendCode')));
+    await screen.findByText(t('codeTitle'));
+    await fireEvent.changeText(screen.getByLabelText(t('codeLabel')), '482913');
+    expect(await screen.findByText(t('tooManyTries'))).toBeTruthy();
+  });
+
   it('„Code erneut senden“ waits 60 seconds', async () => {
     api({ '/v1/auth/email/request': () => ({ status: 202, body: { ok: true } }) });
     await ask();

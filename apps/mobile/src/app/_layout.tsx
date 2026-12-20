@@ -44,7 +44,7 @@ import {
   statusPushOf,
 } from '@/lib/push';
 import { statusChanged } from '@/lib/vehicle-status';
-import { stackOptions } from '@/theme/navigation';
+import { NO_WAY_BACK, stackOptions } from '@/theme/navigation';
 import { HEADING_FONT, HEADING_FONT_BOLD, useTheme } from '@/theme/tokens';
 
 /**
@@ -236,15 +236,7 @@ export function Gate() {
       <Stack.Screen name="app-sperre" options={{ title: '' }} />
       <Stack.Screen name="tarif" options={{ title: '' }} />
       {/* Pay first: no way back while the purchase waits for a verified e-mail (no arrow, no swipe). */}
-      <Stack.Screen
-        name="konto-sichern"
-        options={{
-          title: '',
-          headerBackVisible: false,
-          headerLeft: () => null,
-          gestureEnabled: false,
-        }}
-      />
+      <Stack.Screen name="konto-sichern" options={NO_WAY_BACK} />
       <Stack.Screen name="erfolg" options={{ title: '' }} />
       <Stack.Screen name="abo" options={{ title: t('planRow') }} />
       <Stack.Screen name="push-erlauben" options={{ title: '', presentation: 'modal' }} />

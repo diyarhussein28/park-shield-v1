@@ -10,6 +10,9 @@ import { Banner, Button, P, Title, useTheme } from './ui';
 
 const RESEND_SECONDS = 60;
 
+/** A rate limit (429): „Zu viele Versuche …“ instead of the generic error, as on „E-Mail ändern“. */
+const tooMany = (e: unknown) => e instanceof ApiError && e.status === 429;
+
 /** What the two steps call: the sign-in by default, „Konto sichern“ its own endpoints (pay first). */
 export interface EmailCodeActions {
   request: (email: string) => Promise<void>;
@@ -83,8 +86,8 @@ export function EmailCode({
       setCode('');
       setWait(RESEND_SECONDS);
       if (again) setInfo(t('codeResent'));
-    } catch {
-      setError(t('error'));
+    } catch (e) {
+      setError(tooMany(e) ? t('tooManyTries') : t('error'));
     } finally {
       setBusy(false);
     }
@@ -100,7 +103,8 @@ export function EmailCode({
     } catch (e) {
       const why = e instanceof ApiError ? e.body?.error : undefined;
       setCode('');
-      if (why === 'code_expired') {
+      if (tooMany(e)) setError(t('tooManyTries'));
+      else if (why === 'code_expired') {
         setExpired(true);
         setError(t('codeExpired'));
       } else if (why === 'email_unavailable') {

@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { useEffect, type ReactNode } from 'react';
 import { AppState, BackHandler } from 'react-native';
 import LockOffer from '@/app/app-sperre';
 import SecureAccount from '@/app/konto-sichern';
+import { setUnauthorizedHandler } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 import { clearAccountFlags, getFlag, setFlag } from '@/lib/prefs';
@@ -79,7 +82,52 @@ const mockAuth = {
   }),
   signOut: jest.fn(async () => undefined),
 };
-jest.mock('@/lib/auth', () => ({ useAuth: () => mockAuth }));
+// The auth state re-renders its readers like the real context does (a sign-out after a 401).
+let mockAuthVersion = 0;
+const mockAuthListeners = new Set<() => void>();
+function setAuth(patch: Partial<typeof mockAuth>) {
+  Object.assign(mockAuth, patch);
+  mockAuthVersion++;
+  mockAuthListeners.forEach((l) => l());
+}
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => {
+    const { useSyncExternalStore } = jest.requireActual('react') as {
+      useSyncExternalStore: (s: (l: () => void) => () => void, get: () => number) => number;
+    };
+    useSyncExternalStore(
+      (l) => {
+        mockAuthListeners.add(l);
+        return () => mockAuthListeners.delete(l);
+      },
+      () => mockAuthVersion,
+    );
+    return mockAuth;
+  },
+}));
+
+/** Where the last `router.replace` went (its path); a change re-renders the auth readers too. */
+let mockRoute = '/konto-sichern';
+function navigateTo(to: unknown) {
+  mockRoute = typeof to === 'string' ? to : (to as { pathname: string }).pathname;
+  setAuth({});
+}
+
+/**
+ * Like the root layout's gate: a session on the sign-in screen is sent away from it, and once signed out
+ * on a screen that needs a session the person goes to the welcome slides. Its effect runs after the
+ * screen's (a parent's effects run after its child's).
+ */
+function GateLike({ children }: { children: ReactNode }) {
+  const { account } = useAuth();
+  const path = mockRoute;
+  useEffect(() => {
+    if (account === true && path === '/anmelden') mockReplace('/');
+    else if (account === false && !['/anmelden', '/willkommen'].includes(path))
+      mockReplace('/willkommen');
+  }, [account, path]);
+  return <>{children}</>;
+}
 
 const purchases = jest.requireMock('@/lib/purchases') as {
   loginPurchases: jest.Mock;
@@ -134,10 +182,17 @@ async function typeCode(code = '482913') {
   await settle();
 }
 const showScreen = async () => {
-  await render(<SecureAccount />);
+  await render(
+    <GateLike>
+      <SecureAccount />
+    </GateLike>,
+  );
   await screen.findByLabelText(t('signUpStep', { step: 2, total: 3 }));
 };
 const FACE_ID_OFFER = { pathname: '/app-sperre', params: { next: 'alerts' } };
+const SIGN_IN_KIM = { pathname: '/anmelden', params: { email: 'kim@example.de' } };
+/** The last navigation wins: where the person ends up. */
+const landedOn = () => mockReplace.mock.calls.at(-1)?.[0];
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -145,10 +200,18 @@ beforeEach(async () => {
   mockParams = {};
   mockHeader = {};
   mockLockEnabled = false;
-  mockAuth.provisional = true;
+  mockRoute = '/konto-sichern';
+  mockReplace.mockImplementation(navigateTo);
+  setAuth({ signedIn: true, account: true, provisional: true });
   await clearSession();
   await clearAccountFlags();
   await setSession(P_TOKEN, 'provisional');
+  // Like the real AuthProvider: a 401 for the current session drops it, a few steps later.
+  setUnauthorizedHandler(() => {
+    void clearSession().then(() =>
+      act(() => setAuth({ signedIn: false, account: false, provisional: false })),
+    );
+  });
   purchases.loginPurchases.mockImplementation(async (id: string) => {
     order.push(`login:${id}`);
   });
@@ -372,11 +435,13 @@ describe('„Konto sichern“ after the purchase (pay first)', () => {
   });
 
   it('a full session that lands here clears the flag and leaves to Start', async () => {
-    mockAuth.provisional = false;
+    setAuth({ provisional: false });
     await setFlag('mustSecure', true);
     await render(<SecureAccount />);
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
     expect(await getFlag('mustSecure')).toBe(false);
+    expect(track).not.toHaveBeenCalledWith('secure_view');
+    expect(count(SYNC)).toBe(0);
   });
 
   it('409 already_secured (the answer of an earlier try was lost) continues as secured', async () => {
@@ -390,6 +455,68 @@ describe('„Konto sichern“ after the purchase (pay first)', () => {
     await typeCode();
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(FACE_ID_OFFER));
     expect(mockAuth.secured).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith('secure_done');
+  });
+
+  it('409 on the code request continues as secured without counting a sent code', async () => {
+    serve({
+      [SYNC]: active,
+      [REQUEST]: () => ({ status: 409, body: { error: 'already_secured' } }),
+    });
+    await showScreen();
+    await fireEvent.changeText(screen.getByLabelText(t('email')), 'kim@example.de');
+    await fireEvent.press(screen.getByLabelText(t('sendCode')));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(FACE_ID_OFFER));
+    await settle();
+    expect(mockAuth.secured).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith('secure_done');
+    expect(track).not.toHaveBeenCalledWith('secure_code_sent');
+  });
+
+  it('too many code requests or checks say so (429)', async () => {
+    serve({
+      [SYNC]: active,
+      [REQUEST]: () => ({ status: 429, body: { error: 'rate_limited', retryAfterSeconds: 600 } }),
+    });
+    await showScreen();
+    await fireEvent.changeText(screen.getByLabelText(t('email')), 'kim@example.de');
+    await fireEvent.press(screen.getByLabelText(t('sendCode')));
+    expect(await screen.findByText(t('tooManyTries'))).toBeTruthy();
+
+    serve({
+      [SYNC]: active,
+      [REQUEST]: requested,
+      [VERIFY]: () => ({ status: 429, body: { error: 'rate_limited', retryAfterSeconds: 600 } }),
+    });
+    await askCode();
+    await typeCode();
+    expect(await screen.findByText(t('tooManyTries'))).toBeTruthy();
+    expect(screen.getByLabelText(t('codeLabel'))).toBeTruthy();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('a late owned_elsewhere answer wins over a code check that just started', async () => {
+    await setFlag('mustSecure', true);
+    let releaseSync!: () => void;
+    serve({
+      [REQUEST]: requested,
+      [SYNC]: () =>
+        new Promise<Answer>((r) => {
+          releaseSync = () => r({ body: { status: 'owned_elsewhere' } });
+        }),
+      [VERIFY]: () => ({ body: { outcome: 'attached' } }),
+    });
+    await showScreen();
+    await askCode();
+    await typeCode();
+    expect(count(VERIFY)).toBe(0);
+    await act(async () => releaseSync());
+    expect(await screen.findByText(t('storeErrOtherAccount', { store: 'Apple' }))).toBeTruthy();
+    await settle();
+    expect(count(VERIFY)).toBe(0);
+    expect(await getFlag('mustSecure')).toBe(false);
+    expect(mockAuth.secured).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });
 
@@ -406,17 +533,19 @@ describe('a failed answer after the code (carried from review)', () => {
     await showScreen();
     await askCode();
     await typeCode();
-    await waitFor(() =>
-      expect(mockReplace).toHaveBeenCalledWith({
-        pathname: '/anmelden',
-        params: { email: 'kim@example.de' },
-      }),
-    );
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(SIGN_IN_KIM));
+    // The revoked session was dropped first; the gate's own redirect does not win.
+    expect(mockAuth.account).toBe(false);
+    expect(mockReplace).toHaveBeenCalledWith('/willkommen');
+    expect(landedOn()).toEqual(SIGN_IN_KIM);
     expect(await getFlag('restoreAfterSignIn')).toBe(true);
     expect(await getFlag('mustSecure')).toBe(false);
     expect(mockAuth.secured).not.toHaveBeenCalled();
     expect(mockAuth.adoptSession).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalledWith('/');
+    // E3 happened: the step counts as done, with an existing account.
+    expect(track).toHaveBeenCalledWith('secure_done');
+    expect(track).toHaveBeenCalledWith('secure_existing');
   });
 
   it('a retry with the revoked session (401) leads to the sign-in with the address', async () => {
@@ -428,13 +557,58 @@ describe('a failed answer after the code (carried from review)', () => {
     await showScreen();
     await askCode('kim@example.de');
     await typeCode();
-    await waitFor(() =>
-      expect(mockReplace).toHaveBeenCalledWith({
-        pathname: '/anmelden',
-        params: { email: 'kim@example.de' },
-      }),
-    );
+    await waitFor(() => expect(landedOn()).toEqual(SIGN_IN_KIM));
     expect(await getFlag('restoreAfterSignIn')).toBe(true);
+  });
+
+  it('no answer and no follow-up answer: a later 401 on a new code request leads to the sign-in with the address', async () => {
+    serve({
+      // Not settled yet: a store check would resume after a failed code check.
+      [SYNC]: () => ({ body: { status: 'pending' } }),
+      [REQUEST]: requested,
+      [VERIFY]: () => 'network',
+      'GET /v1/me': () => 'network',
+    });
+    await showScreen();
+    await askCode('kim@example.de');
+    const syncsBefore = count(SYNC);
+    await typeCode();
+    expect(await screen.findByText(t('error'))).toBeTruthy();
+    expect(mockReplace).not.toHaveBeenCalled();
+    // The outcome is unknown: no store check runs meanwhile.
+    await settle(100);
+    expect(count(SYNC)).toBe(syncsBefore);
+    // The join had happened: the provisional session is revoked. Another address, a new code: 401.
+    serve({ [REQUEST]: () => ({ status: 401, body: { error: 'not_signed_in' } }) });
+    await fireEvent.press(screen.getByLabelText(t('codeOtherEmail')));
+    await fireEvent.changeText(screen.getByLabelText(t('email')), 'other@example.de');
+    await fireEvent.press(screen.getByLabelText(t('sendCode')));
+    await waitFor(() => expect(landedOn()).toEqual(SIGN_IN_KIM));
+    expect(mockAuth.account).toBe(false);
+    expect(await getFlag('restoreAfterSignIn')).toBe(true);
+    expect(await getFlag('mustSecure')).toBe(false);
+  });
+
+  it('no answer, then a new code request that the server answers: the screen carries on normally', async () => {
+    serve({
+      [SYNC]: active,
+      [REQUEST]: requested,
+      [VERIFY]: () => 'network',
+      'GET /v1/me': () => 'network',
+    });
+    await showScreen();
+    await askCode('kim@example.de');
+    await typeCode();
+    expect(await screen.findByText(t('error'))).toBeTruthy();
+    // The session lives (a new code was sent): a later 401 is an ordinary dead session, not E3.
+    await fireEvent.press(screen.getByLabelText(t('codeOtherEmail')));
+    await askCode('other@example.de');
+    serve({ [VERIFY]: () => ({ status: 401, body: { error: 'not_signed_in' } }) });
+    await typeCode();
+    // A 401 on the code check itself still means E3 for this check's address.
+    await waitFor(() =>
+      expect(landedOn()).toEqual({ pathname: '/anmelden', params: { email: 'other@example.de' } }),
+    );
   });
 
   it('a lost answer after the address was attached continues as secured', async () => {
