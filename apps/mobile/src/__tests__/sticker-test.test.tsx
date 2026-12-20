@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import * as Notifications from 'expo-notifications';
 import { AppState, Linking } from 'react-native';
 import { DEMO_VEHICLE_ID } from '@parkshield/shared/demo';
+import { quoted } from '@/components/open-alert-card';
 import { endDemo, startDemo } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
 import type { PortalVehicle } from '@/lib/portal';
@@ -511,7 +512,7 @@ describe('the demo vehicle (frame 7.2)', () => {
     expect(await screen.findByTestId('chip-qr')).toHaveTextContent(t('vehicleQrActive'));
     expect(screen.getByTestId('chip-nfc')).toHaveTextContent(t('vehicleNfcActive'));
     expect(screen.getByTestId('demo-vehicle-tip')).toHaveTextContent(
-      t('demoVehicleTip', { button: `„${pt('decalTest.button')}“` }),
+      t('demoVehicleTip', { button: quoted(pt('decalTest.button')) }),
     );
     // The coach's way (Fahrzeuge → Ihr Auto → „Aufkleber testen“) opens the one test screen, which
     // opens the real scanner page in the demo (above).

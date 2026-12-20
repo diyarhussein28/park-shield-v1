@@ -11,6 +11,7 @@ import {
 } from './block-sender';
 import { TILE, type RowTone } from './form';
 import { Icon, alertTypeIcon } from './icons';
+import { quoted } from './open-alert-card';
 import { Chip } from './ui';
 
 /** Done = „Ich komme“ or „Erledigt“ (resolved). */
@@ -97,7 +98,7 @@ export function AlertCard({
   // „SMS gesendet“) and the time go below. Answered: the state below, the time on the right.
   const detail = open && status !== t('open') ? status : null;
   const subtitle = [
-    `„${a.vehicle.nickname}“`,
+    quoted(a.vehicle.nickname),
     photos,
     a.isTest ? t('test') : null,
     open ? detail : status,

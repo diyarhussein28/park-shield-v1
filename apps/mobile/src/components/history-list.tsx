@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Badge, Choice, Field, H3, TILE } from '@/components/form';
 import { Icon, alertTypeIcon } from '@/components/icons';
+import { quoted } from '@/components/open-alert-card';
 import { Banner, Button, Card, P, useTheme } from '@/components/ui';
 import {
   BlockSenderButton,
@@ -165,7 +166,7 @@ function AlertCard({
           accessibilityRole="header"
           style={[typeScale.body, { flex: 1, color: c.fg, fontWeight: '700' }]}
         >
-          {lang() === 'en' ? a.type.en : a.type.de} · „{a.vehicle.nickname}“
+          {lang() === 'en' ? a.type.en : a.type.de} · {quoted(a.vehicle.nickname)}
         </Text>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

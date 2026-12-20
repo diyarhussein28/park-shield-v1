@@ -1233,6 +1233,8 @@ describe('history', () => {
     expect(
       await screen.findByText(pt('history.message', { message: 'Bitte Auto umparken' })),
     ).toBeTruthy();
+    // The car's name in the language's quotes (German „…“; English “…”, see the alert screen).
+    expect(screen.getByText('Eigene Nachricht · „Der Blaue“')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(pt('history.report')));
     await fireEvent.press(screen.getByLabelText(pt('history.reason_spam')));
     await fireEvent.press(screen.getByLabelText(pt('history.reportSend')));

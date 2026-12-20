@@ -13,6 +13,7 @@ import {
 import { useReducedMotion } from '@/components/celebration';
 import { TILE, type RowTone } from '@/components/form';
 import { Icon, alertTypeIcon } from '@/components/icons';
+import { quoted } from '@/components/open-alert-card';
 import { Banner, Button, Card, Chip, Loading, P, Screen, useTheme } from '@/components/ui';
 import { HEADING_FONT, space, type as typeScale } from '@/theme/tokens';
 import { useAlertSync } from '@/lib/alerts-store';
@@ -232,7 +233,7 @@ export default function AlertScreen() {
 
       <View style={s.head}>
         <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
-          „{a.vehicle.nickname}“ · {t('at', { time })}
+          {quoted(a.vehicle.nickname)} · {t('at', { time })}
         </Text>
         <HeroTitle text={type} highlight={open ? GLOW[tone] : null} />
       </View>
@@ -268,9 +269,7 @@ export default function AlertScreen() {
           ))}
           <View style={s.messageText}>
             {!hidden && a.message && (
-              <Text style={[typeScale.body, { color: c.fg }]}>
-                „<Text>{a.message}</Text>“
-              </Text>
+              <Text style={[typeScale.body, { color: c.fg }]}>{quoted(a.message)}</Text>
             )}
             {a.photos.length > 0 && (
               <Text style={[typeScale.caption, { color: c.muted, fontWeight: '400' }]}>

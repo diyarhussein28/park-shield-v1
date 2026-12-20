@@ -11,6 +11,7 @@ import { Collapsible } from '@/components/list';
 import { LockCodeSheet } from '@/components/lock-code';
 import { NewCodeActions, useNewCodeOptions } from '@/components/new-code';
 import { NoCodeCard } from '@/components/no-code';
+import { quoted } from '@/components/open-alert-card';
 import { StickerOrderCard } from '@/components/sticker-order';
 import { StickerTestScreen } from '@/components/sticker-test';
 import { VehicleForm } from '@/components/vehicle-forms';
@@ -351,7 +352,7 @@ function StickerHero({
 /** The demo's tip (frame 7.2): a light coach bubble that points at „Aufkleber testen“. */
 function DemoTip() {
   const c = useTheme();
-  const button = `„${pt('decalTest.button')}“`;
+  const button = quoted(pt('decalTest.button'));
   // The row's own label, drawn in the coach blue inside the sentence.
   const [before, after] = t('demoVehicleTip', { button: '\u0000' }).split('\u0000');
   return (

@@ -7,7 +7,7 @@ import { TILE } from '@/components/form';
 import { alertTypeIcon, ICON_PATHS } from '@/components/icons';
 import { YELLOW_CHIP } from '@/components/ui';
 import { mediaUrl } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { setLang, t } from '@/lib/i18n';
 import { savePhoto } from '@/lib/photos';
 import { pt } from '@/lib/portal-i18n';
 import { setSession } from '@/lib/session';
@@ -124,7 +124,7 @@ it('shows the alert, marks it seen, and „Ich komme" acknowledges it', async ()
 
   await render(<AlertScreen />);
   expect(await screen.findByText('Eigene Nachricht')).toBeTruthy();
-  expect(screen.getByText('Bitte Auto wegfahren')).toBeTruthy();
+  expect(screen.getByText('„Bitte Auto wegfahren“')).toBeTruthy();
   expect(screen.getByText('Absender ist gerade online')).toBeTruthy();
   expect(calls).toContain(`POST /v1/app/alerts/${ALERT}/seen`);
 
@@ -241,7 +241,7 @@ it('urgent actions come first, in order: „Ich komme“, the chat, then the two
     url.endsWith('/seen') ? respond({ seenAt: '2026-11-19T12:02:00Z' }) : respond(detail()),
   ) as jest.Mock;
   await render(<AlertScreen />);
-  await screen.findByText('Bitte Auto wegfahren');
+  await screen.findByText('„Bitte Auto wegfahren“');
   const order = screen
     .getAllByRole('button')
     .map((b) => b.props.accessibilityLabel as string)
@@ -623,4 +623,42 @@ describe('the list row and the alert screen agree about the same alert', () => {
       expect(detailChip.bg).toBe(listChip.bg);
     },
   );
+});
+
+describe('quotes follow the language', () => {
+  it('English shows “…” around the car and the message, German „…“', async () => {
+    global.fetch = jest.fn((url: string) =>
+      url.endsWith('/seen') ? respond({ seenAt: '2026-11-19T12:02:00Z' }) : respond(detail()),
+    ) as unknown as typeof fetch;
+    setLang('en');
+    try {
+      await render(<AlertScreen />);
+      expect(await screen.findByText('“Bitte Auto wegfahren”')).toBeTruthy();
+      expect(screen.getByText(/^“Der Blaue” · /)).toBeTruthy();
+      expect(screen.queryByText(/„/)).toBeNull();
+      await screen.unmount();
+      const item: AlertListItem = {
+        id: ALERT,
+        type: { code: 'custom', de: 'Eigene Nachricht', en: 'Custom message' },
+        severity: 'normal',
+        status: 'delivered',
+        isTest: false,
+        createdAt: '2026-11-19T12:00:00Z',
+        seenAt: null,
+        acknowledged: false,
+        acknowledgedBy: null,
+        escalationStage: 'none',
+        vehicle: { id: 'v1', nickname: 'Der Blaue' },
+        photoCount: 0,
+        chatStatus: null,
+        senderBlocked: false,
+        blockedUntil: null,
+      };
+      await render(<AlertCard alert={item} onPress={() => {}} />);
+      expect(screen.getByText(/^“Der Blaue”/)).toBeTruthy();
+      expect(screen.queryByText(/„/)).toBeNull();
+    } finally {
+      setLang('de');
+    }
+  });
 });
