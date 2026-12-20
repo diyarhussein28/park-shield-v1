@@ -81,15 +81,19 @@ function provisionalOnly(user: AnyAuthContext): ProvisionalAuthContext {
 export class SecureAccountController {
   constructor(@Inject(SecureAccountService) private readonly secure: SecureAccountService) {}
 
-  /** Always `202 { ok: true }`, whatever the address (no enumeration); a code mail to it. */
+  /**
+   * Always `202 { ok: true }`, whatever the address (no enumeration); a code mail to it. 429 for the per-account,
+   * per-address and per-network (`magic_link.ip`, shared with the sign-in) limits, as the sign-in answers.
+   */
   @Post('request')
   @HttpCode(202)
   @AllowProvisional()
   async request(
     @CurrentUser() user: AnyAuthContext,
     @Body(new ZodPipe(SecureRequest)) body: z.infer<typeof SecureRequest>,
+    @Req() req: FastifyRequest,
   ) {
-    await this.secure.request(provisionalOnly(user), body.email);
+    await this.secure.request(provisionalOnly(user), body.email, truncateIp(req.ip));
     return { ok: true };
   }
 

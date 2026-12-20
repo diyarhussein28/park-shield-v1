@@ -368,12 +368,25 @@ export class StoreSyncService {
     return { appUserId: user.userId };
   }
 
-  /** The latest immediate-start consent of the last 48 h not used by another contract. */
+  /**
+   * The latest immediate-start consent of the last 48 h not used by another contract. A provisional account merged
+   * before its purchase was synced (E3) moved its consents to the account it joined: they are looked for there too
+   * (same window, same unused rule; final review F7).
+   */
   private async storeConsent(userId: string) {
     return this.db
       .selectFrom('consent_records as c')
       .select(['c.id', 'c.accepted_at'])
-      .where('c.user_id', '=', userId)
+      .where((eb) =>
+        eb.or([
+          eb('c.user_id', '=', userId),
+          eb(
+            'c.user_id',
+            '=',
+            eb.selectFrom('users as m').select('m.merged_into').where('m.id', '=', userId),
+          ),
+        ]),
+      )
       .where('c.type', '=', 'immediate_start')
       .where('c.accepted', '=', true)
       .where('c.accepted_at', '>', sql<Date>`now() - interval '48 hours'`)

@@ -33,6 +33,8 @@ export class UnsecuredService {
       .innerJoin('users as u', 'u.id', 's.user_id')
       .select(['s.contract_no', 's.provider', 's.status', 's.original_purchase_at', 's.created_at'])
       .where('u.email', 'is', null)
+      // A provisional account merged into an existing one (E3) is secured: its contract follows the store transfer.
+      .where('u.merged_into', 'is', null)
       .orderBy('s.created_at', 'desc')
       .limit(LIMIT)
       .execute();

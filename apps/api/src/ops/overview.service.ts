@@ -74,7 +74,8 @@ export class OverviewService {
                        WHERE status = 'active' AND provider = 'complimentary') AS complimentary,
                      (SELECT count(*) FROM users WHERE kind = 'customer' AND email IS NOT NULL
                         AND created_at > now() - interval '7 days') AS recent,
-                     (SELECT count(*) FROM users u WHERE u.email IS NULL
+                     -- Merged into an existing account (E3) counts as secured.
+                     (SELECT count(*) FROM users u WHERE u.email IS NULL AND u.merged_into IS NULL
                         AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id)) AS unsecured`)
           : null,
         can('alerts.read_metadata')

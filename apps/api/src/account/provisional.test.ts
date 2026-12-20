@@ -223,6 +223,52 @@ describe('pay first: sign-up mode and provisional accounts', () => {
     expect((await profileOf(b.authorization)).secure).toBe('none');
   });
 
+  it('move_purchase only while the merged contract can still be re-owned (live or paused; final review F6)', async () => {
+    const a = await verifiedSession('owner-move@example.de');
+    const merged = await provisionalSession(h);
+    await h.db
+      .updateTable('users')
+      .set({ merged_into: a.userId })
+      .where('id', '=', merged.userId)
+      .execute();
+    const row = await h.db
+      .insertInto('subscriptions')
+      .values({
+        user_id: merged.userId,
+        plan: 'standard',
+        status: 'active',
+        provider: 'app_store',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const set = (values: {
+      status: 'active' | 'past_due' | 'expired' | 'withdrawn' | 'incomplete';
+      paused_until?: Date | null;
+      refunded_at?: Date | null;
+    }) => h.db.updateTable('subscriptions').set(values).where('id', '=', row.id).execute();
+    const secure = async () => (await profileOf(a.authorization)).secure;
+
+    expect(await secure()).toBe('move_purchase');
+    await set({ status: 'past_due' });
+    expect(await secure()).toBe('move_purchase');
+    // A Google Play pause: re-owned when it resumes, so the banner stays.
+    await set({ status: 'expired', paused_until: new Date(Date.now() + 7 * 86_400_000) });
+    expect(await secure()).toBe('move_purchase');
+    // Ended, refunded or withdrawn: never re-owned, so no banner on every start.
+    await set({ status: 'expired', paused_until: null });
+    expect(await secure()).toBe('none');
+    await set({ status: 'expired', paused_until: new Date(Date.now() - 86_400_000) });
+    expect(await secure()).toBe('none');
+    await set({
+      status: 'expired',
+      paused_until: new Date(Date.now() + 86_400_000),
+      refunded_at: new Date(),
+    });
+    expect(await secure()).toBe('none');
+    await set({ status: 'withdrawn', paused_until: null, refunded_at: null });
+    expect(await secure()).toBe('none');
+  });
+
   it('a provisional coupon check also counts per network', async () => {
     await setSetting(h, 'promo.store_enabled', true);
     await setSetting(h, 'ratelimit.promo.public_ip', { max: 2, windowSeconds: 3600 });

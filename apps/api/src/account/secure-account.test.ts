@@ -49,12 +49,13 @@ type Mail = Awaited<ReturnType<typeof mailbox>>[number] & {
   attachments?: { filename: string; contentType: string; base64: string }[];
 };
 
-const request = (authorization: string, email: string) =>
+const request = (authorization: string, email: string, remoteAddress?: string) =>
   h.app.inject({
     method: 'POST',
     url: '/v1/account/secure/request',
     headers: { authorization },
     payload: { email },
+    ...(remoteAddress ? { remoteAddress } : {}),
   });
 
 const verify = (authorization: string, code: string) =>
@@ -205,6 +206,32 @@ describe('„Konto sichern“: request a code', () => {
     const res = await request(last.authorization, 'ziel@example.de');
     expect(res.statusCode).toBe(429);
     expect(res.json()).toMatchObject({ error: 'rate_limited', limit: 'account_secure.email' });
+  });
+
+  it('shares the per-network code-mail limit with the sign-in (final review F11)', async () => {
+    await setSetting(h, 'ratelimit.magic_link.ip', { max: 3, windowSeconds: 3600 });
+    const NET = '203.0.113.7';
+    // One sign-in code from this network …
+    const signIn = await h.app.inject({
+      method: 'POST',
+      url: '/v1/auth/email/request',
+      remoteAddress: NET,
+      payload: { email: 'anmeldung@example.de', locale: 'de' },
+    });
+    expect(signIn.statusCode).toBe(202);
+    // … and „Konto sichern“ codes of two provisional accounts on the same network: one budget.
+    const p1 = await provisionalSession(h);
+    const p2 = await provisionalSession(h);
+    expect((await request(p1.authorization, 'eins@example.de', NET)).statusCode).toBe(202);
+    expect((await request(p2.authorization, 'zwei@example.de', NET)).statusCode).toBe(202);
+    const over = await request(p2.authorization, 'drei@example.de', NET);
+    expect(over.statusCode).toBe(429);
+    expect(over.json()).toMatchObject({ error: 'rate_limited', limit: 'magic_link.ip' });
+    expect((await mailbox(h)).some((m) => m.to === 'drei@example.de')).toBe(false);
+    // Another network has its own budget.
+    expect((await request(p1.authorization, 'vier@example.de', '198.51.100.9')).statusCode).toBe(
+      202,
+    );
   });
 
   it('a full session cannot secure', async () => {
@@ -481,6 +508,88 @@ describe('„Konto sichern“: verify the code', () => {
     expect((await auditOf('account.replaced_empty', p.userId))[0]!.meta).toEqual({
       replacedUserId: a.id,
     });
+  });
+
+  it('E2 never replaces an account with a store purchase on its way (consent in the last 7 days; final review F10)', async () => {
+    // consent_records are append-only: the age is given at insert.
+    const consentFor = (userId: string, ageDays: number) =>
+      h.db
+        .insertInto('consent_records')
+        .values({
+          user_id: userId,
+          type: 'immediate_start',
+          text_key: 'checkout.immediate_start',
+          text_version: 1,
+          text_hash: Buffer.from('test'),
+          locale: 'de',
+          accepted: true,
+          source: 'checkout',
+          accepted_at: new Date(Date.now() - ageDays * DAY),
+        })
+        .execute();
+    // E-mail first: consented on the paywall, the store sheet is open, no contract row yet.
+    const buying = await customer('kauft-gerade@example.de');
+    await consentFor(buying.id, 1);
+    const p = await paidProvisional();
+    expect((await secure(p.authorization, 'kauft-gerade@example.de')).json()).toMatchObject({
+      outcome: 'joined_existing',
+    });
+    expect(await userRow(buying.id)).toBeDefined();
+
+    // A consent older than 7 days is no purchase on its way: the account is empty as before.
+    const old = await customer('alt-zugestimmt@example.de');
+    await consentFor(old.id, 8);
+    const q = await paidProvisional();
+    expect((await secure(q.authorization, 'alt-zugestimmt@example.de')).json()).toEqual({
+      outcome: 'replaced_empty',
+    });
+    expect(await userRow(old.id)).toBeUndefined();
+  });
+
+  it('E3 before the store sync: the new contract still links the immediate-start consent (final review F7)', async () => {
+    const a = await customer('vorher@example.de');
+    await h.db
+      .insertInto('subscriptions')
+      .values({ user_id: a.id, plan: 'standard', provider: 'stripe', status: 'expired' })
+      .execute();
+    // Consented and bought in the store, but „Konto sichern“ ran before the purchase was synced.
+    const p = await provisionalSession(h);
+    const prepared = await h.app.inject({
+      method: 'POST',
+      url: '/v1/billing/store/prepare',
+      headers: { authorization: p.authorization },
+      payload: { platform: 'ios', immediateStartVersion: 1, termsVersion: 1 },
+    });
+    expect(prepared.statusCode).toBe(200);
+    const consent = await h.db
+      .selectFrom('consent_records')
+      .select(['id', 'accepted_at'])
+      .where('user_id', '=', p.userId)
+      .where('type', '=', 'immediate_start')
+      .executeTakeFirstOrThrow();
+    expect((await secure(p.authorization, 'vorher@example.de')).json()).toMatchObject({
+      outcome: 'joined_existing',
+    });
+    // The consent followed the merge to A.
+    expect(
+      (
+        await h.db
+          .selectFrom('consent_records')
+          .select('user_id')
+          .where('id', '=', consent.id)
+          .executeTakeFirstOrThrow()
+      ).user_id,
+    ).toBe(a.id);
+
+    await store().set(p.userId, subscriber(p.userId));
+    await sync().sync(p.userId);
+    const row = await h.db
+      .selectFrom('subscriptions')
+      .select(['immediate_start_consent_id', 'withdrawal_waiver_at'])
+      .where('user_id', '=', p.userId)
+      .executeTakeFirstOrThrow();
+    expect(row.immediate_start_consent_id).toBe(consent.id);
+    expect(row.withdrawal_waiver_at).toEqual(consent.accepted_at);
   });
 
   it('E3: joins an account with an ended contract', async () => {

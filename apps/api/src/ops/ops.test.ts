@@ -356,6 +356,49 @@ describe('paid, account not secured (pay first, 2026-12-20)', () => {
     expect(logged.rows[0]!.n).toBe(1);
   });
 
+  it('a provisional account merged into an existing one (E3) is neither counted nor listed (final review F5)', async () => {
+    const admin = await staffSession('admin-merged@parkshield.de', ['admin']);
+    const before = (
+      await ops.inject({ method: 'GET', url: '/ops/v1/overview', headers: admin.headers })
+    ).json();
+    await signIn(h, 'stamm-merged@example.de');
+    const a = await h.db
+      .selectFrom('users')
+      .select('id')
+      .where('email', '=', 'stamm-merged@example.de')
+      .executeTakeFirstOrThrow();
+    const merged = await provisionalSession(h);
+    await h.db
+      .insertInto('subscriptions')
+      .values({
+        user_id: merged.userId,
+        plan: 'standard',
+        status: 'active',
+        provider: 'app_store',
+        contract_no: 'PS-MRG-0001',
+      })
+      .execute();
+    await h.db
+      .updateTable('users')
+      .set({ merged_into: a.id })
+      .where('id', '=', merged.userId)
+      .execute();
+
+    const after = (
+      await ops.inject({ method: 'GET', url: '/ops/v1/overview', headers: admin.headers })
+    ).json();
+    // Secured (the person continues as the existing account): the 14-day comparison must not count it.
+    expect(after.customers.paidUnsecured).toBe(before.customers.paidUnsecured);
+    const { rows } = (
+      await ops.inject({
+        method: 'GET',
+        url: '/ops/v1/customers/unsecured',
+        headers: admin.headers,
+      })
+    ).json() as { rows: { contractNo: string }[] };
+    expect(rows.some((r) => r.contractNo === 'PS-MRG-0001')).toBe(false);
+  });
+
   it('needs customer.read_masked, and a customer session or no session is refused', async () => {
     // fulfillment has no customer.read_masked
     const fulfillment = await staffSession('fulfillment-unsecured@parkshield.de', ['fulfillment']);

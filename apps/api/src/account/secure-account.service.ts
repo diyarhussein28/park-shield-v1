@@ -76,10 +76,16 @@ export class SecureAccountService {
       .digest('hex');
   }
 
-  /** A code to `raw`, whatever the address is (no enumeration); a new request replaces the pending one. */
-  async request(user: ProvisionalAuthContext, raw: string): Promise<void> {
+  /**
+   * A code to `raw`, whatever the address is (no enumeration); a new request replaces the pending one.
+   * `ipPrefix`: the truncated network (core/ip.ts), for the per-network code-mail limit shared with the sign-in.
+   */
+  async request(user: ProvisionalAuthContext, raw: string, ipPrefix: string): Promise<void> {
     const email = normalizeEmail(raw);
     await this.limits.enforce('account_secure.user', user.userId);
+    // Code mails per network, one budget with the sign-in (same limit and subject as AuthService): many provisional
+    // accounts on one network add no second budget (final review F11). A 429 says nothing about the address.
+    await this.limits.enforce('magic_link.ip', ipPrefix);
     await this.limits.enforce('account_secure.email', sha256(email).toString('hex'));
     // One code-mail budget per address with the sign-in (same limit and subject as AuthService): together at most
     // 5 codes, so 25 guesses, per address and hour — „Konto sichern“ adds no second budget for an existing account.
@@ -216,8 +222,9 @@ export class SecureAccountService {
 
   /**
    * §8 E2: nothing to lose. Besides the spec's list (any contract row, vehicle, open data request), a
-   * provisional account merged into it (its contract waits there) and a store contract it holds for another
-   * account (`store_held_by`, plan decision 2) count as history: deleting would orphan them.
+   * provisional account merged into it (its contract waits there), a store contract it holds for another
+   * account (`store_held_by`, plan decision 2) and an immediate-start consent of the last 7 days (a purchase
+   * whose contract row is not there yet) count as history: deleting would orphan them.
    */
   private async empty(trx: Db, accountId: string): Promise<boolean> {
     const row = await trx
@@ -253,10 +260,24 @@ export class SecureAccountService {
         eb
           .exists(eb.selectFrom('users as m').select('m.id').whereRef('m.merged_into', '=', 'u.id'))
           .as('merged'),
+        // A store purchase on its way (e-mail first: consented on the paywall, no contract row yet): deleting
+        // the account would drop its webhook. 7 days, as the retention keeps a consenting account (review F10).
+        eb
+          .exists(
+            eb
+              .selectFrom('consent_records as c')
+              .select('c.id')
+              .whereRef('c.user_id', '=', 'u.id')
+              .where('c.type', '=', 'immediate_start')
+              .where('c.accepted_at', '>', sql<Date>`now() - interval '7 days'`),
+          )
+          .as('buying'),
       ])
       .where('u.id', '=', accountId)
       .executeTakeFirstOrThrow();
-    return !row.contract && !row.holds && !row.vehicle && !row.request && !row.merged;
+    return (
+      !row.contract && !row.holds && !row.vehicle && !row.request && !row.merged && !row.buying
+    );
   }
 
   /** §8 E3: the person continues as the existing account; the contract follows with the store transfer. */
