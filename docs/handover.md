@@ -3660,3 +3660,24 @@ with the switch off, app 9–13, docs 14); its „Decisions“ section lists whe
 provisional account that holds an existing customer's contract is never deleted; the paywall without a session shows
 the fixed store prices until the purchase starts). Runs after redesign Task 18.
 
+**Phase 3 built (2026-12-20, `fac8357`…`95222f5`, app tests 47 suites / 431 green, typecheck clean):**
+- Task 9: photos in `apps/mobile/assets/images/` (unbranded hero car, owner walking, NFC tap, sticker apply, envelope);
+  `scripts/landing-decals.ts` renders the real 80 × 80 stock sticker (QR + NFC, sample code `BEISPIEL`) to
+  `sticker-80x80.png`, `sample-decal.png` (paywall) and the website's `sticker-nfc.svg` (same viewBox).
+- Task 10: three photo welcome slides (`PhotoHero`: cover photo + fade to navy), „Mein Auto schützen“ → `/registrieren`,
+  demo on every slide; funnel counts `welcome_1`–`welcome_3` (4 and 5 stop). Short screens and large text: the photo
+  shrinks or hides, text never runs under the header, every button stays reachable.
+- Task 11: animated intro (~2.5 s: shield, QR squares, sweep, NFC rings, „ParkShield“ + „Ihr Auto ist erreichbar.“);
+  only on a plain cold start, never after a notification tap, a link or with the app lock on; a tap skips it; Reduce
+  Motion skips it. It only appears in preview/TestFlight builds (a development client launches with a URL).
+- Task 12: Start with the car photo (the owner's own photo stays in memory only, never in the image disk cache), one
+  status card (open alert › „Bin gleich zurück“ › next set-up step › „Alles ruhig“), two tiles. The sticker line only
+  says „QR + NFC-Aufkleber aktiv“ for a tested NFC stock sticker, „QR-Aufkleber aktiv“ for a tested QR-only one.
+- Task 13: Start without a plan: dimmed photo, the real sticker with „MUSTER“, the price from the paywall's source
+  („19,99 € pro Jahr, inkl. 19 % MwSt.“), „inkl. Aufkleber mit Versand“, one „Jetzt schützen“ button, „Demo ansehen“.
+**More changed German keys for the owner's OK:** `ob1–3Title`, `ob1–3Text`, `ob1–3Eyebrow`, `ob1–3Hl`, `obStart`
+„Mein Auto schützen“, `obHaveAccountWelcome`; `introTagline` „Ihr Auto ist erreichbar.“; `startQuietTitle`,
+`startQuietSub`, `startStickerActive` „QR + NFC-Aufkleber aktiv“, `startQrActive` „QR-Aufkleber aktiv“,
+`startTileTest`; `homeNoPlanTitle`, `homeNoPlanText`, `homeNoPlanHighlight`, `homeNoPlanChip` „Nicht geschützt“,
+`homeNoPlanPriceSub` „inkl. Aufkleber mit Versand“.
+
