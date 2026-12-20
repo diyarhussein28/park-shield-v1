@@ -15,15 +15,32 @@ import {
   Section,
   Title,
   keyboardLift,
+  keyboardOverlap,
   scrollEndPadding,
 } from './ui';
 
+/**
+ * Where the screen's frame sits in the window (what `measureInWindow` answers): `'none'` = it cannot be
+ * measured, a height of 0 = an unusable answer.
+ */
+let mockFrame: { y: number; height: number } | 'none' = { y: 0, height: 923 };
 // The safe area as plain views with their props (edges), on an iPhone with a home indicator.
 jest.mock('react-native-safe-area-context', () => {
   const React = jest.requireActual<typeof ReactTypes>('react');
   const { View } = jest.requireActual<typeof RN>('react-native');
   return {
-    SafeAreaView: (props: object) => React.createElement(View, { testID: 'safe-area', ...props }),
+    SafeAreaView: ({ ref, ...props }: { ref?: ReactTypes.Ref<unknown> }) => {
+      React.useImperativeHandle(ref, () =>
+        mockFrame === 'none'
+          ? {}
+          : {
+              measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => {
+                if (mockFrame !== 'none') cb(0, mockFrame.y, 411, mockFrame.height);
+              },
+            },
+      );
+      return React.createElement(View, { testID: 'safe-area', ...props });
+    },
     useSafeAreaInsets: () => ({ top: 62, bottom: 34, left: 0, right: 0 }),
   };
 });
@@ -269,24 +286,22 @@ it('D8: a long chip shrinks and wraps inside its parent instead of running out o
 });
 
 describe('the keyboard on Android (simulator screen test 2026-12-20, D10)', () => {
-  // RN reports the keyboard's height above the navigation bar; the bar (bottom inset) is under it too.
-  const keyboard = (event: 'keyboardDidShow' | 'keyboardDidHide', height = 0) =>
+  // A 411 × 923 dp window; RN reports the keyboard's top (screenY) and its height above the bar.
+  const keyboard = (event: 'keyboardDidShow' | 'keyboardDidHide', screenY = 923, height = 0) =>
     act(() => {
       DeviceEventEmitter.emit(event, {
-        endCoordinates: { height, screenX: 0, screenY: 923 - height - 34, width: 411 },
+        endCoordinates: { height, screenX: 0, screenY, width: 411 },
       });
     });
   const lift = () =>
     StyleSheet.flatten(screen.getByTestId('screen-scroll').props.style)?.marginBottom ?? 0;
-
-  it('keyboardLift: the keyboard plus the navigation bar it covers; nothing while it is closed', () => {
-    expect(keyboardLift(300, 34)).toBe(334);
-    expect(keyboardLift(0, 34)).toBe(0);
-    // A floating keyboard covers nothing at the bottom (RN reports a negative height then).
-    expect(keyboardLift(-34, 34)).toBe(0);
-  });
-
-  it('Android: the scroll view gives the keyboard its room (the focused field then stays in view) and takes it back', async () => {
+  const layout = (height: number) =>
+    act(() => {
+      fireEvent(screen.getByTestId('safe-area'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 411, height } },
+      });
+    });
+  const onAndroid = async (run: () => Promise<void>) => {
     const os = jest.replaceProperty(Platform, 'OS', 'android');
     try {
       await render(
@@ -294,19 +309,76 @@ describe('the keyboard on Android (simulator screen test 2026-12-20, D10)', () =
           <Text>Inhalt</Text>
         </Screen>,
       );
-      expect(lift()).toBe(0);
-      await keyboard('keyboardDidShow', 300);
-      // The bottom inset in this file is 34.
-      expect(lift()).toBe(334);
-      // The emoji panel or another keyboard height: a new show event with the new height.
-      await keyboard('keyboardDidShow', 350);
-      expect(lift()).toBe(384);
-      await keyboard('keyboardDidHide');
-      expect(lift()).toBe(0);
+      await run();
     } finally {
       os.restore();
     }
+  };
+  beforeEach(() => {
+    mockFrame = { y: 0, height: 923 };
   });
+
+  it('keyboardOverlap: how far the keyboard reaches into the frame, never below 0', () => {
+    expect(keyboardOverlap(923, 628)).toBe(295);
+    expect(keyboardOverlap(628, 628)).toBe(0);
+    expect(keyboardOverlap(600, 628)).toBe(0);
+  });
+
+  it('keyboardLift (fallback): the keyboard plus the navigation bar; nothing while it is closed', () => {
+    expect(keyboardLift(300, 34)).toBe(334);
+    expect(keyboardLift(0, 34)).toBe(0);
+    // A floating keyboard covers nothing at the bottom (RN reports a negative height then).
+    expect(keyboardLift(-34, 34)).toBe(0);
+  });
+
+  it('Android: the scroll view gives way exactly to the keyboard measured in the window', () =>
+    onAndroid(async () => {
+      // A screen under a stack header: its frame starts at 88 and ends at the window bottom.
+      mockFrame = { y: 88, height: 835 };
+      expect(lift()).toBe(0);
+      await keyboard('keyboardDidShow', 628, 247);
+      // 923 − 628, not the reported height plus the bar (247 + 34).
+      expect(lift()).toBe(295);
+      // A taller keyboard (emoji panel): a new show event, measured again.
+      await keyboard('keyboardDidShow', 578, 297);
+      expect(lift()).toBe(345);
+      await keyboard('keyboardDidHide');
+      expect(lift()).toBe(0);
+    }));
+
+  it('converges instead of stacking: a layout pass measures again, and a window that shrank itself needs no room', () =>
+    onAndroid(async () => {
+      await keyboard('keyboardDidShow', 628, 247);
+      expect(lift()).toBe(295);
+      // The frame (without the margin) is unchanged: the same room, not twice.
+      await layout(923);
+      expect(lift()).toBe(295);
+      // Android shrank the window / root for the keyboard as well: the frame ends at its top.
+      mockFrame = { y: 0, height: 628 };
+      await layout(628);
+      expect(lift()).toBe(0);
+      // No layout while the keyboard is closed changes anything.
+      await keyboard('keyboardDidHide');
+      mockFrame = { y: 0, height: 923 };
+      await layout(923);
+      expect(lift()).toBe(0);
+    }));
+
+  it('falls back to the reported height when the frame cannot be measured', () => {
+    mockFrame = 'none';
+    return onAndroid(async () => {
+      await keyboard('keyboardDidShow', 628, 247);
+      // The bottom inset in this file is 34.
+      expect(lift()).toBe(281);
+    });
+  });
+
+  it('falls back to the reported height when the measurement is unusable', () =>
+    onAndroid(async () => {
+      mockFrame = { y: 0, height: 0 };
+      await keyboard('keyboardDidShow', 628, 247);
+      expect(lift()).toBe(281);
+    }));
 
   it('iOS: no extra room, the scroll view adjusts its own insets (no double adjustment)', async () => {
     await render(
@@ -314,7 +386,8 @@ describe('the keyboard on Android (simulator screen test 2026-12-20, D10)', () =
         <Text>Inhalt</Text>
       </Screen>,
     );
-    await keyboard('keyboardDidShow', 300);
+    await keyboard('keyboardDidShow', 628, 247);
+    await layout(923);
     expect(lift()).toBe(0);
     expect(screen.getByTestId('screen-scroll').props.automaticallyAdjustKeyboardInsets).toBe(true);
   });

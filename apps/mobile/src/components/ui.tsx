@@ -1,4 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -8,6 +16,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type KeyboardMetrics,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -36,35 +45,72 @@ export function scrollEndPadding(
   return (autoInset && os === 'ios' ? 0 : bottomInset) + (tabBar ? TAB_BAR_SPACE : 0);
 }
 
+/** How far the keyboard's top (window coordinates) reaches into a frame ending at `frameBottom`. */
+export function keyboardOverlap(frameBottom: number, keyboardTop: number): number {
+  return Math.max(0, Math.round(frameBottom - keyboardTop));
+}
+
 /**
- * How far the keyboard reaches into a screen whose bottom is the window's lower edge (D10): RN reports
- * the keyboard's height above the navigation bar (`imeInsets.bottom - barInsets.bottom` in
- * ReactRootView), and the bar it also covers is the bottom inset. 0 while it is closed, and for a
- * floating keyboard (RN then reports a negative height).
+ * Fallback when the frame cannot be measured: RN reports the keyboard's height above the navigation
+ * bar (`imeInsets.bottom - barInsets.bottom` in ReactRootView), and the bar it also covers is the
+ * bottom inset. 0 while it is closed, and for a floating keyboard (RN then reports a negative height).
+ * It assumes the window did not shrink for the keyboard; the measured overlap does not.
  */
 export function keyboardLift(keyboardHeight: number, bottomInset: number): number {
   return keyboardHeight > 0 ? Math.round(keyboardHeight + bottomInset) : 0;
 }
 
+type ScreenFrame = ComponentRef<typeof SafeAreaView>;
+
 /**
- * Android only (simulator screen test 2026-12-20, D10): with edge-to-edge (SDK 58) the window no
- * longer shrinks for the keyboard, so a focused field near the bottom stayed under it. This is the
- * room to give the keyboard; iOS answers 0 (its scroll view adjusts its own insets, D4).
+ * Android only (simulator screen test 2026-12-20, D10): the room to give the keyboard at the bottom of
+ * a Screen. Measured, not assumed: the screen's frame (the scroll view's extent without this margin)
+ * in the window against the keyboard's top, on every keyboard event and every layout pass of the frame
+ * while it is open. So it converges instead of stacking, and it is 0 where Android shrank the window
+ * or root for the keyboard itself (the 2× margin seen on the Pixel 9 emulator with the height-based
+ * value). The reported height is only the fallback when measuring fails. iOS answers 0 (its scroll
+ * view adjusts its own insets, D4); `remeasure` is then a no-op.
  */
-function useAndroidKeyboardLift(bottomInset: number): number {
-  const [height, setHeight] = useState(() =>
-    Platform.OS === 'android' && Keyboard.isVisible() ? (Keyboard.metrics()?.height ?? 0) : 0,
+function useAndroidKeyboardLift(
+  frame: RefObject<ScreenFrame | null>,
+  bottomInset: number,
+): { lift: number; remeasure: () => void } {
+  const android = Platform.OS === 'android';
+  const [lift, setLift] = useState(0);
+  const keyboard = useRef<KeyboardMetrics | null>(
+    android && Keyboard.isVisible() ? (Keyboard.metrics() ?? null) : null,
   );
+  const remeasure = useCallback(() => {
+    const k = keyboard.current;
+    if (!android || !k) return;
+    const fallback = () => setLift(keyboardLift(k.height, bottomInset));
+    const node = frame.current;
+    if (typeof node?.measureInWindow !== 'function') return fallback();
+    node.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+      // The keyboard closed or changed while this was measured: its own event measures again.
+      if (keyboard.current !== k) return;
+      if (!Number.isFinite(y) || !Number.isFinite(h) || h <= 0) return fallback();
+      setLift(keyboardOverlap(y + h, k.screenY));
+    });
+  }, [android, frame, bottomInset]);
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const show = Keyboard.addListener('keyboardDidShow', (e) => setHeight(e.endCoordinates.height));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    if (!android) return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      keyboard.current = e.endCoordinates;
+      remeasure();
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      keyboard.current = null;
+      setLift(0);
+    });
+    // Opened on a screen whose keyboard was already up (no show event for it).
+    remeasure();
     return () => {
       show.remove();
       hide.remove();
     };
-  }, []);
-  return keyboardLift(height, bottomInset);
+  }, [android, remeasure]);
+  return { lift, remeasure };
 }
 
 export function Screen({
@@ -79,7 +125,8 @@ export function Screen({
 }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const lift = useAndroidKeyboardLift(insets.bottom);
+  const frame = useRef<ScreenFrame>(null);
+  const { lift, remeasure } = useAndroidKeyboardLift(frame, insets.bottom);
   const body = <View style={s.screenBody}>{children}</View>;
   if (!scroll)
     return (
@@ -92,7 +139,14 @@ export function Screen({
     );
   // No bottom edge here: the scroll view runs to the screen edge, the inset is in its content (D2).
   return (
-    <SafeAreaView style={[s.screen, { backgroundColor: c.bg }]} edges={['left', 'right']}>
+    <SafeAreaView
+      ref={frame}
+      // Android, keyboard open: a frame that changes (the window or root shrank for the keyboard)
+      // is measured again, so the margin follows it (D10).
+      onLayout={remeasure}
+      style={[s.screen, { backgroundColor: c.bg }]}
+      edges={['left', 'right']}
+    >
       <ScrollView
         testID="screen-scroll"
         // Android: the keyboard's room comes off the scroll view; the native scroll view then keeps
