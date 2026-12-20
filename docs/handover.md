@@ -3774,7 +3774,6 @@ independent reviewer per task). **Kill switch `signup.pay_first` defaults to off
 **Before switching it on (release):** the RevenueCat project must transfer purchases to the new App User ID; the API
 part deploys together (Tasks 1–8) with the switch off; lawyer questions in `LEGAL_REVIEW.md` (Task 14).
 
-
 **Phase B — app, built (2026-12-20, `f90e314`…`de36570`, nothing deployed, version stays 1.7.0):**
 - Task 9: plumbing: the session has a kind (`full` / `provisional`, `ps.sessionKind`, old sessions read as `full`),
   `GET /v1/app/signup-mode` is read at start, a 403 `account_not_secured` keeps the session and routes to „Konto
@@ -3783,8 +3782,10 @@ part deploys together (Tasks 1–8) with the switch off; lawyer questions in `LE
   sign-out, gesture or Android back button), store check series after the purchase, `owned_elsewhere` shows the
   other-account message with „Anmelden“, the E3 result opens the joined account.
 - Task 11: the gate (`gateTarget()`): `required` (server or device flag `ps.mustSecure`, counted only for a
-  provisional session) wins over demo, deep links and every screen; `/tarif` is public; a provisional account
-  without a contract goes back to the plan.
+  provisional session) wins over demo, deep links and every screen; `/tarif` is public only while pay first is on
+  (switch and store billing) or for a provisional session; a provisional account without a contract follows the
+  session-less rules, so a cold start takes it to `/anmelden` (it is past the welcome slides), and only a visit to
+  `/konto-sichern` sends it to `/tarif`.
 - Task 12: checkout without an account: a provisional account is created only on a pay tap, a coupon check or a
   restore tap; the paywall without a session shows the fixed store prices (RevenueCat is not configured yet) and
   always the Lifetime button; `owned_elsewhere` shows `storeErrOtherAccount` + „Anmelden“.
@@ -3812,7 +3813,7 @@ with German and English wording in [`docs/pay-first-copy-changes.md`](pay-first-
 are `LEGAL_REVIEW.md` §24; the App Review text is in `docs/store-listing.md` („Notes addition for version 1.7.0“).
 
 **Release order:** (1) deploy the API part to production with `signup.pay_first` off (zero change for existing users;
-migrations `20261220000000` and `…0100` apply) → (2) build 1.7.0 for the stores → (3) sandbox run on the **test
+migrations `20261220000000`, `…0100`, `…0200` and `…0300` apply) → (2) build 1.7.0 for the stores → (3) sandbox run on the **test
 server** with the switch on there only, spec §11 manual steps 1–7 (fresh sandbox Apple ID, Lifetime and coupon,
 Android reinstall + restore, an existing paying test customer on a fresh install, E2 and E3, Play „slow test card“,
 App Review login) → (4) the lawyer's answers to `LEGAL_REVIEW.md` §24 Q1–Q3 → (5) switch on in production (ops
@@ -3844,3 +3845,38 @@ Einstellungen, audited) → (6) compare the funnel for 14 days against the previ
   `promo_exhausted` / `promo_unavailable` there (shown, never a silent tap).
 - A deep-link cold start where only the server says `required` can show the paywall for up to 5 s before „Konto
   sichern“.
+
+**After the final review (2026-12-20, `7210e13`, `4be60d1`, `212a5d0`; switch off still changes nothing):**
+- F1: only a paywall that opened without a full session logs RevenueCat in before reading the packages and keeps the
+  pay button enabled on a store error; with a full session at opening it reads them at once and disables the button
+  with „storeUnavailable“, as before pay first.
+- F2: a coupon dropped because the signed-in account could not be read shows `promo_unavailable` (existing text), no
+  longer `couponSessionChanged`.
+- F3: the paywall never logs RevenueCat in for an account the server still calls provisional (rule A1).
+- F4: leaving the sign-in on purpose („Neues Konto“, demo) also clears `restoreAfterSignIn`.
+- F5: ops „Bezahlt, Konto nicht gesichert“ (count and list) leaves out provisional accounts merged into an existing one.
+- F6: `secure: 'move_purchase'` only while the merged contract can still be re-owned (live or paused).
+- F7: a store row created after an E3 merge still links the immediate-start consent (now on the joined account).
+- F8: migration `20261220000300_merged_into_cascade`: deleting an account also deletes the provisional accounts merged
+  into it, with their contracts, in the same statement (worker deletion and retention fallback); as before, no
+  RevenueCat deletion for them (see the open item above).
+- F9: migration `20261220000200_subscriptions_store_held_by_idx` (partial index for the store sync's lookup).
+- F10: E2 never replaces an account with an immediate-start consent of the last 7 days (a store purchase on its way).
+- F11: `POST /v1/account/secure/request` also counts against `magic_link.ip` (one per-network budget with the sign-in).
+- Docs: the gate line of Task 11 corrected; `LEGAL_REVIEW.md` §24 says that consent records follow an E3 merge and
+  that a deletion takes the merged account along.
+
+**Open items for the owner (not built):**
+1. E3 needs no contract on the provisional account, and the `secure_account_code` mail says „Sie haben ParkShield
+   gekauft“; a phished code gives a session for the existing account (as strong as the sign-in code, but misleading
+   wording). Options: require a contract or a held row for E3 (would block the Ask-to-Buy pending path) or a neutral
+   line in the mail (owner + lawyer).
+2. The store hold protects an existing customer only against a provisional target; once the held purchase reaches
+   another *verified* account (restore, or RevenueCat's login transfer) the 2026-11-24 rule ends the customer's
+   contract. Decide whether to treat that like a transfer with an explicit decision.
+3. With pay first on, a returning onboarded visitor without a session lands on `/anmelden`, whose „Neues Konto“ starts
+   e-mail first; consider sending it to `/tarif` while pay first is on, so the 14-day comparison measures what is
+   intended.
+4. Accepted small differences with the switch off: the e-mail code step shows „zu viele Versuche“ on 429 and the
+   wrong-code text correctly; the gate asks `/v1/app/signup-mode` on every signed-out start; „Mein Auto schützen“ on
+   the welcome screen waits up to 4 s (busy state) for the switch.

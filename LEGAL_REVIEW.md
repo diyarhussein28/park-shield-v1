@@ -780,7 +780,11 @@ live before the lawyer has seen it.
    confirmation?
 4. If the address given at „Konto sichern“ already belongs to an account with history and the person proved the
    mailbox with the code, we join the purchase to that account and send the confirmation to its address. Anything to
-   add to the texts?
+   add to the texts? (This is the design's question 4, expanded.) With the join, the purchase's consent records
+   (`consent_records`, among them the immediate-start declaration) move to the joined account: their `user_id` now
+   follows the merge. The records stay append-only otherwise; the database rule was narrowed to allow exactly this one
+   change (from a provisional account without an e-mail to the account it was merged into). Text, version, time, IP
+   hash and contract link never change.
 5. Privacy policy: please write the paragraph for the provisional account. Facts: it is created only when someone
    taps to buy or checks a coupon; it holds no name, e-mail address, phone number or device id; the consent records
    of the purchase are linked to it; it is deleted after 24 hours without a contract and consent, after 7 days with
@@ -792,7 +796,9 @@ live before the lawyer has seen it.
 
 **For information.** A paid but unverified account keeps the store contract of another customer when that customer
 reinstalls and taps „Kaufen“ or „Käufe wiederherstellen“; the contract stays with its owner and the app shows an
-error with „Anmelden“. No customer data moves without a verified mailbox.
+error with „Anmelden“. No customer data moves without a verified mailbox. Deleting an account (the customer's
+deletion request, or its retention fallback) also deletes a provisional account that was merged into it, with its
+contract rows, in the same step (as the account's own contract rows are deleted).
 
 **Texts to see before the switch goes on:** the new German app texts and the e-mail `secure_account_code` are listed
 in [`docs/pay-first-copy-changes.md`](docs/pay-first-copy-changes.md). The paywall buttons, the immediate-start
