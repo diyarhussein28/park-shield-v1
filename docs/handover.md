@@ -3950,3 +3950,9 @@ The owner tested build 21 on his iPhone against the test server. What the API lo
 Seen in the simulator, to watch on the phone: twice, right after pasting through the iOS edit menu, the first tap on
 „Code senden“ only closed the keyboard; the second tap sent. A guard that ended the demo whenever the sign-in or sign-up
 opened was tried and reverted (it ended a demo started from the sign-in at once).
+
+**Shipped (2026-12-20 evening):** test server deployed `b8c7465` (API: demo push retry, `maxParamLength`). The app part is
+the EAS Update on `preview`, runtime 1.7.0 (iOS group `f1a00d93`, Android group `1556d4b7`): builds 21 take it on the
+second start. Build 20 (same runtime, pre-redesign) gets it too; the redesign added no native module (only the
+`expo-splash-screen` config plugin), so it runs there as well. Open owner decisions: switch pay first on on the test
+server for the sandbox run; build the canvas paywall or keep today's; photos in the demo.
