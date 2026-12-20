@@ -175,7 +175,10 @@ describe('Konto → Daten (2026-12-19)', () => {
     await fireEvent.press(change);
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/messung', params: { from: 'settings' } });
     // „Ihre Daten“: export, the privacy policy and deletion are all still here.
-    expect(screen.getByLabelText(pt('privacy.exportJson'))).toBeTruthy();
+    // Each row's label carries its visible text too (title, then the line under it).
+    expect(
+      screen.getByLabelText(`${pt('privacy.exportJson')}, ${t('dataExportText')}`),
+    ).toBeTruthy();
     expect(screen.getByLabelText(pt('privacy.exportPdf'))).toBeTruthy();
     expect(screen.getByLabelText(pt('privacy.deleteButton'))).toBeTruthy();
     await fireEvent.press(screen.getByTestId('privacy-policy'));

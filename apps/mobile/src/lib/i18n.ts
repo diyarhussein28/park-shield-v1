@@ -370,7 +370,6 @@ const de = {
   lockOfferBody:
     'Ihre Warnungen und Ihr Aufkleber bleiben privat – auch wenn jemand anderes Ihr Handy in der Hand hat.',
   lockOfferFine: 'Warnungen aus einer Mitteilung öffnen sich trotzdem sofort.',
-  lockOfferTitle: 'Mit {method} schützen?',
   lockOfferYes: '{method} einschalten',
   lockOfferNo: 'Nicht jetzt',
   lockUnavailable:
@@ -697,7 +696,6 @@ const de = {
   orderRef: 'Bestellnummer',
   orderPaid: 'Betrag',
   orderFree: 'Kostenlos',
-  orderAddress: 'Lieferadresse',
   orderNextTitle: 'So geht es weiter',
   orderStepReceived: 'Bestellung bestätigt',
   orderStepPrint: 'Wir drucken und verpacken Ihren Aufkleber',
@@ -1264,7 +1262,6 @@ const en: Record<Key, string> = {
   lockOfferBody:
     'Your alerts and your sticker stay private – even when someone else is holding your phone.',
   lockOfferFine: 'Alerts opened from a notification still open at once.',
-  lockOfferTitle: 'Protect with {method}?',
   lockOfferYes: 'Turn on {method}',
   lockOfferNo: 'Not now',
   lockUnavailable: 'This phone has no screen lock. You can turn the protection on later.',
@@ -1570,7 +1567,6 @@ const en: Record<Key, string> = {
   orderRef: 'Order number',
   orderPaid: 'Amount',
   orderFree: 'Free',
-  orderAddress: 'Delivery address',
   orderNextTitle: 'What happens next',
   orderStepReceived: 'Order confirmed',
   orderStepPrint: 'We print and pack your sticker',

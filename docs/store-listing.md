@@ -184,7 +184,7 @@ Google Play is unchanged: the Android app links no analytics module.
 | User Content → Photos | no (at launch) | alert photos are off (`ALERT_PHOTOS_ENABLED=false`); add it when they go on |
 
 Google Play „Data safety“: the same types; data is encrypted in transit; users can request deletion (in the app:
-Konto → Ihre Daten → Konto löschen; web: https://park-shield.de/datenschutz-anfrage).
+Konto → Ihre Daten → Datenschutz-Einstellungen → Konto löschen; web: https://park-shield.de/datenschutz-anfrage).
 
 ## Age rating (App Store questionnaire)
 
@@ -256,7 +256,7 @@ Record with the iOS screen recorder, start on the home screen:
    app → tap „Ich komme“.
 5. Open the chat of that alert, write one line; show **„Absender blockieren“** (block = abuse report) on the alert.
 6. Sign out → sign in again with the same e-mail and code (login flow).
-7. Konto → Ihre Daten → **Konto löschen** → confirm (account deletion flow).
+7. Konto → Ihre Daten → Datenschutz-Einstellungen → **Konto löschen** → confirm (account deletion flow).
 
 Do it with a test address, not the review account, and delete that account at the end (step 7 does it).
 
@@ -276,7 +276,8 @@ Do it with a test address, not the review account, and delete that account at th
 > (no SMS is sent). Purchases use the sandbox. To test an alert: Fahrzeuge (Vehicles) → add a vehicle → „Aufkleber
 > testen“ (Test the decal) opens the scan page of your own sticker; send an alert and it arrives in the app. Reporting
 > and blocking: open an alert → „Absender blockieren“ (Block sender). Account deletion: Konto (Account) → Ihre Daten
-> (Your data) → Konto löschen (Delete account). Language: Konto → Sprache (German/English).
+> (Your data) → Datenschutz-Einstellungen (Privacy settings) → Konto löschen (Delete account). Language: Konto →
+> Sprache (German/English).
 >
 > **4. External services:** Apple In-App Purchase through RevenueCat (subscription and lifetime purchase); Stripe (only
 > for the optional printed replacement sticker, a physical good shipped by post); Firebase Cloud Messaging (push

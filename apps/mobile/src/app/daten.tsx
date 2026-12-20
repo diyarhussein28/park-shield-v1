@@ -147,7 +147,6 @@ export default function Privacy() {
               text={t('dataExportText')}
               busy={busy === 'json'}
               onPress={() => void download('json')}
-              accessibilityLabel={pt('privacy.exportJson')}
             />
             <ListRow
               inList
@@ -155,7 +154,6 @@ export default function Privacy() {
               title={pt('privacy.exportPdf')}
               busy={busy === 'pdf'}
               onPress={() => void download('pdf')}
-              accessibilityLabel={pt('privacy.exportPdf')}
             />
             {letter ? (
               <ListRow
@@ -165,7 +163,6 @@ export default function Privacy() {
                 text={pt('privacy.documentsIntro')}
                 busy={busy === 'letter'}
                 onPress={() => void download('letter')}
-                accessibilityLabel={pt('privacy.welcomeLetter')}
               />
             ) : null}
             <ListRow

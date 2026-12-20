@@ -1110,6 +1110,12 @@ describe('subscription and checkout in the app', () => {
     await fireEvent.press(screen.getByLabelText(pt('cancel.dateOn')));
     expect(screen.queryByTestId('cancel-ends')).toBeNull();
     await fireEvent.press(screen.getByLabelText(pt('cancel.dateNext')));
+    expect(screen.getByTestId('cancel-ends')).toBeTruthy();
+    // Extraordinary: support may set an earlier end, so no date is promised.
+    await fireEvent.press(screen.getByLabelText(pt('cancel.extraordinary')));
+    expect(screen.queryByTestId('cancel-ends')).toBeNull();
+    await fireEvent.press(screen.getByLabelText(pt('cancel.ordinary')));
+    expect(screen.getByTestId('cancel-ends')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('cancel-submit'));
     expect(await screen.findByText(pt('cancel.receivedTitle'))).toBeTruthy();
     expect(sent('POST', '/v1/portal/cancellations')).toEqual({
@@ -1188,7 +1194,9 @@ describe('my data', () => {
       'DELETE /v1/me': () => json({ deletionDueAt: '2026-11-20T12:00:00Z' }),
     });
     await render(<Privacy />);
-    await fireEvent.press(await screen.findByLabelText(pt('privacy.exportJson')));
+    await fireEvent.press(
+      await screen.findByLabelText(`${pt('privacy.exportJson')}, ${t('dataExportText')}`),
+    );
     expect(await screen.findByText(pt('privacy.reauth', { minutes: 15 }))).toBeTruthy();
 
     const del = screen.getByLabelText(pt('privacy.deleteButton'));

@@ -16,8 +16,9 @@ import { HEADING_FONT, type as typeScale } from '@/theme/tokens';
  * Store subscribers (App Store / Google Play) see the store's subscription management instead.
  *
  * § 312k BGB „Verträge hier kündigen“ for the signed-in owner (redesign 2027, frame 6.7; web: /kuendigen,
- * pre-filled): while „Zum nächstmöglichen Zeitpunkt“ is chosen, the date the contract would end (the
- * paid period's end, exactly what the server's § 309 rule gives for that choice); then kind, optional
+ * pre-filled): while an ordinary cancellation „Zum nächstmöglichen Zeitpunkt“ is chosen, the date the
+ * contract would end (the paid period's end, exactly what the server's § 309 rule gives for that choice;
+ * an extraordinary one may end earlier, so the card steps aside); then kind, optional
  * reason, effective date, optional confirmation address; „Abo behalten“ goes back, „Jetzt kündigen“
  * sends it → receipt with date and time, the computed end date, and the confirmation e-mail. No extra
  * step before it takes effect.
@@ -117,7 +118,8 @@ export default function Cancel() {
     <Screen>
       <Title>{pt('cancel.title')}</Title>
       <P>{pt('cancel.intro')}</P>
-      {effective === 'next' && periodEnd && (
+      {/* Only where the end is certain: an extraordinary cancellation may end earlier (support decides). */}
+      {type === 'ordinary' && effective === 'next' && periodEnd && (
         <Card testID="cancel-ends">
           <Text style={[s.eyebrow, { color: c.tileBlueFg }]}>{t('cancelEndsEyebrow')}</Text>
           <Text style={[s.date, { color: c.fg }]}>{longDate(periodEnd)}</Text>
