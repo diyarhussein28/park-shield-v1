@@ -84,6 +84,7 @@ BEGIN
   -- Pay first (2026-12-20): provisional accounts. Never while any contract row exists or while they hold another
   -- account's store contract; 24 h without consent, 7 days after consenting to a purchase. RevenueCat may know
   -- the id (pay, coupon or restore tap): the worker deletes it there, never one that has the entitlement.
+  -- The 24 h and 7 days are constants, not app_settings: they are retention periods, not limits (hard rule 6).
   WITH gone AS (
     DELETE FROM users u
      WHERE u.kind = 'customer' AND u.email IS NULL
@@ -127,7 +128,7 @@ END $function$;
 -- migrate:down
 -- Only possible while no paid provisional account exists (the SET NOT NULL fails otherwise, on purpose).
 DELETE FROM users u WHERE u.email IS NULL AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = u.id);
--- run_retention(): the body of 20261218000200 unchanged.
+-- run_retention(): the up body of 20261218000200 unchanged (with its 90-day coupon-reservation rule).
 CREATE OR REPLACE FUNCTION run_retention()
  RETURNS void
  LANGUAGE plpgsql
@@ -180,6 +181,8 @@ BEGIN
   DELETE FROM vehicle_modes     WHERE ends_at < now() - interval '1 day';
   UPDATE vehicle_transfers SET status = 'expired' WHERE status = 'pending' AND expires_at < now();
   DELETE FROM vehicle_transfers WHERE created_at < now() - interval '90 days';
+  -- Store coupons: reservations are linked to a person and only needed to match a purchase (grace 24 h).
+  DELETE FROM promo_reservations WHERE created_at < now() - interval '90 days';
 
   UPDATE break_glass_requests SET status = 'expired'
    WHERE status IN ('requested', 'approved')
