@@ -24,7 +24,8 @@ export const setUnauthorizedHandler = (fn: () => void) => {
  * still needs a verified e-mail, so „Konto sichern“ follows. The session stays.
  */
 let onNotSecured: (() => void) | null = null;
-export const setNotSecuredHandler = (fn: () => void) => {
+/** null removes it (the app shell that registered it is gone). */
+export const setNotSecuredHandler = (fn: (() => void) | null) => {
   onNotSecured = fn;
 };
 
@@ -34,9 +35,18 @@ export const setNotSecuredHandler = (fn: () => void) => {
  */
 export async function api<T = unknown>(
   path: string,
-  init: { method?: string; body?: unknown; auth?: boolean } = {},
+  init: {
+    method?: string;
+    body?: unknown;
+    auth?: boolean;
+    /**
+     * Ask the real API even while the read-only demo runs (pay first: the gate must know whether the
+     * real provisional session still owes „Konto sichern“; nothing of it is shown in the demo).
+     */
+    outsideDemo?: boolean;
+  } = {},
 ): Promise<T> {
-  if (demoState().active) return demoApi<T>(path, init);
+  if (demoState().active && !init.outsideDemo) return demoApi<T>(path, init);
   const token = init.auth === false ? null : await getSession();
   const res = await fetch(`${API_URL}${path}`, {
     method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),

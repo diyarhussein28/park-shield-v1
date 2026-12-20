@@ -119,6 +119,10 @@ export const setOwnedElsewhere = (step: OwnedElsewhereStep): void => {
   ownedElsewhere = step;
 };
 export const peekOwnedElsewhere = (): OwnedElsewhereStep | null => ownedElsewhere;
+/** The provisional session it belonged to is gone (a 401): a later one must not inherit the hold. */
+export const clearOwnedElsewhere = (): void => {
+  ownedElsewhere = null;
+};
 
 /** One transfer try per app run (`secure: 'move_purchase'`). */
 let moveTried = false;

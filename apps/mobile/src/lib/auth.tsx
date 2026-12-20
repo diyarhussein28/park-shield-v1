@@ -13,7 +13,7 @@ import { Platform } from 'react-native';
 import { demoActive, endDemo, useDemo } from './demo-mode';
 import { api, setUnauthorizedHandler } from './api';
 import { lang } from './i18n';
-import { clearSignInIntent } from './pay-first';
+import { clearOwnedElsewhere, clearSignInIntent } from './pay-first';
 import { clearAccountFlags, getFlag, setFlag } from './prefs';
 import { loginPurchases, logoutPurchases, restoreStorePurchases } from './purchases';
 import { registerDevice, unregisterDevice } from './push';
@@ -45,10 +45,13 @@ interface Auth {
   /** Sends the sign-in e-mail (6-digit code + link to the bridge page) with the app's return address. */
   requestCode: (email: string) => Promise<void>;
   verifyCode: (email: string, code: string) => Promise<void>;
-  /** Redeems a link token from the bridge page (auth/callback); the same token only once. */
-  consumeLink: (token: string) => Promise<void>;
-  /** Legacy links of older e-mails (/app/anmelden#t=…). */
-  consume: (token: string) => Promise<void>;
+  /**
+   * Redeems a link token from the bridge page (auth/callback); the same token only once. `held`: not
+   * redeemed, a purchase on this phone still owes „Konto sichern“ (the gate shows it; stay put).
+   */
+  consumeLink: (token: string) => Promise<LinkResult>;
+  /** Legacy links of older e-mails (/app/anmelden#t=…); `held` as for consumeLink. */
+  consume: (token: string) => Promise<LinkResult>;
   /**
    * Pay first: creates the provisional account (`POST /v1/account/provisional`) on the first pay, coupon
    * or restore tap and keeps its session. No device registration and no RevenueCat here: the caller logs
@@ -62,6 +65,9 @@ interface Auth {
   signOut: () => Promise<void>;
 }
 
+/** A sign-in link: redeemed (signed in), or held back for „Konto sichern“ (pay first). */
+export type LinkResult = 'signed_in' | 'held';
+
 const Ctx = createContext<Auth | null>(null);
 
 const PLATFORM = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -69,7 +75,7 @@ const PLATFORM = Platform.OS === 'ios' ? 'ios' : 'android';
  * Link tokens redeemed in this app run (memory only). A token that arrives again gets the first
  * attempt's outcome, success or failure, instead of a second request.
  */
-const redeemed = new Map<string, Promise<void>>();
+const redeemed = new Map<string, Promise<LinkResult>>();
 
 /**
  * Pay first: a provisional session whose purchase still owes „Konto sichern“ never switches to another
@@ -119,8 +125,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return;
           }
           await logoutPurchases().catch(() => undefined);
-          // The purchase flag belonged to the dropped (provisional) session (plan decision 7).
+          // The purchase flag and the owned-elsewhere hold belonged to the dropped (provisional)
+          // session (plan decision 7); the sign-in intent stays („Konto sichern“ set it for this 401).
           await setFlag('mustSecure', false);
+          clearOwnedElsewhere();
           setKind(null);
         })
         .catch(() => setKind(null));
@@ -218,16 +226,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // A link can arrive twice (cold start and the running app, or a double tap): redeem it once.
       let attempt = redeemed.get(token);
       if (!attempt) {
-        attempt = purchaseNeedsSecuring().then(async (hold) => {
+        attempt = purchaseNeedsSecuring().then(async (hold): Promise<LinkResult> => {
           if (hold) {
             redeemed.delete(token); // not spent: it may be used after „Konto sichern“
-            return;
+            return 'held';
           }
           const r = await api<{ token: string }>('/v1/auth/email/verify-link', {
             body: { token, platform: PLATFORM },
             auth: false,
           });
           await start(r.token);
+          return 'signed_in';
         });
         redeemed.set(token, attempt);
       }
@@ -237,13 +246,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const consume = useCallback(
-    async (token: string) => {
-      if (await purchaseNeedsSecuring()) return;
+    async (token: string): Promise<LinkResult> => {
+      if (await purchaseNeedsSecuring()) return 'held';
       const r = await api<{ token: string }>('/v1/app/auth/consume', {
         body: { token, platform: PLATFORM },
         auth: false,
       });
       await start(r.token);
+      return 'signed_in';
     },
     [start],
   );

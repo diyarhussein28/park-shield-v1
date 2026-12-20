@@ -10,6 +10,7 @@ import {
 import { demoActive, useDemo } from './demo-mode';
 import { api } from './api';
 import { useAuth } from './auth';
+import { getSessionKind } from './session';
 
 /** The sign-up data (GET/PUT /v1/me/profile). The phone is the verified SMS number, masked. */
 export interface ProfileData {
@@ -28,6 +29,9 @@ export interface ProfileData {
  */
 export type SecureState = 'none' | 'required' | 'move_purchase';
 const SECURE_STATES: readonly SecureState[] = ['none', 'required', 'move_purchase'];
+/** A missing, odd or failed answer is `none` (an older server; never wait forever). */
+const secureOf = (r: { secure?: SecureState } | null): SecureState =>
+  r?.secure && SECURE_STATES.includes(r.secure) ? r.secure : 'none';
 
 export interface ProfileResponse {
   /** null for a provisional account (pay first: bought, no e-mail yet). */
@@ -102,12 +106,20 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     try {
       const r = await api<ProfileResponse>('/v1/me/profile');
       setData(r);
-      if (real) setSecure(r.secure && SECURE_STATES.includes(r.secure) ? r.secure : 'none');
+      if (real) setSecure(secureOf(r));
     } catch {
       // Offline: do not block the app (alerts must stay reachable); retried on the next load.
       setData(null);
       if (real) setSecure('none');
     }
+    // A demo that started before the first real answer (its push): a provisional session may still
+    // owe „Konto sichern“, and that must win over the demo. Its real word is read beside the demo data.
+    if (!real && (await getSessionKind()) === 'provisional')
+      setSecure(
+        secureOf(
+          await api<ProfileResponse>('/v1/me/profile', { outsideDemo: true }).catch(() => null),
+        ),
+      );
   }, []);
 
   // Also when the session's kind changes (pay first: „Konto sichern“ made it full, or joined another

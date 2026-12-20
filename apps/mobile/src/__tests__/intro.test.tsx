@@ -27,7 +27,7 @@ import RootLayout, { IntroLayer } from '@/app/_layout';
 
 let mockSegments: string[] = ['(tabs)'];
 const mockScreen = jest.fn((_props: { name: string; options?: { title?: string } }) => null);
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
 /* eslint-disable @typescript-eslint/no-require-imports -- lazy requires inside the jest.mock factory */
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -450,7 +450,7 @@ describe('the intro in the root layout', () => {
     await render(<RootLayout />);
     await flush();
     expect(screen.queryByTestId('intro-cover')).toBeNull();
-    expect(mockRouter.replace).toHaveBeenCalledWith('/konto-sichern');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/konto-sichern');
     await advance(INTRO_MAX_MS);
     expect(IntroSpy).not.toHaveBeenCalled();
   });

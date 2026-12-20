@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { Stack, usePathname, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Platform, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
@@ -29,9 +29,11 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { endDemo, openDemoPush, useDemo } from '@/lib/demo-mode';
 import { onLangChange, t, type Lang } from '@/lib/i18n';
 import {
+  payFirstActive,
   peekOwnedElsewhere,
   peekSignInIntent,
   retryMovePurchase,
+  useSignupMode,
   type OwnedElsewhereStep,
 } from '@/lib/pay-first';
 import { useIntroPhase, type IntroPhase } from '@/lib/intro';
@@ -40,6 +42,7 @@ import { allowedWhileLocked, LockProvider, useLock } from '@/lib/lock';
 import { pt } from '@/lib/portal-i18n';
 import { getFlag, peekFlag } from '@/lib/prefs';
 import { effectiveSecure, ProfileProvider, useProfile, type SecureState } from '@/lib/profile';
+import { isStoreBillingAvailable } from '@/lib/purchases';
 import {
   configureNotifications,
   demoPushOf,
@@ -64,9 +67,9 @@ export const unstable_settings = { anchor: '(tabs)' };
 /** `demo`: the demo with its tour works without an account (2026-12-18). */
 /** `messung`: the ad-measurement choice (iOS, 2026-12-19) is open to everyone, also without an account. */
 /**
- * `tarif`: pay first (plan 2026-12-20) buys before the account exists, so the paywall is open without a
- * session and to a provisional one without a contract. `konto-sichern` is not public (decision 10): only
- * the `required` rule leads there.
+ * Not here: `tarif` is open without a session only while pay first is on (plan 2026-12-20; with the
+ * switch off nothing changes) and to a provisional session without a contract (see gateTarget).
+ * `konto-sichern` is never public (decision 10): only the `required` rule leads there.
  */
 const PUBLIC = new Set([
   'willkommen',
@@ -76,7 +79,6 @@ const PUBLIC = new Set([
   'auth',
   'demo',
   'messung',
-  'tarif',
 ]);
 /** Where the ad-measurement question never interrupts: the screen itself and link landings. */
 const NO_MEASURE_DETOUR = new Set(['messung', 'app', 'auth']);
@@ -125,6 +127,11 @@ export function gateTarget(s: {
   secure?: SecureState;
   /** Pay first: the purchase belongs to another account (peekOwnedElsewhere). */
   ownedElsewhere?: OwnedElsewhereStep | null;
+  /**
+   * Pay first is on in this build (the switch and store billing, payFirstActive); undefined while the
+   * signup mode loads. Decides whether the paywall is open without a session.
+   */
+  payFirst?: boolean;
 }): Href | null {
   if (s.signedIn && s.secure === 'required')
     return s.first === 'konto-sichern' ? null : '/konto-sichern';
@@ -146,6 +153,9 @@ export function gateTarget(s: {
     if (s.provisional && s.first === 'konto-sichern') return '/tarif';
     if (s.askMeasure && !NO_MEASURE_DETOUR.has(s.first)) return '/messung';
     if (PUBLIC.has(s.first)) return null;
+    // The paywall: pay first starts there (also while the mode loads: stay put); a provisional session
+    // keeps it whatever the switch says. Switch off: as before.
+    if (s.first === 'tarif' && (s.provisional || s.payFirst !== false)) return null;
     return s.onboarded ? '/anmelden' : '/willkommen';
   }
   if (s.lockEnabled === undefined) return null;
@@ -175,6 +185,10 @@ export function Gate() {
   // Pay first: a store purchase on this phone that still waits for „Konto sichern“ (read once, then
   // synchronously like the onboarded flag).
   const [mustSecureRead, setMustSecureRead] = useState<boolean | undefined>(undefined);
+  // Pay first in this build: the switch (undefined while it loads) and store billing.
+  const signupMode = useSignupMode();
+  const store = isStoreBillingAvailable();
+  const payFirst = !store ? false : signupMode && payFirstActive(signupMode, store);
 
   useEffect(() => {
     void configureNotifications().catch(() => undefined);
@@ -219,6 +233,7 @@ export function Gate() {
       secure,
       signInIntent: peekSignInIntent(),
       ownedElsewhere: peekOwnedElsewhere(),
+      payFirst,
       // The choice made on /messung in this run is read synchronously, like the onboarded flag.
       askMeasure: shouldAskAdMeasurement({
         hasAnalytics: HAS_ANALYTICS,
@@ -227,7 +242,10 @@ export function Gate() {
         onboarded: isOnboarded,
       }),
     });
-    if (target) router.replace(target);
+    // „Konto sichern“: back to its one copy if a link or notification pushed a screen on top (a second
+    // live copy would check and navigate on its own); without one, POP_TO replaces this screen.
+    if (target === '/konto-sichern') router.dismissTo(target);
+    else if (target) router.replace(target);
   }, [
     factsRead,
     signedIn,
@@ -240,6 +258,7 @@ export function Gate() {
     demo,
     provisional,
     secure,
+    payFirst,
   ]);
 
   // Pay first: the API refuses a provisional session outside its allowlist (403
@@ -253,8 +272,9 @@ export function Gate() {
   useEffect(() => {
     setNotSecuredHandler(() => {
       void reloadProfile();
-      if (shown.current !== 'konto-sichern') router.replace('/konto-sichern');
+      if (shown.current !== 'konto-sichern') router.dismissTo('/konto-sichern');
     });
+    return () => setNotSecuredHandler(null);
   }, [router, reloadProfile]);
 
   // Pay first (E3): the purchase still waits to move to this account. Once per app run the store
@@ -334,6 +354,9 @@ export function Gate() {
 
   if (!factsRead) return <Loading />;
   const showLock = Boolean(signedIn) && lock.locked && !allowedWhileLocked(pathname, lock.pass);
+  // A provisional session before the server's word (no device flag): the gate waits, and the start
+  // screen beneath must not flash. A cover until the first decision; the navigator stays mounted.
+  const waiting = Boolean(signedIn) && provisional === true && secure === undefined && !demo;
   const stack = (
     <Stack
       screenOptions={{
@@ -400,6 +423,15 @@ export function Gate() {
         </View>
       ) : (
         stack
+      )}
+      {waiting && (
+        <View
+          testID="gate-wait"
+          accessibilityViewIsModal
+          style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]}
+        >
+          <Loading />
+        </View>
       )}
       <Coach
         account={Boolean(account)}

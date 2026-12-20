@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform } from 'react-native';
 import { EmailCode, type EmailCodeActions } from '@/components/email-code';
@@ -60,6 +60,13 @@ function signInAfterJoin(email: string, joined: boolean) {
  */
 export default function SecureAccount() {
   const router = useRouter();
+  /**
+   * Only the copy in front acts (checks, the back button, navigation): a link or notification can push
+   * a screen on top, and the gate goes back to this one (dismissTo); a copy beneath never runs on its own.
+   */
+  const focused = useIsFocused();
+  /** `secure_view` once per screen, not again when it comes back to the front. */
+  const viewed = useRef(false);
   const { account, provisional, secured, adoptSession } = useAuth();
   const profile = useOptionalProfile();
   const lock = useLock();
@@ -93,16 +100,20 @@ export default function SecureAccount() {
   const [stillPending, setStillPending] = useState(false);
   const reloadProfile = profile?.reload;
 
-  // Android's back button goes nowhere here.
+  // Android's back button goes nowhere here (while this screen is the one in front).
   useEffect(() => {
+    if (!focused) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();
-  }, []);
+  }, [focused]);
 
   // Anonymous step counts (§6.4): shown, code sent (not when an earlier answer turns out secured).
   useEffect(() => {
-    if (provisional === true) track('secure_view');
-  }, [provisional]);
+    if (focused && provisional === true && !viewed.current) {
+      viewed.current = true;
+      track('secure_view');
+    }
+  }, [focused, provisional]);
   useEffect(() => {
     if (!onEmail && !leaving.current) track('secure_code_sent');
   }, [onEmail]);
@@ -112,7 +123,7 @@ export default function SecureAccount() {
   // sign-in with that address follows. The gate reads the intent in this same commit (its effect runs
   // after this child's); otherwise its own rules decide. A full session has nothing to secure: Start.
   useEffect(() => {
-    if (provisional !== false || leaving.current) return;
+    if (!focused || provisional !== false || leaving.current) return;
     if (verifying.current) {
       // The same while the code is checked: the join (E3) may have revoked this session before its
       // answer arrived. The sign-in with this address until that answer says otherwise (a joined
@@ -129,7 +140,7 @@ export default function SecureAccount() {
       return;
     }
     void setFlag('mustSecure', false).then(() => router.replace('/'));
-  }, [provisional, account, router]);
+  }, [focused, provisional, account, router]);
 
   /**
    * `POST /v1/billing/store/sync` until the server has the purchase (or knows its real owner). Returns
@@ -186,8 +197,9 @@ export default function SecureAccount() {
     });
   }, [sync, reloadProfile]);
 
+  // Only in front: leaving it (a screen pushed on top) ends the series in the cleanup below.
   useEffect(() => {
-    if (provisional !== true) return;
+    if (provisional !== true || !focused) return;
     check();
     // Back from the store sheet or the mail app: check again.
     const sub = AppState.addEventListener('change', (state) => {
@@ -199,7 +211,7 @@ export default function SecureAccount() {
       checks.current++;
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [provisional, check]);
+  }, [provisional, focused, check]);
 
   /**
    * The code worked: on to the Face ID offer, or with the lock on to the notification set-up. `outcome`

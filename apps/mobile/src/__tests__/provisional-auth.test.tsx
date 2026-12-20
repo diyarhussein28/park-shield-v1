@@ -370,6 +370,27 @@ describe('provisional sessions (pay first, plan task 9)', () => {
     expect(await getFlag('mustSecure')).toBe(false);
   });
 
+  it('a 401 ends the owned-elsewhere hold but keeps the sign-in intent', async () => {
+    await setSession(P_TOKEN, 'provisional');
+    serve({ 'GET /v1/me': { id: P_ID, provisional: true } });
+    await show();
+    await waitFor(() => expect(auth?.provisional).toBe(true));
+    await settle();
+    setOwnedElsewhere('banner');
+    setSignInIntent('kim@example.de');
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'not_signed_in' }),
+    })) as unknown as typeof fetch;
+    await act(async () => {
+      await api('/v1/billing/store/sync', { body: {} }).catch(() => undefined);
+    });
+    await waitFor(() => expect(auth!.signedIn).toBe(false));
+    expect(peekOwnedElsewhere()).toBeNull();
+    expect(peekSignInIntent()).toBe('kim@example.de');
+  });
+
   it('a 401 whose sign-out meets a new session keeps the new one (the swap race)', async () => {
     const secure = jest.requireMock('expo-secure-store') as {
       deleteItemAsync: jest.Mock;

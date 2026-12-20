@@ -24,9 +24,12 @@ type MockHeader = {
   headerRight?: () => unknown;
 };
 let mockHeader: MockHeader = {};
+/** Whether this copy of the screen is the one in front (a link or notification may push one on top). */
+let mockFocused = true;
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
+  useIsFocused: () => mockFocused,
   // Like expo-router, <Stack.Screen options> merges into the screen's options.
   Stack: {
     Screen: ({ options }: { options?: MockHeader }) => {
@@ -173,6 +176,7 @@ function GateLike({ children }: { children: ReactNode }) {
       onboarded: mockOnboarded,
       newAccount,
       lockEnabled: true,
+      payFirst: true,
       provisional,
       secure,
       signInIntent: peekSignInIntent(),
@@ -280,6 +284,7 @@ beforeEach(async () => {
   mockParams = {};
   mockHeader = {};
   mockLockEnabled = false;
+  mockFocused = true;
   mockSegment = 'konto-sichern';
   mockOnboarded = true;
   navigations = 0;
@@ -1046,6 +1051,82 @@ describe('the store check on this screen', () => {
       spy.mockImplementation(
         () => ({ remove: jest.fn() }) as unknown as ReturnType<typeof AppState.addEventListener>,
       );
+    }
+  });
+});
+
+describe('a copy of the screen that is not in front (task 11 review)', () => {
+  it('does nothing: no checks, no back button, no navigation', async () => {
+    const appHandlers: ((s: string) => void)[] = [];
+    const appSpy = jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, h) => {
+      appHandlers.push(h as (s: string) => void);
+      return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+    type OnBack = Parameters<typeof BackHandler.addEventListener>[1];
+    const backHandlers: OnBack[] = [];
+    const backSpy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((event, h) => {
+      if (event === 'hardwareBackPress') backHandlers.push(h);
+      return { remove: jest.fn() };
+    });
+    try {
+      mockFocused = false;
+      await setFlag('mustSecure', true);
+      serve({ [SYNC]: active });
+      await render(<SecureAccount />);
+      await settle();
+      await act(async () => appHandlers.forEach((h) => h('active')));
+      await settle();
+      expect(count(SYNC)).toBe(0);
+      expect(backHandlers).toEqual([]);
+      expect(track).not.toHaveBeenCalledWith('secure_view');
+      // The copy in front secured the account: this one never navigates on its own.
+      await act(async () => setAuth({ provisional: false }));
+      await settle();
+      expect(mockReplace).not.toHaveBeenCalled();
+      expect(await getFlag('mustSecure')).toBe(true);
+    } finally {
+      backSpy.mockRestore();
+      appSpy.mockImplementation(
+        () => ({ remove: jest.fn() }) as unknown as ReturnType<typeof AppState.addEventListener>,
+      );
+    }
+  });
+
+  it('starts the checks once it comes to the front, and stops them when it leaves it', async () => {
+    jest.useFakeTimers();
+    try {
+      mockFocused = false;
+      serve({ [SYNC]: () => ({ body: { status: 'pending' } }) });
+      await render(<SecureAccount />);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(count(SYNC)).toBe(0);
+      mockFocused = true;
+      await act(async () => setAuth({}));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(count(SYNC)).toBe(1);
+      expect(track).toHaveBeenCalledWith('secure_view');
+      // Another screen is pushed on top: the series stops.
+      mockFocused = false;
+      await act(async () => setAuth({}));
+      for (let i = 0; i < 4; i++)
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(2000);
+        });
+      expect(count(SYNC)).toBe(1);
+      // Back in front (the gate went back to it): checks again, the screen view counted once.
+      mockFocused = true;
+      await act(async () => setAuth({}));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(count(SYNC)).toBe(2);
+      expect((track as jest.Mock).mock.calls.filter(([s]) => s === 'secure_view')).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
     }
   });
 });

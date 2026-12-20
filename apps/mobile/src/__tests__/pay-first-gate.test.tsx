@@ -9,7 +9,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { demoState, endDemo, startDemo } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
 import { LockProvider } from '@/lib/lock';
-import { resetPayFirstForTests } from '@/lib/pay-first';
+import { resetPayFirstForTests, resetSignupModeForTests } from '@/lib/pay-first';
 import { clearAccountFlags, setFlag } from '@/lib/prefs';
 import { effectiveSecure, ProfileProvider, useProfile, type SecureState } from '@/lib/profile';
 import { clearSession, getSession, setSession } from '@/lib/session';
@@ -21,7 +21,7 @@ import { clearSession, getSession, setSession } from '@/lib/session';
  */
 
 let mockSegments: string[] = [''];
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
 /* eslint-disable @typescript-eslint/no-require-imports -- lazy requires inside the jest.mock factory */
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -44,8 +44,10 @@ jest.mock('@/lib/push', () => ({
   ...jest.requireActual('@/lib/push'),
   registerDevice: jest.fn(async () => true),
 }));
+let mockStore = true;
 jest.mock('@/lib/purchases', () => ({
   ...jest.requireActual('@/lib/purchases'),
+  isStoreBillingAvailable: () => mockStore,
   loginPurchases: jest.fn(async () => undefined),
   syncStorePurchases: jest.fn(async () => undefined),
 }));
@@ -119,12 +121,18 @@ const showGate = () =>
  * Where the gate sent the person, each target once (the mock's segment never changes, so every
  * re-run of the gate, e.g. when the lock flag is read, repeats the same target).
  */
-const routedTo = () => [...new Set(mockRouter.replace.mock.calls.map(([to]) => to))];
+const routedTo = () => [
+  ...new Set(
+    [...mockRouter.replace.mock.calls, ...mockRouter.dismissTo.mock.calls].map(([to]) => to),
+  ),
+];
 
 beforeEach(async () => {
   jest.clearAllMocks();
   endDemo();
   resetPayFirstForTests();
+  resetSignupModeForTests();
+  mockStore = true;
   mockSegments = [''];
   await clearSession();
   await clearAccountFlags();
@@ -222,8 +230,24 @@ describe('the gate (pay first, plan task 11)', () => {
     // Never the signed-in rules (Face ID offer, the paywall flow, Start).
     expect(gateTarget({ ...none, first: 'anmelden', newAccount: true })).toBeNull();
     expect(gateTarget({ ...none, first: 'registrieren', lockEnabled: false })).toBeNull();
-    // Pay first starts on the paywall: it is public without a session too.
-    expect(gateTarget({ ...base, signedIn: false, first: 'tarif' })).toBeNull();
+    // Pay first starts on the paywall: it is public without a session too (with the switch on).
+    expect(gateTarget({ ...base, signedIn: false, first: 'tarif', payFirst: true })).toBeNull();
+    // A provisional session keeps the paywall whatever the switch says.
+    expect(gateTarget({ ...none, first: 'tarif', payFirst: false })).toBeNull();
+  });
+
+  it('the paywall is public without a session only while pay first is on (switch off: as today)', () => {
+    const out = { ...base, signedIn: false, first: 'tarif' };
+    expect(gateTarget({ ...out, payFirst: false })).toBe('/anmelden');
+    expect(gateTarget({ ...out, payFirst: false, onboarded: false })).toBe('/willkommen');
+    expect(gateTarget({ ...out, payFirst: false, onboarded: false, askMeasure: true })).toBe(
+      '/messung',
+    );
+    expect(gateTarget({ ...out, payFirst: true })).toBeNull();
+    // While the signup mode loads: stay put.
+    expect(gateTarget({ ...out, payFirst: undefined })).toBeNull();
+    // Other public screens never depend on it.
+    expect(gateTarget({ ...out, first: 'willkommen', payFirst: false })).toBeNull();
   });
 
   it('a provisional account on /konto-sichern without a contract goes to /tarif', () => {
@@ -345,6 +369,98 @@ describe('the gate in the app shell', () => {
     await showGate();
     await settle();
     expect(routedTo()).toEqual(['/konto-sichern']);
+    // Back to the one copy of the screen (or in place of this one when there is none).
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/konto-sichern');
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/konto-sichern');
+  });
+
+  it('a link or notification on top of „Konto sichern“ goes back to it: one live copy', async () => {
+    await setSession(P_TOKEN, 'provisional');
+    await setFlag('mustSecure', true);
+    // A notification tap or a link opened while the app runs pushes its screen on top.
+    mockSegments = ['alerts'];
+    serve({ 'GET /v1/me/profile': never, 'GET /v1/me': never });
+    await showGate();
+    await settle();
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/konto-sichern');
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.push).not.toHaveBeenCalledWith('/konto-sichern');
+  });
+
+  it('switch off: a signed-out person on /tarif goes where the gate sent them before', async () => {
+    mockSegments = ['tarif'];
+    serve({
+      'GET /v1/app/signup-mode': () => ({ body: { payFirst: false, couponsEnabled: false } }),
+    });
+    await showGate();
+    await settle();
+    expect(routedTo()).toEqual(['/willkommen']);
+  });
+
+  it('switch on: a signed-out person may stay on /tarif; also while the mode loads', async () => {
+    mockSegments = ['tarif'];
+    serve({
+      'GET /v1/app/signup-mode': () => ({ body: { payFirst: true, couponsEnabled: false } }),
+    });
+    const view = await showGate();
+    await settle();
+    expect(routedTo()).toEqual([]);
+    await view.unmount();
+
+    resetSignupModeForTests();
+    serve({ 'GET /v1/app/signup-mode': never });
+    await showGate();
+    await settle();
+    expect(routedTo()).toEqual([]);
+  });
+
+  it('a build without store billing keeps today’s order (no public paywall)', async () => {
+    mockStore = false;
+    mockSegments = ['tarif'];
+    serve({
+      'GET /v1/app/signup-mode': () => ({ body: { payFirst: true, couponsEnabled: false } }),
+    });
+    await showGate();
+    await settle();
+    expect(routedTo()).toEqual(['/willkommen']);
+  });
+
+  it('a provisional session waits under a cover, with the app mounted beneath', async () => {
+    await setSession(P_TOKEN, 'provisional');
+    mockSegments = ['(tabs)'];
+    let answer!: () => void;
+    serve({
+      'GET /v1/me': () => ({ body: { id: P_ID, provisional: true } }),
+      'GET /v1/me/profile': () =>
+        new Promise<Answer>((r) => {
+          answer = () => r(profile('none', { provisional: true })());
+        }),
+    });
+    await showGate();
+    await settle();
+    // No flash of Start: the cover lies over the navigator, which stays mounted beneath.
+    expect(screen.getByTestId('gate-wait')).toBeTruthy();
+    expect(screen.getByTestId('stack-child', { includeHiddenElements: true })).toBeTruthy();
+    await act(async () => answer());
+    await settle();
+    expect(screen.queryByTestId('gate-wait')).toBeNull();
+    expect(routedTo()).toEqual(['/willkommen']);
+  });
+
+  it('a demo started before the first profile answer still learns the purchase', async () => {
+    await setSession(P_TOKEN, 'provisional');
+    mockSegments = ['(tabs)', 'alerts'];
+    startDemo();
+    serve({
+      'GET /v1/me': () => ({ body: { id: P_ID, provisional: true } }),
+      'GET /v1/me/profile': profile('required', { provisional: true }),
+    });
+    await showGate();
+    await settle(60);
+    // The real word was read beside the demo data (the demo's data has no `secure`).
+    expect(count('GET /v1/me/profile')).toBeGreaterThan(0);
+    expect(demoState().active).toBe(false);
+    expect(routedTo()).toContain('/konto-sichern');
   });
 
   it('a purchase the server knows (no flag on this phone) waits for its word, then „Konto sichern“', async () => {
@@ -459,10 +575,29 @@ describe('the gate in the app shell', () => {
       await api('/v1/vehicles').catch(() => undefined);
     });
     await settle();
-    expect(routedTo()).toContain('/konto-sichern');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/konto-sichern');
     expect(await getSession()).toBe(P_TOKEN);
     // The server's word is read again: a purchase that arrived meanwhile keeps the person there.
     expect(count('GET /v1/me/profile')).toBe(profileReads + 1);
+  });
+
+  it('the not-secured handler ends with the app shell', async () => {
+    await setSession(P_TOKEN, 'provisional');
+    mockSegments = ['tarif'];
+    serve({
+      'GET /v1/me': () => ({ body: { id: P_ID, provisional: true } }),
+      'GET /v1/me/profile': profile('none', { provisional: true }),
+      'GET /v1/vehicles': () => ({ status: 403, body: { error: 'account_not_secured' } }),
+    });
+    const view = await showGate();
+    await settle();
+    await view.unmount();
+    jest.clearAllMocks();
+    await act(async () => {
+      await api('/v1/vehicles').catch(() => undefined);
+    });
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
   it('move_purchase retries the transfer once per start', async () => {

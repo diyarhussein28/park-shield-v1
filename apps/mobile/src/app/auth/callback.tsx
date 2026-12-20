@@ -25,7 +25,11 @@ export default function AuthCallback() {
       return;
     }
     consumeLink(token).then(
-      () => router.replace('/' as Href),
+      // Held back (pay first): a purchase still owes „Konto sichern“, which the gate shows; moving
+      // from here as well would open that screen a second time.
+      (result) => {
+        if (result !== 'held') router.replace('/' as Href);
+      },
       (e: unknown) =>
         setFailed(e instanceof ApiError && e.status === 401 ? t('linkInvalid') : t('error')),
     );

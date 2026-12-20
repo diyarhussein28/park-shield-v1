@@ -3,7 +3,8 @@ import { StyleSheet } from 'react-native';
 import { AuthProvider } from '@/lib/auth';
 import { t } from '@/lib/i18n';
 import { clearSignInIntent, peekSignInIntent, setSignInIntent } from '@/lib/pay-first';
-import { clearSession, getSession } from '@/lib/session';
+import { clearAccountFlags, setFlag } from '@/lib/prefs';
+import { clearSession, getSession, setSession } from '@/lib/session';
 import Callback from '@/app/auth/callback';
 import SignIn from '@/app/anmelden';
 
@@ -49,6 +50,22 @@ beforeEach(async () => {
   mockParams = {};
   clearSignInIntent();
   await clearSession();
+  await clearAccountFlags();
+});
+
+describe('a sign-in link while a purchase waits for „Konto sichern“ (pay first, task 11)', () => {
+  it('is kept unspent, and the link screen does not move (the gate shows „Konto sichern“)', async () => {
+    await setSession('provisional-token-00000000000000000001', 'provisional');
+    await setFlag('mustSecure', true);
+    mockParams = { token: 'link-token-0000000000000000000003' };
+    api({ '/v1/auth/email/verify-link': () => ({ body: { token: 'x'.repeat(43) } }) });
+    await show(<Callback />);
+    await settle();
+    expect(calls.map((c) => c.path)).not.toContain('/v1/auth/email/verify-link');
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(screen.queryByText(t('linkInvalid'))).toBeNull();
+    expect(await getSession()).toBe('provisional-token-00000000000000000001');
+  });
 });
 
 describe('sign-in with the 6-digit code', () => {
