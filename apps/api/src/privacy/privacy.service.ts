@@ -671,7 +671,8 @@ export class PrivacyService {
   private async runSteps(r: {
     id: string;
     userId: string;
-    email: string;
+    /** NULL for a provisional account (pay first): the „account deleted“ mail then fails and is logged. */
+    email: string | null;
     preferred_lang: 'de' | 'en';
     stripe_customer_id: string | null;
   }): Promise<boolean> {

@@ -10,6 +10,7 @@ import { sql } from 'kysely';
 import type { Env } from '../config/env';
 import type { Db } from '../core/core.module';
 import { randomToken, sha256 } from '../core/crypto';
+import { requireEmail } from '../core/email';
 import { DB, ENV, VALKEY } from '../core/tokens';
 import { MailService } from '../mail/mail.service';
 import { STAFF_IDLE_MINUTES, STAFF_MAX_HOURS } from './access';
@@ -89,7 +90,7 @@ export class StaffService {
     return {
       sessionId: row.id,
       userId: row.userId,
-      email: row.email,
+      email: requireEmail(row.email),
       name: row.display_name,
       roles,
       permissions,
@@ -176,7 +177,7 @@ export class StaffService {
       .where('kind', '=', 'staff')
       .executeTakeFirst();
     if (!u) throw new NotFoundException({ error: 'invitation_invalid' });
-    return { userId: u.id, email: u.email, name: u.display_name };
+    return { userId: u.id, email: requireEmail(u.email), name: u.display_name };
   }
 
   async consumeInvite(token: string) {
@@ -230,7 +231,7 @@ export class StaffService {
     for (const r of rows) {
       const e = map.get(r.id) ?? {
         id: r.id,
-        email: r.email,
+        email: requireEmail(r.email),
         name: r.display_name,
         status: r.status,
         roles: [],

@@ -15,7 +15,8 @@ const LIVE_SUBSCRIPTION = sql<boolean>`EXISTS (SELECT 1 FROM subscriptions s WHE
 /**
  * Service messages that keep protection working (OW-15, OW-18): activation reminders after delivery,
  * "decal health" after long silence, and the periodic summary. Each job is idempotent (conditional
- * updates), so overlapping or repeated runs never send twice.
+ * updates), so overlapping or repeated runs never send twice. Accounts without an e-mail address
+ * (pay first, provisional until „Konto sichern“) are skipped, so a job never fails on them.
  */
 @Injectable()
 export class RemindersService {
@@ -55,6 +56,7 @@ export class RemindersService {
         JOIN decal_order_items i ON i.qr_token_id = t.id
         JOIN decal_orders o ON o.id = i.order_id
        WHERE o.delivered_at IS NOT NULL AND t.last_test_at IS NULL AND t.status <> 'revoked'
+         AND u.email IS NOT NULL
          AND u.activation_reminders < ${days.length} AND ${LIVE_SUBSCRIPTION}
        ORDER BY u.id, o.delivered_at
        LIMIT ${BATCH}`.execute(this.db);
@@ -99,7 +101,7 @@ export class RemindersService {
         FROM qr_tokens t
         JOIN vehicles v ON v.id = t.vehicle_id
         JOIN users u ON u.id = v.owner_user_id
-       WHERE t.status = 'assigned'
+       WHERE t.status = 'assigned' AND u.email IS NOT NULL
          AND greatest(t.last_scanned_at, t.last_test_at, t.activated_at, t.assigned_at) < now() - make_interval(months => ${months})
          AND (t.health_reminded_at IS NULL
               OR t.health_reminded_at < greatest(t.last_scanned_at, t.last_test_at, t.activated_at, t.assigned_at))
@@ -146,7 +148,8 @@ export class RemindersService {
     }>`
       SELECT u.id, u.email, u.preferred_lang, coalesce(u.last_summary_at, u.created_at) AS since
         FROM users u
-       WHERE u.summary_frequency <> 'off' AND u.status = 'active' AND ${LIVE_SUBSCRIPTION}
+       WHERE u.summary_frequency <> 'off' AND u.status = 'active' AND u.email IS NOT NULL
+         AND ${LIVE_SUBSCRIPTION}
          AND coalesce(u.last_summary_at, u.created_at) <= now() - CASE u.summary_frequency
                WHEN 'weekly' THEN interval '7 days' ELSE interval '1 month' END
        LIMIT ${BATCH}`.execute(this.db);

@@ -3,6 +3,7 @@ import type { Redis } from 'ioredis';
 import { sql } from 'kysely';
 import type { Env } from '../config/env';
 import type { Db } from '../core/core.module';
+import { requireEmail } from '../core/email';
 import { SettingsService } from '../core/settings.service';
 import { DB, ENV, VALKEY } from '../core/tokens';
 import { MailService } from '../mail/mail.service';
@@ -43,7 +44,7 @@ export class AccessReviewService {
   private async rows(): Promise<ReviewRow[]> {
     const r = await sql<{
       id: string;
-      email: string;
+      email: string | null;
       name: string | null;
       roles: string[];
       permissions: string[];
@@ -64,7 +65,7 @@ export class AccessReviewService {
        ORDER BY u.email`.execute(this.db);
     return r.rows.map((x) => ({
       id: x.id,
-      email: x.email,
+      email: requireEmail(x.email),
       name: x.name,
       roles: x.roles,
       permissions: x.permissions,

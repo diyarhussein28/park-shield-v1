@@ -9,6 +9,7 @@ import {
 import { sql } from 'kysely';
 import type { Db } from '../core/core.module';
 import type { FieldCrypto } from '../core/crypto';
+import { requireEmail } from '../core/email';
 import { CRYPTO, DB } from '../core/tokens';
 import { MailService } from '../mail/mail.service';
 import { StaffService, type StaffContext } from './staff.service';
@@ -156,7 +157,7 @@ export class BreakGlassService {
         validUntil: r.valid_until,
         createdAt: r.created_at,
         mine: r.requester_id === by.userId,
-        requester: r.requester,
+        requester: requireEmail(r.requester),
         approver: r.approver,
       })),
     };

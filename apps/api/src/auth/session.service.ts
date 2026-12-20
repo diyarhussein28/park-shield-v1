@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { Db } from '../core/core.module';
 import { randomToken, sha256 } from '../core/crypto';
+import { requireEmail } from '../core/email';
 import { DB } from '../core/tokens';
 import { SESSION_TTL_DAYS } from './cookies';
 
@@ -61,12 +62,14 @@ export class SessionService {
       .where('s.expires_at', '>', sql<Date>`now()`)
       .where('s.is_staff', '=', false)
       .where('u.status', '=', 'active')
+      // Pay first (2026-12-20): a provisional account (no e-mail yet) never gets a full session.
+      .where('u.email', 'is not', null)
       .executeTakeFirst();
     if (!row) return null;
     return {
       sessionId: row.sessionId,
       userId: row.userId,
-      email: row.email,
+      email: requireEmail(row.email),
       preferredLang: row.preferred_lang,
       kind: row.kind,
       signedInAt: row.signedInAt,

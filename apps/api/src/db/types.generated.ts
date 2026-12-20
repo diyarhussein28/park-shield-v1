@@ -952,6 +952,7 @@ export interface Subscriptions {
   renewal_reminded_for: Timestamp | null;
   status: SubscriptionState;
   sticker_value_cents: Generated<number>;
+  store_held_by: string | null;
   store_last_transaction_id: string | null;
   store_original_transaction_id: string | null;
   store_price_cents: number | null;
@@ -1031,7 +1032,7 @@ export interface Users {
   customer_no: string | null;
   deletion_due_at: Timestamp | null;
   display_name: string | null;
-  email: string;
+  email: string | null;
   email_verified_at: Timestamp | null;
   escalation_minutes: number | null;
   free_replacements: Generated<number>;
@@ -1040,7 +1041,9 @@ export interface Users {
   kind: Generated<UserKind>;
   last_login_at: Timestamp | null;
   last_summary_at: Timestamp | null;
+  merged_into: string | null;
   preferred_lang: Generated<UiLang>;
+  provisional_at: Timestamp | null;
   status: Generated<UserStatus>;
   stripe_customer_id: string | null;
   summary_frequency: Generated<SummaryFrequency>;

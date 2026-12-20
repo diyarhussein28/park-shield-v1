@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { sql, type Kysely, type Transaction } from 'kysely';
+import { sql, type Kysely, type NotNull, type Transaction } from 'kysely';
 import type { Logger } from 'pino';
 import type { Env } from '../config/env';
 import type { Db } from '../core/core.module';
@@ -348,7 +348,8 @@ export class ComplimentaryService {
         .select(['email', 'kind', 'email_verified_at', 'preferred_lang'])
         .where('id', '=', userId)
         .executeTakeFirst();
-      if (!user || user.kind !== 'customer' || !user.email_verified_at) return null;
+      // A verified customer always has an address (a provisional one, pay first, is never verified).
+      if (!user || user.kind !== 'customer' || !user.email_verified_at || !user.email) return null;
       const grant = await trx
         .selectFrom('complimentary_grants')
         .select(['id', 'ends_at'])
@@ -419,6 +420,8 @@ export class ComplimentaryService {
               .selectFrom('users')
               .select(['email', 'preferred_lang'])
               .where('id', '=', g.user_id)
+              .where('email', 'is not', null)
+              .$narrowType<{ email: NotNull }>()
               .executeTakeFirst()
           : undefined;
       const out: Outgoing | null = user
@@ -545,7 +548,9 @@ export class ComplimentaryService {
       .where('g.ends_at', 'is not', null)
       .where('g.ends_at', '>', sql<Date>`now()`)
       .where('g.ends_at', '<=', sql<Date>`now() + make_interval(days => ${REMINDER_DAYS})`)
+      .where('u.email', 'is not', null)
       .returning(['g.id', 'g.ends_at', 'u.email', 'u.preferred_lang'])
+      .$narrowType<{ email: NotNull }>()
       .execute();
     for (const r of remind)
       await this.deliver({
@@ -596,6 +601,8 @@ export class ComplimentaryService {
         .selectFrom('users')
         .select(['email', 'preferred_lang'])
         .where('id', '=', g.user_id!)
+        .where('email', 'is not', null)
+        .$narrowType<{ email: NotNull }>()
         .executeTakeFirst();
       if (u)
         await this.deliver({

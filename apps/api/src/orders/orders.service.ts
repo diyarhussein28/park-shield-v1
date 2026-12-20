@@ -12,6 +12,7 @@ import type { Env } from '../config/env';
 import type { Db } from '../core/core.module';
 import type { DB as Database } from '../db/types.generated';
 import type { FieldCrypto } from '../core/crypto';
+import { requireEmail } from '../core/email';
 import { SettingsService } from '../core/settings.service';
 import { CRYPTO, DB, ENV } from '../core/tokens';
 import { layoutDecal } from '../decal/layout';
@@ -331,7 +332,7 @@ export class OrdersService {
       .executeTakeFirstOrThrow();
     if (user.stripe_customer_id) return user.stripe_customer_id;
     const customerId = await this.payments.ensureCustomer({
-      email: user.email,
+      email: requireEmail(user.email),
       userId,
       locale: user.preferred_lang,
     });

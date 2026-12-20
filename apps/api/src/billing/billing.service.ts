@@ -14,6 +14,7 @@ import type { Env } from '../config/env';
 import { fakeProviders } from '../config/env';
 import type { Db } from '../core/core.module';
 import { randomCrockford } from '../core/crypto';
+import { requireEmail } from '../core/email';
 import { SettingsService } from '../core/settings.service';
 import { DB, ENV, LOGGER, VALKEY } from '../core/tokens';
 import { ConsentsService } from '../legal/consents.service';
@@ -115,7 +116,7 @@ export class BillingService {
       .where('id', '=', userId)
       .executeTakeFirst();
     if (!row?.stripe_customer_id) return;
-    await this.payments.updateCustomerEmail(row.stripe_customer_id, row.email);
+    await this.payments.updateCustomerEmail(row.stripe_customer_id, requireEmail(row.email));
   }
 
   async plans() {
@@ -1104,7 +1105,10 @@ export class BillingService {
       .selectFrom('users')
       .select(['email', 'preferred_lang'])
       .where('id', '=', sub.user_id)
-      .executeTakeFirstOrThrow();
+      // Pay first (2026-12-20): an account without an address gets no mail (Stripe never bills one).
+      .where('email', 'is not', null)
+      .executeTakeFirst();
+    if (!user) return;
     await this.mail.send({
       to: user.email,
       template: e.nextAttemptAt ? 'payment_failed' : 'payment_failed_final',

@@ -56,6 +56,8 @@ export class RenewalsService {
         'u.preferred_lang',
       ])
       .where('s.status', 'in', ['active', 'past_due'])
+      // Pay first (2026-12-20): a provisional account has no address yet; it is reminded once secured.
+      .where('u.email', 'is not', null)
       .where('s.cancel_at_period_end', '=', false)
       .where('s.interval', '=', 'year')
       // Complimentary access never renews and gets no renewal reminder.

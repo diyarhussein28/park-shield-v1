@@ -9,6 +9,18 @@ import { renderMail, type MailLocale, type MailTemplate, type MailValues } from 
 const FRAME_TTL_MS = 5 * 60_000;
 
 /**
+ * Pay first (2026-12-20): a provisional account has no e-mail address yet. A mail to it is refused
+ * here, before the provider is called; callers that can meet such an account either filter it out
+ * or let the job fail.
+ */
+export class MailRecipientMissingError extends Error {
+  constructor(template: string) {
+    super(`mail ${template} has no recipient`);
+    this.name = 'MailRecipientMissingError';
+  }
+}
+
+/**
  * Every e-mail goes through here and the one layout (mail/layout.ts). The footer's company name and
  * address come from the company settings (ops → Einstellungen → Unternehmen), cached for 5 minutes.
  */
@@ -48,7 +60,8 @@ export class MailService {
   }
 
   async send(input: {
-    to: string;
+    /** NULL or blank (a provisional account) rejects with MailRecipientMissingError. */
+    to: string | null;
     template: MailTemplate;
     locale: MailLocale;
     values?: MailValues;
@@ -58,6 +71,8 @@ export class MailService {
     attachments?: MailAttachment[];
     replyTo?: string;
   }): Promise<void> {
+    const to = input.to;
+    if (to === null || to.trim() === '') throw new MailRecipientMissingError(input.template);
     const rendered = renderMail(
       input.template,
       input.locale,
@@ -68,7 +83,7 @@ export class MailService {
       await this.currentFrame(),
     );
     await this.mailer.send({
-      to: input.to,
+      to,
       tag: input.template,
       ...rendered,
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),

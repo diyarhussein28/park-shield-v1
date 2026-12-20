@@ -14,7 +14,8 @@ export interface LetterSnapshot {
   date: string;
   customer: {
     customerNo: string;
-    email: string;
+    /** NULL only for a provisional account (pay first, before „Konto sichern“). */
+    email: string | null;
     name: string;
     address: PostalAddress | null;
   };

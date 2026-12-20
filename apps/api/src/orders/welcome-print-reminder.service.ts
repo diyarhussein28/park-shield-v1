@@ -32,6 +32,8 @@ export class WelcomePrintReminderService {
       .set({ welcome_print_reminders: sql`u.welcome_print_reminders + 1` })
       .where('u.free_welcome_print_used', '=', false)
       .where('u.welcome_print_reminders', '<', 2)
+      // Pay first (2026-12-20): a provisional account counts its reminders only once it is secured.
+      .where('u.email', 'is not', null)
       .where((eb) =>
         eb.exists(
           eb

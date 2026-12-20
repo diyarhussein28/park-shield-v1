@@ -98,7 +98,8 @@ export class CustomersService {
     return {
       customers: rows.map((r) => ({
         id: r.id,
-        email: maskEmail(r.email),
+        // NULL for a provisional account (pay first, before „Konto sichern“).
+        email: r.email ? maskEmail(r.email) : null,
         status: r.status,
         plan: r.plan,
         subscriptionStatus: r.subscriptionStatus,
@@ -137,6 +138,8 @@ export class CustomersService {
   async resendSignIn(by: StaffContext, userId: string) {
     const u = await this.customer(userId);
     if (u.status !== 'active') throw new ConflictException({ error: 'not_active' });
+    // A provisional account (pay first) has no address to send a link to.
+    if (!u.email) throw new ConflictException({ error: 'no_email' });
     await this.sendSignInLink(u.id, u.email, u.preferred_lang);
     await this.staff.audit(by.userId, 'customer.sign_in_link', 'users', userId);
   }
@@ -189,7 +192,7 @@ export class CustomersService {
         .insertInto('data_subject_requests')
         .values({
           user_id: userId,
-          email_bidx: this.crypto.blindIndex(u.email.toLowerCase()),
+          email_bidx: u.email ? this.crypto.blindIndex(u.email.toLowerCase()) : null,
           type: 'erasure',
           status: 'awaiting_identity',
           handled_by: by.userId,
@@ -659,7 +662,7 @@ export class CustomersService {
     return {
       found: true as const,
       id: u.id,
-      email: maskEmail(u.email),
+      email: u.email ? maskEmail(u.email) : null,
       status: u.status,
       customerSince: u.created_at,
       subscription: sub

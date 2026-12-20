@@ -62,7 +62,7 @@ export class FairUseService {
 
   /** true = within the limit and counted; false = limit reached (the caller suppresses the channel). */
   async reserve(
-    owner: { id: string; email: string; lang: 'de' | 'en' },
+    owner: { id: string; email: string | null; lang: 'de' | 'en' },
     channel: MeteredChannel,
   ): Promise<boolean> {
     const limit = await this.limitFor(owner.id, channel);
@@ -98,7 +98,7 @@ export class FairUseService {
   }
 
   private async notifyOnce(
-    owner: { id: string; email: string; lang: 'de' | 'en' },
+    owner: { id: string; email: string | null; lang: 'de' | 'en' },
     channel: MeteredChannel,
     template: 'fair_use_warning' | 'fair_use_reached',
     period: string,
