@@ -3880,3 +3880,48 @@ Einstellungen, audited) → (6) compare the funnel for 14 days against the previ
 4. Accepted small differences with the switch off: the e-mail code step shows „zu viele Versuche“ on 429 and the
    wrong-code text correctly; the gate asks `/v1/app/signup-mode` on every signed-out start; „Mein Auto schützen“ on
    the welcome screen waits up to 4 s (busy state) for the switch.
+
+## 88. Simulator screen test of app 1.7.0 (2026-12-20)
+
+Hands-on test in Expo Go against the local API (switch `signup.pay_first` off): iPhone 17 Pro (iOS 26.3, 402×874 pt),
+Android Pixel 9 emulator (411×923 dp) and the same emulator scaled to 360×640 dp (close to iPhone SE). The iPhone SE
+and 17 Pro Max simulators were not used: the simulator tool needs the owner's per-device access, which was not granted
+during the session.
+
+**End to end, all working:** welcome slides → e-mail sign-up (code from the dev inbox) → device-code offer → paywall →
+Stripe test payment → notifications step → SMS step skipped → success → car („Spitzname“, „Kennzeichen“) → free sticker
+order → „QR testen“ with a real scan on `/s/<code>` → live „Test erfolgreich“ → Start → alert screen → chat both ways
+(„Gelesen“) → Warnungen, Fahrzeuge, Konto tabs. Android sign-in, paywall, payment, car and Start too.
+
+**Fixed (each re-checked on the device):** `f2f8534` D1 welcome slide 3 photo ended in a hard edge (stale SVG "100%"
+height); D2 scroll screens were cut off ~34 pt above the iPhone home indicator; D3 empty block in the plan card after the
+consent tick (this reverses the 2026-11-25 QA choice: content below the card now moves by one line when the box is
+ticked/unticked); D4 iPhone keyboard covered the focused field; D6 Konto avatar showed „·“ for accounts without a name
+(now a person icon); D7 Start hero too tall on small phones; D8 status pill overflowed its card at 360 dp (all `Chip`s
+now wrap); D9 welcome header unreadable over busy photos on small screens. `1fb7491`…`f9083a0` D10 Android keyboard
+covered the focused field: `Screen` now adds a measured margin and scrolls the focused input above the keyboard; the
+window/screen coordinate offset (`measureInWindow` vs the keyboard's `screenY`, 54 dp in Expo Go) is calibrated while the
+keyboard is closed. Round 3 (`9cac033`) crashed on focus and was fixed in `210c0ae` before anything was built.
+Independent review of `d3ad445..f9083a0`: no critical finding, "ship with fixes" = the device checks below.
+
+**Must be checked on the 1.7.0 store builds before production** (store builds run with React Native's edge-to-edge flag
+on, Expo Go with it off — a different code path):
+1. Android (Play internal testing): Konto → Benachrichtigungen → „Handynummer“, the sign-in e-mail field, moving focus
+   from field to field, and the same at a small display size — the focused field must sit above the keyboard.
+2. Android: Start at a small display size — the „Nächster Schritt“ card should start above the tab bar.
+3. Android: the chat composer (`app/chat/[id].tsx` uses `KeyboardAvoidingView behavior={undefined}` on Android) and the
+   Warnungen report-note field — in Expo Go the chat input stayed visible, on edge-to-edge builds it may not
+   (pre-existing, not changed in 1.7.0).
+4. iPhone small screen (SE) and large (Pro Max): welcome slides, paywall, Start, Konto.
+
+**Not app defects (Expo Go only):** push and store billing are unavailable; on Android the Stripe return opened another
+cached Expo Go experience (production builds return through `parkshield://zurueck`).
+
+**Open for the owner:** the sticker hero photos show the 80×80 NFC sticker („FAHRER KONTAKTIEREN“, QR + NFC), but the
+preview „So wird Ihr Aufkleber gedruckt“ on the order step shows the personalised QR-only print („Kontaktieren Sie
+mich“). Decide which product a new customer gets and align the picture or the preview.
+
+Deferred minors from the review: the frame mock in `ui.test.tsx` should depend on `this`; tests for unmount with the
+keyboard open, mounting while it is open and two stacked Screens; a Screen mounted while the keyboard is already up
+scrolls only after the keyboard closed once; hidden Screens still poll every 300 ms; ~34 pt extra over-scroll on iOS
+while the keyboard is up.
