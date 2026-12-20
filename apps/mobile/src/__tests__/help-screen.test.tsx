@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as WebBrowser from 'expo-web-browser';
 import Help from '@/app/hilfe';
-import { t } from '@/lib/i18n';
+import { messages, t } from '@/lib/i18n';
 import { setSession } from '@/lib/session';
 
 jest.mock('expo-web-browser', () => ({
@@ -109,5 +111,22 @@ describe('Help screen', () => {
     await fireEvent.press(screen.getByTestId('help-send'));
     await waitFor(() => expect(screen.getByTestId('help-error')).toBeTruthy());
     expect(screen.getByTestId('help-message').props.value).toBe('Eine längere Frage zur App.');
+  });
+});
+
+describe('the help article on deleting the account (apps/web/lib/help-articles.ts)', () => {
+  const src = readFileSync(join(__dirname, '../../../web/lib/help-articles.ts'), 'utf8');
+
+  it('names the way in the store app 1.6.0 and in 1.7.0, with the Konto row’s own name', () => {
+    // 1.6.0: Konto → Ihre Daten → Konto löschen; 1.7.0: Konto → Ihre Daten → Datenschutz-Einstellungen.
+    expect(src).toContain(
+      'dann auf „Ihre Daten“ (in neueren App-Versionen dort auf „Datenschutz-Einstellungen“) und auf „Konto löschen“',
+    );
+    expect(src).toContain(
+      'then “Your data” (in newer app versions “Privacy settings” there) and “Delete account”',
+    );
+    expect(src).toContain(`„${messages.de.measureLink}“`);
+    expect(src).toContain(`“${messages.en.measureLink}”`);
+    expect(t('measureLink')).toBe('Datenschutz-Einstellungen');
   });
 });

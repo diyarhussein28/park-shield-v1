@@ -386,9 +386,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       title: 'Daten herunterladen oder Konto löschen',
       summary: 'Alle Ihre Daten als JSON oder PDF, und die Löschung mit 24 Stunden Bedenkzeit.',
       body: [
-        'So löschen Sie Ihr ParkShield-Konto in der App: Tippen Sie unten auf „Konto“, dann unter „Ihre Daten“ auf „Datenschutz-Einstellungen“ und auf „Konto löschen“. Zur Sicherheit melden Sie sich vorher kurz neu an.',
+        'So löschen Sie Ihr ParkShield-Konto in der App: Tippen Sie unten auf „Konto“, dann auf „Ihre Daten“ (in neueren App-Versionen dort auf „Datenschutz-Einstellungen“) und auf „Konto löschen“. Zur Sicherheit melden Sie sich vorher kurz neu an.',
         'Ohne App: Schreiben Sie von der E-Mail-Adresse Ihres Kontos an contact@park-shield.de. Sie bekommen eine E-Mail mit einem Link, mit dem Sie die Löschung bestätigen.',
-        'In den „Datenschutz-Einstellungen“ laden Sie außerdem alles herunter, was wir über Sie speichern (JSON und PDF).',
+        'Unter „Ihre Daten“ (in neueren App-Versionen „Datenschutz-Einstellungen“) laden Sie außerdem alles herunter, was wir über Sie speichern (JSON und PDF).',
         'Wenn Sie Ihr Konto löschen, sind Ihre Aufkleber sofort inaktiv und ein laufendes Abo endet. Nach 24 Stunden löschen wir Ihr Konto mit allen Daten, auch bei unseren Dienstleistern. Bis dahin können Sie die Löschung per Link in der E-Mail abbrechen.',
         'Rechnungen und Gutschriften müssen wir aus steuerlichen Gründen aufbewahren (§ 147 AO, § 14b UStG, derzeit 8 Jahre); danach werden auch sie gelöscht.',
       ],
@@ -397,9 +397,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       title: 'Downloading your data or deleting your account',
       summary: 'All your data as JSON or PDF, and deletion with 24 hours to change your mind.',
       body: [
-        'To delete your ParkShield account in the app: tap “Account” at the bottom, then “Privacy settings” under “Your data”, and “Delete account”. For security, you sign in again first.',
+        'To delete your ParkShield account in the app: tap “Account” at the bottom, then “Your data” (in newer app versions “Privacy settings” there) and “Delete account”. For security, you sign in again first.',
         'Without the app: write to contact@park-shield.de from your account’s e-mail address. You get an e-mail with a link to confirm the deletion.',
-        'In “Privacy settings” you can also download everything we store about you (JSON and PDF).',
+        'Under “Your data” (in newer app versions “Privacy settings”) you can also download everything we store about you (JSON and PDF).',
         'When you delete your account, your decals stop working at once and a running plan ends. After 24 hours we delete your account with all its data, including at our service providers. Until then you can cancel the deletion with the link in the e-mail.',
         'We have to keep invoices and credit notes for tax reasons (§ 147 AO, § 14b UStG, currently 8 years); after that they are deleted too.',
       ],
