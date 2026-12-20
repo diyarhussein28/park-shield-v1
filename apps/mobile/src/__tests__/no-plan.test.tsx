@@ -118,6 +118,23 @@ describe('Start without a plan', () => {
     expect(screen.getByText(t('sampleAlertTitle'))).toBeTruthy();
   });
 
+  it('the MUSTER stamp stays on one line (never „MUSTE / R“, owner recording 2026-12-20)', async () => {
+    await inAlerts(<Home />);
+    const stamp = await screen.findByTestId('sample-decal-stamp');
+    expect(stamp).toHaveTextContent(t('sampleDecalOverlay'));
+    expect(stamp.props.numberOfLines).toBe(1);
+    // a stamp on the fixed 80 pt picture: it does not grow with the text size, it shrinks to fit
+    expect(stamp.props.maxFontSizeMultiplier).toBe(1);
+    expect(stamp.props.adjustsFontSizeToFit).toBe(true);
+    const flat = Object.assign({}, ...[stamp.props.style].flat(3).filter(Boolean));
+    expect(flat.fontSize).toBeLessThanOrEqual(12);
+    expect(flat.maxWidth).toBe('100%');
+    // the picture's own label still names it
+    expect(screen.getByTestId('sample-decal').props.accessibilityLabel).toContain(
+      t('sampleDecalOverlay'),
+    );
+  });
+
   it('shows the greyed photo, the real sticker and one Jetzt schützen button', async () => {
     await inAlerts(<Home />);
     expect(await screen.findByTestId('home-no-plan')).toBeTruthy();

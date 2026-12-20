@@ -400,6 +400,29 @@ export function Screen({
 }
 
 /**
+ * An opaque strip in the app's navy behind the status bar (clock, Dynamic Island), exactly the top
+ * safe-area inset high, laid over the screen's top edge: on the tab screens and the SMS step the content
+ * scrolled under the clock with nothing behind it (owner's recording 2026-12-20). It covers only the
+ * status bar area, so the screens' own insets stay as they are; it takes no touches and is no element
+ * for screen readers. Nothing without a top inset.
+ */
+export function StatusBarStrip() {
+  const c = useTheme();
+  const { top } = useSafeAreaInsets();
+  if (top <= 0) return null;
+  return (
+    <View
+      testID="status-bar-strip"
+      pointerEvents="none"
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[s.statusStrip, { height: top, backgroundColor: c.bg }]}
+    />
+  );
+}
+
+/**
  * Screen title. With `highlight` (a substring of `children`) that part is drawn in the highlight
  * colour (blue, or yellow with `tone="yellow"`); the text still wraps and scales with Dynamic Type.
  */
@@ -698,6 +721,7 @@ const s = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { flexGrow: 1 },
   screenBody: { flex: 1, padding: space.lg, gap: space.md },
+  statusStrip: { position: 'absolute', top: 0, left: 0, right: 0 },
   button: {
     borderRadius: radius.pill,
     paddingHorizontal: space.lg,

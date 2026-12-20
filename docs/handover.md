@@ -3983,3 +3983,31 @@ by the owner). What changed (`components/subscription.tsx` `CheckoutForm`, `app/
 
 Checked in the iPhone 17 Pro simulator (Expo Go, Stripe path): cards, VAT and facts per plan, „Mehr lesen“, the sheet.
 Not checked: the store path on a TestFlight/Play build (store prices, coupon lines, the iOS code step).
+
+### 88c. Owner's screen recordings of 1.7.0 (21) (2026-12-20, late evening)
+
+The owner recorded two journeys on his iPhone (existing account, new account). Two reviewers went through 311 frames
+(70 findings, many duplicates); the real defects were fixed (`fix(app)` commit after `7c73f83`):
+
+1. Demo coach text invisible on the device (opacity fade from 0 on the native driver stayed at 0): text now always
+   opaque, a short JS-driven slide only; same rule in the notification preview and the sticker-test result card.
+2. Leaving the demo kept the demo's pushed screens in the stack; after sign-in they loaded the demo vehicle from the
+   real API („Etwas ist schiefgelaufen“ under the paywall). `clearDemoStack` (`dismissAll`) runs before every exit.
+3. `/erfolg` showed the first-car set-up to an account that already has a car: now „Ihr Schutz ist aktiv“ → Start.
+4. Lifetime buyers no longer read „Abo“ in UI texts (paywall lock line with Lifetime selected, Konto row and plan
+   page „Tarif & Rechnungen“, store withdraw/receipts lines, Fahrzeuge sticker card). Lawyer: `stickerNotice` and
+   `printPersonalNotice` still say „Widerruf des Abos“; `storeWithdrawTextLifetime` is the old withdrawal line with
+   „Dieses Abo“ → „Diesen Tarif“ (TODO LEGAL REVIEW).
+5. A navy strip behind the status bar on the four tabs and the notification set-up (content no longer runs under the
+   clock / Dynamic Island); not in the demo.
+6. Navigation theme background navy (no white corners while screens slide). The native window colour needs a build
+   (`expo-system-ui` + `backgroundColor`, version bump) — not done.
+7. „MUSTER“ stamp on one line. 8. „inklusiven“ grammar in three portal texts. 9. After „Zahlung erhalten“ the paywall
+   no longer flashes back (new `paid` state; pay-first and restore unchanged).
+
+Not defects (explained to the owner): the old paywall on the first start after an update (expo-updates applies it on
+the next cold start); Lifetime moving between test accounts without an Apple sheet (one sandbox Apple ID owns one
+Lifetime; RevenueCat transferred it 17:01 → 19:41 → 19:52 UTC, the old account had only an expired row); the iOS
+notification prompt on the paywall (it followed „Später“ → „Sollen wir Sie erinnern?“ → „Ja, erinnern“); „In ca.
+30 Min“ keeps an alert open (by design). Still open for the owner: the print preview shows the personalised QR-only
+design while the photos show the NFC stock sticker (§88); „DRINGLICH“ on every alert push.

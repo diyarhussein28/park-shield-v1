@@ -319,3 +319,42 @@ it('sign-in shows the website logo and wordmark', async () => {
   await fireEvent.press(screen.getByTestId('to-signup'));
   expect(mockReplace).toHaveBeenCalledWith('/registrieren');
 });
+
+describe('the plan row says „Abo“ only for a subscription (owner recording 2026-12-20)', () => {
+  const withPlan = (plan: Record<string, unknown>) => {
+    global.fetch = jest.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () =>
+        url.endsWith('/v1/billing/subscription')
+          ? {
+              subscription: {
+                plan: 'standard',
+                status: 'active',
+                contractNo: 'PS-1',
+                currentPeriodEnd: null,
+                cancelAtPeriodEnd: false,
+                ...plan,
+              },
+            }
+          : {},
+    })) as unknown as typeof fetch;
+  };
+
+  it('yearly: „Abo & Rechnungen“', async () => {
+    withPlan({ interval: 'year' });
+    await render(<Account />);
+    await screen.findByText(`ParkShield · ${pt('account.statusActive')}`);
+    expect(within(screen.getByTestId('row-plan')).getByText(t('planRow'))).toBeTruthy();
+  });
+
+  it('Lifetime: „Tarif & Rechnungen“, no „Abo“', async () => {
+    withPlan({ interval: 'lifetime', lifetime: true });
+    await render(<Account />);
+    await screen.findByText(`ParkShield · ${pt('account.statusActive')}`);
+    const row = screen.getByTestId('row-plan');
+    await waitFor(() => expect(within(row).getByText(t('planRowLifetime'))).toBeTruthy());
+    expect(t('planRowLifetime')).toBe('Tarif & Rechnungen');
+    expect(within(row).queryByText(t('planRow'))).toBeNull();
+  });
+});

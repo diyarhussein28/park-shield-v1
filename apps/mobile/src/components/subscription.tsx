@@ -25,6 +25,7 @@ import { ApiError, api } from '@/lib/api';
 import { useOptionalAuth } from '@/lib/auth';
 import {
   STICKER_VALUE_CENTS,
+  isLifetimePlan,
   isStoreProvider,
   refundRouteUrl,
   storeErrorKey,
@@ -258,6 +259,8 @@ interface CheckoutTexts {
 export type CheckoutState =
   | 'idle'
   | 'confirming'
+  // The server confirmed the purchase: only the confirmation stays until the next screen has landed.
+  | 'paid'
   | 'failed'
   | 'canceled'
   | 'failed_store'
@@ -320,6 +323,7 @@ export function CheckoutForm({
   onSecure,
   onNeedAccount,
   showFeatures = true,
+  onConfirming,
 }: {
   onPaid: () => void;
   /** Pay first: a purchase without a verified e-mail continues on „Konto sichern“. */
@@ -328,6 +332,11 @@ export function CheckoutForm({
   onNeedAccount?: () => void;
   /** The plan's feature list above the plans; the paywall shows its own four benefits instead. */
   showFeatures?: boolean;
+  /**
+   * True from „Zahlung erhalten“ (the payment is being confirmed, or is confirmed) until the form leaves
+   * that state: the paywall then hides what belongs to choosing (demo, „Später“).
+   */
+  onConfirming?: (on: boolean) => void;
 }) {
   const c = useTheme();
   const store = isStoreBillingAvailable();
@@ -383,6 +392,14 @@ export function CheckoutForm({
     if (state === 'canceled') track('purchase_cancelled');
     if (state === 'failed' || state === 'failed_store') track('purchase_failed');
   }, [state]);
+  const confirmingNow = state === 'confirming' || state === 'paid';
+  const onConfirmingRef = useRef(onConfirming);
+  useEffect(() => {
+    onConfirmingRef.current = onConfirming;
+  });
+  useEffect(() => {
+    onConfirmingRef.current?.(confirmingNow);
+  }, [confirmingNow]);
   // Store coupon (design §11): the checked coupon, the store's own prices of its offers (Android) and
   // the iOS step that shows Apple's code before Apple's sheet.
   const [coupon, setCoupon] = useState<CouponCheck | null>(null);
@@ -738,7 +755,9 @@ export function CheckoutForm({
     setState('confirming');
     for (let i = 0; i < 6; i++) {
       if ((await probe()).status === 'active') {
-        setState('idle');
+        // Never back to the form while the next screen lands (owner's recording 2026-12-20: the plan
+        // cards and the ticked box flashed up for a second after „Zahlung erhalten“).
+        setState('paid');
         onPaid();
         return;
       }
@@ -878,10 +897,15 @@ export function CheckoutForm({
       const id = iosAppUser.current ?? userId;
       if (id) await syncAppleRedemption(id);
       if ((await syncStore()).status === 'active') {
-        setState('idle');
         // Pay first: found by this sync, so „Konto sichern“ follows without another one.
-        if (sessionless) await afterPurchase(false);
-        else onPaid();
+        if (sessionless) {
+          setState('idle');
+          await afterPurchase(false);
+        } else {
+          // As after the sheet: only the confirmation until the next screen has landed.
+          setState('paid');
+          onPaid();
+        }
         return true;
       }
       if (showNotYet) setIosNotYet(true);
@@ -1069,7 +1093,12 @@ export function CheckoutForm({
     }
   };
 
-  if (state === 'confirming') return <Banner tone="info">{t('payChecking')}</Banner>;
+  if (confirmingNow)
+    return (
+      <Banner tone="info" testID="pay-checking">
+        {t('payChecking')}
+      </Banner>
+    );
   if (texts === null) return <P muted>{pt('checkout.textsLoading')}</P>;
   if (texts === 'error') return <Banner tone="err">{pt('checkout.textsMissing')}</Banner>;
 
@@ -1337,10 +1366,11 @@ export function CheckoutForm({
       <View style={s.secure}>
         <Icon name="lock" size={16} color={c.muted} />
         <Text style={[typeScale.caption, { color: c.muted, flexShrink: 1 }]}>
+          {/* Lifetime is paid once: no „Abo“ to manage (owner's recording 2026-12-20). */}
           {store
             ? Platform.OS === 'ios'
-              ? t('payStoreSecureIos')
-              : t('payStoreSecureAndroid')
+              ? t(lifetime ? 'payStoreSecureIosLifetime' : 'payStoreSecureIos')
+              : t(lifetime ? 'payStoreSecureAndroidLifetime' : 'payStoreSecureAndroid')
             : t('paySecure')}
         </Text>
       </View>
@@ -1707,7 +1737,7 @@ export function ContractCard({
       {withdrawal && (
         <View style={s.part} testID="contract-withdraw">
           <P>{t('withdrawUntil', { date: longDate(withdrawal) })}</P>
-          {store && <P muted>{t('storeWithdrawText', { store: name })}</P>}
+          {store && <P muted>{storeWithdrawText(sub)}</P>}
           <Button
             variant="secondary"
             label={t('withdrawButton')}
@@ -1758,6 +1788,21 @@ export function ContractCard({
   );
 }
 
+/**
+ * „Über Widerruf und Erstattung entscheidet {store}“ for a store purchase: „Dieses Abo“, or for Lifetime
+ * (paid once, no subscription) „Diesen Tarif“ (owner's recording 2026-12-20).
+ */
+export const storeWithdrawText = (sub: SubscriptionSummary) =>
+  t(isLifetimePlan(sub) ? 'storeWithdrawTextLifetime' : 'storeWithdrawText', {
+    store: storeName(sub.provider),
+  });
+
+/** „Belege für Ihr Abo“ from the store, or for Lifetime „für Ihren Kauf“ (2026-12-20). */
+export const storeReceiptsText = (sub: SubscriptionSummary | null | undefined) =>
+  t(isLifetimePlan(sub) ? 'storeReceiptsLifetime' : 'storeReceipts', {
+    store: storeName(sub?.provider),
+  });
+
 /** The store's refund route for a store subscriber (A6): Apple „Problem melden“, Google Play orders. */
 export function StoreRefundCard({ sub }: { sub: SubscriptionSummary }) {
   const url = refundRouteUrl(sub);
@@ -1766,7 +1811,7 @@ export function StoreRefundCard({ sub }: { sub: SubscriptionSummary }) {
   return (
     <Card>
       <View testID="store-refund" style={s.part}>
-        <P>{t('storeWithdrawText', { store: name })}</P>
+        <P>{storeWithdrawText(sub)}</P>
         <Button
           label={t('storeRefundButton', { store: name })}
           onPress={() => void Linking.openURL(url)}

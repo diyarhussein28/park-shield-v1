@@ -76,7 +76,10 @@ export default function Plans() {
     check();
     return navigation.addListener('focus', check);
   }, [navigation]);
-  const closable = (newAccount || payFirst) && !canGoBack;
+  // „Zahlung erhalten“: the payment is being confirmed or is confirmed. Only the confirmation shows until
+  // the next screen has landed; nothing to choose or skip (owner's recording 2026-12-20).
+  const [confirming, setConfirming] = useState(false);
+  const closable = (newAccount || payFirst) && !canGoBack && !confirming;
   // Complimentary access (docs/complimentary-access.md): nothing to buy, straight on to the car. Only a
   // full session can hold it; without one the request would only answer 401.
   const [free, setFree] = useState(false);
@@ -198,7 +201,7 @@ export default function Plans() {
         ))}
       </View>
       {/* Pay first: existing customers and complimentary access sign in instead of buying (spec §6.1). */}
-      {payFirst && (
+      {payFirst && !confirming && (
         <Button
           label={t('paywallSignIn')}
           variant="ghost"
@@ -217,10 +220,11 @@ export default function Plans() {
         onPaid={() => router.replace('/benachrichtigung-einrichten')}
         onSecure={() => router.replace('/konto-sichern')}
         onNeedAccount={() => router.push('/registrieren')}
+        onConfirming={setConfirming}
       />
       {/* First try it: the real app, read-only, with the demo data (2026-12-18); a text link under the
           form since 2026-12-20. */}
-      {demoOn && (
+      {demoOn && !confirming && (
         <Button
           label={t('demoTry')}
           variant="ghost"
@@ -231,7 +235,7 @@ export default function Plans() {
           testID="paywall-demo"
         />
       )}
-      {(newAccount || payFirst) && (
+      {(newAccount || payFirst) && !confirming && (
         <Button
           label={t('paywallLater')}
           variant="ghost"

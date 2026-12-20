@@ -21,6 +21,7 @@ import {
   ProgressBar,
   Screen,
   Section,
+  StatusBarStrip,
   Title,
   FIELD_GAP,
   FOCUS_POLL_MS,
@@ -726,5 +727,41 @@ describe('the focused field on Android (simulator screen test 2026-12-20, D10 ro
     await wait(SETTLE_MS + FOCUS_POLL_MS);
     expect(scrollTo).not.toHaveBeenCalled();
     expect(screen.getByTestId('screen-scroll').props.onScroll).toBeUndefined();
+  });
+});
+
+describe('the navy strip behind the status bar (owner recording 2026-12-20)', () => {
+  const insets = mockInsets;
+  afterEach(() => {
+    mockInsets = insets;
+  });
+
+  it('is exactly the top inset high, opaque navy, over the top edge, and takes no touches', async () => {
+    mockInsets = { top: 62, bottom: 34, left: 0, right: 0 };
+    await render(<StatusBarStrip />);
+    const strip = screen.getByTestId('status-bar-strip', { includeHiddenElements: true });
+    expect(style(strip)).toMatchObject({
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 62,
+      backgroundColor: '#0b1220',
+    });
+    expect(strip.props.pointerEvents).toBe('none');
+    // decoration: no element for screen readers
+    expect(screen.queryByTestId('status-bar-strip')).toBeNull();
+  });
+
+  it('follows the inset (an Android status bar) and is not there without one', async () => {
+    mockInsets = { top: 24, bottom: 0, left: 0, right: 0 };
+    const view = await render(<StatusBarStrip />);
+    expect(
+      style(screen.getByTestId('status-bar-strip', { includeHiddenElements: true })).height,
+    ).toBe(24);
+    await view.unmount();
+    mockInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+    await render(<StatusBarStrip />);
+    expect(screen.queryByTestId('status-bar-strip', { includeHiddenElements: true })).toBeNull();
   });
 });

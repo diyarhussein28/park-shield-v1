@@ -452,3 +452,34 @@ describe('under the button', () => {
     expect(screen.queryByTestId('coupon-input')).toBeNull();
   });
 });
+
+describe('Lifetime never says „Abo“ (owner recording 2026-12-20)', () => {
+  it('the payment line under the button: „Abo verwalten“ for yearly, „einmalig bezahlt“ for Lifetime', async () => {
+    mockStore = true;
+    await show();
+    await screen.findByTestId('restore');
+    // yearly (iOS in tests): today's text
+    expect(screen.getByText(t('payStoreSecureIos'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('plan-lifetime'));
+    expect(screen.getByText(t('payStoreSecureIosLifetime'))).toBeTruthy();
+    expect(screen.queryByText(t('payStoreSecureIos'))).toBeNull();
+    await fireEvent.press(screen.getByTestId('plan-year'));
+    expect(screen.getByText(t('payStoreSecureIos'))).toBeTruthy();
+  });
+
+  it('the Lifetime texts carry no „Abo“ in either language', () => {
+    for (const l of ['de', 'en'] as const) {
+      setLang(l);
+      for (const key of [
+        'payStoreSecureIosLifetime',
+        'payStoreSecureAndroidLifetime',
+        'storeWithdrawTextLifetime',
+        'storeReceiptsLifetime',
+        'welcomeCtaTextLifetime',
+        'planRowLifetime',
+      ] as const)
+        expect(t(key, { store: 'Apple' })).not.toMatch(/\bAbo|subscription/i);
+    }
+    setLang('de');
+  });
+});

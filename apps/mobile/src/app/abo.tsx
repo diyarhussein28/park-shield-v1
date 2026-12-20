@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Choice, GlassList, ListRow, SectionLabel, Segmented } from '@/components/form';
@@ -12,10 +12,11 @@ import {
   endedText,
   stickerValueText,
   storeName,
+  storeReceiptsText,
 } from '@/components/subscription';
 import { Banner, Button, Card, P, Screen, Title, useTheme } from '@/components/ui';
 import { api } from '@/lib/api';
-import { isStoreProvider } from '@/lib/billing';
+import { isLifetimePlan, isStoreProvider } from '@/lib/billing';
 import { lang, t } from '@/lib/i18n';
 import { LANG_NAMES, switchLanguage } from '@/lib/language';
 import {
@@ -129,6 +130,10 @@ export default function Subscription() {
 
   return (
     <Screen>
+      {/* Lifetime: „Tarif & Rechnungen“, never „Abo“ (owner's recording 2026-12-20). */}
+      {sub !== undefined && (
+        <Stack.Screen options={{ title: t(isLifetimePlan(sub) ? 'planRowLifetime' : 'planRow') }} />
+      )}
       {sub?.status === 'past_due' && <PastDue sub={sub} />}
 
       {sub === undefined ? null : sub ? (
@@ -202,7 +207,7 @@ export default function Subscription() {
         )}
         {isStoreProvider(sub?.provider) && (
           <P muted style={s.note}>
-            {t('storeReceipts', { store: storeName(sub?.provider) })}
+            {storeReceiptsText(sub)}
           </P>
         )}
       </View>

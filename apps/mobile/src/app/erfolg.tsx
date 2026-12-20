@@ -103,6 +103,10 @@ function NextSteps() {
  * new car goes through the set-up's sticker step and test, Task 14.) The target is decided before
  * navigating (an owner who already has a car, e.g. a renewed plan, goes to Fahrzeuge, the set-up's own
  * rule), so no later replace fights the notification screen pushed above it.
+ *
+ * An owner who already has a car (a renewed plan, a second purchase; owner's recording 2026-12-20) is not
+ * offered the first-car set-up: „Ihr Schutz ist aktiv“ and one button to Start. Until the vehicles are
+ * read only the logo shows, so neither version flashes; offline counts as no car (the set-up, as before).
  */
 export default function Success() {
   const router = useRouter();
@@ -110,6 +114,8 @@ export default function Success() {
   // A Lifetime purchase is no subscription: „Ihr Abo läuft“ would be wrong (device test 2026-12-10).
   const [lifetime, setLifetime] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The account has a car already: null while read.
+  const [hasCar, setHasCar] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (kind !== 'paid') return;
@@ -121,6 +127,16 @@ export default function Success() {
       on = false;
     };
   }, [kind]);
+
+  useEffect(() => {
+    let on = true;
+    void api<{ vehicles: PortalVehicle[] }>('/v1/vehicles')
+      .then((r) => on && setHasCar(r.vehicles.length > 0))
+      .catch(() => on && setHasCar(false));
+    return () => {
+      on = false;
+    };
+  }, []);
 
   // Our explanation, then the system prompt; only once and only while iOS / Android can still ask.
   const askPush = async () => {
@@ -145,9 +161,45 @@ export default function Success() {
     await askPush();
   };
 
+  // The car exists already: Start, then the same notification question as above.
+  const toStart = async () => {
+    router.replace('/');
+    await askPush();
+  };
+
+  const header = (
+    <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
+  );
+  if (hasCar === null)
+    return (
+      <Screen>
+        {header}
+        <View style={s.hero}>
+          <PulsingLogo />
+        </View>
+      </Screen>
+    );
+  if (hasCar)
+    return (
+      <Screen>
+        {header}
+        <View style={s.hero} testID="success-active">
+          <PulsingLogo />
+          <View style={s.center}>
+            <Title highlight={t('successActiveTitleHl')}>{t('successActiveTitle')}</Title>
+          </View>
+          <P muted style={s.centerText}>
+            {kind === 'free'
+              ? t('complimentarySuccessText')
+              : t(lifetime ? 'successActiveLifetimeText' : 'successActiveText')}
+          </P>
+        </View>
+        <Button label={t('successToStart')} onPress={() => void toStart()} testID="success-start" />
+      </Screen>
+    );
   return (
     <Screen>
-      <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
+      {header}
       <View style={s.hero}>
         <PulsingLogo />
         <View style={s.center}>

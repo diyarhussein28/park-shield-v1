@@ -35,35 +35,32 @@ function NotifPreview({
 }) {
   const reduced = useReducedMotion();
   const y = useState(() => new Animated.Value(slideIn ? -22 : 0))[0];
-  const o = useState(() => new Animated.Value(slideIn ? 0 : 1))[0];
   useEffect(() => {
     if (!slideIn) return;
     if (reduced) {
       // Reduce Motion (also when it resolves after the first render): final state at once.
       y.setValue(0);
-      o.setValue(1);
       return;
     }
-    // One short slide-in (0.8 s), no loop.
-    const anim = Animated.parallel([
-      Animated.timing(y, {
-        toValue: 0,
-        duration: 800,
-        easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-        useNativeDriver: true,
-      }),
-      Animated.timing(o, { toValue: 1, duration: 500, useNativeDriver: true }),
-    ]);
+    // One short slide-in (0.8 s), no loop. No fade from 0 and JS-driven: a native opacity animation
+    // from 0 stayed invisible on the device (coach card, owner's recording 2026-12-20), so the text
+    // never depends on an animation finishing.
+    const anim = Animated.timing(y, {
+      toValue: 0,
+      duration: 800,
+      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+      useNativeDriver: false,
+    });
     anim.start();
     return () => anim.stop();
-  }, [slideIn, reduced, y, o]);
+  }, [slideIn, reduced, y]);
   return (
     <Animated.View
       testID={slideIn ? 'push-preview-new' : 'push-preview-old'}
       style={[
         n.card,
         faded && { opacity: 0.72, transform: [{ scale: 0.95 }], marginTop: -4 },
-        slideIn && !reduced && { opacity: o, transform: [{ translateY: y }] },
+        slideIn && !reduced && { transform: [{ translateY: y }] },
       ]}
     >
       <View style={n.appIcon}>

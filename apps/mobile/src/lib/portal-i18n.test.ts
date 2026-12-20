@@ -6,3 +6,12 @@ it('uses the website texts, with ICU dates and plurals', () => {
     /19\. November 2027/,
   );
 });
+
+it('says „den inklusiven Aufkleber“ in the Fahrzeuge step (owner recording 2026-12-20)', () => {
+  expect(pt('portal.how1Text')).toContain('den inklusiven Aufkleber bestellen');
+  // the same adjective ending in the portal's other two sentences
+  expect(pt('setup.decalText')).toContain('Ihren inklusiven Aufkleber');
+  expect(pt('order.used')).toContain('Ihr inklusiver Aufkleber');
+  for (const key of ['portal.how1Text', 'setup.decalText', 'order.used'] as const)
+    expect(pt(key)).not.toMatch(/inklusive Aufkleber/);
+});

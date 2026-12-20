@@ -337,7 +337,7 @@ const de = {
     howIntro: 'So kommt eine Warnung bei Ihnen an, ohne dass jemand Ihre Daten sieht.',
     how1Title: 'Aufkleber anbringen',
     how1Text:
-      'PDF ausdrucken oder den inklusive Aufkleber bestellen und gut sichtbar hinter die Scheibe legen.',
+      'PDF ausdrucken oder den inklusiven Aufkleber bestellen und gut sichtbar hinter die Scheibe legen.',
     how2Title: 'Jemand scannt den Code',
     how2Text:
       'Die Handykamera öffnet die ParkShield-Seite Ihres Fahrzeugs. Dort wählt die Person das Problem, zum Beispiel „Licht brennt noch“. Ohne App, ohne Ihre Nummer zu sehen.',
@@ -902,7 +902,7 @@ const de = {
     vehicleText:
       'Ein Spitzname reicht, zum Beispiel „Der Blaue“. Er hilft der Person am Auto, das richtige Fahrzeug zu erkennen. Ihr QR-Code entsteht sofort.',
     decalText:
-      'Drucken Sie den QR-Code aus oder bestellen Sie Ihren inklusive Aufkleber per Post. Legen Sie ihn hinter die Windschutzscheibe und scannen Sie ihn einmal selbst. Dann wissen Sie sicher, dass Warnungen ankommen.',
+      'Drucken Sie den QR-Code aus oder bestellen Sie Ihren inklusiven Aufkleber per Post. Legen Sie ihn hinter die Windschutzscheibe und scannen Sie ihn einmal selbst. Dann wissen Sie sicher, dass Warnungen ankommen.',
     decalButton: 'Aufkleber bestellen und testen',
     appText:
       'Installieren Sie die ParkShield-App auf Ihrem Handy, melden Sie sich mit Ihrer E-Mail-Adresse an und erlauben Sie Mitteilungen. Nur so erfahren Sie sofort von Warnungen.',
@@ -1073,7 +1073,7 @@ const de = {
       'Versand derzeit nur innerhalb Deutschlands. Die Adresse löschen wir 90 Tage nach der Zustellung.',
     submit: 'Inklusive Aufkleber bestellen',
     submitted: 'Bestellt! Wir melden uns per E-Mail, sobald der Aufkleber unterwegs ist.',
-    used: 'Ihr inklusive Aufkleber wurde bereits bestellt. Weitere Aufkleber gibt es bald im Shop; das PDF ist jederzeit kostenlos.',
+    used: 'Ihr inklusiver Aufkleber wurde bereits bestellt. Weitere Aufkleber gibt es bald im Shop; das PDF ist jederzeit kostenlos.',
     orders: 'Bestellungen',
     orderLine: 'Aufkleber für „{nickname}“ vom {date, date, medium}: {status}',
     status_paid: 'bestellt',

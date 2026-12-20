@@ -1,6 +1,6 @@
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { Stack, usePathname, useRouter, useSegments, type Href } from 'expo-router';
+import { Stack, ThemeProvider, usePathname, useRouter, useSegments, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
@@ -14,7 +14,7 @@ import { Intro, IntroCover } from '@/components/intro';
 import { DEMO_BAR_HEIGHT, DemoBar } from '@/components/demo-end';
 import { barTop } from '@/components/tab-bar';
 import { LockScreen } from '@/components/lock-screen';
-import { Loading } from '@/components/ui';
+import { Loading, StatusBarStrip } from '@/components/ui';
 import {
   getAdChoice,
   HAS_ANALYTICS,
@@ -26,7 +26,14 @@ import {
 import { AlertsProvider } from '@/lib/alerts-store';
 import { setNotSecuredHandler } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { demoExitPending, endDemo, openDemoPush, useDemo } from '@/lib/demo-mode';
+import {
+  clearDemoStack,
+  demoActive,
+  demoExitPending,
+  endDemo,
+  openDemoPush,
+  useDemo,
+} from '@/lib/demo-mode';
 import { onLangChange, t, type Lang } from '@/lib/i18n';
 import {
   payFirstActive,
@@ -54,7 +61,7 @@ import {
   statusPushOf,
 } from '@/lib/push';
 import { statusChanged } from '@/lib/vehicle-status';
-import { NO_WAY_BACK, stackOptions } from '@/theme/navigation';
+import { NO_WAY_BACK, navTheme, stackOptions } from '@/theme/navigation';
 import { HEADING_FONT, HEADING_FONT_BOLD, useTheme } from '@/theme/tokens';
 
 /**
@@ -168,6 +175,16 @@ export function gateTarget(s: {
   return s.lockEnabled ? ('/' as Href) : { pathname: '/app-sperre', params: { next: 'home' } };
 }
 
+/**
+ * Where the navy strip lies behind the status bar (owner's recording 2026-12-20): the four tabs and the
+ * notification step after the payment (its SMS step), whose content scrolled under the clock. Laid over
+ * the navigator in window coordinates, so it never depends on where a screen's own frame starts (under
+ * or below a native header). Not in the demo: its bar already fills the status bar area.
+ */
+export function statusStripOn(first: string, demo: boolean): boolean {
+  return !demo && (first === '(tabs)' || first === 'benachrichtigung-einrichten');
+}
+
 /** The app shell (exported for the demo-bar mount test). */
 export function Gate() {
   const c = useTheme();
@@ -220,6 +237,8 @@ export function Gate() {
     // „Konto sichern“ needs the real API: the read-only demo answers every change with demo_read_only.
     // Leaving it re-runs this effect, which then routes (once).
     if (demo && signedInNow && secure === 'required') {
+      // Nothing of the demo stays beneath „Konto sichern“ (owner's recording 2026-12-20).
+      clearDemoStack(router);
       endDemo();
       return;
     }
@@ -326,11 +345,20 @@ export function Gate() {
     };
     // „Bin gleich zurück“: the pre-expiry push and its actions lead to the vehicle.
     const openVehicle = (id: string) => router.push({ pathname: '/fahrzeug/[id]', params: { id } });
-    // A subscribe reminder (design 2026-12-15 §A4) opens the paywall; everything else as before.
-    const respond = (r: Notifications.NotificationResponse) =>
-      subscribePushOf(r.notification.request.content.data)
-        ? router.push('/tarif')
-        : void handleResponse(r, open, openVehicle);
+    // A subscribe reminder (design 2026-12-15 §A4) opens the paywall; everything else as before. A real
+    // alert ends a running demo (handleResponse): its screens leave the stack before the alert opens.
+    const respond = (r: Notifications.NotificationResponse) => {
+      if (subscribePushOf(r.notification.request.content.data)) return router.push('/tarif');
+      const inDemo = demoActive();
+      void handleResponse(
+        r,
+        (id, target) => {
+          if (inDemo) clearDemoStack(router);
+          open(id, target);
+        },
+        openVehicle,
+      );
+    };
     void Notifications.getLastNotificationResponseAsync().then((r) => {
       if (r && !demoPushOf(r)) {
         respond(r);
@@ -368,48 +396,51 @@ export function Gate() {
     !demo &&
     segments[0] !== 'tarif';
   const stack = (
-    <Stack
-      screenOptions={{
-        ...stackOptions(c),
-        headerBackTitle: t('back'),
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('homeTitle') }} />
-      <Stack.Screen name="willkommen" options={{ headerShown: false }} />
-      <Stack.Screen name="messung" options={{ title: '' }} />
-      {/* The screen carries its own title; the header stays empty (P5). */}
-      <Stack.Screen name="anmelden" options={{ title: '', headerBackVisible: false }} />
-      <Stack.Screen name="registrieren" options={{ title: '', headerBackVisible: false }} />
-      <Stack.Screen name="profil" options={{ title: pt('profile.title') }} />
-      <Stack.Screen name="email-aendern" options={{ title: t('emailChangeTitle') }} />
-      <Stack.Screen name="nummer-aendern" options={{ title: t('phoneChangeTitle') }} />
-      <Stack.Screen name="app-sperre" options={{ title: '' }} />
-      <Stack.Screen name="tarif" options={{ title: '' }} />
-      {/* Pay first: no way back while the purchase waits for a verified e-mail (no arrow, no swipe). */}
-      <Stack.Screen name="konto-sichern" options={NO_WAY_BACK} />
-      <Stack.Screen name="erfolg" options={{ title: '' }} />
-      <Stack.Screen name="abo" options={{ title: t('planRow') }} />
-      <Stack.Screen name="push-erlauben" options={{ title: '', presentation: 'modal' }} />
-      <Stack.Screen name="alerts/[id]" options={{ title: t('alertTitle') }} />
-      <Stack.Screen name="chat/[id]" options={{ title: t('chatTitle') }} />
-      <Stack.Screen name="fahrzeug/[id]" options={{ title: pt('portal.vehicles') }} />
-      <Stack.Screen name="fahrzeug/drucken/[id]" options={{ title: t('printTitle') }} />
-      <Stack.Screen name="fahrzeug/bestellt" options={{ title: '' }} />
-      <Stack.Screen name="fahrzeug/neuer-code/[id]" options={{ title: t('newCodeTitle') }} />
-      <Stack.Screen name="aktivieren" options={{ title: pt('claim.title') }} />
-      <Stack.Screen name="app/aktivieren" options={{ headerShown: false }} />
-      <Stack.Screen name="fahrzeug/foto/[id]" options={{ title: t('carPhotoTitle') }} />
-      <Stack.Screen name="benachrichtigungen" options={{ title: pt('channels.title') }} />
-      <Stack.Screen name="zustellung" options={{ title: pt('deliveryHelp.title') }} />
-      <Stack.Screen name="kuendigen" options={{ title: pt('common.footer.cancelContract') }} />
-      <Stack.Screen name="widerrufen" options={{ title: pt('common.footer.withdrawContract') }} />
-      {/* The same name as its Konto row and the help article: „Datenschutz-Einstellungen“. */}
-      <Stack.Screen name="daten" options={{ title: t('measureLink') }} />
-      <Stack.Screen name="zurueck" options={{ headerShown: false }} />
-      <Stack.Screen name="hilfe" options={{ title: t('help') }} />
-      <Stack.Screen name="app/anmelden" options={{ headerShown: false }} />
-      <Stack.Screen name="app/alerts/[id]" options={{ headerShown: false }} />
-    </Stack>
+    // Navy behind sliding screens, never the library's light default (white corners, 2026-12-20).
+    <ThemeProvider value={navTheme(c)}>
+      <Stack
+        screenOptions={{
+          ...stackOptions(c),
+          headerBackTitle: t('back'),
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('homeTitle') }} />
+        <Stack.Screen name="willkommen" options={{ headerShown: false }} />
+        <Stack.Screen name="messung" options={{ title: '' }} />
+        {/* The screen carries its own title; the header stays empty (P5). */}
+        <Stack.Screen name="anmelden" options={{ title: '', headerBackVisible: false }} />
+        <Stack.Screen name="registrieren" options={{ title: '', headerBackVisible: false }} />
+        <Stack.Screen name="profil" options={{ title: pt('profile.title') }} />
+        <Stack.Screen name="email-aendern" options={{ title: t('emailChangeTitle') }} />
+        <Stack.Screen name="nummer-aendern" options={{ title: t('phoneChangeTitle') }} />
+        <Stack.Screen name="app-sperre" options={{ title: '' }} />
+        <Stack.Screen name="tarif" options={{ title: '' }} />
+        {/* Pay first: no way back while the purchase waits for a verified e-mail (no arrow, no swipe). */}
+        <Stack.Screen name="konto-sichern" options={NO_WAY_BACK} />
+        <Stack.Screen name="erfolg" options={{ title: '' }} />
+        <Stack.Screen name="abo" options={{ title: t('planRow') }} />
+        <Stack.Screen name="push-erlauben" options={{ title: '', presentation: 'modal' }} />
+        <Stack.Screen name="alerts/[id]" options={{ title: t('alertTitle') }} />
+        <Stack.Screen name="chat/[id]" options={{ title: t('chatTitle') }} />
+        <Stack.Screen name="fahrzeug/[id]" options={{ title: pt('portal.vehicles') }} />
+        <Stack.Screen name="fahrzeug/drucken/[id]" options={{ title: t('printTitle') }} />
+        <Stack.Screen name="fahrzeug/bestellt" options={{ title: '' }} />
+        <Stack.Screen name="fahrzeug/neuer-code/[id]" options={{ title: t('newCodeTitle') }} />
+        <Stack.Screen name="aktivieren" options={{ title: pt('claim.title') }} />
+        <Stack.Screen name="app/aktivieren" options={{ headerShown: false }} />
+        <Stack.Screen name="fahrzeug/foto/[id]" options={{ title: t('carPhotoTitle') }} />
+        <Stack.Screen name="benachrichtigungen" options={{ title: pt('channels.title') }} />
+        <Stack.Screen name="zustellung" options={{ title: pt('deliveryHelp.title') }} />
+        <Stack.Screen name="kuendigen" options={{ title: pt('common.footer.cancelContract') }} />
+        <Stack.Screen name="widerrufen" options={{ title: pt('common.footer.withdrawContract') }} />
+        {/* The same name as its Konto row and the help article: „Datenschutz-Einstellungen“. */}
+        <Stack.Screen name="daten" options={{ title: t('measureLink') }} />
+        <Stack.Screen name="zurueck" options={{ headerShown: false }} />
+        <Stack.Screen name="hilfe" options={{ title: t('help') }} />
+        <Stack.Screen name="app/anmelden" options={{ headerShown: false }} />
+        <Stack.Screen name="app/alerts/[id]" options={{ headerShown: false }} />
+      </Stack>
+    </ThemeProvider>
   );
   return (
     <>
@@ -434,6 +465,7 @@ export function Gate() {
       ) : (
         stack
       )}
+      {statusStripOn(segments[0] ?? '', demo) && <StatusBarStrip />}
       {waiting && (
         <View
           testID="gate-wait"

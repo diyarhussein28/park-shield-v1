@@ -43,6 +43,8 @@ jest.mock('expo-router', () => ({
   ),
   usePathname: () => '/',
   useSegments: () => mockSegments,
+  ThemeProvider: ({ children }: { children?: unknown }) => children,
+  DefaultTheme: { dark: false, colors: {}, fonts: {} },
 }));
 // The intro the layout renders is counted, so „never rendered“ covers every frame of the start.
 jest.mock('@/components/intro', () => {

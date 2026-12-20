@@ -9,7 +9,14 @@ import { Button } from './ui';
  * welcome print is ordered. The welcome print is no longer queued by itself; it waits for the
  * customer's confirmation on the print screen (design, label, address).
  */
-export function WelcomePrintCta({ vehicleId }: { vehicleId: string }) {
+export function WelcomePrintCta({
+  vehicleId,
+  lifetime = false,
+}: {
+  vehicleId: string;
+  /** A Lifetime contract: „in Ihrem Tarif enthalten“, never „im Abo“ (owner's recording 2026-12-20). */
+  lifetime?: boolean;
+}) {
   const c = useTheme();
   const router = useRouter();
   return (
@@ -17,7 +24,9 @@ export function WelcomePrintCta({ vehicleId }: { vehicleId: string }) {
       <Text style={[typeScale.body, { color: c.infoFg, fontWeight: '700' }]}>
         {t('welcomeCta')}
       </Text>
-      <Text style={[typeScale.caption, { color: c.infoFg }]}>{t('welcomeCtaText')}</Text>
+      <Text style={[typeScale.caption, { color: c.infoFg }]}>
+        {t(lifetime ? 'welcomeCtaTextLifetime' : 'welcomeCtaText')}
+      </Text>
       <Button
         label={t('welcomeCtaButton')}
         onPress={() =>

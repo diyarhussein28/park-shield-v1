@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { DEMO_VEHICLE_ID } from '@parkshield/shared/demo';
+import { Animated } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { Coach } from '@/components/coach';
 import { DemoBar } from '@/components/demo-end';
@@ -20,7 +21,7 @@ import {
 } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
 import { errorText, type PortalVehicle } from '@/lib/portal';
-import { Gate, gateTarget } from '@/app/_layout';
+import { Gate, gateTarget, statusStripOn } from '@/app/_layout';
 import { AlertsProvider } from '@/lib/alerts-store';
 import { LockProvider } from '@/lib/lock';
 import { ProfileProvider } from '@/lib/profile';
@@ -35,6 +36,7 @@ import { clearSession, getSession, setSession } from '@/lib/session';
  * alert opens the real alert screen.
  */
 let mockSegments: string[] = ['(tabs)'];
+let mockNavTheme: unknown = null;
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 /* eslint-disable @typescript-eslint/no-require-imports -- lazy requires inside the jest.mock factory */
 jest.mock('expo-router', () => ({
@@ -51,6 +53,12 @@ jest.mock('expo-router', () => ({
   ),
   usePathname: () => '/',
   useSegments: () => mockSegments,
+  // The navigation theme the shell hands to the navigator (white corners, 2026-12-20).
+  ThemeProvider: ({ value, children }: { value: unknown; children?: unknown }) => {
+    mockNavTheme = value;
+    return children;
+  },
+  DefaultTheme: { dark: false, colors: { background: 'rgb(242, 242, 242)' }, fonts: {} },
 }));
 /* eslint-enable @typescript-eslint/no-require-imports */
 jest.mock('@/lib/funnel', () => ({ track: jest.fn() }));
@@ -472,4 +480,141 @@ describe('the redesigned demo bar and coach card', () => {
       expect(kids.indexOf(screen.getByTestId('demo-bar'))).toBeLessThan(kids.indexOf(stack));
     },
   );
+});
+
+describe('owner recordings 2026-12-20', () => {
+  const flat = (el: { props: { style?: unknown } }) =>
+    Object.assign({}, ...[el.props.style].flat(3).filter(Boolean));
+  const shell = () => (
+    <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>
+      <AuthProvider>
+        <ProfileProvider>
+          <LockProvider>
+            <AlertsProvider>
+              <Gate />
+            </AlertsProvider>
+          </LockProvider>
+        </ProfileProvider>
+      </AuthProvider>
+    </SafeAreaInsetsContext.Provider>
+  );
+
+  it('the coach text never fades in from 0: visible at once, also when the animation never runs', async () => {
+    const timing = jest.spyOn(Animated, 'timing').mockImplementation(
+      () =>
+        ({
+          start: () => undefined,
+          stop: () => undefined,
+          reset: () => undefined,
+        }) as unknown as Animated.CompositeAnimation,
+    );
+    try {
+      startDemo();
+      await render(<Coach account={false} />);
+      const box = screen.getByTestId('coach-text');
+      expect(flat(box).opacity ?? 1).toBe(1);
+      expect(screen.getByText(t('coachWelcome1'))).toBeTruthy();
+      // JS-driven (a native opacity animation from 0 stayed at 0 on the device)
+      for (const [, config] of timing.mock.calls)
+        expect((config as { useNativeDriver: boolean }).useNativeDriver).toBe(false);
+      // the next slide and the end card: the same
+      await fireEvent.press(screen.getByTestId('coach-next'));
+      expect(flat(screen.getByTestId('coach-text')).opacity ?? 1).toBe(1);
+      expect(screen.getByText(t('coachWelcome2'))).toBeTruthy();
+      await act(async () => coachDone());
+      expect(flat(screen.getByTestId('coach-text')).opacity ?? 1).toBe(1);
+      expect(screen.getByText(t('coachDone'))).toBeTruthy();
+    } finally {
+      timing.mockRestore();
+    }
+  });
+
+  it('leaving the demo clears the whole stack first, then goes to the sign-up or the paywall', () => {
+    const calls: string[] = [];
+    const router = {
+      push: jest.fn(),
+      replace: jest.fn(() => void calls.push('replace')),
+      canDismiss: jest.fn(() => true),
+      dismissAll: jest.fn(() => void calls.push('dismissAll')),
+    };
+    startDemo();
+    leaveDemo(router, false);
+    expect(calls).toEqual(['dismissAll', 'replace']);
+    expect(router.replace).toHaveBeenLastCalledWith('/registrieren');
+    // the exit hold still works: the gate waits until the sign-up has landed
+    expect(demoExitPending('(tabs)')).toBe(true);
+    expect(demoExitPending('registrieren')).toBe(false);
+    // nothing to dismiss (a tab only): just the replace
+    calls.length = 0;
+    router.canDismiss.mockReturnValue(false);
+    startDemo();
+    leaveDemo(router, true);
+    expect(calls).toEqual(['replace']);
+    expect(router.replace).toHaveBeenLastCalledWith({
+      pathname: '/tarif',
+      params: { flow: 'signup' },
+    });
+    expect(demoState().active).toBe(false);
+  });
+
+  it('„Demo beenden“ in the bar and „Jetzt schützen“ on the last card both clear the stack', async () => {
+    const dismissAll = jest.fn();
+    Object.assign(mockRouter, { canDismiss: () => true, dismissAll });
+    try {
+      await clearSession();
+      startDemo();
+      await render(
+        <AuthProvider>
+          <DemoBar />
+        </AuthProvider>,
+      );
+      await fireEvent.press(screen.getByTestId('demo-end'));
+      expect(dismissAll).toHaveBeenCalledTimes(1);
+      expect(dismissAll.mock.invocationCallOrder[0]).toBeLessThan(
+        mockRouter.replace.mock.invocationCallOrder.at(-1)!,
+      );
+      await act(async () => {
+        startDemo();
+        coachDone();
+      });
+      await render(<Coach account={false} />);
+      await fireEvent.press(screen.getByTestId('coach-protect'));
+      expect(dismissAll).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (mockRouter as Partial<{ canDismiss: unknown; dismissAll: unknown }>).canDismiss;
+      delete (mockRouter as Partial<{ canDismiss: unknown; dismissAll: unknown }>).dismissAll;
+    }
+  });
+
+  it('the navy strip lies behind the status bar on the tabs and the SMS step, not in the demo', () => {
+    expect(statusStripOn('(tabs)', false)).toBe(true);
+    expect(statusStripOn('benachrichtigung-einrichten', false)).toBe(true);
+    expect(statusStripOn('(tabs)', true)).toBe(false);
+    expect(statusStripOn('alerts', false)).toBe(false);
+    expect(statusStripOn('tarif', false)).toBe(false);
+  });
+
+  it('the shell lays the strip over the tabs with the top inset height, and gives the navigator a navy theme', async () => {
+    mockSegments = ['(tabs)', 'fahrzeuge'];
+    mockNavTheme = null;
+    await clearSession();
+    await render(shell());
+    const strip = await screen.findByTestId('status-bar-strip', { includeHiddenElements: true });
+    expect(flat(strip)).toMatchObject({ position: 'absolute', top: 0, height: 47 });
+    expect(flat(strip).backgroundColor).toBe('#0b1220');
+    expect(strip.props.pointerEvents).toBe('none');
+    // never the library's light background behind a sliding screen
+    const theme = mockNavTheme as { colors: { background: string; card: string } };
+    expect(theme.colors.background).toBe('#0b1220');
+    expect(theme.colors.card).toBe('#0b1220');
+  });
+
+  it('no strip in the demo (its bar fills the status bar area) or on a pushed screen', async () => {
+    mockSegments = ['(tabs)'];
+    await clearSession();
+    startDemo();
+    await render(shell());
+    await screen.findByTestId('demo-bar');
+    expect(screen.queryByTestId('status-bar-strip', { includeHiddenElements: true })).toBeNull();
+  });
 });

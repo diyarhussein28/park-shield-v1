@@ -20,7 +20,7 @@ import {
   useTheme,
 } from '@/components/ui';
 import { api, authHeaders } from '@/lib/api';
-import { showWelcomePrintCta } from '@/lib/billing';
+import { isLifetimePlan, showWelcomePrintCta } from '@/lib/billing';
 import { newCarHref } from '@/lib/car-setup';
 import { decalPreviewUrl, onDecalChange, stickerStatus } from '@/lib/decal';
 import { t } from '@/lib/i18n';
@@ -61,6 +61,7 @@ export default function Vehicles() {
   const [vehicles, setVehicles] = useState<PortalVehicle[] | null>(null);
   const [photos, setPhotos] = useState<Record<string, string | null>>({});
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
+  const [lifetime, setLifetime] = useState(false);
   const [welcomeFree, setWelcomeFree] = useState(false);
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +78,7 @@ export default function Vehicles() {
       // The owner's photos stay on this phone (never uploaded); read once per load, not per render.
       setPhotos(Object.fromEntries(v.vehicles.map((x) => [x.id, vehiclePhoto(x.id)])));
       setSubscribed(Boolean(s.subscription));
+      setLifetime(isLifetimePlan(s.subscription));
       if (s.subscription) {
         const o = await api<{ includedAvailable?: boolean }>('/v1/orders').catch(() => ({
           includedAvailable: false,
@@ -115,7 +117,7 @@ export default function Vehicles() {
           {pt('vehicles.title')}
         </Text>
         {printable && showWelcomePrintCta({ includedAvailable: welcomeFree, hasDecal: true }) && (
-          <WelcomePrintCta vehicleId={printable.id} />
+          <WelcomePrintCta vehicleId={printable.id} lifetime={lifetime} />
         )}
         {vehicles?.map((v) => (
           <VehicleCard

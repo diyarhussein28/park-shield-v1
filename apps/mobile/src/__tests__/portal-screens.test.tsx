@@ -35,6 +35,7 @@ const mockReplace = jest.fn();
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
 const mockFiles: { uri: string; written?: Uint8Array; deleted: boolean }[] = [];
+let mockScreenOptions: Record<string, unknown> = {};
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: '7c2e1f40-5b6a-4d3e-9f10-2a3b4c5d6e7f' }),
@@ -51,7 +52,13 @@ jest.mock('expo-router', () => ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(cb, []);
   },
-  Stack: { Screen: () => null },
+  // Like expo-router, <Stack.Screen options> merges into the screen's options (the header title).
+  Stack: {
+    Screen: ({ options }: { options?: Record<string, unknown> }) => {
+      mockScreenOptions = { ...mockScreenOptions, ...options };
+      return null;
+    },
+  },
 }));
 jest.mock('expo-image', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -1919,5 +1926,97 @@ describe('„Aufkleber einrichten“ in the app (moved from the website, 2026-11
     await fireEvent.press(screen.getByTestId('claim-check'));
     await fireEvent.press(await screen.findByLabelText(pt('claim.subscribe')));
     expect(mockPush).toHaveBeenCalledWith('/tarif');
+  });
+});
+
+describe('owner recordings 2026-12-20', () => {
+  const texts = {
+    immediateStart: { version: 3, text: 'Ich verlange ausdrücklich den sofortigen Beginn.' },
+    terms: { version: 2, text: 'Es gelten unsere AGB.' },
+    renewalRule: 'Danach monatlich kündbar.',
+  };
+  const storePlan = (over: Partial<SubscriptionSummary>) =>
+    api({
+      'GET /v1/me': () => json(me),
+      'GET /v1/billing/subscription': () =>
+        json({
+          subscription: subscription({
+            provider: 'app_store',
+            withdrawalOpenUntil: '2099-01-03T12:00:00Z',
+            ...over,
+          }),
+        }),
+      'GET /v1/billing/invoices': () => json({ invoices: [] }),
+      'GET /v1/billing/credit-notes': () => json({ creditNotes: [] }),
+    });
+
+  beforeEach(() => {
+    mockScreenOptions = {};
+  });
+
+  it('Lifetime bought at Apple: the plan screen says „Tarif“ and „Kauf“, never „Abo“', async () => {
+    storePlan({ interval: 'lifetime', lifetime: true, currentPeriodEnd: null });
+    await render(<Account />);
+    const store = t('storeNameApple');
+    expect(await screen.findByText(t('storeReceiptsLifetime', { store }))).toBeTruthy();
+    expect(screen.getByText(t('storeWithdrawTextLifetime', { store }))).toBeTruthy();
+    expect(screen.queryByText(t('storeReceipts', { store }))).toBeNull();
+    expect(screen.queryByText(t('storeWithdrawText', { store }))).toBeNull();
+    expect(mockScreenOptions.title).toBe(t('planRowLifetime'));
+  });
+
+  it('a yearly store subscription keeps today’s „Abo“ texts', async () => {
+    storePlan({ interval: 'year' });
+    await render(<Account />);
+    const store = t('storeNameApple');
+    expect(await screen.findByText(t('storeReceipts', { store }))).toBeTruthy();
+    expect(screen.getByText(t('storeWithdrawText', { store }))).toBeTruthy();
+    expect(mockScreenOptions.title).toBe(t('planRow'));
+  });
+
+  it('Fahrzeuge: the free first sticker is „in Ihrem Tarif enthalten“ for Lifetime, „im Abo“ for yearly', async () => {
+    const show = (over: Partial<SubscriptionSummary>) =>
+      api({
+        'GET /v1/vehicles': () => json({ vehicles: [vehicle()] }),
+        'GET /v1/billing/subscription': () => json({ subscription: subscription(over) }),
+        'GET /v1/orders': () => json({ includedAvailable: true, orders: [] }),
+      });
+    show({ interval: 'lifetime', lifetime: true });
+    const view = await render(<Vehicles />);
+    expect(await screen.findByText(t('welcomeCtaTextLifetime'))).toBeTruthy();
+    expect(screen.queryByText(t('welcomeCtaText'))).toBeNull();
+    await view.unmount();
+    show({ interval: 'year' });
+    await render(<Vehicles />);
+    expect(await screen.findByText(t('welcomeCtaText'))).toBeTruthy();
+  });
+
+  it('after „Zahlung erhalten“ only the confirmation stays until the next screen has landed', async () => {
+    api({
+      'GET /v1/me': () => json(me),
+      'GET /v1/billing/subscription': () => json({ subscription: null, hadSubscription: false }),
+      'GET /v1/legal/checkout-texts': () => json(texts),
+      'POST /v1/billing/checkout': () =>
+        json({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' }),
+      'POST /v1/billing/checkout/confirm': () => json({ status: 'active' }),
+    });
+    (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValue({
+      type: 'success',
+      url: 'exp://192.168.178.25:8082/--/zurueck?to=checkout&result=success&session_id=cs_test_1',
+    });
+    await render(<Plans />);
+    await fireEvent.press(await screen.findByLabelText(texts.immediateStart.text));
+    expect(screen.getByTestId('plan-choice')).toBeTruthy();
+    expect(screen.getByTestId('paywall-demo')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('pay'));
+    // The next screen is on its way (the mock router never lands): the form must not come back.
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/benachrichtigung-einrichten'));
+    await act(async () => undefined);
+    expect(screen.getByTestId('pay-checking')).toHaveTextContent(t('payChecking'));
+    expect(screen.queryByTestId('plan-choice')).toBeNull();
+    expect(screen.queryByTestId('immediate-start')).toBeNull();
+    expect(screen.queryByTestId('pay')).toBeNull();
+    expect(screen.queryByTestId('paywall-demo')).toBeNull();
+    expect(screen.queryByTestId('paywall-later')).toBeNull();
   });
 });

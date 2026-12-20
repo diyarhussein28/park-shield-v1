@@ -48,7 +48,17 @@ export function NoPlanStart({ newAccount }: { newAccount: boolean }) {
             resizeMode="contain"
           />
           <View style={s.overlay} pointerEvents="none">
-            <Text style={[s.overlayText, { color: c.urgent, borderColor: c.urgent }]}>
+            {/* One line, never „MUSTE / R“ (owner's recording 2026-12-20): a stamp on the fixed 80 pt
+                picture does not grow with the text size (the box's label carries the word) and
+                shrinks to fit where a font is wider. */}
+            <Text
+              testID="sample-decal-stamp"
+              numberOfLines={1}
+              maxFontSizeMultiplier={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              style={[s.overlayText, { color: c.urgent, borderColor: c.urgent }]}
+            >
               {t('sampleDecalOverlay')}
             </Text>
           </View>
@@ -173,11 +183,17 @@ const s = StyleSheet.create({
     overflow: 'hidden',
   },
   decalImage: { width: '100%', height: '100%', opacity: 0.7 },
-  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
   overlayText: {
-    fontSize: 14,
+    maxWidth: '100%',
+    fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.5,
     borderWidth: 2,
     borderRadius: 5,
     paddingHorizontal: 4,

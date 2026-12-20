@@ -96,6 +96,18 @@ export function coachDone(): void {
 interface Router {
   push: (href: Href) => void;
   replace: (href: Href) => void;
+  /** expo-router: whether the stack holds screens above its first one, and popping them all. */
+  canDismiss?: () => boolean;
+  dismissAll?: () => void;
+}
+
+/**
+ * Every way out of the demo first takes the demo's own screens off the stack (vehicle, sticker, alert):
+ * left under the next screen, they loaded the demo car from the real API after the sign-in and showed
+ * „Etwas ist schiefgelaufen“ (owner's recording 2026-12-20). Then the caller goes to its target.
+ */
+export function clearDemoStack(router: Router): void {
+  if (router.canDismiss?.()) router.dismissAll?.();
 }
 
 /**
@@ -119,10 +131,14 @@ export function demoExitPending(first: string): boolean {
   return true;
 }
 
-/** „Demo beenden“ / „Jetzt schützen“: the sign-up, or the paywall for an account without a plan. */
+/**
+ * „Demo beenden“ / „Jetzt schützen“: the sign-up, or the paywall for an account without a plan, with
+ * nothing of the demo left beneath it (the whole stack is cleared first).
+ */
 export function leaveDemo(router: Router, account: boolean): void {
   void setFlag('onboarded', true);
   exiting = { to: account ? 'tarif' : 'registrieren', at: Date.now() };
+  clearDemoStack(router);
   router.replace(account ? { pathname: '/tarif', params: { flow: 'signup' } } : '/registrieren');
   endDemo();
 }

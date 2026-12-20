@@ -431,6 +431,8 @@ const de = {
   helpRow: 'Hilfe & Kontakt',
   helpRowText: 'Antwort meist innerhalb von 48 Stunden',
   planRow: 'Abo & Rechnungen',
+  // Lifetime is paid once, no subscription (owner's recording 2026-12-20): the row and the screen title.
+  planRowLifetime: 'Tarif & Rechnungen',
   // Abo & Rechnungen (frame 6.2): the plan card's eyebrow „ParkShield · Jährlich“.
   planTermYear: 'Jährlich',
   planTermMonth: 'Monatlich',
@@ -483,6 +485,14 @@ const de = {
     'Ihr Schutz ist aktiv. Noch drei kurze Schritte, bis der Aufkleber am Auto klebt.',
   paySuccessLifetimeText:
     'Ihr Schutz gilt dauerhaft – einmal bezahlt, kein Abo. Noch drei kurze Schritte, bis der Aufkleber am Auto klebt.',
+  // After a purchase by an owner who already has a car (owner's recording 2026-12-20): no first-car set-up.
+  successActiveTitle: 'Ihr Schutz ist aktiv',
+  successActiveTitleHl: 'aktiv',
+  successActiveText:
+    'Ihr Auto ist schon angelegt. Auf der Startseite sehen Sie, ob alles bereit ist.',
+  successActiveLifetimeText:
+    'Ihr Schutz gilt dauerhaft – einmal bezahlt. Ihr Auto ist schon angelegt. Auf der Startseite sehen Sie, ob alles bereit ist.',
+  successToStart: 'Zur Startseite',
   successStep1: 'Auto anlegen',
   successStep1Text: 'Name und Foto – 30 Sekunden',
   successStep2: 'Aufkleber bestellen',
@@ -821,6 +831,9 @@ const de = {
     'Bezahlt über Ihren Apple-Account. Das Abo verwalten Sie in den Abo-Einstellungen Ihres Apple-Accounts.',
   payStoreSecureAndroid:
     'Bezahlt über Ihr Google-Play-Konto. Das Abo verwalten Sie in Google Play unter „Abos“.',
+  // Lifetime chosen on the paywall: paid once, nothing to manage (no „Abo“, 2026-12-20).
+  payStoreSecureIosLifetime: 'Einmalig bezahlt über Ihren Apple-Account.',
+  payStoreSecureAndroidLifetime: 'Einmalig bezahlt über Ihr Google-Play-Konto.',
   restorePurchases: 'Käufe wiederherstellen',
   restoreNone: 'Wir haben zu diesem Konto keinen aktiven Kauf gefunden.',
   storeUnavailable:
@@ -859,10 +872,15 @@ const de = {
   storeCancelButton: 'Bei {store} kündigen',
   storeWithdrawText:
     'Dieses Abo haben Sie über {store} gekauft. Über Widerruf und Erstattung entscheidet {store}. Beantragen Sie die Erstattung direkt dort.',
+  // TODO [LEGAL REVIEW] the same withdrawal information for a Lifetime purchase, only „Tarif“ for „Abo“.
+  storeWithdrawTextLifetime:
+    'Diesen Tarif haben Sie über {store} gekauft. Über Widerruf und Erstattung entscheidet {store}. Beantragen Sie die Erstattung direkt dort.',
   storeRefundButton: 'Erstattung bei {store} beantragen',
   storeWithdrawFormNote: 'Sie können uns Ihren Widerruf zusätzlich mit diesem Formular mitteilen.',
   storeReceipts:
     'Die Belege für Ihr Abo erhalten Sie von {store}. Von uns bekommen Sie die Vertragsbestätigung per E-Mail.',
+  storeReceiptsLifetime:
+    'Den Beleg für Ihren Kauf erhalten Sie von {store}. Von uns bekommen Sie die Vertragsbestätigung per E-Mail.',
   // print: confirmation step before „Drucken und zusenden lassen“ (B1)
   printShipStart: 'Weiter zur Bestätigung',
   printConfirmTitle: 'Aufkleber bestätigen',
@@ -890,6 +908,8 @@ const de = {
   welcomeCta: 'Aufkleber mit NFC-Chip zusenden lassen – kostenlos',
   welcomeCtaText:
     'Ihr erster Aufkleber mit QR-Code und NFC-Chip inklusive Versand ist im Abo enthalten.',
+  welcomeCtaTextLifetime:
+    'Ihr erster Aufkleber mit QR-Code und NFC-Chip inklusive Versand ist in Ihrem Tarif enthalten.',
   welcomeCtaButton: 'Jetzt bestellen',
   // NFC sticker from stock (2026-11-27): the card on the vehicle screen and the change-over.
   stickerSerial: 'Seriennummer {serial}',
@@ -1342,6 +1362,7 @@ const en: Record<Key, string> = {
   helpRow: 'Help & contact',
   helpRowText: 'Reply usually within 48 hours',
   planRow: 'Plan & invoices',
+  planRowLifetime: 'Plan & invoices',
   planTermYear: 'Yearly',
   planTermMonth: 'Monthly',
   planTermLifetime: 'Lifetime',
@@ -1390,6 +1411,12 @@ const en: Record<Key, string> = {
   paySuccessText: 'Your protection is active. Three short steps until the sticker is on your car.',
   paySuccessLifetimeText:
     'You are protected for good – paid once, no subscription. Three short steps until the sticker is on your car.',
+  successActiveTitle: 'Your protection is active',
+  successActiveTitleHl: 'active',
+  successActiveText: 'Your car is already set up. Home shows you whether everything is ready.',
+  successActiveLifetimeText:
+    'You are protected for good – paid once. Your car is already set up. Home shows you whether everything is ready.',
+  successToStart: 'Go to Home',
   successStep1: 'Add your car',
   successStep1Text: 'Name and photo – 30 seconds',
   successStep2: 'Order the sticker',
@@ -1704,6 +1731,8 @@ const en: Record<Key, string> = {
     'Paid through your Apple Account. You manage the subscription in your Apple Account subscription settings.',
   payStoreSecureAndroid:
     'Paid through your Google Play account. You manage the subscription in Google Play under “Subscriptions”.',
+  payStoreSecureIosLifetime: 'Paid once through your Apple Account.',
+  payStoreSecureAndroidLifetime: 'Paid once through your Google Play account.',
   restorePurchases: 'Restore purchases',
   restoreNone: 'We found no active purchase for this account.',
   storeUnavailable: 'The store cannot be reached right now. Please try again later.',
@@ -1738,10 +1767,14 @@ const en: Record<Key, string> = {
   storeCancelButton: 'Cancel at {store}',
   storeWithdrawText:
     'You bought this subscription through {store}. {store} decides on withdrawal and refunds. Please request the refund there.',
+  storeWithdrawTextLifetime:
+    'You bought this plan through {store}. {store} decides on withdrawal and refunds. Please request the refund there.',
   storeRefundButton: 'Request a refund from {store}',
   storeWithdrawFormNote: 'You can also tell us about your withdrawal with this form.',
   storeReceipts:
     'You receive the receipts for your subscription from {store}. We send you the contract confirmation by e-mail.',
+  storeReceiptsLifetime:
+    'You receive the receipt for your purchase from {store}. We send you the contract confirmation by e-mail.',
   printShipStart: 'Continue to confirmation',
   printConfirmTitle: 'Confirm your decal',
   printConfirmIntro:
@@ -1765,6 +1798,8 @@ const en: Record<Key, string> = {
   labelErrChars: 'Please use only letters, numbers, spaces and basic punctuation.',
   welcomeCta: 'Have your NFC decal sent – free',
   welcomeCtaText:
+    'Your first decal with a QR code and an NFC chip including shipping is included in your plan.',
+  welcomeCtaTextLifetime:
     'Your first decal with a QR code and an NFC chip including shipping is included in your plan.',
   welcomeCtaButton: 'Order now',
   stickerSerial: 'Serial number {serial}',

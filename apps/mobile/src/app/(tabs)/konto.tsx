@@ -8,6 +8,7 @@ import { Banner, Card, Chip, scrollEndPadding } from '@/components/ui';
 import { HAS_ANALYTICS } from '@/lib/ad-measurement';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { isLifetimePlan } from '@/lib/billing';
 import { biometricInfo, biometricName, type BiometricKind } from '@/lib/biometrics';
 import { APP_VERSION } from '@/lib/config';
 import { lang, t } from '@/lib/i18n';
@@ -174,7 +175,8 @@ export default function Account() {
             inList
             icon="card"
             iconTone="yellow"
-            title={t('planRow')}
+            // Lifetime is paid once, no „Abo“ (owner's recording 2026-12-20).
+            title={t(isLifetimePlan(sub) ? 'planRowLifetime' : 'planRow')}
             text={planDetail}
             onPress={() => router.push('/abo')}
             testID="row-plan"

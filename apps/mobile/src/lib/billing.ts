@@ -11,6 +11,14 @@ export const isComplimentary = (sub: { provider?: BillingProvider | null } | nul
   sub?.provider === 'complimentary';
 export type RefundRoute = 'apple' | 'google';
 
+/**
+ * A Lifetime contract (paid once, 2026-11-26): `lifetime`, or the interval of an older API answer. Its
+ * texts never say „Abo“ (owner's recording 2026-12-20).
+ */
+export const isLifetimePlan = (
+  sub: { lifetime?: boolean; interval?: string | null } | null | undefined,
+): boolean => Boolean(sub?.lifetime || sub?.interval === 'lifetime');
+
 /** The sticker value included in the yearly price (display default; the server setting is the truth). */
 export const STICKER_VALUE_CENTS = 300;
 

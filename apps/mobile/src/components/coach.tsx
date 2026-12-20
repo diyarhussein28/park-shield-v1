@@ -16,6 +16,9 @@ import { t, type Key } from '@/lib/i18n';
 import { space, type as typeScale, useTheme } from '@/theme/tokens';
 import { useReducedMotion } from './celebration';
 
+/** How far (pt) a slide's text starts to the right before it slides into place. */
+export const COACH_SHIFT = 16;
+
 /** Each card is a short deck of slides (owner request 2026-12-19): little text per slide. */
 const SLIDES: Record<Exclude<CoachStep, null>, Key[]> = {
   welcome: ['coachWelcome1', 'coachWelcome2', 'coachTry1', 'coachTry2', 'coachTry3'],
@@ -53,7 +56,11 @@ export function Coach({
   const { active, coach } = useDemo();
   const slides = useMemo(() => (coach ? SLIDES[coach] : []), [coach]);
   const [index, setIndex] = useState(0);
-  const enter = useRef(new Animated.Value(1)).current;
+  // The slide-in offset of the text (0 = in place). Only a short shift, never a fade: on the device the
+  // native opacity animation from 0 stayed at 0 and the card showed no text (owner's recording
+  // 2026-12-20). JS-driven, so a re-render always commits the value the animation is at, and a stuck or
+  // skipped animation leaves the text fully visible a few points off at worst.
+  const enter = useRef(new Animated.Value(0)).current;
 
   // A new card starts at its first slide.
   useEffect(() => setIndex(0), [coach]);
@@ -64,14 +71,19 @@ export function Coach({
   useEffect(() => {
     if (!active || !text) return;
     AccessibilityInfo.announceForAccessibility(text);
-    if (reduced) return;
-    enter.setValue(0);
-    Animated.timing(enter, {
-      toValue: 1,
+    if (reduced) {
+      enter.setValue(0);
+      return;
+    }
+    enter.setValue(COACH_SHIFT);
+    const anim = Animated.timing(enter, {
+      toValue: 0,
       duration: 220,
       easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start();
+      useNativeDriver: false,
+    });
+    anim.start();
+    return () => anim.stop();
   }, [active, text, reduced, enter]);
 
   const go = (step: 1 | -1) => setIndex((i) => Math.min(Math.max(i + step, 0), slides.length - 1));
@@ -92,7 +104,6 @@ export function Coach({
   );
 
   if (!active || !coach || !text) return null;
-  const shift = enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] });
   return (
     <SafeAreaView
       edges={tabBarTop === undefined ? ['bottom'] : []}
@@ -109,8 +120,9 @@ export function Coach({
         style={[s.card, { backgroundColor: c.coachBg, shadowColor: '#000' }]}
       >
         <Animated.View
+          testID="coach-text"
           accessibilityLiveRegion="polite"
-          style={{ opacity: enter, transform: [{ translateX: shift }] }}
+          style={{ transform: [{ translateX: enter }] }}
         >
           <Text style={[typeScale.body, { color: c.coachFg }]}>{text}</Text>
         </Animated.View>

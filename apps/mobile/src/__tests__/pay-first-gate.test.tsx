@@ -43,6 +43,8 @@ jest.mock('expo-router', () => ({
   ),
   usePathname: () => '/',
   useSegments: () => mockSegments,
+  ThemeProvider: ({ children }: { children?: unknown }) => children,
+  DefaultTheme: { dark: false, colors: {}, fonts: {} },
 }));
 /* eslint-enable @typescript-eslint/no-require-imports */
 jest.mock('@/lib/funnel', () => ({ track: jest.fn() }));

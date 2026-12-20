@@ -285,25 +285,22 @@ function ResultCard() {
   const c = useTheme();
   const reduced = useReducedMotion();
   const y = useState(() => new Animated.Value(-22))[0];
-  const o = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (reduced) {
       y.setValue(0);
-      o.setValue(1);
       return;
     }
-    const anim = Animated.parallel([
-      Animated.timing(y, {
-        toValue: 0,
-        duration: 800,
-        easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-        useNativeDriver: true,
-      }),
-      Animated.timing(o, { toValue: 1, duration: 500, useNativeDriver: true }),
-    ]);
+    // A slide only, JS-driven, no fade from 0: the result's text never depends on an animation
+    // finishing (a native opacity animation from 0 stayed invisible on the device, 2026-12-20).
+    const anim = Animated.timing(y, {
+      toValue: 0,
+      duration: 800,
+      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
+      useNativeDriver: false,
+    });
     anim.start();
     return () => anim.stop();
-  }, [reduced, y, o]);
+  }, [reduced, y]);
   return (
     <Animated.View
       testID="sticker-test-result"
@@ -312,7 +309,7 @@ function ResultCard() {
       style={[
         s.result,
         { backgroundColor: c.okCardBg, borderColor: c.okCardBorder },
-        !reduced && { opacity: o, transform: [{ translateY: y }] },
+        !reduced && { transform: [{ translateY: y }] },
       ]}
     >
       <View style={[s.resultIcon, { backgroundColor: c.tileBlue }]} accessible={false}>
