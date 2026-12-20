@@ -3739,3 +3739,38 @@ go out before the store release).
 Known, left for the release screen test: with only the optional SMS step hidden, Start shows no status card (only the
 chip).
 
+## 87. Pay first, e-mail right after (2026-12-20, behind `signup.pay_first`, app 1.7.0)
+
+Owner decision 2026-12-19, design `docs/superpowers/specs/2026-12-20-pay-first-design.md` (all five §12 recommendations
+accepted), plan `docs/superpowers/plans/2026-12-20-pay-first.md`. Built subagent-driven (one implementer and one
+independent reviewer per task). **Kill switch `signup.pay_first` defaults to off**: while off, nothing changes for anyone.
+
+**Phase A — API, built (2026-12-20, `e189952`…`23d29a0`, API suite 79 files / 951 green, `db:check` ok):**
+- Task 1: migration `20261220000000_provisional_accounts` (nullable `users.email`, `provisional_at`, `merged_into`,
+  `subscriptions.store_held_by`); `run_retention()` deletes unpaid provisional accounts after 24 h / 7 days, never one
+  with any contract row or one that holds another account's store contract; unverified e-mail sign-ups still after 24 h.
+- Task 2: provisional sessions reach only nine allowlisted routes; everything else answers 403 `account_not_secured`
+  (never 401); the chat socket refuses them; the sweep test is generated from the real route registry.
+- Task 3: `signup.pay_first`, `POST /v1/account/provisional` (per-IP and global limits before any write; stores no
+  e-mail, name or device id), `GET /v1/app/signup-mode` (`{ payFirst, couponsEnabled }`), `secure` in
+  `/v1/me/profile` (`none` / `required` / `move_purchase`, additive), new funnel steps with ops labels. The test
+  server's Caddyfile lets `/v1/account/*` through without basic auth.
+- Task 4: the contract confirmation waits for a verified e-mail and goes out exactly once (rendered first, then a short
+  row-locked check → send → insert); `store/sync` from a provisional session no longer fails.
+- Task 5: `/v1/account/secure/request` (always `202`, no enumeration) and `/verify`: E1 new address, E2 replaces an empty
+  old account, E3 joins an account with history (new session for it, provisional sessions revoked, consents and coupon
+  reservations move); code tries counted atomically, at most 25 checks per address per hour shared with the sign-in;
+  `account.secured` handler sends the confirmation once. Migration `20261220000100_account_merge` (index on
+  `merged_into`, consents may follow only a provisional account's merge).
+- Task 6: store sync never ends or moves a verified customer's contract for a provisional id (`store_held_by`);
+  renewals update the held contract; signing in again takes it back; provisional → provisional and merged → joined
+  account are re-owned with the same contract number. **Accepted risk:** a stale queued sync of the real owner landing
+  seconds before the provisional account's first sync can end the contract for those seconds (no mail; an active „Bin
+  gleich zurück“ status is wiped; the next sync revives the contract).
+- Task 7: ops dashboard „bezahlt, Konto nicht gesichert“ and `/kunden/ungesichert` (contract number, store, date — no
+  personal data; permission `customer.read_masked`, audited); ops views show „–“ for a missing e-mail.
+- Task 8: worker deletes the RevenueCat customer of a deleted provisional account that never kept an entitlement
+  (re-checks first; retries every failure; RevenueCat's v1 read creates a transient customer that the delete removes).
+**Before switching it on (release):** the RevenueCat project must transfer purchases to the new App User ID; the API
+part deploys together (Tasks 1–8) with the switch off; lawyer questions in `LEGAL_REVIEW.md` (Task 14).
+
