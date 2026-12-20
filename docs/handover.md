@@ -3681,3 +3681,28 @@ the fixed store prices until the purchase starts). Runs after redesign Task 18.
 `startTileTest`; `homeNoPlanTitle`, `homeNoPlanText`, `homeNoPlanHighlight`, `homeNoPlanChip` „Nicht geschützt“,
 `homeNoPlanPriceSub` „inkl. Aufkleber mit Versand“.
 
+**Phase 4 built (2026-12-20, `cb6d874`…`433f2a9`, app tests 48 suites / 483 green, typecheck clean):**
+- Task 14: car set-up in three steps (`src/lib/car-setup.ts`: car `/fahrzeug/neu` → sticker → test). The sticker step
+  opens the order confirmation by itself only for the free welcome print (owner decision 2026-11-29); an owner who
+  already has a car (e.g. a re-subscriber) goes to Fahrzeuge instead of the create form; a partner-decal claim skips our
+  sticker order. New test screen with „QR testen“ / „NFC testen“: both wait for the same real test scan (no NFC code in
+  the app; NFC is offered only for chip stickers); while open it re-reads the car every 4 s (only while focused, no
+  overlapping reads, stops on success/end/close). Start's „Aufkleber testen“ opens the test directly
+  (`/fahrzeug/[id]?test=1`).
+- Task 15: alert screen with a type tile instead of a photo, the finder's photo as a thumbnail that opens large (memory
+  cache only; the large view closes when the app goes to the background and never shows while the app lock is on),
+  „Ich komme“ first and largest; Warnungen with „Offen · N“ / „Alle“, „Heute“ / „Früher“, „Ältere laden“ (only on tap)
+  and the fold „Zustellungen und Meldungen (90 Tage)“; row and detail both say „Offen“; chat and „Bin gleich zurück“
+  in the new look.
+- Task 16: Fahrzeuge cards, the vehicle page with the real sticker and honest QR/NFC chips (one rule for Start,
+  Fahrzeuge and the vehicle: NFC only with a chip serial, „aktiv“ only after a successful test), one test screen, „Code
+  sperren“ as a sheet with the four approved facts plus „Sperren ist kostenlos und gilt sofort.“ (true for every case),
+  print/share moved to „Drucken & bestellen“ („PDF teilen oder sichern“), the demo vehicle (canvas 7.2). Removed: the
+  unreachable QR success screen, `CarPicture`.
+- **For the lawyer/owner:** during an NFC change-over, „Code sperren“ also blocks the code of the new sticker still in
+  the post; no fact says so yet (older behaviour).
+**More changed keys for the owner's OK:** set-up and test keys (full list in the task reports under
+`.superpowers/sdd/…/task-14-report.md`, local), `alertsFilterAll` „Alle“, `alertsLoadOlder` „Ältere laden“,
+`alertsHistory`, `chatPrivacy` „ParkShield zeigt dem Finder weder Ihre Nummer noch Ihren Namen oder Ihr Kennzeichen.“,
+`brbHint`, `brbButtonHint`, `revokeFactFree`, `newCodeFreeInfo`, `printPdf`.
+
