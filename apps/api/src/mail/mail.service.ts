@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Env } from '../config/env';
 import { ENV } from '../core/tokens';
 import { CompanyService } from '../letters/company.service';
-import { MAILER, type Mailer, type MailAttachment } from '../providers/ports';
+import { MAILER, type Mailer, type MailAttachment, type OutgoingMail } from '../providers/ports';
 import { DEFAULT_FRAME, type MailFrame } from './layout';
 import { renderMail, type MailLocale, type MailTemplate, type MailValues } from './templates';
 
@@ -18,6 +18,19 @@ export class MailRecipientMissingError extends Error {
     super(`mail ${template} has no recipient`);
     this.name = 'MailRecipientMissingError';
   }
+}
+
+export interface MailInput {
+  /** NULL or blank (a provisional account) rejects with MailRecipientMissingError. */
+  to: string | null;
+  template: MailTemplate;
+  locale: MailLocale;
+  values?: MailValues;
+  actionUrl?: string;
+  replies?: { label: string; url: string }[];
+  links?: { label: string; url: string }[];
+  attachments?: MailAttachment[];
+  replyTo?: string;
 }
 
 /**
@@ -59,18 +72,15 @@ export class MailService {
     return value;
   }
 
-  async send(input: {
-    /** NULL or blank (a provisional account) rejects with MailRecipientMissingError. */
-    to: string | null;
-    template: MailTemplate;
-    locale: MailLocale;
-    values?: MailValues;
-    actionUrl?: string;
-    replies?: { label: string; url: string }[];
-    links?: { label: string; url: string }[];
-    attachments?: MailAttachment[];
-    replyTo?: string;
-  }): Promise<void> {
+  async send(input: MailInput): Promise<void> {
+    await this.deliver(await this.prepare(input));
+  }
+
+  /**
+   * Renders a mail in the one layout. May read the company data for the footer (cached 5 minutes), so
+   * it runs before any lock is taken; `deliver` then hands the result to the provider.
+   */
+  async prepare(input: MailInput): Promise<OutgoingMail> {
     const to = input.to;
     if (to === null || to.trim() === '') throw new MailRecipientMissingError(input.template);
     const rendered = renderMail(
@@ -82,12 +92,20 @@ export class MailService {
       input.links,
       await this.currentFrame(),
     );
-    await this.mailer.send({
+    return {
       to,
       tag: input.template,
       ...rendered,
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.replyTo ? { replyTo: input.replyTo } : {}),
-    });
+    };
+  }
+
+  /**
+   * Sends a mail from `prepare`. Touches no database connection, so it is safe inside a transaction
+   * that holds a row lock (contract confirmation, pay first 2026-12-20).
+   */
+  async deliver(mail: OutgoingMail): Promise<void> {
+    await this.mailer.send(mail);
   }
 }

@@ -39,4 +39,22 @@ describe('MailService.send', () => {
       tag: 'sign_in_code',
     });
   });
+
+  it('prepare renders without sending; deliver sends exactly that mail and nothing else', async () => {
+    const { mail, mailer } = service();
+    await expect(
+      mail.prepare({ to: null, template: 'sign_in_code', locale: 'de', values: { code: '1' } }),
+    ).rejects.toBeInstanceOf(MailRecipientMissingError);
+    const prepared = await mail.prepare({
+      to: 'person@example.de',
+      template: 'sign_in_code',
+      locale: 'de',
+      values: { code: '123456' },
+    });
+    expect(mailer.send).not.toHaveBeenCalled();
+    expect(prepared).toMatchObject({ to: 'person@example.de', tag: 'sign_in_code' });
+    await mail.deliver(prepared);
+    expect(mailer.send).toHaveBeenCalledTimes(1);
+    expect(mailer.send.mock.calls[0]![0]).toBe(prepared);
+  });
 });

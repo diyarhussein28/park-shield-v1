@@ -7,12 +7,13 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Redis } from 'ioredis';
-import { sql } from 'kysely';
+import { sql, type Insertable } from 'kysely';
 import type { Logger } from 'pino';
 import type { AuthContext } from '../auth/session.service';
 import type { Env } from '../config/env';
 import { fakeProviders } from '../config/env';
 import type { Db } from '../core/core.module';
+import type { ContractConfirmations } from '../db/types.generated';
 import { randomCrockford } from '../core/crypto';
 import { requireEmail } from '../core/email';
 import { SettingsService } from '../core/settings.service';
@@ -40,6 +41,7 @@ import {
   PRICE_MISMATCH,
   type BillingEvent,
   type PaidPlan,
+  type OutgoingMail,
   type Payments,
 } from '../providers/ports';
 import { queueWelcomeLetterCheck } from '../letters/trigger';
@@ -90,6 +92,34 @@ export interface ContractRecipient {
   email: string;
   lang: 'de' | 'en';
   customerNo: string | null;
+}
+
+/** The subscription columns a contract confirmation is rendered from. */
+const CONFIRMATION_COLUMNS = [
+  'id',
+  'provider',
+  'contract_no',
+  'renewal_mode',
+  'promo_code_id',
+  'immediate_start_consent_id',
+  'current_period_start',
+  'current_period_end',
+  'created_at',
+  'status',
+  'will_renew',
+  'original_purchase_at',
+  'sticker_value_cents',
+  'store_price_cents',
+  'interval',
+  'user_id',
+] as const;
+
+/** A rendered confirmation waiting for the row lock (`BillingService.sendContractConfirmation`). */
+interface PreparedConfirmation {
+  contractNo: string;
+  recipient: ContractRecipient;
+  mail: OutgoingMail;
+  record: Insertable<ContractConfirmations>;
 }
 
 export interface CheckoutConsents {
@@ -817,68 +847,33 @@ export class BillingService {
    *
    * Pay first (2026-12-20, design §7.1 and §8): a provisional account buys before it has an address.
    * Without a verified recipient (`contractRecipient`) nothing is sent and nothing is recorded
-   * (`'deferred'`); the `account.secured` handler and every later store sync try again. Exactly once:
-   * the check, the mail and the record run in one transaction that holds the subscription row
-   * (`FOR UPDATE`), so a store sync and the `account.secured` handler racing for the same contract send
-   * one mail; the second waits for the lock and then finds the record. Only a crash between the
-   * provider call and the commit can still send twice (at least once, as before). Callers run it after
-   * their own transaction committed: it reads the recipient's state as committed.
+   * (`'deferred'`); the `account.secured` handler and every later store sync try again.
+   *
+   * Exactly once, without holding a connection while borrowing another (review 2026-12-20): the mail
+   * and the PDF are rendered first, outside any transaction. Then one short READ COMMITTED transaction
+   * locks the subscription row (`FOR NO KEY UPDATE`), checks the record again, re-reads the recipient
+   * through the same connection, sends and records. A store sync and the `account.secured` handler
+   * racing for the same contract send one mail: the second waits for the lock and then finds the
+   * record. If the recipient changed while rendering (secured, merged, language), nothing is sent and
+   * the whole thing runs once more; a second change gives up with `'deferred'` (a later sync or the
+   * `account.secured` handler retries). Only a crash between the provider call and the commit can still
+   * send twice (at least once, as before). Callers run it after their own transaction committed.
    */
   async sendContractConfirmation(
     subscriptionId: string,
     opts: { resend?: boolean } = {},
   ): Promise<ConfirmationOutcome> {
-    return this.db.transaction().execute(async (trx) => {
-      const locked = await trx
-        .selectFrom('subscriptions')
-        .select('id')
-        .where('id', '=', subscriptionId)
-        .forUpdate()
-        .executeTakeFirst();
-      if (!locked) return 'missing';
-      // Once per subscription. `resend` (staff only, e.g. a corrected price) sends it again and adds a
-      // second `contract_confirmations` row; the first record stays.
-      if (!opts.resend) {
-        const sent = await trx
-          .selectFrom('contract_confirmations')
-          .select('id')
-          .where('subscription_id', '=', subscriptionId)
-          .executeTakeFirst();
-        if (sent) return 'already_sent';
-      }
-      const sub = await trx
-        .selectFrom('subscriptions')
-        .select([
-          'id',
-          'provider',
-          'contract_no',
-          'renewal_mode',
-          'promo_code_id',
-          'immediate_start_consent_id',
-          'current_period_start',
-          'current_period_end',
-          'created_at',
-          'status',
-          'will_renew',
-          'original_purchase_at',
-          'sticker_value_cents',
-          'store_price_cents',
-          'interval',
-          'user_id',
-        ])
-        .where('id', '=', subscriptionId)
-        .executeTakeFirstOrThrow();
-      // A contract without a user (account deleted) has nobody to confirm to, as before.
-      if (!sub.contract_no || !sub.user_id) return 'missing';
-      const recipient = await this.contractRecipient(trx, sub.user_id);
-      if (!recipient) return 'deferred';
-      await this.deliverContractConfirmation(
-        trx,
-        { ...sub, contract_no: sub.contract_no },
-        recipient,
-      );
-      return 'sent';
-    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const prepared = await this.prepareContractConfirmation(subscriptionId, opts);
+      if (typeof prepared === 'string') return prepared;
+      const outcome = await this.commitContractConfirmation(subscriptionId, prepared, opts);
+      if (outcome !== 'changed') return outcome;
+    }
+    this.logger.warn(
+      { subscriptionId },
+      'contract confirmation: recipient changed twice, retried later',
+    );
+    return 'deferred';
   }
 
   /**
@@ -912,28 +907,27 @@ export class BillingService {
     return verified(await users(user.merged_into));
   }
 
-  /** Renders, sends and records one confirmation; runs inside `sendContractConfirmation`'s lock. */
-  private async deliverContractConfirmation(
-    trx: Db,
-    sub: {
-      id: string;
-      provider: string;
-      contract_no: string;
-      renewal_mode: string;
-      promo_code_id: string | null;
-      immediate_start_consent_id: string | null;
-      current_period_start: Date | null;
-      current_period_end: Date | null;
-      created_at: Date;
-      status: string;
-      will_renew: boolean;
-      original_purchase_at: Date | null;
-      sticker_value_cents: number;
-      store_price_cents: number | null;
-      interval: string;
-    },
-    recipient: ContractRecipient,
-  ): Promise<void> {
+  /**
+   * Step 1, no transaction and no lock: everything that reads other tables (consent, legal texts,
+   * company data, profile, settings, the mail footer) and the rendering. Early answers for a missing
+   * contract, an existing record and a missing recipient.
+   */
+  private async prepareContractConfirmation(
+    subscriptionId: string,
+    opts: { resend?: boolean },
+  ): Promise<PreparedConfirmation | 'missing' | 'already_sent' | 'deferred'> {
+    const row = await this.db
+      .selectFrom('subscriptions')
+      .select(CONFIRMATION_COLUMNS)
+      .where('id', '=', subscriptionId)
+      .executeTakeFirst();
+    // A contract without a user (account deleted) has nobody to confirm to, as before.
+    if (!row?.contract_no || !row.user_id) return 'missing';
+    if (!opts.resend && (await this.confirmationRecorded(this.db, subscriptionId)))
+      return 'already_sent';
+    const recipient = await this.contractRecipient(this.db, row.user_id);
+    if (!recipient) return 'deferred';
+    const sub = { ...row, contract_no: row.contract_no };
     const locale = recipient.lang;
     const store =
       sub.provider === 'app_store' || sub.provider === 'play_store' ? sub.provider : null;
@@ -1000,7 +994,7 @@ export class BillingService {
       created: new Date(),
       contractNo: sub.contract_no,
     });
-    await this.mail.send({
+    const mail = await this.mail.prepare({
       to: recipient.email,
       template: 'contract_confirmation',
       locale,
@@ -1032,18 +1026,70 @@ export class BillingService {
         },
       ],
     });
-    // Which document versions went out with this contract (the PDF is not stored, its hash is).
-    await trx
-      .insertInto('contract_confirmations')
-      .values({
+    return {
+      contractNo: sub.contract_no,
+      recipient,
+      mail,
+      // Which document versions went out with this contract (the PDF is not stored, its hash is).
+      record: {
         subscription_id: sub.id,
         locale,
         legal_doc_version: LEGAL_DOC_VERSION,
         renewal_mode: renewalMode,
         immediate_start_consent_id: sub.immediate_start_consent_id,
         pdf_sha256: createHash('sha256').update(pdf).digest(),
-      })
-      .execute();
+      },
+    };
+  }
+
+  /**
+   * Step 2, the only part under the row lock: one connection, no other borrow (the mail is already
+   * rendered and `MailService.deliver` touches no database). `lock_timeout` 60 s (longer than the 15 s
+   * mail timeout plus this short section) turns a call from inside another open transaction that holds
+   * the row into an error instead of a wait forever. READ COMMITTED is what lets a waiter see the
+   * record the first confirmer committed.
+   */
+  private async commitContractConfirmation(
+    subscriptionId: string,
+    prepared: PreparedConfirmation,
+    opts: { resend?: boolean },
+  ): Promise<ConfirmationOutcome | 'changed'> {
+    return this.db
+      .transaction()
+      .setIsolationLevel('read committed')
+      .execute(async (trx) => {
+        await sql`SET LOCAL lock_timeout = '60s'`.execute(trx);
+        const locked = await trx
+          .selectFrom('subscriptions')
+          .select(['user_id', 'contract_no'])
+          .where('id', '=', subscriptionId)
+          .forNoKeyUpdate()
+          .executeTakeFirst();
+        if (!locked?.contract_no || !locked.user_id) return 'missing';
+        if (!opts.resend && (await this.confirmationRecorded(trx, subscriptionId)))
+          return 'already_sent';
+        const now = await this.contractRecipient(trx, locked.user_id);
+        const was = prepared.recipient;
+        if (
+          locked.contract_no !== prepared.contractNo ||
+          now?.userId !== was.userId ||
+          now.email !== was.email ||
+          now.lang !== was.lang
+        )
+          return 'changed';
+        await this.mail.deliver(prepared.mail);
+        await trx.insertInto('contract_confirmations').values(prepared.record).execute();
+        return 'sent';
+      });
+  }
+
+  private async confirmationRecorded(db: Db, subscriptionId: string): Promise<boolean> {
+    const row = await db
+      .selectFrom('contract_confirmations')
+      .select('id')
+      .where('subscription_id', '=', subscriptionId)
+      .executeTakeFirst();
+    return Boolean(row);
   }
 
   private async replaceStickers(userId: string): Promise<void> {

@@ -1,5 +1,26 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { STORE_BILLING, type StoreSubscriber } from '../providers/ports';
+import { Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
+import type { Logger } from 'pino';
+import type { Redis } from 'ioredis';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FieldCrypto } from '../core/crypto';
+import { SettingsService } from '../core/settings.service';
+import { CRYPTO, LOGGER, VALKEY } from '../core/tokens';
+import type { DB as Database } from '../db/types.generated';
+import { ConsentsService } from '../legal/consents.service';
+import { LegalTextsService } from '../legal/legal-texts.service';
+import { CompanyService } from '../letters/company.service';
+import { MailService } from '../mail/mail.service';
+import { OrdersService } from '../orders/orders.service';
+import { ProfileService } from '../profile/profile.service';
+import {
+  MAILER,
+  PAYMENTS,
+  STORE_BILLING,
+  type Mailer,
+  type Payments,
+  type StoreSubscriber,
+} from '../providers/ports';
 import type { FakeStore } from '../providers/revenuecat';
 import {
   createHarness,
@@ -8,6 +29,8 @@ import {
   resetState,
   type Harness,
 } from '../test/harness';
+import { TagsService } from '../vehicles/tags.service';
+import { TokensService } from '../vehicles/tokens.service';
 import { BillingService } from './billing.service';
 import { contractPdfName } from './contract-confirmation';
 import { StoreSyncService } from './store-sync.service';
@@ -234,5 +257,97 @@ describe('contract confirmation for pay first', () => {
       .executeTakeFirstOrThrow();
     expect(await billing().sendContractConfirmation(s.id)).toBe('missing');
     expect(await mailbox(h)).toEqual([]);
+  });
+  it('renders again when the recipient changed between rendering and the lock', async () => {
+    const p = await paidProvisional();
+    await sync().sync(p.userId);
+    const sub = await contractOf(p.userId);
+    await verify(p.userId, 'neu@example.de');
+    // The first rendering still saw the old state (e.g. secured a moment later with another address).
+    const spy = vi.spyOn(billing(), 'contractRecipient').mockResolvedValueOnce({
+      userId: p.userId,
+      email: 'vorher@example.de',
+      lang: 'de',
+      customerNo: null,
+    });
+    try {
+      expect(await billing().sendContractConfirmation(sub.id)).toBe('sent');
+      expect(spy).toHaveBeenCalledTimes(4);
+    } finally {
+      spy.mockRestore();
+    }
+    const mails = await confirmations();
+    expect(mails.map((m) => m.to)).toEqual(['neu@example.de']);
+    expect(await confirmationRows()).toHaveLength(1);
+  });
+
+  it('gives up with deferred when the recipient changes twice, and sends nothing', async () => {
+    const p = await paidProvisional();
+    await sync().sync(p.userId);
+    const sub = await contractOf(p.userId);
+    await verify(p.userId, 'wechsel@example.de');
+    const b = billing();
+    const original = b.contractRecipient.bind(b);
+    // Outside the lock (the shared pool) every read sees another address than the one under the lock.
+    const spy = vi
+      .spyOn(b, 'contractRecipient')
+      .mockImplementation(async (db, userId) =>
+        db === h.db
+          ? { userId, email: 'anders@example.de', lang: 'de', customerNo: null }
+          : original(db, userId),
+      );
+    try {
+      expect(await b.sendContractConfirmation(sub.id)).toBe('deferred');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await confirmations()).toHaveLength(0);
+    expect(await confirmationRows()).toHaveLength(0);
+    // Nothing was lost: the next attempt sends it.
+    expect(await b.sendContractConfirmation(sub.id)).toBe('sent');
+  });
+
+  it('never borrows a second connection while the row lock is held (one-connection pool)', async () => {
+    const p = await paidProvisional();
+    await sync().sync(p.userId);
+    const sub = await contractOf(p.userId);
+    await verify(p.userId, 'eine-verbindung@example.de');
+    // The confirmation's own reads and the transaction share ONE connection: a borrow under the lock
+    // would wait for the connection the lock holds and fail after 2 s instead of sending.
+    const pool = new pg.Pool({
+      connectionString: h.env.DATABASE_URL,
+      max: 1,
+      connectionTimeoutMillis: 2_000,
+    });
+    const one = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+    try {
+      const settings = h.app.get(SettingsService);
+      const texts = new LegalTextsService(one, settings);
+      const company = new CompanyService(one);
+      const isolated = new BillingService(
+        one,
+        h.app.get<Redis>(VALKEY),
+        h.env,
+        h.app.get<Logger>(LOGGER),
+        h.app.get<Payments>(PAYMENTS),
+        new MailService(h.app.get<Mailer>(MAILER), h.env, company),
+        settings,
+        h.app.get(OrdersService),
+        new ConsentsService(one, texts),
+        texts,
+        h.app.get(TagsService),
+        h.app.get(TokensService),
+        new ProfileService(one, h.app.get<FieldCrypto>(CRYPTO)),
+        company,
+      );
+      expect(await isolated.sendContractConfirmation(sub.id)).toBe('sent');
+      expect(await isolated.sendContractConfirmation(sub.id)).toBe('already_sent');
+    } finally {
+      await one.destroy();
+    }
+    const mails = await confirmations();
+    expect(mails.map((m) => m.to)).toEqual(['eine-verbindung@example.de']);
+    expect(mails[0]!.attachments).toHaveLength(1);
+    expect(await confirmationRows()).toHaveLength(1);
   });
 });
