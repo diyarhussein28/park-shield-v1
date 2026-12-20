@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, StyleSheet } from 'react-native';
 import { shareDecalPdf } from '@/lib/decal';
 import { lang, t } from '@/lib/i18n';
 import { saveLang } from '@/lib/language';
@@ -15,6 +15,7 @@ import {
   type SubscriptionSummary,
 } from '@/lib/portal';
 import { setSession } from '@/lib/session';
+import * as vehiclePhotos from '@/lib/vehicle-photo';
 import Privacy from '@/app/daten';
 import VehicleDetail from '@/app/fahrzeug/[id]';
 import Vehicles from '@/app/(tabs)/fahrzeuge';
@@ -54,15 +55,29 @@ jest.mock('expo-router', () => ({
 jest.mock('expo-image', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    // A decal loads with the session; a bundled photo (the sticker card's envelope) is no decal.
+    // A decal loads with the session; a photo (the bundled car or envelope, the owner's own car) is
+    // no decal: it keeps what it was given (its test id, source and cache policy) for the assertions.
     Image: (p: {
       source: { uri: string; headers?: Record<string, string> } | number;
       accessibilityLabel: string;
+      testID?: string;
+      cachePolicy?: string;
+      recyclingKey?: string;
     }) =>
       typeof p.source === 'object' && p.source.headers ? (
         <Text testID="decal-image">{`${p.source.uri}|${p.source.headers.authorization}|${p.accessibilityLabel}`}</Text>
       ) : (
-        <Text testID="photo">photo</Text>
+        <Text
+          testID="photo"
+          {...{
+            imageTestID: p.testID,
+            uri: typeof p.source === 'object' ? p.source.uri : null,
+            cachePolicy: p.cachePolicy,
+            recyclingKey: p.recyclingKey,
+          }}
+        >
+          photo
+        </Text>
       ),
   };
 });
@@ -228,7 +243,10 @@ describe('vehicles', () => {
     await render(<Vehicles />);
     expect(await screen.findByText('Der Blaue')).toBeTruthy();
     expect(screen.getByText('K-AB 123 · Blau · VW Golf')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(`Der Blaue, ${pt('vehicles.open')}`));
+    // The card's status is part of its label, not only a hint.
+    await fireEvent.press(
+      screen.getByLabelText(`Der Blaue, ${t('vehicleCardUntested')}, ${pt('vehicles.open')}`),
+    );
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/fahrzeug/[id]', params: { id: VEHICLE } });
   });
 
@@ -266,6 +284,9 @@ describe('vehicles', () => {
     await render(<Vehicles />);
     expect(await screen.findByText(t('noCodeTitle'))).toBeTruthy();
     expect(screen.getByText(t('noCodeChip'))).toBeTruthy();
+    expect(
+      screen.getByLabelText(`Der Blaue, ${t('noCodeChip')}, ${pt('vehicles.open')}`),
+    ).toBeTruthy();
     await fireEvent.press(await screen.findByTestId('new-code'));
     await waitFor(() => expect(sent('POST', `/v1/vehicles/${VEHICLE}/tokens`)).toEqual({}));
   });
@@ -315,9 +336,31 @@ describe('vehicles tab (redesign)', () => {
     await view.unmount();
     view = await show({ lastTestAt: '2026-12-18T10:00:00Z' });
     expect(await screen.findByText(t('startQrActive'))).toBeTruthy();
-    // The bundled car until the owner picks a photo of their own.
-    expect(screen.getAllByTestId('photo').length).toBeGreaterThan(0);
+    // The bundled car until the owner picks a photo of their own (nothing to keep out of a cache).
+    const bundled = screen.getAllByTestId('photo').find((n) => n.props.imageTestID === 'hero-car');
+    expect(bundled!.props.cachePolicy).toBeUndefined();
     await view.unmount();
+  });
+
+  it("the owner's own car photo stays out of the image disk cache (memory only)", async () => {
+    const own = 'file:///docs/vehicle-photo-1.jpg';
+    const spy = jest.spyOn(vehiclePhotos, 'vehiclePhoto').mockReturnValue(own);
+    try {
+      api({
+        'GET /v1/vehicles': () => json({ vehicles: [vehicle()] }),
+        'GET /v1/billing/subscription': () => json({ subscription: subscription() }),
+        'GET /v1/orders': () => json({ orders: [] }),
+      });
+      await render(<Vehicles />);
+      await screen.findByText('Der Blaue');
+      const photo = screen.getAllByTestId('photo').find((n) => n.props.imageTestID === 'car-photo');
+      expect(photo!.props.uri).toBe(own);
+      expect(photo!.props.cachePolicy).toBe('memory');
+      expect(photo!.props.recyclingKey).toBe(own);
+      expect(spy).toHaveBeenCalledWith(VEHICLE);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('no vehicles yet: a friendly empty state', async () => {
@@ -472,6 +515,38 @@ describe('vehicle detail', () => {
     });
     await fireEvent(screen.getByTestId('protection-switch'), 'valueChange', true);
     await waitFor(() => expect(sent('PUT', '/protection')).toEqual({ active: true }));
+    expect(await screen.findByText(pt('protectedMode.activeManual'))).toBeTruthy();
+  });
+
+  it('Protected Mode explains itself in visible text; while saving only the switch dims', async () => {
+    let answer: ((r: Response) => void) | null = null;
+    routes({
+      [`PUT /v1/vehicles/${VEHICLE}/protection`]: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await render(<VehicleDetail />);
+    const sw = await screen.findByTestId('protection-switch');
+    // The intro is visible text (as on the old card), not only the switch's screen-reader hint.
+    expect(screen.getByText(pt('protectedMode.intro'))).toBeTruthy();
+    expect(sw.props.accessibilityHint).toBeUndefined();
+    expect(screen.getByText(pt('protectedMode.off'))).toBeTruthy();
+    expect(
+      StyleSheet.flatten(screen.getByTestId('protection-switch-wrap').props.style)?.opacity,
+    ).toBeUndefined();
+
+    await fireEvent(sw, 'valueChange', true);
+    expect(
+      StyleSheet.flatten(screen.getByTestId('protection-switch-wrap').props.style).opacity,
+    ).toBe(0.55);
+    // The row's texts stay at full strength while the request runs.
+    const intro = screen.getByText(pt('protectedMode.intro'));
+    expect(StyleSheet.flatten(intro.props.style).opacity).toBeUndefined();
+    expect(StyleSheet.flatten(intro.parent!.parent!.props.style).opacity).toBeUndefined();
+    await act(async () => {
+      answer!(await json({ active: true, source: 'manual', activeUntil: null }));
+    });
     expect(await screen.findByText(pt('protectedMode.activeManual'))).toBeTruthy();
   });
 
@@ -1450,6 +1525,7 @@ describe('print options', () => {
       { [`GET /v1/vehicles/${VEHICLE}/decal.png`]: () => json({}) },
     );
     await render(<PrintScreen />);
+    expect((await screen.findByTestId('self-pdf')).props.accessibilityLabel).toBe(t('printPdf'));
     await fireEvent.press(await screen.findByTestId('self-png'));
     await waitFor(() =>
       expect(Sharing.shareAsync).toHaveBeenCalledWith(mockFiles[0]!.uri, {
@@ -1562,6 +1638,12 @@ describe('new code (2026-11-24): free once a year, 3 € with the printed decal,
     });
 
   it('texts say it exactly (German)', () => {
+    // The free new code follows the action's own label („Code sperren“ on the vehicle page).
+    expect(t('newCodeFreeInfo')).toBe(
+      `Nach „${t('revokeRow')}“ ist ein neuer Code einmal pro Vertragsjahr kostenlos.`,
+    );
+    // One label wherever the PDF goes to the share sheet (print screen and paid new code).
+    expect(t('printPdf')).toBe('PDF teilen oder sichern');
     expect(t('newCodeFree')).toBe('Neuen Code erstellen (kostenlos)');
     expect(t('newCodePaid', { price: '3 €' })).toBe('Neuer Code + gedruckter Aufkleber (3 €)');
     expect(t('newCodeLimit', { days: 10 })).toBe(
@@ -1640,7 +1722,7 @@ describe('new code (2026-11-24): free once a year, 3 € with the printed decal,
     expect(await screen.findByTestId('new-code-done')).toBeTruthy();
     expect(screen.getByText(t('newCodePaidDone'))).toBeTruthy();
     expect(screen.getByTestId('new-code-print')).toBeTruthy();
-    expect(screen.getByTestId('new-code-pdf')).toBeTruthy();
+    expect(screen.getByTestId('new-code-pdf').props.accessibilityLabel).toBe(t('printPdf'));
     expect(sent('POST', '/new-code/order')).toEqual({
       address: {
         name: 'Kim Muster',

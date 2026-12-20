@@ -141,7 +141,7 @@ export default function PaidNewCode() {
               testID="new-code-print"
             />
             <Button
-              label={t('decalShare')}
+              label={t('printPdf')}
               variant="secondary"
               onPress={() => void run('share')}
               busy={busy === 'share'}

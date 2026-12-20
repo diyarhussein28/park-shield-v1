@@ -193,9 +193,8 @@ function SelfPrint({ vehicleId }: { vehicleId: string }) {
       setBusy(null);
     }
   };
-  // The three files side by side (canvas PDF · PNG · SVG), each shared or saved through the share sheet.
+  // The PDF, then PNG and SVG side by side (canvas PDF · PNG · SVG): each opens the share sheet.
   const files: [DecalFile, string][] = [
-    ['pdf', t('printPdf')],
     ['png', t('printPng')],
     ['svg', t('printSvg')],
   ];
@@ -214,6 +213,13 @@ function SelfPrint({ vehicleId }: { vehicleId: string }) {
         onPress={() => void run('print')}
         busy={busy === 'print'}
         testID="self-print"
+      />
+      <Button
+        label={t('printPdf')}
+        variant="secondary"
+        onPress={() => void run('pdf')}
+        busy={busy === 'pdf'}
+        testID="self-pdf"
       />
       <View style={s.files}>
         {files.map(([kind, label]) => (

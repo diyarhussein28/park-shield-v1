@@ -149,6 +149,7 @@ it('the app-only colours have the canvas values in both themes', () => {
     expect(theme.separator).toBe('rgba(255,255,255,0.07)');
     expect(theme.timelineDone).toBe('#22c55e');
     expect(theme.scrim).toBe('rgba(2,6,14,0.62)');
+    expect(theme.viewfinder).toBe('#f8fafc');
   }
 });
 

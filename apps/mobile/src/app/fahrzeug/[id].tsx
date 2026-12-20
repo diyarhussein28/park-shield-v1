@@ -370,8 +370,8 @@ function DemoTip() {
 }
 
 /**
- * Abuse protection §4: Protected Mode per vehicle, as a switch in the list. The line below says what
- * is on (and until when, or why: switched on automatically after blocks).
+ * Abuse protection §4: Protected Mode per vehicle, as a switch in the list: what it does (the intro,
+ * visible), then what is on now (and until when, or why: switched on automatically after blocks).
  */
 function ProtectionRow({ vehicleId, initial }: { vehicleId: string; initial: VehicleProtection }) {
   const [state, setState] = useState(initial);
@@ -395,7 +395,7 @@ function ProtectionRow({ vehicleId, initial }: { vehicleId: string; initial: Veh
     }
   };
 
-  const text = state.active
+  const detail = state.active
     ? state.activeUntil
       ? pt(state.source === 'auto' ? 'protectedMode.activeAuto' : 'protectedMode.activeUntil', {
           until: new Date(state.activeUntil),
@@ -404,14 +404,15 @@ function ProtectionRow({ vehicleId, initial }: { vehicleId: string; initial: Veh
     : pt('protectedMode.off');
   return (
     <View>
+      {/* What it does (visible, as on the old card), then what is on now. */}
       <ListSwitchRow
         icon="eyeOff"
         title={pt('protectedMode.title')}
-        text={text}
+        text={pt('protectedMode.intro')}
+        detail={detail}
         value={state.active}
         onChange={(active) => void toggle(active)}
         disabled={busy}
-        accessibilityHint={pt('protectedMode.intro')}
         testID="protection-switch"
       />
       {error && (

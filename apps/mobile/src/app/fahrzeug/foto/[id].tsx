@@ -62,10 +62,10 @@ export default function CarPhotoScreen() {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <View style={[s.corner, s.tl]} />
-        <View style={[s.corner, s.tr]} />
-        <View style={[s.corner, s.bl]} />
-        <View style={[s.corner, s.br]} />
+        <View style={[s.corner, s.tl, { borderColor: c.viewfinder }]} />
+        <View style={[s.corner, s.tr, { borderColor: c.viewfinder }]} />
+        <View style={[s.corner, s.bl, { borderColor: c.viewfinder }]} />
+        <View style={[s.corner, s.br, { borderColor: c.viewfinder }]} />
       </View>
 
       <View style={[s.top, { paddingTop: insets.top + space.sm }]}>
@@ -132,7 +132,7 @@ export default function CarPhotoScreen() {
   );
 }
 
-const CORNER = { position: 'absolute', width: 44, height: 44, borderColor: '#f8fafc' } as const;
+const CORNER = { position: 'absolute', width: 44, height: 44 } as const;
 
 const s = StyleSheet.create({
   flex: { flex: 1 },

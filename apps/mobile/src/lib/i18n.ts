@@ -487,7 +487,6 @@ const de = {
   stickerNewButton: 'Neuen Aufkleber bestellen – {price}',
   stickerLastOrder: 'Ihre Bestellung vom {date}: {status}',
   decalPrint: 'Drucken',
-  decalShare: 'Teilen oder sichern',
   receiptSavePdf: 'Als PDF sichern',
   completeBlockingNote: 'Danach geht es direkt weiter.',
   footerDevNote: 'Hinweis für Tests: {text}',
@@ -871,7 +870,8 @@ const de = {
   revokeNow: 'Jetzt sperren',
   printOrderTitle: 'Drucken & bestellen',
   printRecommended: 'Empfohlen',
-  printPdf: 'PDF-Datei',
+  // Opens the share sheet (save to Files or Photos, AirDrop, mail): one label wherever the PDF is shared.
+  printPdf: 'PDF teilen oder sichern',
   demoNotHere: 'In der Demo nicht möglich',
   // {button} is drawn in the coach blue: the row's own label („Aufkleber testen“).
   demoVehicleTip: 'Tippen Sie auf {button} – dann sehen Sie, was der Finder sieht.',
@@ -887,7 +887,7 @@ const de = {
   newCodeLimit: 'Ein neuer Code ist höchstens alle {days} Tage möglich.',
   newCodeFree: 'Neuen Code erstellen (kostenlos)',
   newCodePaid: 'Neuer Code + gedruckter Aufkleber ({price})',
-  newCodeFreeInfo: 'Nach „Sperren“ ist ein neuer Code einmal pro Vertragsjahr kostenlos.',
+  newCodeFreeInfo: 'Nach „Code sperren“ ist ein neuer Code einmal pro Vertragsjahr kostenlos.',
   newCodeFreeUsed:
     'Den kostenlosen neuen Code für dieses Vertragsjahr haben Sie schon genutzt. Ein weiterer kommt mit dem gedruckten Aufkleber.',
   newCodeActiveInfo:
@@ -1363,7 +1363,6 @@ const en: Record<Key, string> = {
   stickerNewButton: 'Order a new sticker – {price}',
   stickerLastOrder: 'Your order of {date}: {status}',
   decalPrint: 'Print',
-  decalShare: 'Share or save',
   receiptSavePdf: 'Save as PDF',
   completeBlockingNote: 'Then you continue right away.',
   footerDevNote: 'Note for testing: {text}',
@@ -1719,7 +1718,7 @@ const en: Record<Key, string> = {
   revokeNow: 'Block now',
   printOrderTitle: 'Print & order',
   printRecommended: 'Recommended',
-  printPdf: 'PDF file',
+  printPdf: 'Share or save the PDF',
   demoNotHere: 'Not possible in the demo',
   demoVehicleTip: 'Tap {button} – then you see what the finder sees.',
   changeOverTitle: 'New decal on its way',
@@ -1732,7 +1731,7 @@ const en: Record<Key, string> = {
   newCodeLimit: 'A new code is possible at most every {days} days.',
   newCodeFree: 'Create a new code (free)',
   newCodePaid: 'New code + printed decal ({price})',
-  newCodeFreeInfo: 'After „Sperren“ a new code is free once per contract year.',
+  newCodeFreeInfo: 'After “Block the code” a new code is free once per contract year.',
   newCodeFreeUsed:
     'You have already used the free new code for this contract year. Another one comes with the printed decal.',
   newCodeActiveInfo:

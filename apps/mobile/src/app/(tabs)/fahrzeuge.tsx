@@ -189,8 +189,8 @@ function VehicleCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${v.nickname}, ${pt('vehicles.open')}`}
-      accessibilityHint={status.text}
+      // The status is part of the label (VoiceOver reads it first, not only as a hint).
+      accessibilityLabel={`${v.nickname}, ${status.text}, ${pt('vehicles.open')}`}
       onPress={onPress}
       style={({ pressed }) => [
         s.card,

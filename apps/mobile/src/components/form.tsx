@@ -307,12 +307,14 @@ export function ListRow({
 
 /**
  * A row with an on/off switch (canvas `.row` + `.switch`), for a `GlassList`: the switch carries the
- * title as its label; the line below says what is on now.
+ * title as its label. `text` says what the setting does, `detail` what is on now (both visible). While
+ * `disabled` (a request running) only the switch dims, the row stays readable.
  */
 export function ListSwitchRow({
   icon,
   title,
   text,
+  detail,
   value,
   onChange,
   disabled,
@@ -322,6 +324,7 @@ export function ListSwitchRow({
   icon?: IconName;
   title: string;
   text?: string;
+  detail?: string;
   value: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
@@ -330,24 +333,29 @@ export function ListSwitchRow({
 }) {
   const c = useTheme();
   return (
-    <View style={[s.row, s.inList, disabled && { opacity: 0.55 }]}>
+    <View style={[s.row, s.inList]}>
       {icon && <IconTile icon={icon} />}
       <View style={s.optionText}>
         <Text style={[type.body, { color: c.fg, fontWeight: '600', fontSize: 16 }]}>{title}</Text>
         {text ? (
           <Text style={[type.label, { color: c.muted, fontWeight: '400' }]}>{text}</Text>
         ) : null}
+        {detail ? (
+          <Text style={[type.label, { color: c.fg, fontWeight: '400' }]}>{detail}</Text>
+        ) : null}
       </View>
-      <Switch
-        testID={testID}
-        accessibilityLabel={title}
-        accessibilityHint={accessibilityHint}
-        value={value}
-        onValueChange={onChange}
-        disabled={disabled}
-        trackColor={{ true: c.action, false: c.borderStrong }}
-        ios_backgroundColor={c.borderStrong}
-      />
+      <View testID={testID ? `${testID}-wrap` : undefined} style={disabled && s.dimmed}>
+        <Switch
+          testID={testID}
+          accessibilityLabel={title}
+          accessibilityHint={accessibilityHint}
+          value={value}
+          onValueChange={onChange}
+          disabled={disabled}
+          trackColor={{ true: c.action, false: c.borderStrong }}
+          ios_backgroundColor={c.borderStrong}
+        />
+      </View>
     </View>
   );
 }
@@ -484,6 +492,7 @@ const s = StyleSheet.create({
     gap: 14,
   },
   inList: { borderWidth: 0, borderRadius: 0 },
+  dimmed: { opacity: 0.55 },
   list: { borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
   separator: { height: 1 },
 });

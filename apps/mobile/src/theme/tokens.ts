@@ -91,6 +91,8 @@ export interface Theme {
   grabber: string;
   /** The white behind a decal image (the sticker as printed). */
   paper: string;
+  /** The viewfinder corners over the car photo (canvas `.corner`, frame 3.2; decorative). */
+  viewfinder: string;
 }
 
 /** The redesign's own colours (app-only, the same in both themes; tokens.test.ts checks the pairs). */
@@ -117,6 +119,7 @@ const APP_ONLY = {
   sheetRim: 'rgba(255,255,255,0.12)',
   grabber: 'rgba(255,255,255,0.25)',
   paper: '#ffffff',
+  viewfinder: '#f8fafc',
 } as const;
 
 export const light: Theme = {
