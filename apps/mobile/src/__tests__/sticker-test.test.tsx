@@ -13,6 +13,7 @@ import VehicleRoute from '@/app/fahrzeug/[id]';
 import PrintScreen from '@/app/fahrzeug/drucken/[id]';
 import OrderPlaced from '@/app/fahrzeug/bestellt';
 import Vehicles from '@/app/(tabs)/fahrzeuge';
+import Claim from '@/app/aktivieren';
 
 /**
  * The car set-up (redesign 2027, frames 3.1–3.5): car → sticker → test, counted „1 von 3“ … „3 von 3“,
@@ -26,6 +27,8 @@ const mockBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockDismissAll = jest.fn();
 let mockParams: Record<string, string> = {};
+/** The screens' `focus` listeners (the claim screen reads the vehicles again on return). */
+const mockFocus: (() => void)[] = [];
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
@@ -38,11 +41,17 @@ jest.mock('expo-router', () => ({
     canDismiss: () => true,
     canGoBack: () => true,
   }),
-  useNavigation: () => ({ canGoBack: () => true, addListener: () => () => undefined }),
+  useNavigation: () => ({
+    canGoBack: () => true,
+    addListener: (event: string, fn: () => void) => {
+      if (event === 'focus') mockFocus.push(fn);
+      return () => undefined;
+    },
+  }),
   useFocusEffect: (cb: () => void) => {
     const { useEffect } = jest.requireActual<typeof ReactModule>('react');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    useEffect(cb, []);
+    // Like the real hook while the screen is in front: again when the callback changes.
+    useEffect(cb, [cb]);
   },
   Stack: { Screen: () => null },
 }));
@@ -172,6 +181,7 @@ const backInTheApp = async () => {
 beforeEach(async () => {
   jest.clearAllMocks();
   mockParams = {};
+  mockFocus.length = 0;
   await setSession('session-token-0000000000000000000001');
 });
 afterEach(() => endDemo());
@@ -179,6 +189,7 @@ afterEach(() => endDemo());
 describe('car set-up', () => {
   it('the set-up shows 1 von 3, 2 von 3, 3 von 3', async () => {
     api({
+      'GET /v1/vehicles': () => json({ vehicles: [] }),
       [`GET /v1/vehicles/${VEHICLE}`]: () => json(vehicle()),
       [`GET /v1/vehicles/${VEHICLE}/print-options`]: () => json(printOptions()),
       'GET /v1/orders': () => json({ orders: [] }),
@@ -189,15 +200,16 @@ describe('car set-up', () => {
     // 1: the car.
     mockParams = { id: 'neu' };
     const car = await render(<VehicleRoute />);
-    expect(screen.getByText(step(1))).toBeTruthy();
+    expect(await screen.findByText(step(1))).toBeTruthy();
     expect(screen.getByLabelText(pt('vehicles.nickname'))).toBeTruthy();
     await car.unmount();
 
-    // 2: the sticker, ordered on the real order confirmation.
+    // 2: the free welcome print, ordered on the real order confirmation (open at once).
     mockParams = { id: VEHICLE, bestellen: '1', setup: '1' };
     const order = await render(<PrintScreen />);
     expect(await screen.findByText(step(2))).toBeTruthy();
     expect(screen.getByTestId('ship-confirm')).toBeTruthy();
+    expect(screen.getByText(t('setupStickerTitle'))).toBeTruthy();
     await order.unmount();
 
     // 2: still the sticker step after the order.
@@ -244,12 +256,13 @@ describe('car set-up', () => {
 
   it('goes car → sticker order → test, with the same create request as before', async () => {
     api({
+      'GET /v1/vehicles': () => json({ vehicles: [] }),
       'POST /v1/vehicles': () => json(vehicle()),
       [`GET /v1/vehicles/${VEHICLE}`]: () => json(vehicle()),
     });
     mockParams = { id: 'neu' };
     await render(<VehicleRoute />);
-    await fireEvent.changeText(screen.getByLabelText(pt('vehicles.nickname')), 'Der Blaue');
+    await fireEvent.changeText(await screen.findByLabelText(pt('vehicles.nickname')), 'Der Blaue');
     await fireEvent.changeText(screen.getByLabelText(pt('vehicles.plate')), 'K-AB 123');
     await fireEvent.press(screen.getByTestId('new-car-next'));
     await waitFor(() =>
@@ -291,10 +304,10 @@ describe('car set-up', () => {
 
   it('an invalid plate says what to check; at the vehicle limit it says so', async () => {
     let answer = json({ error: 'invalid_request' }, 400);
-    api({ 'POST /v1/vehicles': () => answer });
+    api({ 'GET /v1/vehicles': () => json({ vehicles: [] }), 'POST /v1/vehicles': () => answer });
     mockParams = { id: 'neu' };
     await render(<VehicleRoute />);
-    await fireEvent.changeText(screen.getByLabelText(pt('vehicles.nickname')), 'Der Blaue');
+    await fireEvent.changeText(await screen.findByLabelText(pt('vehicles.nickname')), 'Der Blaue');
     await fireEvent.changeText(screen.getByLabelText(pt('vehicles.plate')), 'BßQA 1');
     await fireEvent.press(screen.getByTestId('new-car-next'));
     expect(await screen.findByText(t('vehicleInvalid'))).toBeTruthy();
@@ -303,6 +316,41 @@ describe('car set-up', () => {
     await fireEvent.press(screen.getByTestId('new-car-next'));
     expect(await screen.findByText(t('vehicleLimitNote', { limit: 1 }))).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('an owner who already has a car (a renewed or resumed plan) goes to Fahrzeuge, no create form', async () => {
+    api({ 'GET /v1/vehicles': () => json({ vehicles: [vehicle()] }) });
+    mockParams = { id: 'neu' };
+    await render(<VehicleRoute />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/fahrzeuge'));
+    expect(screen.queryByLabelText(pt('vehicles.nickname'))).toBeNull();
+    const posts = (global.fetch as jest.Mock).mock.calls.filter(
+      ([, i]: [string, RequestInit | undefined]) => i?.method === 'POST',
+    );
+    expect(posts).toHaveLength(0);
+  });
+
+  it('without the free welcome print the set-up opens no paid order by itself', async () => {
+    api({
+      [`GET /v1/vehicles/${VEHICLE}`]: () => json(vehicle()),
+      [`GET /v1/vehicles/${VEHICLE}/print-options`]: () => json(printOptions(false)),
+      'GET /v1/orders': () => json({ orders: [] }),
+      'GET /v1/billing/subscription': () => json({ subscription: null }),
+    });
+    mockParams = { id: VEHICLE, bestellen: '1', setup: '1' };
+    await render(<PrintScreen />);
+    expect(await screen.findByText(t('stepCount', { step: 2, total: 3 }))).toBeTruthy();
+    // The print screen as always: print it yourself, or order it for the price on a tap of one's own.
+    expect(screen.queryByTestId('ship-confirm')).toBeNull();
+    expect(screen.getByTestId('ship-start')).toBeTruthy();
+    expect(screen.getByTestId('print-self')).toBeTruthy();
+    expect(screen.getByText(t('printTitle'))).toBeTruthy();
+    expect(screen.queryByText(t('setupStickerTitle'))).toBeNull();
+    await fireEvent.press(screen.getByTestId('setup-skip-order'));
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/[id]',
+      params: { id: VEHICLE, test: '1', setup: '1' },
+    });
   });
 
   it('the vehicles tab starts the set-up instead of an inline form', async () => {
@@ -408,7 +456,8 @@ describe('the sticker test', () => {
     await render(<VehicleRoute />);
     await fireEvent.press(await screen.findByTestId('sticker-test-later'));
     expect(mockDismissAll).toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith('/');
+    // Start replaces the first screen too: nothing of the set-up stays beneath it.
+    expect(mockReplace).toHaveBeenCalledWith('/');
   });
 
   it('in the demo it opens the real scanner page, without QR or NFC buttons', async () => {
@@ -431,5 +480,173 @@ describe('the sticker test', () => {
     // The demo's fixed data is no test result: its answer is the demo alert's push.
     await backInTheApp();
     expect(screen.queryByTestId('sticker-test-result')).toBeNull();
+  });
+});
+
+describe('waiting for the test', () => {
+  /** The 4-second reading timers this screen started (other intervals of the test runner left out). */
+  const pollTimers = (spy: jest.SpyInstance) =>
+    spy.mock.calls
+      .map((call, i) => [call[1], spy.mock.results[i]?.value] as const)
+      .filter(([ms]) => ms === 4000)
+      .map(([, id]) => id as unknown);
+
+  it('stops reading with the result and when the screen closes, one read at a time', async () => {
+    const started = jest.spyOn(global, 'setInterval');
+    const stopped = jest.spyOn(global, 'clearInterval');
+    try {
+      let current = vehicle();
+      let hold: ((r: Response) => void) | null = null;
+      let holding = false;
+      let gets = 0;
+      api({
+        [`GET /v1/vehicles/${VEHICLE}`]: () => {
+          gets++;
+          return holding
+            ? new Promise<Response>((resolve) => {
+                hold = resolve;
+              })
+            : json(current);
+        },
+        [`POST /v1/vehicles/${VEHICLE}/test-window`]: () =>
+          json({ until: until(), scanUrl: 'https://pkshd.de/s/K3Q9ABCDEFGH' }),
+      });
+      mockParams = { id: VEHICLE, test: '1' };
+      const view = await render(<VehicleRoute />);
+      await fireEvent.press(await screen.findByLabelText(t('stickerTestQr')));
+      await screen.findByText(t('stickerTestQrHint'));
+      const [timer] = pollTimers(started);
+      expect(timer).toBeDefined();
+
+      // Two returns while a read is still under way: one read, never two at once.
+      holding = true;
+      const before = gets;
+      const handlers = (AppState.addEventListener as jest.Mock).mock.calls
+        .filter(([event]: [string]) => event === 'change')
+        .map(([, fn]: [string, (s: string) => void]) => fn);
+      await act(async () => {
+        for (const fn of handlers) fn('active');
+        for (const fn of handlers) fn('active');
+      });
+      expect(gets - before).toBe(1);
+      holding = false;
+      current = vehicle({ decal: decal({ lastTestAt: '2026-12-20T12:00:00Z' }) });
+      await act(async () => {
+        hold!({ ok: true, status: 200, json: async () => current } as Response);
+      });
+
+      // The result ends the waiting: its timer is cleared and no new one starts.
+      expect(await screen.findByTestId('sticker-test-result')).toBeTruthy();
+      expect(stopped).toHaveBeenCalledWith(timer);
+      expect(pollTimers(started)).toHaveLength(1);
+      await view.unmount();
+    } finally {
+      started.mockRestore();
+      stopped.mockRestore();
+    }
+  });
+
+  it('closing the screen while waiting clears the timer', async () => {
+    const started = jest.spyOn(global, 'setInterval');
+    const stopped = jest.spyOn(global, 'clearInterval');
+    try {
+      api({
+        [`GET /v1/vehicles/${VEHICLE}`]: () => json(vehicle()),
+        [`POST /v1/vehicles/${VEHICLE}/test-window`]: () =>
+          json({ until: until(), scanUrl: 'https://pkshd.de/s/K3Q9ABCDEFGH' }),
+      });
+      mockParams = { id: VEHICLE, test: '1' };
+      const view = await render(<VehicleRoute />);
+      await fireEvent.press(await screen.findByLabelText(t('stickerTestQr')));
+      await screen.findByText(t('stickerTestQrHint'));
+      const [timer] = pollTimers(started);
+      expect(stopped).not.toHaveBeenCalledWith(timer);
+      await view.unmount();
+      expect(stopped).toHaveBeenCalledWith(timer);
+    } finally {
+      started.mockRestore();
+      stopped.mockRestore();
+    }
+  });
+});
+
+describe('a pre-printed partner sticker', () => {
+  const activePlan = {
+    subscription: {
+      plan: 'standard',
+      status: 'active',
+      contractNo: 'PS-1',
+      currentPeriodEnd: '2027-11-19T12:00:00Z',
+      cancelAtPeriodEnd: false,
+    },
+  };
+
+  it('no car yet: the set-up comes back to the claim (no sticker order of ours), then step 3', async () => {
+    let vehicles: PortalVehicle[] = [];
+    api({
+      'GET /v1/claim/K7QX4M2R9T': () => json({ partner: 'HV Süd', promoCode: null }),
+      'GET /v1/billing/subscription': () => json(activePlan),
+      'GET /v1/vehicles': () => json({ vehicles }),
+      'POST /v1/vehicles': () => {
+        vehicles = [vehicle()];
+        return json(vehicle());
+      },
+      [`POST /v1/vehicles/${VEHICLE}/claim`]: () => json(vehicle()),
+    });
+    // The claim screen stays open beneath step 1 (one tree here, as in the stack).
+    mockParams = { id: 'neu', claim: '1' };
+    await render(
+      <>
+        <Claim />
+        <VehicleRoute />
+      </>,
+    );
+    await fireEvent.changeText(screen.getByTestId('claim-code'), 'K7QX4M2R9T');
+    await fireEvent.press(screen.getByTestId('claim-check'));
+    await fireEvent.press(await screen.findByTestId('claim-add-vehicle'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/[id]',
+      params: { id: 'neu', claim: '1' },
+    });
+
+    // Step 1 from the claim: afterwards back to the claim, never our order or the car page.
+    await fireEvent.changeText(await screen.findByLabelText(pt('vehicles.nickname')), 'Der Blaue');
+    await fireEvent.changeText(screen.getByLabelText(pt('vehicles.plate')), 'K-AB 123');
+    await fireEvent.press(screen.getByTestId('new-car-next'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockPush).not.toHaveBeenCalledWith(
+      expect.objectContaining({ pathname: '/fahrzeug/drucken/[id]' }),
+    );
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    // Back on the claim screen it reads the vehicles again; the partner sticker goes on the new car.
+    await act(async () => {
+      for (const fn of mockFocus) fn();
+    });
+    await fireEvent.press(await screen.findByTestId('claim-submit'));
+    expect(await screen.findByTestId('claim-done')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('claim-test'));
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/[id]',
+      params: { id: VEHICLE, test: '1', setup: '1' },
+    });
+  });
+
+  it('with a car already: after the claim the test of that car, outside the set-up', async () => {
+    api({
+      'GET /v1/claim/K7QX4M2R9T': () => json({ partner: null, promoCode: null }),
+      'GET /v1/billing/subscription': () => json(activePlan),
+      'GET /v1/vehicles': () => json({ vehicles: [vehicle()] }),
+      [`POST /v1/vehicles/${VEHICLE}/claim`]: () => json(vehicle()),
+    });
+    await render(<Claim />);
+    await fireEvent.changeText(screen.getByTestId('claim-code'), 'K7QX4M2R9T');
+    await fireEvent.press(screen.getByTestId('claim-check'));
+    await fireEvent.press(await screen.findByTestId('claim-submit'));
+    await fireEvent.press(await screen.findByTestId('claim-test'));
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/fahrzeug/[id]',
+      params: { id: VEHICLE, test: '1' },
+    });
   });
 });

@@ -37,13 +37,18 @@ import {
 import { pt, type MessageKey } from '@/lib/portal-i18n';
 
 /**
- * The vehicle route: `/fahrzeug/neu` is step 1 of the car set-up (frame 3.1), `?test=1` opens the
- * sticker test directly (frame 3.5; with `setup=1` it is step 3 of the set-up), everything else is the
- * vehicle page.
+ * The vehicle route: `/fahrzeug/neu` is step 1 of the car set-up (frame 3.1; `claim=1` from a
+ * partner-decal claim), `?test=1` opens the sticker test directly (frame 3.5; with `setup=1` it is
+ * step 3 of the set-up), everything else is the vehicle page.
  */
 export default function VehicleRoute() {
-  const { id, test, setup } = useLocalSearchParams<{ id: string; test?: string; setup?: string }>();
-  if (id === NEW_CAR_ID) return <NewCarScreen />;
+  const { id, test, setup, claim } = useLocalSearchParams<{
+    id: string;
+    test?: string;
+    setup?: string;
+    claim?: string;
+  }>();
+  if (id === NEW_CAR_ID) return <NewCarScreen forClaim={claim === '1'} />;
   if (test === '1') return <StickerTestScreen vehicleId={id} setup={setup === '1'} />;
   return <VehicleDetail />;
 }

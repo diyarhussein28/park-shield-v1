@@ -1,7 +1,7 @@
 import { PLAN_LIMIT_DEFAULTS } from '@parkshield/shared/plans';
 import { Image, type ImageSource } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { CAR_SETUP_STEP, CAR_SETUP_STEPS, stickerStepHref } from '@/lib/car-setup';
@@ -13,7 +13,7 @@ import { pickPhoto, saveVehiclePhoto } from '@/lib/vehicle-photo';
 import { space, type as typeScale, useTheme } from '@/theme/tokens';
 import { Icon } from './icons';
 import { StepProgress } from './list';
-import { Banner, P, Screen, Title } from './ui';
+import { Banner, Loading, P, Screen, Title } from './ui';
 import { VehicleForm, type VehicleInput } from './vehicle-forms';
 
 // The unbranded car (Task 9) until the owner picks a photo of their own.
@@ -87,13 +87,34 @@ export function PhotoChip({ children, icon }: { children: string; icon?: 'camera
  * Step 1 of the car set-up (frame 3.1, `/fahrzeug/neu`): a photo of the car (the bundled car until the
  * owner picks one; it is kept on this phone with the new car and never sent), the name and the plate
  * (the same rules and request as before), „Weiter“. Then step 2, the sticker order, opens above the new
- * car's page, so „Zurück“ never leads back to this form.
+ * car's page, so „Zurück“ never leads back to this form. An owner who already has a car (a renewed or
+ * resumed plan: the car outlives the plan) goes to Fahrzeuge instead, as before the set-up; every entry
+ * to this screen is checked here. `forClaim` (from a partner-decal claim): back to the claim afterwards,
+ * the partner's sticker needs no order of ours.
  */
-export function NewCarScreen() {
+export function NewCarScreen({ forClaim = false }: { forClaim?: boolean }) {
   const router = useRouter();
+  const [ready, setReady] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [photoFailed, setPhotoFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Once on open: at the plan's vehicle limit (the Fahrzeuge tab's own rule) there is nothing to create.
+  useEffect(() => {
+    let live = true;
+    void api<{ vehicles: PortalVehicle[] }>('/v1/vehicles')
+      .then((r) => {
+        if (!live) return;
+        if (r.vehicles.length >= PLAN_LIMIT_DEFAULTS.vehicles) router.replace('/fahrzeuge');
+        else setReady(true);
+      })
+      // Unknown (offline): the form; creating says what is wrong.
+      .catch(() => live && setReady(true));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening, not per router object
+  }, []);
 
   const choosePhoto = async () => {
     setPhotoFailed(false);
@@ -111,8 +132,13 @@ export function NewCarScreen() {
       const created = await api<PortalVehicle>('/v1/vehicles', { body: input });
       // The photo is optional: a failed copy never stops the set-up.
       if (draft) await saveVehiclePhoto(created.id, draft).catch(() => undefined);
-      router.replace({ pathname: '/fahrzeug/[id]', params: { id: created.id } });
-      router.push(stickerStepHref(created.id));
+      if (forClaim) {
+        // The claim screen below lists the new car and sets up the partner's sticker on it.
+        router.back();
+      } else {
+        router.replace({ pathname: '/fahrzeug/[id]', params: { id: created.id } });
+        router.push(stickerStepHref(created.id));
+      }
       // As after the first QR code before (P6): our explanation once, if iOS / Android can still ask.
       const asked = await getFlag('pushAsked');
       const p = await permission().catch(() => 'granted' as const);
@@ -128,6 +154,7 @@ export function NewCarScreen() {
     }
   };
 
+  if (!ready) return <Loading />;
   return (
     <Screen>
       <Stack.Screen options={{ title: '' }} />

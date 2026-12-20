@@ -13,6 +13,15 @@ export const NEW_CAR_ID = 'neu';
 
 export const newCarHref: Href = { pathname: '/fahrzeug/[id]', params: { id: NEW_CAR_ID } };
 
+/**
+ * Step 1 from a partner-decal claim (`/aktivieren`): the car is created, then the owner goes back to the
+ * claim. Their sticker is the partner's, so our sticker order is never offered as step 2.
+ */
+export const newCarForClaimHref: Href = {
+  pathname: '/fahrzeug/[id]',
+  params: { id: NEW_CAR_ID, claim: '1' },
+};
+
 /** Step 2: the real order confirmation of the print screen, opened at once. */
 export const stickerStepHref = (id: string): Href => ({
   pathname: '/fahrzeug/drucken/[id]',

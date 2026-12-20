@@ -55,6 +55,8 @@ export function StickerTestScreen({ vehicleId, setup }: { vehicleId: string; set
   const [passed, setPassed] = useState(false);
   // The open window, read by `load` (a newer last test ends it with the result).
   const waitingRef = useRef<Waiting | null>(null);
+  // A read of the vehicle is under way: the next tick waits for it, ticks never overlap.
+  const reading = useRef(false);
 
   const stopWaiting = useCallback(() => {
     waitingRef.current = null;
@@ -89,31 +91,41 @@ export function StickerTestScreen({ vehicleId, setup }: { vehicleId: string; set
     }, [load]),
   );
 
-  // While the window is open: again when the app comes back (the phone's browser had the scan page),
-  // when a push arrives (the test alert), and every few seconds while the app is open. A window that
-  // ended without a new test says so.
-  useEffect(() => {
-    if (!waiting) return;
-    const tick = async () => {
-      if (AppState.currentState === 'background') return;
-      await load(true);
-      const w = waitingRef.current;
-      if (w && Date.parse(w.until) <= Date.now()) {
-        stopWaiting();
-        setExpired(true);
-      }
-    };
-    const app = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void tick();
-    });
-    const push = Notifications.addNotificationReceivedListener(() => void tick());
-    const timer = setInterval(() => void tick(), POLL_MS);
-    return () => {
-      app.remove();
-      push.remove();
-      clearInterval(timer);
-    };
-  }, [waiting, load, stopWaiting]);
+  // While the window is open and this screen is in front: again when the app comes back (the phone's
+  // browser had the scan page), when a push arrives (the test alert), and every few seconds while the
+  // app is open; one read at a time. It stops with the result, at the window's end, when the screen
+  // loses focus (again on return) and when it closes. A window that ended without a new test says so.
+  useFocusEffect(
+    useCallback(() => {
+      if (!waiting) return;
+      let live = true;
+      const tick = async () => {
+        if (!live || reading.current || AppState.currentState === 'background') return;
+        reading.current = true;
+        try {
+          await load(true);
+        } finally {
+          reading.current = false;
+        }
+        const w = waitingRef.current;
+        if (live && w && Date.parse(w.until) <= Date.now()) {
+          stopWaiting();
+          setExpired(true);
+        }
+      };
+      const app = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void tick();
+      });
+      const push = Notifications.addNotificationReceivedListener(() => void tick());
+      const timer = setInterval(() => void tick(), POLL_MS);
+      return () => {
+        live = false;
+        app.remove();
+        push.remove();
+        clearInterval(timer);
+      };
+    }, [waiting, load, stopWaiting]),
+  );
 
   const start = async (way: Way) => {
     setError(null);
@@ -136,11 +148,13 @@ export function StickerTestScreen({ vehicleId, setup }: { vehicleId: string; set
     }
   };
 
-  // „Fertig“ / „Später testen“: the set-up ends on Start; otherwise back where the test was opened.
+  // „Fertig“ / „Später testen“: the set-up ends on Start with nothing of it left beneath (the stack may
+  // start with the set-up itself after the sign-up's replaces, so the first screen is replaced too);
+  // otherwise back where the test was opened.
   const finish = () => {
     if (!setup) return router.back();
     if (router.canDismiss()) router.dismissAll();
-    router.navigate('/');
+    router.replace('/');
   };
 
   if (!vehicle)

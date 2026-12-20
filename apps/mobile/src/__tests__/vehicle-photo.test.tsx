@@ -212,13 +212,18 @@ describe('vehicle photo (on this device only)', () => {
     const fetchMock = global.fetch as jest.Mock;
     const base = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
-      init?.method === 'POST' && url.endsWith('/v1/vehicles')
-        ? ({ ok: true, status: 200, json: async () => vehicle } as Response)
+      url.endsWith('/v1/vehicles')
+        ? ({
+            ok: true,
+            status: 200,
+            // No car yet (the set-up opens), then the created one.
+            json: async () => (init?.method === 'POST' ? vehicle : { vehicles: [] }),
+          } as Response)
         : base(url, init),
     );
     await render(<NewCarScreen />);
     // The bundled car until a photo is chosen; the chosen one shows before the car exists.
-    expect(screen.getByTestId('hero-car')).toBeTruthy();
+    expect(await screen.findByTestId('hero-car')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('new-car-photo'));
     expect((await screen.findByTestId('car-photo')).props.children).toBe(PICKED);
     expect(vehiclePhoto(VEHICLE)).toBeNull();

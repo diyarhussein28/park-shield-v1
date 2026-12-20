@@ -118,7 +118,9 @@ export default function PrintScreen() {
             vehicle={v}
             options={options}
             onOrdered={load}
-            startOpen={bestellen === '1'}
+            // The set-up opens the confirmation only for the free welcome print (owner decision
+            // 2026-11-29); a paid sticker is the owner's own choice on this screen.
+            startOpen={bestellen === '1' && (!inSetup || options.shipped.free)}
             complimentary={complimentary}
             setup={inSetup}
           />

@@ -30,9 +30,10 @@ function PriceChip({ children }: { children: string }) {
 }
 
 /**
- * The head of step 2 of the car set-up (frame 3.3) above the real order confirmation of the print
- * screen: „2 von 3“, the sticker in front of its envelope with its price, the headline and what the
- * sticker is. The order itself (address, notices, the button with its approved label) stays below.
+ * The head of step 2 of the car set-up (frame 3.3) above the print screen: „2 von 3“, the sticker in
+ * front of its envelope with its price, the headline and what the sticker is. With the free welcome
+ * print the real order confirmation is open below (address, notices, the approved button label);
+ * otherwise the print screen's two options (print yourself, order for the price) as always.
  */
 export function StickerSetupHead({ options }: { options: PrintOptions }) {
   const free = options.shipped.free;
@@ -44,9 +45,12 @@ export function StickerSetupHead({ options }: { options: PrintOptions }) {
           <PriceChip>{priceText(options)}</PriceChip>
         </View>
       </SetupPhoto>
-      <Title highlight={free ? t('setupStickerTitleHl') : t('setupStickerTitlePaidHl')}>
-        {free ? t('setupStickerTitle') : t('setupStickerTitlePaid')}
-      </Title>
+      {/* Without the free welcome print: the print screen's own title, both options below. */}
+      {free ? (
+        <Title highlight={t('setupStickerTitleHl')}>{t('setupStickerTitle')}</Title>
+      ) : (
+        <Title>{t('printTitle')}</Title>
+      )}
       <View style={s.chips}>
         {/* Only our stock sticker has the chip; an on-demand print is QR only. */}
         {options.shipped.stock && <Chip tone="info">{t('setupChipQrNfc')}</Chip>}
