@@ -3921,6 +3921,13 @@ cached Expo Go experience (production builds return through `parkshield://zuruec
 preview „So wird Ihr Aufkleber gedruckt“ on the order step shows the personalised QR-only print („Kontaktieren Sie
 mich“). Decide which product a new customer gets and align the picture or the preview.
 
+**Deploy and builds (2026-12-20, owner „نعم قم بذلك“):** test server deployed `138095b` (migrations up to
+`20261220000300`, `GET /v1/app/signup-mode` → `{"payFirst":false,"couponsEnabled":true}`, no errors in the API/worker
+logs). EAS builds from `138095b`, channel `preview`, test server: iOS **1.7.0 (21)** EAS `170dc32f`, profile
+`testflight`, auto-submit scheduled (submission `841b8fa6`); Android **1.7.0 (21)** EAS `ac9c3728`, profile
+`play-internal` (AAB), for the owner to upload to Play internal testing by hand. The checks in the list above are done
+on these two builds before any production build.
+
 Deferred minors from the review: the frame mock in `ui.test.tsx` should depend on `this`; tests for unmount with the
 keyboard open, mounting while it is open and two stacked Screens; a Screen mounted while the keyboard is already up
 scrolls only after the keyboard closed once; hidden Screens still poll every 300 ms; ~34 pt extra over-scroll on iOS
