@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
+import { Text } from 'react-native';
 import { ApiError } from '@/lib/api';
 import * as coupons from '@/lib/coupons';
 import { setLang } from '@/lib/i18n';
-import { CouponField } from './coupon-field';
+import { CouponField, couponPriceLines } from './coupon-field';
 
 jest.mock('@/lib/api', () => {
   const actual = jest.requireActual('@/lib/api');
@@ -154,4 +155,93 @@ it('checks a coupon from a link once, without typing', async () => {
   await render(<Harness />);
   await waitFor(() => expect(checkCoupon).toHaveBeenCalledWith('LINK25'));
   expect(await screen.findByText('LINK25 · 25 % Rabatt')).toBeTruthy();
+});
+
+/** Intl writes a non-breaking space before the euro sign; `\s` matches it. */
+const plain = (s: string) => s.replace(/\s/g, ' ');
+
+// Moved here from lifetime-offer.test.tsx when the paywall's Lifetime button went (2026-12-20).
+describe('couponPriceLines', () => {
+  const year: coupons.CouponOffer = {
+    term: 'year',
+    priceCents: 1499,
+    renewalCents: 1999,
+    platform: 'android',
+    android: { kind: 'option', tag: 'ps-coupon-25' },
+  };
+  const full = { year: '€19.99', lifetime: '€29.99' };
+
+  it('writes the normal renewal like the store writes its prices', () => {
+    const [line] = couponPriceLines([year], full, { year: '€14.99' }, 1999);
+    expect(plain(line.text)).toBe('€14.99 im ersten Jahr, danach €19.99 / Jahr');
+  });
+
+  it('formats a renewal that is not the normal price itself', () => {
+    const [line] = couponPriceLines([{ ...year, renewalCents: 1799 }], full, {}, 1999);
+    expect(plain(line.text)).toBe('14,99 € im ersten Jahr, danach 17,99 € / Jahr');
+  });
+});
+
+describe('on the paywall (open controlled by the caller, 2026-12-20)', () => {
+  function Controlled({
+    onEnabled,
+    beforeCheck,
+  }: {
+    onEnabled: (on: boolean) => void;
+    beforeCheck?: () => Promise<boolean | void>;
+  }) {
+    const [applied, setApplied] = useState<coupons.CouponCheck | null>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <Text testID="outer-link" onPress={() => setOpen((o) => !o)}>
+          link
+        </Text>
+        <CouponField
+          applied={applied}
+          onChange={setApplied}
+          full={FULL}
+          open={open}
+          onOpenChange={setOpen}
+          onEnabledChange={onEnabled}
+          beforeCheck={beforeCheck}
+        />
+      </>
+    );
+  }
+
+  it('draws no link of its own, opens from the caller and says that coupons are on', async () => {
+    const onEnabled = jest.fn();
+    await render(<Controlled onEnabled={onEnabled} />);
+    await waitFor(() => expect(onEnabled).toHaveBeenLastCalledWith(true));
+    expect(screen.queryByText('Gutscheincode?')).toBeNull();
+    expect(screen.queryByTestId('coupon-link')).toBeNull();
+    expect(screen.queryByTestId('coupon-input')).toBeNull();
+    await fireEvent.press(screen.getByTestId('outer-link'));
+    expect(screen.getByTestId('coupon-input')).toBeTruthy();
+    // Applied, it stays while „Entfernen“ closes it again.
+    checkCoupon.mockResolvedValueOnce(CHECK);
+    await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'sommer25');
+    await fireEvent.press(screen.getByLabelText('Prüfen'));
+    expect(await screen.findByText('SOMMER25 · 25 % Rabatt')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Entfernen'));
+    await waitFor(() => expect(screen.queryByTestId('coupon-input')).toBeNull());
+  });
+
+  it('says so when coupons are off', async () => {
+    api.mockResolvedValue({ couponsEnabled: false });
+    const onEnabled = jest.fn();
+    await render(<Controlled onEnabled={onEnabled} />);
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/v1/app/config'));
+    expect(onEnabled).not.toHaveBeenCalledWith(true);
+    expect(onEnabled).toHaveBeenLastCalledWith(false);
+  });
+
+  it('a coupon from a link opens the field through the caller', async () => {
+    (coupons.takePendingCoupon as jest.Mock).mockReturnValueOnce('LINK25');
+    await render(<Controlled onEnabled={() => undefined} beforeCheck={async () => undefined} />);
+    // Filled in and open (the caller's state), waiting for the tap.
+    await waitFor(() => expect(screen.getByLabelText('Gutscheincode').props.value).toBe('LINK25'));
+    expect(checkCoupon).not.toHaveBeenCalled();
+  });
 });

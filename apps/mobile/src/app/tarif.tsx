@@ -21,10 +21,11 @@ import { PAY_FIRST_STEP, SIGNUP_STEP, SIGNUP_STEPS } from '@/lib/signup-steps';
 import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 
 /**
- * The paywall (§5.4, P7), last step of the sign-up: one plan card like the website's with everything
- * it includes and both § 312j buttons („Zahlungspflichtig bestellen – 19,99 € / Jahr“, Lifetime) under
- * the immediate-start declaration (`CheckoutForm`). No plan choice, no upgrade. After the payment: the welcome moment, then
- * straight to „Auto anlegen“.
+ * The paywall (§5.4, P7), last step of the sign-up, as approved by the owner and the lawyer (2026-12-20):
+ * the title with the sticker and the benefits, then `CheckoutForm` (yearly or Lifetime as two plan cards,
+ * the term line, the contract texts in a sheet, the immediate-start declaration and one § 312j button
+ * „Zahlungspflichtig bestellen“ with the chosen plan's price), then „Erst ausprobieren: Demo ansehen“ as
+ * a text link. No upgrade. After the payment: the welcome moment, then straight to „Auto anlegen“.
  *
  * Pay first (plan 2026-12-20, spec §6.1): without a full session and with pay first on (the switch and
  * store billing, or a provisional account already made) the paywall is the first sign-up step, right
@@ -196,18 +197,6 @@ export default function Plans() {
           </View>
         ))}
       </View>
-      {/* First try it: the real app, read-only, with the demo data (2026-12-18). */}
-      {demoOn && (
-        <Button
-          label={t('demoTry')}
-          variant="secondary"
-          onPress={() => {
-            startDemo();
-            router.replace('/');
-          }}
-          testID="paywall-demo"
-        />
-      )}
       {/* Pay first: existing customers and complimentary access sign in instead of buying (spec §6.1). */}
       {payFirst && (
         <Button
@@ -229,6 +218,19 @@ export default function Plans() {
         onSecure={() => router.replace('/konto-sichern')}
         onNeedAccount={() => router.push('/registrieren')}
       />
+      {/* First try it: the real app, read-only, with the demo data (2026-12-18); a text link under the
+          form since 2026-12-20. */}
+      {demoOn && (
+        <Button
+          label={t('demoTry')}
+          variant="ghost"
+          onPress={() => {
+            startDemo();
+            router.replace('/');
+          }}
+          testID="paywall-demo"
+        />
+      )}
       {(newAccount || payFirst) && (
         <Button
           label={t('paywallLater')}

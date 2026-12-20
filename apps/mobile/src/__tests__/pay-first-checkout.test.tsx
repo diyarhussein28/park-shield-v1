@@ -172,16 +172,23 @@ afterEach(() => {
 });
 
 describe('the paywall without an account (pay first, plan task 12)', () => {
-  it('without a session shows the store prices and both order buttons without touching RevenueCat', async () => {
+  it('without a session shows the store prices and both plans without touching RevenueCat', async () => {
     await show();
     await screen.findByTestId('pay');
     await settle();
     // § 312j BGB: the exact order button, with the store price from the shared constants.
     expect(flat(yearLabel())).toBe('Zahlungspflichtig bestellen – 19,99 € / Jahr');
-    expect(screen.getByText(yearLabel())).toBeTruthy();
-    expect(screen.getByTestId('pay-lifetime')).toBeTruthy();
-    expect(screen.getByText(t('lifetimePayButton', { price: euro(2999, 'de') }))).toBeTruthy();
-    // The immediate-start declaration is never ticked in advance: the buttons wait for it.
+    expect(screen.getByTestId('pay').props.accessibilityLabel).toBe(yearLabel());
+    expect(screen.getByText(t('planCardYearlyTitle', { price: euro(1999, 'de') }))).toBeTruthy();
+    // Lifetime is offered too (the store is not asked before the tap), with its store price.
+    expect(screen.getByText(t('planCardLifetimeTitle', { price: euro(2999, 'de') }))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('plan-lifetime'));
+    expect(screen.getByTestId('pay').props.accessibilityLabel).toBe(
+      t('lifetimePayButton', { price: euro(2999, 'de') }),
+    );
+    // The immediate-start declaration is never ticked in advance: the button waits for it.
+    expect(screen.getByTestId('pay').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('plan-year'));
     expect(screen.getByTestId('pay').props.accessibilityState?.disabled).toBe(true);
     await tick();
     expect(screen.getByTestId('pay').props.accessibilityState?.disabled).toBeFalsy();
@@ -269,11 +276,14 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     purchases.yearlyPackage.mockResolvedValueOnce(storeYear);
     purchases.purchaseYearly.mockResolvedValueOnce('canceled');
     await show();
-    expect(await screen.findByText(yearLabel())).toBeTruthy();
+    expect((await screen.findByTestId('pay')).props.accessibilityLabel).toBe(yearLabel());
     await tick();
     await fireEvent.press(screen.getByTestId('pay'));
     expect(await screen.findByTestId('pay-canceled')).toBeTruthy();
-    expect(screen.getByText(t('payButton', { price: '19,99 € (Store)' }))).toBeTruthy();
+    expect(screen.getByTestId('pay').props.accessibilityLabel).toBe(
+      t('payButton', { price: '19,99 € (Store)' }),
+    );
+    expect(screen.getByText(t('planCardYearlyTitle', { price: '19,99 € (Store)' }))).toBeTruthy();
   });
 
   it('a store that offers no package after the login says so, and the tap may be repeated', async () => {
@@ -307,7 +317,7 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     });
     sdk.getProducts.mockResolvedValue([]);
     await show();
-    await fireEvent.press(await screen.findByText('Gutscheincode?'));
+    await fireEvent.press(await screen.findByTestId('coupon-link'));
     await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'alex25');
     // The check waits for the account …
     await fireEvent.press(screen.getByLabelText('Prüfen'));
@@ -336,7 +346,7 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     ]);
     await show();
     // The coupon flag comes from the signup mode (no session for /v1/app/config, decision 5).
-    await fireEvent.press(await screen.findByText('Gutscheincode?'));
+    await fireEvent.press(await screen.findByTestId('coupon-link'));
     expect(count('POST /v1/account/provisional')).toBe(0);
     await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'alex25');
     await fireEvent.press(screen.getByLabelText('Prüfen'));
@@ -420,7 +430,8 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     await show();
     await screen.findByTestId('pay');
     await tick();
-    await fireEvent.press(screen.getByTestId('pay-lifetime'));
+    await fireEvent.press(screen.getByTestId('plan-lifetime'));
+    await fireEvent.press(screen.getByTestId('pay'));
     await waitFor(() => expect(onNeedAccount).toHaveBeenCalledTimes(1));
     await settle();
     expect(count('POST /v1/account/provisional')).toBe(0);
@@ -596,7 +607,7 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
       },
     ]);
     await show();
-    await fireEvent.press(await screen.findByText('Gutscheincode?'));
+    await fireEvent.press(await screen.findByTestId('coupon-link'));
     await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'alex25');
     await fireEvent.press(screen.getByLabelText('Prüfen'));
     expect(await screen.findByText('ALEX25 · 25 % Rabatt')).toBeTruthy();
@@ -757,7 +768,7 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
       },
     ]);
     await show();
-    await fireEvent.press(await screen.findByText('Gutscheincode?'));
+    await fireEvent.press(await screen.findByTestId('coupon-link'));
     await setSession(A_TOKEN);
     serve({
       'GET /v1/me': ok({ id: A_ID, email: 'kim@example.de', provisional: false }),
@@ -1029,7 +1040,7 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     await screen.findByTestId('pay');
     await fireEvent.press(screen.getByTestId('restore'));
     expect(await screen.findByText(t('restoreNone'))).toBeTruthy();
-    await fireEvent.press(await screen.findByText('Gutscheincode?'));
+    await fireEvent.press(await screen.findByTestId('coupon-link'));
     await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'alex25');
     await fireEvent.press(screen.getByLabelText('Prüfen'));
     expect(await screen.findByText('ALEX25 · 25 % Rabatt')).toBeTruthy();

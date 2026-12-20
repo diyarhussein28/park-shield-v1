@@ -737,11 +737,19 @@ describe('subscription and checkout in the app', () => {
     await render(<Plans />);
     const pay = await screen.findByLabelText(t('payButton', { price: euro(1999, 'de') }));
     expect(pay.props.accessibilityState.disabled).toBe(true); // § 312j: only after the declaration
-    // Price, term and renewal stay visible next to the button (§ 312j BGB).
-    expect(screen.getByTestId('price-line').props.accessibilityLabel).toBe(
-      `ParkShield · ${t('planPriceLine', { price: euro(1999, 'de') })}`,
+    // Price and term stay visible next to the button (§ 312j BGB): the chosen plan with its price and
+    // the term line; the renewal rule word for word one tap away (owner and lawyer 2026-12-20).
+    expect(screen.getByText(t('planCardYearlyTitle', { price: euro(1999, 'de') }))).toBeTruthy();
+    // PAngV § 6: the VAT line of the former plan header, with the yearly price.
+    expect(screen.getByTestId('pay-facts-vat')).toHaveTextContent(
+      pt('landing.priceInclVat', { price: euro(1999, 'de') }),
     );
-    expect(screen.getByText(texts.renewalRule, { exact: false })).toBeTruthy();
+    expect(screen.getByTestId('pay-facts-term')).toHaveTextContent(
+      `${pt('checkout.summaryTerm')} · ${t('paywallYearly')}`,
+    );
+    await fireEvent.press(screen.getByTestId('pay-details'));
+    expect(screen.getByText(texts.renewalRule)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('pay-details-close'));
     await fireEvent.press(screen.getByLabelText(texts.immediateStart.text));
     await fireEvent.press(screen.getByTestId('pay'));
 
@@ -881,29 +889,33 @@ describe('subscription and checkout in the app', () => {
     ).toBeTruthy();
   });
 
-  it('the paywall: one plan, 19,99 € a year, everything included, no choice; legal details folded (P7)', async () => {
+  it('the paywall: yearly or Lifetime, the § 312j facts and one order button; contract texts in a sheet (P7, 2026-12-20)', async () => {
     api({
       'GET /v1/billing/subscription': () => json({ subscription: null, hadSubscription: false }),
       'GET /v1/legal/checkout-texts': () => json(texts),
     });
-    await render(<Plans />);
+    const view = await render(<Plans />);
     await screen.findByLabelText(t('payButton', { price: euro(1999, 'de') }));
     expect(t('payButton', { price: euro(1999, 'de') })).toBe(
       `Zahlungspflichtig bestellen – ${euro(1999, 'de')} / Jahr`,
     );
-    // One card like the website's (owner 2026-11-28): the plan, the § 312j facts, the declaration and
-    // both buttons all inside it, the buttons after the facts and the declaration.
-    const card = screen.getByTestId('plan-card');
-    for (const id of ['price-line', 'pay-facts', 'immediate-start', 'pay'])
-      expect(within(card).getByTestId(id)).toBeTruthy();
-    expect(within(card).getByTestId('pay-lifetime')).toBeTruthy();
-    const at = (id: string) => treeIndex(card, id);
-    expect(at('pay-facts')).toBeLessThan(at('immediate-start'));
-    expect(at('immediate-start')).toBeLessThan(at('pay'));
-    expect(at('pay')).toBeLessThan(at('pay-lifetime'));
-    expect(screen.getByText(pt('landing.planFor'))).toBeTruthy();
+    // Owner and lawyer 2026-12-20: the two plans, the term line, the contract texts, the declaration,
+    // then the one button, in this order.
+    const root = view.toJSON() as unknown as TreeNode;
+    const order = [
+      'plan-year',
+      'plan-lifetime',
+      'pay-facts',
+      'pay-details',
+      'immediate-start',
+      'pay',
+    ];
+    for (const [i, id] of order.entries()) {
+      expect(treeIndex(root, id)).toBeGreaterThanOrEqual(0);
+      if (i > 0) expect(treeIndex(root, order[i - 1]!)).toBeLessThan(treeIndex(root, id));
+    }
     // The paywall shows its four benefits, not the feature list (the Abo screen keeps the list).
-    expect(within(card).queryByTestId('plan-features')).toBeNull();
+    expect(screen.queryByTestId('plan-features')).toBeNull();
     expect(screen.getByText(t('paywallBenefit1'))).toBeTruthy();
     expect(screen.queryByText(/Premium|Plus\b/)).toBeNull();
     expect(screen.getByText(t('paySecure'))).toBeTruthy();
@@ -925,7 +937,7 @@ describe('subscription and checkout in the app', () => {
     for (const k of ['planF1', 'planF7'] as const) expect(screen.getByText(t(k))).toBeTruthy();
   });
 
-  it('the lifetime button sits under the yearly one: true facts, § 312j label, sends term=lifetime', async () => {
+  it('Lifetime is the second plan: its facts, the § 312j label on the one button, sends term=lifetime', async () => {
     let body: Record<string, unknown> | null = null;
     api({
       'GET /v1/billing/subscription': () => json({ subscription: null, hadSubscription: false }),
@@ -940,16 +952,20 @@ describe('subscription and checkout in the app', () => {
     await render(<Plans />);
     const label = t('lifetimePayButton', { price: euro(2999, 'de') });
     expect(label).toBe(`Zahlungspflichtig bestellen – ${euro(2999, 'de')} einmalig`);
-    await screen.findByLabelText(`${t('lifetimeBadge', { diff: '10 €' })}. ${label}`);
-    expect(screen.getByTestId('lifetime-offer')).toBeTruthy();
-    // 29,99 € − 19,99 € = 10 € more; cheaper from the 2nd year; 5 × 19,99 € − 29,99 € = 69,96 € saved.
-    expect(screen.getByText(t('lifetimeBadge', { diff: '10 €' }))).toBeTruthy();
-    expect(screen.getByText(t('lifetimeLine', { year: 2 }))).toBeTruthy();
-    expect(screen.getByTestId('pay-lifetime').props.accessibilityHint).toBe(t('lifetimeNoRenew'));
+    await fireEvent.press(await screen.findByTestId('plan-lifetime'));
+    expect(screen.getByText(t('planCardLifetimeTitle', { price: euro(2999, 'de') }))).toBeTruthy();
+    expect(screen.getByText(t('planCardLifetimeSub'))).toBeTruthy();
+    expect(screen.getByText(t('planCardLifetimeChip'))).toBeTruthy();
+    expect(screen.getByTestId('pay').props.accessibilityLabel).toBe(label);
+    // Nothing renews, VAT included: said right under the plans.
+    expect(screen.getByTestId('pay-facts-term')).toHaveTextContent(t('lifetimeNoRenew'));
+    expect(screen.getByTestId('pay-facts-vat')).toHaveTextContent(
+      t('lifetimePriceInclVat', { price: euro(2999, 'de') }),
+    );
     // Locked until the immediate-start declaration is ticked, like the yearly button.
-    expect(screen.getByTestId('pay-lifetime').props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByTestId('pay').props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(await screen.findByLabelText(texts.immediateStart.text));
-    await fireEvent.press(screen.getByTestId('pay-lifetime'));
+    await fireEvent.press(screen.getByTestId('pay'));
     await waitFor(() => expect(body).not.toBeNull());
     expect(body).toMatchObject({ plan: 'standard', term: 'lifetime', immediateStart: true });
   });
@@ -1028,7 +1044,7 @@ describe('subscription and checkout in the app', () => {
     await render(<Plans />);
     expect(await screen.findByTestId('complimentary-no-payment')).toBeTruthy();
     expect(screen.queryByTestId('pay')).toBeNull();
-    expect(screen.queryByTestId('pay-lifetime')).toBeNull();
+    expect(screen.queryByTestId('plan-lifetime')).toBeNull();
     await fireEvent.press(screen.getByTestId('complimentary-continue'));
     expect(mockReplace).toHaveBeenCalledWith({ pathname: '/erfolg', params: { kind: 'free' } });
   });
@@ -1384,6 +1400,8 @@ describe('store subscriptions (App Store / Google Play)', () => {
         }),
     });
     await render(<Plans />);
+    // In the contract sheet since 2026-12-20 (owner and lawyer), word for word.
+    await fireEvent.press(await screen.findByTestId('pay-details'));
     expect(
       await screen.findByText(
         'Im Preis enthalten: Aufkleber mit QR-Code und NFC-Chip inkl. Versand im Wert von 3,00 €.',

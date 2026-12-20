@@ -20,3 +20,15 @@ export const digitsOnly = (input: string, max: number) =>
  * 2026-12-20). Every e-mail field drops it while typing (`Field` with the e-mail keyboard).
  */
 export const emailInput = (input: string): string => input.replace(/\s+/g, '');
+
+/**
+ * A text split after its first sentence (the first „. “), for a long declaration shown as its first
+ * sentence with „Mehr lesen“ (the paywall's immediate-start consent, 2026-12-20). Joined with one space
+ * the parts give the text back; `rest` is empty when there is no second sentence (no link then).
+ */
+export function firstSentence(text: string): [first: string, rest: string] {
+  const at = text.indexOf('. ');
+  if (at < 0) return [text, ''];
+  const rest = text.slice(at + 2).trim();
+  return rest ? [text.slice(0, at + 1), rest] : [text, ''];
+}

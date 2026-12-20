@@ -259,15 +259,15 @@ describe('the paywall header and the sign-up steps (device test 2026-12-15)', ()
 });
 
 describe('the paywall in the new look (Task 7)', () => {
-  it('keeps both order buttons with their exact labels', async () => {
+  it('keeps both order labels on the one button, per chosen plan (2026-12-20)', async () => {
     await render(<Plans />);
     const pay = await screen.findByTestId('pay');
     expect(pay.props.accessibilityLabel).toBe(t('payButton', { price: planPrice() }));
     expect(pay.props.accessibilityLabel).toMatch(
       /^Zahlungspflichtig bestellen – .*19,99.* \/ Jahr$/,
     );
-    const life = screen.getByTestId('pay-lifetime');
-    expect(life.props.accessibilityLabel).toContain(
+    await fireEvent.press(screen.getByTestId('plan-lifetime'));
+    expect(screen.getByTestId('pay').props.accessibilityLabel).toBe(
       t('lifetimePayButton', { price: euro(LIFETIME_PRICE_CENTS, 'de') }),
     );
   });

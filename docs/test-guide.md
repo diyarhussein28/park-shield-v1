@@ -246,11 +246,14 @@ store coupon (e.g. `TESTC25`, tier 25, limit 5). Old 1.2.0 installs do not show 
 
 **Android (license tester account)**
 
-- [ ] Plan screen → „Gutscheincode?“ → enter the coupon: the app shows the store price of the `coupon-25` offer
-      (14,99 €) and the first-year and renewal lines; „Entfernen“ removes the coupon again.
+- [ ] Plan screen → „Gutscheincode“ under the order button (app ≤ 1.6: „Gutscheincode?“ above the consent) →
+      enter the coupon: the yearly plan and the order button show the store price of the `coupon-25` offer
+      (14,99 €); the line „14,99 € im ersten Jahr, danach 19,99 € / Jahr“ is shown above the button and in the
+      code field; „Entfernen“ removes the coupon again.
 - [ ] Buy Annual with the coupon: the purchase succeeds, the account becomes active, ops → Gutscheine → the coupon
       shows one redemption (store `play_store`, Annual, matched `reservation`).
-- [ ] Lifetime with a tier 25 coupon (product `parkshield_lifetime_c25`, 21,99 €) and with tier 50
+- [ ] Lifetime (choose the Lifetime plan, then the order button) with a tier 25 coupon (product
+      `parkshield_lifetime_c25`, 21,99 €) and with tier 50
       (`parkshield_lifetime_c50`, 14,99 €); Annual with tier 50 (`coupon-50`, 9,99 €). Tier 75 is off: its coupon
       answers „not available“ until the tier is enabled in ops.
 - [ ] A term the coupon does not offer is bought at the normal price.
@@ -259,10 +262,11 @@ store coupon (e.g. `TESTC25`, tier 25, limit 5). Old 1.2.0 installs do not show 
 
 - [ ] The test server cannot use real Apple custom codes: in ops → Gutscheine → Tiers → „Sandbox-Code eintragen“
       enter an Apple sandbox code of the tier's offer (one-time use; shown only in test environments).
-- [ ] Plan screen → coupon: the app shows the discounted price, copies the code and offers „Weiter zu Apple“; Apple's
-      redemption sheet opens. Back in the app it asks „Haben Sie den Code bei Apple eingelöst?“ with „Kauf prüfen“;
-      after the purchase the plan is active and the redemption appears in ops. Cancel the sheet once: the app stays
-      on that neutral step (never „Ihr Kauf ist bestätigt“).
+- [ ] Plan screen → coupon: the yearly plan shows the discounted price. Tick the consent → „Mit Apple-Code
+      kaufen“: the app shows and copies the code and offers „Weiter zu Apple“; Apple's redemption sheet opens.
+      Back in the app it asks „Haben Sie den Code bei Apple eingelöst?“ with „Kauf prüfen“; after the purchase the
+      plan is active and the redemption appears in ops. Cancel the sheet once: the app stays on that neutral step
+      (never „Ihr Kauf ist bestätigt“).
 - [ ] A manual sandbox code is one-time use. Once it is used, the sweep (fake App Store Connect adapter on the test
       server) hands out a fake `PSA…` / `PSL…` code that Apple's sandbox sheet rejects: enter a new sandbox code in
       ops before the next iOS test.

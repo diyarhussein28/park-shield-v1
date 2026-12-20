@@ -55,6 +55,10 @@ export function couponPriceLines(
  * signup mode's `couponsEnabled`; /v1/app/config needs a session) and `beforeCheck` (the provisional
  * account and RevenueCat before the check). There a link's code is filled in and waits for the tap:
  * nothing is created without one (rule A1).
+ *
+ * The paywall (2026-12-20) shows its own „Gutscheincode“ link in the links row under the order button:
+ * it passes `open` / `onOpenChange` (then this field draws no link of its own and nothing while closed)
+ * and learns from `onEnabledChange` whether coupons are on at all (no link without them).
  */
 export function CouponField({
   applied,
@@ -65,6 +69,9 @@ export function CouponField({
   disabled,
   enabled: enabledProp,
   beforeCheck,
+  open: openProp,
+  onOpenChange,
+  onEnabledChange,
 }: {
   applied: CouponCheck | null;
   onChange: (check: CouponCheck | null) => void;
@@ -78,11 +85,22 @@ export function CouponField({
   enabled?: boolean;
   /** Runs before the server check; `false` stops the check quietly (the screen went elsewhere). */
   beforeCheck?: () => Promise<boolean | void>;
+  /** The input shown (controlled by the caller, who then draws the link). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Called with whether coupons are on (the caller's link shows only then). */
+  onEnabledChange?: (enabled: boolean) => void;
 }) {
   const c = useTheme();
   const [configEnabled, setConfigEnabled] = useState(false);
   const enabled = enabledProp ?? configEnabled;
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : ownOpen;
+  const setOpen = (v: boolean) => {
+    if (!controlled) setOwnOpen(v);
+    onOpenChange?.(v);
+  };
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,6 +153,10 @@ export function CouponField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromConfig, enabledProp]);
 
+  useEffect(() => {
+    onEnabledChange?.(enabled);
+  }, [enabled, onEnabledChange]);
+
   if (!enabled) return null;
 
   if (applied) {
@@ -168,6 +190,7 @@ export function CouponField({
   }
 
   if (!open) {
+    if (controlled) return null;
     return (
       <Text
         style={[typeScale.label, s.link, { color: c.fg }]}

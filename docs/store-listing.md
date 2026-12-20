@@ -129,9 +129,13 @@ Add this paragraph to the notes above when 1.3.0 is submitted:
 > Coupons (new in 1.3.0): customers may enter a partner coupon. Our server checks it and shows an App Store offer
 > code, which the customer redeems in Apple's own offer-code sheet (presentCodeRedemptionSheet). Price, payment and
 > confirmation are Apple's. No hidden or cheaper in-app products are sold on iOS. To try it: sign in, open the
-> plan screen, tap „Gutscheincode?“ and enter the test coupon below; the app shows the discounted price, copies the
-> offer code and opens Apple's redemption sheet.
+> plan screen, tap „Gutscheincode“ under the order button and enter the test coupon below; the yearly plan shows the
+> discounted price. Tick the consent and tap „Mit Apple-Code kaufen“: the app shows and copies the offer code, and
+> „Weiter zu Apple“ opens Apple's redemption sheet.
 > Test coupon for the review: (the code created in production Ops for this review, limit 5; see below).
+
+Wording of this paragraph and of item 7 below updated 2026-12-20 for the plan screen of app 1.7.0 (the link sits
+under the order button); app 1.3.0–1.6.x showed „Gutscheincode?“ above the consent.
 
 How the reviewer gets a test coupon: at submission time (not before) create a store coupon in production Ops →
 Gutscheine → „Neuer Store-Gutschein“ (tier 25 or 50, limit **5**, no partner, valid until a few weeks after the
@@ -141,11 +145,11 @@ notes, and deactivate the coupon after the review. The coupon code never goes in
 
 **Used for 1.3.0 (owner decision 2026-12-10): coupons stay off during the review.** Instead of the paragraph above,
 item 7 of the notes says: „New in 1.3.0, not active yet: partner coupons. When we switch them on for partner
-campaigns, the plan screen shows a „Gutscheincode?“ link; our server checks the coupon and shows an App Store offer
-code, which the customer redeems in Apple's own offer-code sheet (presentCodeRedemptionSheet), so price, payment and
-confirmation stay Apple's (on Android: Google Play offers). No other or cheaper products are sold. During this review
-the feature is switched off on our server, so the link is not shown; we are happy to switch it on and send a test
-coupon if you want to see it.“
+campaigns, the plan screen shows a „Gutscheincode“ link under the order button; our server checks the coupon and
+shows an App Store offer code, which the customer redeems in Apple's own offer-code sheet
+(presentCodeRedemptionSheet), so price, payment and confirmation stay Apple's (on Android: Google Play offers). No
+other or cheaper products are sold. During this review the feature is switched off on our server, so the link is
+not shown; we are happy to switch it on and send a test coupon if you want to see it.“
 
 ### Notes addition for version 1.7.0 (pay first)
 
@@ -158,7 +162,11 @@ Add this paragraph to the notes above when 1.7.0 is submitted:
 > core service (alerts reach the owner's account; Guideline 5.1.1(v)). No name, address or phone number is asked. To
 > review: buy with a sandbox Apple Account, then enter review@park-shield.de and the review code (no e-mail is
 > sent). Existing customers use „Schon Kunde oder Gratiszugang? Anmelden“ on the plan screen; „Käufe
-> wiederherstellen“ is on the same screen.
+> wiederherstellen“ is on the same screen, under the order button.
+> The plan screen (new in 1.7.0) offers the yearly subscription (renews automatically) and a one-time Lifetime
+> purchase as two choices with one order button showing the chosen price. Price incl. VAT and term are shown above
+> the button; renewal, withdrawal and terms open from „Vertrag, Verlängerung und Widerruf“, and the links to our
+> terms (AGB) and privacy policy are under the button.
 
 Internal note (not part of the text for Apple): the review address shares one budget of 5 code requests per hour
 between the sign-in and „Konto sichern“. Nobody should run many test sign-ins with `review@park-shield.de` in the

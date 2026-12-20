@@ -7,7 +7,8 @@ Partner coupons for purchases in the app (App Store and Google Play). Design:
 ## 0. How it works, in one paragraph
 
 A coupon (e.g. `SOMMER25`) belongs to one **tier** (25, 50 or 75 %) and one or both **terms** (yearly, Lifetime).
-The customer types it in the app („Gutscheincode?“ on the plan screen). Our server checks it and **reserves** one
+The customer types it in the app („Gutscheincode“ under the order button on the plan screen; app ≤ 1.6:
+„Gutscheincode?“). Our server checks it and **reserves** one
 use for 30 minutes (`promo.reservation_minutes`). The discount itself is the store's own offer of that tier:
 Google Play opens its purchase sheet with the offer (`coupon-25` …, Lifetime products `parkshield_lifetime_c25` …);
 on iOS the app copies the tier's **Apple offer code** and opens Apple's offer-code sheet. After the purchase the
@@ -67,8 +68,11 @@ partner can also just say the code.
 
 ## 5. What the customer does
 
-1. App → plan screen → „Gutscheincode?“ → code → „Prüfen“: the discounted prices appear.
-2. Tick the consent, tap the yearly or the Lifetime button.
+1. App → plan screen → „Gutscheincode“ under the order button (app ≤ 1.6: „Gutscheincode?“) → code → „Prüfen“:
+   the discounted prices appear on the plan cards and the button; for the yearly plan „… im ersten Jahr, danach
+   19,99 € / Jahr“ shows above the button.
+2. Choose „Jährlich“ or „Lifetime“, tick the consent, tap „Zahlungspflichtig bestellen“ (iOS yearly coupon: „Mit
+   Apple-Code kaufen“).
 3. **Android:** Google's sheet with the discounted price → buy.
    **iOS:** the app shows and copies the Apple code → „Weiter zu Apple“ → paste in Apple's sheet → confirm → back
    in the app it checks by itself (at once, after 3 s and 6 s); „Kauf prüfen“ is the fallback.
@@ -128,7 +132,7 @@ each influencer earns a commission on their own sales. All in production ops (§
 
 **3. Hand out the links.** Each coupon → „Öffnen“ → „Kampagnen-Link“ → „Link kopieren“ (a QR code is there too):
 `https://park-shield.de/g/PETER25`, `…/g/MAGED25`, `…/g/MONA25`. Each influencer puts the link in their bio or post
-and says the code in the video. The customer opens the link or types the code under „Gutscheincode?“ and pays
+and says the code in the video. The customer opens the link or types the code under „Gutscheincode“ and pays
 14,99 € for the first year (then 19,99 €), or 22,49 € (iOS) / 21,99 € (Android) for Lifetime.
 
 **4. Follow up and pay.** In the coupon list filter „Kampagne“ = `Influencer Dez 2026` to see the three together.

@@ -3959,3 +3959,27 @@ the EAS Update on `preview`, runtime 1.7.0 (iOS group `f1a00d93`, Android group 
 second start. Build 20 (same runtime, pre-redesign) gets it too; the redesign added no native module (only the
 `expo-splash-screen` config plugin), so it runs there as well. Open owner decisions: switch pay first on on the test
 server for the sandbox run; build the canvas paywall or keep today's; photos in the demo.
+
+### 88b. Paywall rebuilt as the canvas design (2026-12-20 evening)
+
+The owner reversed the 2026-12-19 decision after his TestFlight test: the paywall `/tarif` now follows the canvas
+(approved mockup `docs/design/app-redesign-2027/paywall-2026-12-20.png` + `.html`; **the lawyer approved it**, relayed
+by the owner). What changed (`components/subscription.tsx` `CheckoutForm`, `app/tarif.tsx`, `components/coupon-field.tsx`,
+`components/form.tsx` `Check`, `lib/text.ts` `firstSentence`):
+
+- Two radio plan cards (`plan-year` default, `plan-lifetime` where the Lifetime button used to be) and **one** pay
+  button (`pay`) for the chosen plan, two lines „Zahlungspflichtig bestellen“ + price; its accessibility label is
+  the full old label (`payButton` / `lifetimePayButton` / `couponIosBuy`). Blue for yearly, yellow for Lifetime.
+  `disabled`/`busy` are the old rules per term; the cards are disabled while a purchase runs.
+- Always visible above the button (§ 312j BGB, PAngV § 6): the VAT line (`landing.priceInclVat` for yearly, new
+  `lifetimePriceInclVat`), the term/renewal line (yearly) or `lifetimeNoRenew` (Lifetime), and with a store year
+  coupon the „… danach {price} / Jahr“ line.
+- Folded, word for word: the immediate-start consent shows its first sentence + „Mehr lesen“ (the box's
+  accessibility label is the full text; the link never ticks the box); „Vertrag, Verlängerung und Widerruf“ opens a
+  bottom sheet with the renewal rule, the sticker value and notice, the withdrawal notice + link and the terms text.
+- Under the button: the lock line, „Gutscheincode · AGB · Datenschutz“ (the code field opens in place), „Käufe
+  wiederherstellen“ (store); the demo link moved under the form. `LifetimeOffer` and `PlanHeader` were removed.
+- Docs updated: `docs/store-listing.md` (App Review notes), `docs/test-guide.md` §12b, `docs/runbooks/store-coupons.md`.
+
+Checked in the iPhone 17 Pro simulator (Expo Go, Stripe path): cards, VAT and facts per plan, „Mehr lesen“, the sheet.
+Not checked: the store path on a TestFlight/Play build (store prices, coupon lines, the iOS code step).

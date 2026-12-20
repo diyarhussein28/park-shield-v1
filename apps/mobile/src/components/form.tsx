@@ -139,15 +139,21 @@ export function Choice<T extends string | number>({
   );
 }
 
-/** A checkbox with its text (consent, quiet-hour days, „Ich habe … geprüft“). */
+/**
+ * A checkbox with its text (consent, quiet-hour days, „Ich habe … geprüft“). `text` shows something
+ * other than `label` next to the box (the paywall's consent: its first sentence and „Mehr lesen“); the
+ * accessibility label is always the whole `label`.
+ */
 export function Check({
   label,
+  text,
   checked,
   onChange,
   disabled = false,
   testID,
 }: {
   label: string;
+  text?: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
   /** While a payment loads: the agreement cannot change under the running checkout. */
@@ -176,7 +182,7 @@ export function Check({
       >
         {checked && <Text style={{ color: c.primaryFg, fontWeight: '900' }}>✓</Text>}
       </View>
-      <Text style={[s.checkText, { color: c.fg }]}>{label}</Text>
+      <Text style={[s.checkText, { color: c.fg }]}>{text ?? label}</Text>
     </Pressable>
   );
 }

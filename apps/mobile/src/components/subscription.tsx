@@ -7,8 +7,20 @@ import {
 } from '@parkshield/shared/plans';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, api } from '@/lib/api';
 import { useOptionalAuth } from '@/lib/auth';
 import {
@@ -55,13 +67,13 @@ import {
   type SubscriptionSummary,
 } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
-import { space, type as typeScale } from '@/theme/tokens';
-import { CouponField } from './coupon-field';
+import { firstSentence } from '@/lib/text';
+import { radius, space, touch, type as typeScale } from '@/theme/tokens';
+import { useReducedMotion } from './celebration';
+import { CouponField, couponPriceLines } from './coupon-field';
 import { Badge, Check, Choice, Field } from './form';
 import { Icon } from './icons';
-import { LifetimeOffer } from './lifetime-offer';
-import { Collapsible } from './list';
-import { Banner, Button, Card, P, Title, useTheme } from './ui';
+import { Banner, Button, Card, Chip, P, Title, useTheme } from './ui';
 
 /** The one plan's price (19,99 € incl. VAT), formatted for the app's language. */
 export const planPrice = () => euro(PLAN_PRICE_CENTS, lang());
@@ -253,11 +265,13 @@ export type CheckoutState =
   | 'ios_pending';
 
 /**
- * § 312j BGB checkout (P3, P7) as one plan card like the website's (owner 2026-11-28): the plan with
- * its price and features, then price, term and renewal right above the buttons, together with the
- * versioned immediate-start declaration (required, never pre-ticked) and the sticker notice (B3, no extra
- * checkbox), then the yellow „Zahlungspflichtig bestellen“ and the Lifetime button. AGB and privacy links
- * stay visible under the card; the withdrawal notice and the voucher code fold away under „Details“.
+ * § 312j BGB checkout (P3, P7) as the paywall approved by the owner and the lawyer (2026-12-20): two plan
+ * cards (yearly chosen when it opens, Lifetime where it is sold), the term line for the chosen plan right
+ * under them, „Vertrag, Verlängerung und Widerruf“ (renewal rule, sticker value and notice, withdrawal and
+ * AGB, all word for word in a bottom sheet), the versioned immediate-start declaration (required, never
+ * pre-ticked; its first sentence, the rest after „Mehr lesen“), then one „Zahlungspflichtig bestellen“ for
+ * the chosen plan with its price (blue yearly, yellow Lifetime). Under it the payment line and „Gutscheincode
+ * · AGB · Datenschutz“, the code field opening in place, and „Käufe wiederherstellen“ (store).
  *
  * In a real build with the store key (A2) the subscription is an Apple / Google in-app purchase
  * through RevenueCat: first `/v1/billing/store/prepare` (gates and the consent, exactly as on the
@@ -312,7 +326,7 @@ export function CheckoutForm({
   onSecure?: () => void;
   /** Pay first not possible without an account (switch off, no store billing): the e-mail sign-up. */
   onNeedAccount?: () => void;
-  /** The plan's feature list in the card; the paywall shows its own four benefits instead. */
+  /** The plan's feature list above the plans; the paywall shows its own four benefits instead. */
   showFeatures?: boolean;
 }) {
   const c = useTheme();
@@ -350,6 +364,14 @@ export function CheckoutForm({
   const [lifePkg, setLifePkg] = useState<PurchasesPackage | null>(null);
   const [busyTerm, setBusyTerm] = useState<PlanTerm>('year');
   const [sticker, setSticker] = useState<'keep' | 'replace' | null>(null);
+  // The paywall's plan choice (owner and lawyer 2026-12-20): yearly when it opens.
+  const [plan, setPlan] = useState<PlanTerm>('year');
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  // „Mehr lesen“ under the immediate-start declaration.
+  const [consentOpen, setConsentOpen] = useState(false);
+  // „Gutscheincode“ in the links row; the store coupon field says whether coupons are on.
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [couponsOn, setCouponsOn] = useState(false);
   const [stickerMissing, setStickerMissing] = useState(false);
   const [state, setState] = useState<CheckoutState>('idle');
   // Anonymous step counts (2026-12-18): paid, cancelled at the store or Stripe, failed.
@@ -621,8 +643,10 @@ export function CheckoutForm({
   const lifePayPrice = lifeOffer
     ? (couponPrices.lifetime ?? euro(lifeOffer.priceCents, lang()))
     : lifePrice;
-  // Without a full session the store is not asked before the tap: both buttons stay (decision 4).
+  // Without a full session the store is not asked before the tap: both plans stay (decision 4).
   const lifetimeOffered = !store || sessionless || Boolean(lifePkg) || Boolean(lifeOffer);
+  /** The plan the button buys: Lifetime only while it is offered. */
+  const selectedTerm: PlanTerm = plan === 'lifetime' && lifetimeOffered ? 'lifetime' : 'year';
 
   const check = (sessionId: string | null) =>
     api<{ status: 'active' | 'pending' }>('/v1/billing/checkout/confirm', {
@@ -1085,6 +1109,40 @@ export function CheckoutForm({
   }
 
   const storeMissing = store && pkg === 'error';
+  const lifetime = selectedTerm === 'lifetime';
+  // § 312j BGB: the button's accessible name is the full order label with the price, as before; an iOS
+  // coupon buys through Apple's code sheet (the tap shows the code first), named as before.
+  const iosCoupon = !lifetime && yearOffer?.platform === 'ios';
+  const payLabel = lifetime
+    ? t('lifetimePayButton', { price: lifePayPrice })
+    : iosCoupon
+      ? t('couponIosBuy')
+      : t('payButton', { price: yearPayPrice });
+  const payDisabled = lifetime
+    ? busy || !immediate || Boolean(iosStep)
+    : busy ||
+      !immediate ||
+      Boolean(iosStep) ||
+      // Without a full session the package loads after the tap (decision 4); on a paywall that opened
+      // without one, a package the store did not give is read again by the tap (F1).
+      (store && !sessionless && !yearOffer && (!pkg || (pkg === 'error' && !loginFirst)));
+  const [consentFirst, consentRest] = firstSentence(texts.immediateStart.text);
+  // A year coupon: the regular price after the first year stays above the button (§ 312j BGB), worded
+  // exactly as in the coupon field.
+  const yearCouponLine =
+    coupon && yearOffer
+      ? couponPriceLines(
+          [yearOffer],
+          { year: price, lifetime: lifePrice },
+          couponPrices,
+          yearCents,
+        )[0]?.text
+      : undefined;
+  /** A code field exists here: the store coupon (when the server has coupons on) or Stripe's promo code. */
+  const codeLink = store ? couponsOn : true;
+  // The field stays while a coupon is applied or a code is typed (a tap on the link then keeps it open).
+  const hasCode = store ? Boolean(coupon) : promo.trim() !== '';
+  const codeShown = codeOpen || hasCode;
   return (
     <View style={s.form}>
       {state === 'failed' && <Banner tone="warn">{pt('account.confirmFailed')}</Banner>}
@@ -1107,152 +1165,175 @@ export function CheckoutForm({
           {t('payCanceled')}
         </Banner>
       )}
-      {/* One card like the website's pricing card (owner 2026-11-28): the plan, then everything § 312j
-          BGB needs directly above the buttons, then both buttons. */}
+      {showFeatures && <PlanFeatures />}
+      {/* The plan choice (owner and lawyer 2026-12-20): yearly when the paywall opens; Lifetime only
+          where the store (or Stripe) sells it. The prices are the ones the button charges. */}
       <View
-        testID="plan-card"
-        style={[s.card, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('groupPlan')}
+        testID="plan-choice"
+        style={s.plans}
       >
-        <PlanHeader price={price} />
-        {showFeatures && <PlanFeatures />}
-        <View style={[s.rule, { backgroundColor: c.border }]} />
-        {/* Price, term and renewal stay visible directly above „Zahlungspflichtig bestellen“. */}
-        <View style={s.facts} testID="pay-facts">
-          <Text style={[typeScale.caption, { color: c.muted }]}>
-            {`${t('paywallYearly')} · ${pt('checkout.summaryTerm')}`}
-          </Text>
-          <Text style={[typeScale.caption, { color: c.muted }]}>
-            <Text style={{ fontWeight: '700', color: c.fg }}>{pt('checkout.summaryRenewal')}:</Text>{' '}
-            {texts.renewalRule}
-          </Text>
-          {/* TODO [LEGAL REVIEW] price breakdown (B2) */}
-          <Text style={[typeScale.caption, { color: c.muted }]}>{stickerValueText()}</Text>
-        </View>
-        {!store && resubscribe && (
-          <>
-            <Choice
-              legend={pt('checkout.stickerQuestion')}
-              options={['keep', 'replace'] as const}
-              value={sticker}
-              disabled={busy}
-              onChange={(v) => {
-                setSticker(v);
-                setStickerMissing(false);
-              }}
-              label={(v) => (v === 'keep' ? pt('checkout.stickerYes') : pt('checkout.stickerNo'))}
-            />
-            {sticker === 'replace' && <P muted>{pt('checkout.stickerNoHint')}</P>}
-            {stickerMissing && <Banner tone="err">{pt('checkout.stickerRequired')}</Banner>}
-          </>
-        )}
-        {store && (
-          <CouponField
-            applied={coupon}
-            onChange={changeCoupon}
-            full={{ year: price, lifetime: lifePrice }}
-            fullYearCents={yearCents}
-            storePrices={couponPrices}
-            disabled={busy}
-            // Without a full session /v1/app/config is not readable: the signup mode says whether
-            // coupons are on (decision 5), and the check first needs the account.
-            enabled={sessionless ? payFirstOn && signupMode?.couponsEnabled === true : undefined}
-            beforeCheck={sessionless ? beforeCoupon : undefined}
-          />
-        )}
-        {/* TODO [LEGAL REVIEW: mandatory immediate-start consent] text comes from legal_texts */}
-        <Check
-          label={texts.immediateStart.text}
-          checked={immediate}
-          onChange={setImmediate}
+        <PlanOption
+          testID="plan-year"
+          checked={!lifetime}
+          title={t('planCardYearlyTitle', { price: yearPayPrice })}
+          sub={t('planCardYearlySub')}
+          onPress={() => setPlan('year')}
           disabled={busy}
-          testID="immediate-start"
-        />
-        {/* TODO [LEGAL REVIEW] § 312g Abs. 2 Nr. 1 BGB: info line next to the consent, no checkbox (B3). */}
-        <View testID="sticker-notice">
-          <Text style={[typeScale.caption, { color: c.muted }]}>{t('stickerNotice')}</Text>
-        </View>
-        {storeMissing && <Banner tone="warn">{t('storeUnavailable')}</Banner>}
-        {error && <Banner tone="err">{error}</Banner>}
-        {info && <Banner tone="info">{info}</Banner>}
-        {ownedElsewhere && (
-          <View style={s.facts} testID="restore-owned-elsewhere">
-            <Banner tone="warn">
-              {t('storeErrOtherAccount', {
-                store: storeName(Platform.OS === 'ios' ? 'app_store' : 'play_store'),
-              })}
-            </Banner>
-            <Button
-              variant="secondary"
-              label={t('obHaveAccount')}
-              onPress={() => void signInAsOwner()}
-              testID="restore-sign-in"
-            />
-          </View>
-        )}
-        {/* § 312j BGB: the button names the obligation to pay and the price. */}
-        {iosStep && iosStep.offer.platform === 'ios' && (
-          <View style={s.facts} testID="coupon-ios-step">
-            <Text style={[typeScale.label, { color: c.fg }]}>{t('couponIosCodeTitle')}</Text>
-            <Text
-              selectable
-              style={[typeScale.title, { color: c.fg, letterSpacing: 1 }]}
-              testID="coupon-ios-code"
-            >
-              {iosStep.offer.ios.appleCode}
-            </Text>
-            <Text style={[typeScale.caption, { color: c.muted }]}>
-              {t('couponIosCopied')} · {t('couponIosHint')}
-            </Text>
-            <Button
-              variant="accent"
-              label={t('couponIosContinue')}
-              onPress={() => void continueIos()}
-              busy={busy}
-              disabled={busy}
-              testID="coupon-ios-continue"
-            />
-          </View>
-        )}
-        <Button
-          variant="accent"
-          label={
-            yearOffer?.platform === 'ios'
-              ? t('couponIosBuy')
-              : t('payButton', { price: yearPayPrice })
-          }
-          onPress={() => void submit('year')}
-          busy={busy && busyTerm === 'year'}
-          disabled={
-            busy ||
-            !immediate ||
-            Boolean(iosStep) ||
-            // Without a full session the package loads after the tap (decision 4); on a paywall that
-            // opened without one, a package the store did not give is read again by the tap (F1).
-            (store && !sessionless && !yearOffer && (!pkg || (pkg === 'error' && !loginFirst)))
-          }
-          testID="pay"
         />
         {lifetimeOffered && (
-          <LifetimeOffer
-            price={lifePayPrice}
-            yearCents={yearCents}
-            firstYearCents={yearOffer ? (couponCents.year ?? yearOffer.priceCents) : yearCents}
-            lifetimeCents={lifeOffer ? (couponCents.lifetime ?? lifeOffer.priceCents) : lifeCents}
-            onPress={() => void submit('lifetime')}
-            busy={busy && busyTerm === 'lifetime'}
-            disabled={busy || !immediate || Boolean(iosStep)}
+          <PlanOption
+            testID="plan-lifetime"
+            checked={lifetime}
+            title={t('planCardLifetimeTitle', { price: lifePayPrice })}
+            sub={t('planCardLifetimeSub')}
+            chip={t('planCardLifetimeChip')}
+            onPress={() => setPlan('lifetime')}
+            disabled={busy}
           />
         )}
-        {/* The card's last line, under the buttons: once the box is ticked it goes without leaving an
-            empty block (simulator screen test 2026-12-20, D3); nothing above it moves. */}
-        {!immediate && (
-          <View testID="immediate-required">
-            <Text style={[typeScale.caption, { color: c.muted, textAlign: 'center' }]}>
-              {pt('checkout.immediateRequired')}
-            </Text>
-          </View>
-        )}
       </View>
+      {/* § 312j BGB: price, term and renewal stay visible directly under the plans, before the button. */}
+      <View testID="pay-facts" style={s.facts}>
+        {!lifetime && yearCouponLine && (
+          <Text testID="pay-facts-coupon" style={[typeScale.caption, { color: c.muted }]}>
+            {yearCouponLine}
+          </Text>
+        )}
+        {/* PAngV § 6: the price includes VAT. Yearly: the plan header's wording before 2026-12-20, with
+            the regular yearly price (the store's own where the store sells it). */}
+        <Text testID="pay-facts-vat" style={[typeScale.caption, { color: c.muted }]}>
+          {lifetime
+            ? t('lifetimePriceInclVat', { price: lifePayPrice })
+            : pt('landing.priceInclVat', { price })}
+        </Text>
+        <Text testID="pay-facts-term" style={[typeScale.caption, { color: c.muted }]}>
+          {lifetime
+            ? t('lifetimeNoRenew')
+            : `${pt('checkout.summaryTerm')} · ${t('paywallYearly')}`}
+        </Text>
+      </View>
+      {/* Every contract text word for word, one tap away in a sheet (owner and lawyer 2026-12-20). */}
+      <Pressable
+        testID="pay-details"
+        accessibilityRole="button"
+        accessibilityLabel={t('paywallDetails')}
+        onPress={() => setDetailsOpen(true)}
+        style={({ pressed }) => [
+          s.fold,
+          { backgroundColor: c.glass, borderColor: c.glassBorder, opacity: pressed ? 0.85 : 1 },
+        ]}
+      >
+        <Text style={[typeScale.label, s.flex, { color: c.fg }]}>{t('paywallDetails')}</Text>
+        <Icon name="chevronRight" size={18} color={c.tileBlueFg} />
+      </Pressable>
+      {/* TODO [LEGAL REVIEW: mandatory immediate-start consent] text comes from legal_texts */}
+      {/* The first sentence, the rest after „Mehr lesen“; screen readers always get the whole text. */}
+      <Check
+        label={texts.immediateStart.text}
+        text={
+          consentRest ? (
+            <>
+              {consentOpen ? texts.immediateStart.text : consentFirst}{' '}
+              <Text
+                testID="consent-more"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: consentOpen }}
+                onPress={() => setConsentOpen((o) => !o)}
+                style={[s.inlineLink, { color: c.tileBlueFg }]}
+              >
+                {consentOpen ? t('consentLess') : t('consentMore')}
+              </Text>
+            </>
+          ) : undefined
+        }
+        checked={immediate}
+        onChange={setImmediate}
+        disabled={busy}
+        testID="immediate-start"
+      />
+      {!store && resubscribe && (
+        <>
+          <Choice
+            legend={pt('checkout.stickerQuestion')}
+            options={['keep', 'replace'] as const}
+            value={sticker}
+            disabled={busy}
+            onChange={(v) => {
+              setSticker(v);
+              setStickerMissing(false);
+            }}
+            label={(v) => (v === 'keep' ? pt('checkout.stickerYes') : pt('checkout.stickerNo'))}
+          />
+          {sticker === 'replace' && <P muted>{pt('checkout.stickerNoHint')}</P>}
+          {stickerMissing && <Banner tone="err">{pt('checkout.stickerRequired')}</Banner>}
+        </>
+      )}
+      {storeMissing && <Banner tone="warn">{t('storeUnavailable')}</Banner>}
+      {error && <Banner tone="err">{error}</Banner>}
+      {info && <Banner tone="info">{info}</Banner>}
+      {ownedElsewhere && (
+        <View style={s.facts} testID="restore-owned-elsewhere">
+          <Banner tone="warn">
+            {t('storeErrOtherAccount', {
+              store: storeName(Platform.OS === 'ios' ? 'app_store' : 'play_store'),
+            })}
+          </Banner>
+          <Button
+            variant="secondary"
+            label={t('obHaveAccount')}
+            onPress={() => void signInAsOwner()}
+            testID="restore-sign-in"
+          />
+        </View>
+      )}
+      {iosStep && iosStep.offer.platform === 'ios' && (
+        <View style={s.facts} testID="coupon-ios-step">
+          <Text style={[typeScale.label, { color: c.fg }]}>{t('couponIosCodeTitle')}</Text>
+          <Text
+            selectable
+            style={[typeScale.title, { color: c.fg, letterSpacing: 1 }]}
+            testID="coupon-ios-code"
+          >
+            {iosStep.offer.ios.appleCode}
+          </Text>
+          <Text style={[typeScale.caption, { color: c.muted }]}>
+            {t('couponIosCopied')} · {t('couponIosHint')}
+          </Text>
+          <Button
+            variant="accent"
+            label={t('couponIosContinue')}
+            onPress={() => void continueIos()}
+            busy={busy}
+            disabled={busy}
+            testID="coupon-ios-continue"
+          />
+        </View>
+      )}
+      {/* § 312j BGB: one button for the chosen plan, naming the obligation to pay and the price. */}
+      <PayButton
+        label={payLabel}
+        main={iosCoupon ? t('couponIosBuy') : t('payButtonMain')}
+        sub={
+          lifetime
+            ? t('payButtonOnceSub', { price: lifePayPrice })
+            : t('payButtonYearSub', { price: yearPayPrice })
+        }
+        accent={lifetime}
+        onPress={() => void submit(selectedTerm)}
+        busy={busy && busyTerm === selectedTerm}
+        disabled={payDisabled}
+      />
+      {/* Under the button: once the box is ticked it goes without leaving an empty block (simulator
+          screen test 2026-12-20, D3); nothing above it moves. */}
+      {!immediate && (
+        <View testID="immediate-required">
+          <Text style={[typeScale.caption, { color: c.muted, textAlign: 'center' }]}>
+            {pt('checkout.immediateRequired')}
+          </Text>
+        </View>
+      )}
       <View style={s.secure}>
         <Icon name="lock" size={16} color={c.muted} />
         <Text style={[typeScale.caption, { color: c.muted, flexShrink: 1 }]}>
@@ -1263,22 +1344,63 @@ export function CheckoutForm({
             : t('paySecure')}
         </Text>
       </View>
-      <P muted>
-        <Text style={s.link} accessibilityRole="link" onPress={() => void openInBrowser('/agb')}>
-          {pt('common.footer.terms')}
-        </Text>{' '}
-        ·{' '}
-        <Text
-          style={s.link}
-          accessibilityRole="link"
+      <View style={s.links}>
+        {codeLink && (
+          <>
+            <SmallLink
+              label={t('couponLabel')}
+              onPress={() => setCodeOpen(hasCode || !codeShown)}
+              expanded={codeShown}
+              testID="coupon-link"
+            />
+            <Text style={[typeScale.caption, { color: c.muted }]}>·</Text>
+          </>
+        )}
+        <SmallLink
+          label={pt('common.footer.terms')}
+          role="link"
+          onPress={() => void openInBrowser('/agb')}
+        />
+        <Text style={[typeScale.caption, { color: c.muted }]}>·</Text>
+        <SmallLink
+          label={pt('common.footer.privacy')}
+          role="link"
           onPress={() => void openInBrowser('/datenschutz')}
-        >
-          {pt('common.footer.privacy')}
-        </Text>
-      </P>
+        />
+      </View>
+      {/* The code field opens here from „Gutscheincode“; it stays while a coupon or code is in it. */}
       {store && (
-        <Button
-          variant="ghost"
+        <CouponField
+          applied={coupon}
+          onChange={changeCoupon}
+          full={{ year: price, lifetime: lifePrice }}
+          fullYearCents={yearCents}
+          storePrices={couponPrices}
+          disabled={busy}
+          // Without a full session /v1/app/config is not readable: the signup mode says whether
+          // coupons are on (decision 5), and the check first needs the account.
+          enabled={sessionless ? payFirstOn && signupMode?.couponsEnabled === true : undefined}
+          beforeCheck={sessionless ? beforeCoupon : undefined}
+          open={codeOpen}
+          onOpenChange={setCodeOpen}
+          onEnabledChange={setCouponsOn}
+        />
+      )}
+      {!store && codeShown && (
+        <Field
+          label={pt('checkout.promoLabel')}
+          optional={pt('common.optional')}
+          value={promo}
+          onChangeText={setPromo}
+          editable={!busy}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={40}
+          ltr
+        />
+      )}
+      {store && (
+        <SmallLink
           label={t('restorePurchases')}
           onPress={() => void restore()}
           busy={restoring}
@@ -1286,67 +1408,267 @@ export function CheckoutForm({
           testID="restore"
         />
       )}
-      <Collapsible title={t('paywallDetails')} center testID="pay-details">
-        <P muted>
-          {pt('checkout.withdrawalNotice')}{' '}
-          <Text
-            style={s.link}
-            accessibilityRole="link"
-            onPress={() => void openInBrowser('/widerruf')}
-          >
-            {pt('checkout.withdrawalLink')}
-          </Text>
-          . {texts.terms.text}
-        </P>
-        {!store && (
-          <Field
-            label={pt('checkout.promoLabel')}
-            optional={pt('common.optional')}
-            value={promo}
-            onChangeText={setPromo}
-            editable={!busy}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={40}
-            ltr
-          />
-        )}
-      </Collapsible>
+      <PayDetailsSheet
+        visible={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        lifetime={lifetime}
+        texts={texts}
+      />
     </View>
   );
 }
 
 /**
- * The top of the plan card, like the website's: „ParkShield“, „Alles inklusive, für ein Fahrzeug“ and
- * the price set large with „/ Jahr inkl. 19 % MwSt.“ (the store's own price when the store sells it).
+ * One plan of the paywall's choice (canvas `.opt`): a radio, „Jährlich · 19,99 €“ with its sub line, and
+ * an optional yellow chip. The chosen one has a blue rim, a soft blue ring and a filled dot.
  */
-function PlanHeader({ price }: { price: string }) {
+function PlanOption({
+  title,
+  sub,
+  chip,
+  checked,
+  onPress,
+  disabled,
+  testID,
+}: {
+  title: string;
+  sub: string;
+  chip?: string;
+  checked: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+  testID: string;
+}) {
   const c = useTheme();
-  const line = pt('landing.priceInclVat', { price });
-  const at = line.indexOf(price);
   return (
-    <View
-      accessible
-      accessibilityLabel={`${t('planName')} · ${t('planPriceLine', { price })}`}
-      testID="price-line"
-      style={{ gap: 2 }}
-    >
-      <Text style={[typeScale.title, { color: c.fg }]}>{t('planName')}</Text>
-      <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
-        {pt('landing.planFor')}
-      </Text>
-      {/* Price and „/ Jahr inkl. 19 % MwSt.“ side by side (the small text wraps on its own, never
-          under the big line height of the price). */}
-      <View style={s.priceRow}>
-        {at > 0 && (
-          <Text style={[typeScale.body, { color: c.muted }]}>{line.slice(0, at).trim()}</Text>
-        )}
-        <Text style={[typeScale.title, s.price, { color: c.fg }]}>{price}</Text>
-        <Text style={[typeScale.body, s.priceSuffix, { color: c.muted }]}>
-          {at < 0 ? line : line.slice(at + price.length).trim()}
-        </Text>
-      </View>
+    <View style={[s.ring, { borderColor: checked ? c.tileBlue : 'transparent' }]}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="radio"
+        accessibilityLabel={[title, sub, chip].filter(Boolean).join(', ')}
+        accessibilityState={{ checked, disabled: Boolean(disabled) }}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => [
+          s.opt,
+          {
+            backgroundColor: checked ? c.planCardBg : c.glass,
+            borderColor: checked ? c.highlight : c.glassBorder,
+            opacity: pressed ? 0.85 : 1,
+          },
+        ]}
+      >
+        <View style={[s.radio, { borderColor: checked ? c.highlight : c.muted }]}>
+          {checked && <View style={[s.radioDot, { backgroundColor: c.highlight }]} />}
+        </View>
+        <View style={s.optText}>
+          <Text style={[typeScale.body, { color: c.fg, fontWeight: '700' }]}>{title}</Text>
+          <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>{sub}</Text>
+        </View>
+        {chip ? (
+          <View style={s.optChip}>
+            <Chip tone="yellow">{chip}</Chip>
+          </View>
+        ) : null}
+      </Pressable>
     </View>
+  );
+}
+
+/**
+ * The paywall's one order button: „Zahlungspflichtig bestellen“ large, the price small under it; blue for
+ * the yearly plan, the logo's yellow for Lifetime. The accessible name is the full § 312j label.
+ */
+function PayButton({
+  label,
+  main,
+  sub,
+  accent,
+  onPress,
+  busy,
+  disabled,
+}: {
+  label: string;
+  main: string;
+  sub: string;
+  accent: boolean;
+  onPress: () => void;
+  busy?: boolean;
+  disabled?: boolean;
+}) {
+  const c = useTheme();
+  const fg = accent ? c.accentFg : c.actionFg;
+  return (
+    <Pressable
+      testID="pay"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy) }}
+      disabled={disabled || busy}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.pay,
+        {
+          backgroundColor: accent ? c.accent : c.action,
+          opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <>
+          <Text style={[typeScale.body, s.payMain, { color: fg }]}>{main}</Text>
+          <Text style={[typeScale.caption, s.paySub, { color: fg }]}>{sub}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+/** A small text link with a touch target of at least 24 pt (the links row, „Käufe wiederherstellen“). */
+function SmallLink({
+  label,
+  onPress,
+  role = 'button',
+  expanded,
+  busy,
+  disabled,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  role?: 'button' | 'link';
+  expanded?: boolean;
+  busy?: boolean;
+  disabled?: boolean;
+  testID?: string;
+}) {
+  const c = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole={role}
+      accessibilityState={{
+        disabled: Boolean(disabled || busy),
+        busy: Boolean(busy),
+        ...(expanded === undefined ? {} : { expanded }),
+      }}
+      disabled={disabled || busy}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [s.smallLink, { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}
+    >
+      {busy ? (
+        <ActivityIndicator color={c.tileBlueFg} />
+      ) : (
+        <Text style={[typeScale.caption, s.smallLinkText, { color: c.tileBlueFg }]}>{label}</Text>
+      )}
+    </Pressable>
+  );
+}
+
+/**
+ * „Vertrag, Verlängerung und Widerruf“ as a bottom sheet (owner and lawyer 2026-12-20): term and renewal
+ * (the server's rule, or for Lifetime that nothing renews), the sticker, and the withdrawal, every text
+ * word for word. Closes with the ✕, a tap on the dimmed page, or Android's back.
+ */
+function PayDetailsSheet({
+  visible,
+  onClose,
+  lifetime,
+  texts,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  lifetime: boolean;
+  texts: CheckoutTexts;
+}) {
+  const c = useTheme();
+  const reduced = useReducedMotion();
+  const body = [typeScale.label, { color: c.muted, fontWeight: '400' as const, lineHeight: 22 }];
+  return (
+    <Modal
+      visible={visible}
+      animationType={reduced ? 'none' : 'slide'}
+      transparent
+      onRequestClose={onClose}
+    >
+      <View style={[s.scrim, { backgroundColor: c.scrim }]}>
+        <Pressable
+          style={s.flex}
+          accessibilityRole="button"
+          accessibilityLabel={t('close')}
+          onPress={onClose}
+          testID="pay-details-backdrop"
+        />
+        <View
+          testID="pay-details-sheet"
+          accessibilityViewIsModal
+          style={[s.sheet, { backgroundColor: c.surface, borderColor: c.sheetRim }]}
+        >
+          <SafeAreaView edges={['bottom']} style={s.sheetInner}>
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[s.grabber, { backgroundColor: c.grabber }]}
+            />
+            <ScrollView contentContainerStyle={s.sheetBody}>
+              <View style={s.sheetHead}>
+                <Text
+                  accessibilityRole="header"
+                  style={[typeScale.heading, s.flex, { color: c.fg }]}
+                >
+                  {t('paywallDetails')}
+                </Text>
+                <Pressable
+                  testID="pay-details-close"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('close')}
+                  hitSlop={8}
+                  onPress={onClose}
+                  style={[s.close, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
+                >
+                  <Icon name="close" size={20} color={c.fg} />
+                </Pressable>
+              </View>
+              <View style={s.lsec} testID="pay-details-renewal">
+                <Text style={[typeScale.label, { color: c.fg }]}>{t('payDetailsRenewal')}</Text>
+                <Text style={body}>{lifetime ? t('lifetimeNoRenew') : texts.renewalRule}</Text>
+              </View>
+              <View
+                style={[s.lsec, s.lsecRule, { borderTopColor: c.separator }]}
+                testID="pay-details-sticker"
+              >
+                <Text style={[typeScale.label, { color: c.fg }]}>{t('payDetailsSticker')}</Text>
+                {/* TODO [LEGAL REVIEW] price breakdown (B2) */}
+                <Text style={body}>{stickerValueText()}</Text>
+                {/* TODO [LEGAL REVIEW] § 312g Abs. 2 Nr. 1 BGB: info line next to the consent, no checkbox (B3). */}
+                {/* (In this sheet since 2026-12-20, owner and lawyer; still no checkbox.) */}
+                <Text style={body}>{t('stickerNotice')}</Text>
+              </View>
+              <View
+                style={[s.lsec, s.lsecRule, { borderTopColor: c.separator }]}
+                testID="pay-details-withdrawal"
+              >
+                <Text style={[typeScale.label, { color: c.fg }]}>{t('payDetailsWithdrawal')}</Text>
+                <Text style={body}>
+                  {pt('checkout.withdrawalNotice')}{' '}
+                  <Text
+                    style={[s.inlineLink, { color: c.tileBlueFg }]}
+                    accessibilityRole="link"
+                    onPress={() => void openInBrowser('/widerruf')}
+                  >
+                    {pt('checkout.withdrawalLink')}
+                  </Text>
+                  . {texts.terms.text}
+                </Text>
+              </View>
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -1490,20 +1812,85 @@ const s = StyleSheet.create({
     flexShrink: 1,
   },
   form: { gap: 12 },
-  card: { borderRadius: 22, borderWidth: 1, padding: space.lg, gap: space.md },
-  rule: { height: StyleSheet.hairlineWidth },
+  flex: { flex: 1 },
   facts: { gap: 4 },
-  price: { fontSize: 40, lineHeight: 46 },
-  priceRow: {
+  // The plan cards (canvas `.opt`): the ring hangs outside the card, so the cards line up with the page.
+  plans: { gap: 2, marginHorizontal: -4, marginVertical: -4 },
+  ring: { borderWidth: 4, borderRadius: 24 },
+  opt: {
+    minHeight: touch.min,
+    borderWidth: 1.5,
+    borderRadius: 20,
+    paddingHorizontal: space.lg,
+    paddingVertical: 13,
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    flexWrap: 'wrap',
-    columnGap: space.sm,
-    marginTop: space.sm,
+    alignItems: 'center',
+    gap: 14,
   },
-  priceSuffix: { flexShrink: 1, marginBottom: 6 },
-  link: { textDecorationLine: 'underline', fontWeight: '700' },
+  optText: { flex: 1, flexShrink: 1, gap: 2 },
+  optChip: { flexShrink: 1, maxWidth: '45%' },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioDot: { width: 12, height: 12, borderRadius: 6 },
+  fold: {
+    minHeight: touch.min,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    paddingHorizontal: 14,
+    paddingVertical: space.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  inlineLink: { fontWeight: '600' },
+  pay: {
+    minHeight: 62,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  payMain: { fontWeight: '700', fontSize: 18, textAlign: 'center' },
+  paySub: { fontWeight: '600', textAlign: 'center' },
   secure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: 6,
+  },
+  smallLink: { minHeight: 32, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  smallLinkText: { fontWeight: '600', textAlign: 'center' },
+  scrim: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    maxHeight: '92%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
+  },
+  sheetInner: { flexShrink: 1 },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: space.md },
+  sheetBody: { paddingHorizontal: 22, paddingTop: space.md, paddingBottom: space.xxl },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.xs },
+  close: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lsec: { paddingVertical: space.md, gap: space.xs },
+  lsecRule: { borderTopWidth: 1 },
   features: { gap: 8 },
   feature: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   check: {

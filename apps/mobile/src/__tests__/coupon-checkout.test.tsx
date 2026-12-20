@@ -71,7 +71,7 @@ function routeApi(platform: 'ios' | 'android') {
 }
 
 async function applyCoupon() {
-  await fireEvent.press(await screen.findByText('Gutscheincode?'));
+  await fireEvent.press(await screen.findByTestId('coupon-link'));
   await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'alex25');
   await fireEvent.press(screen.getByLabelText('Prüfen'));
   expect(await screen.findByText('ALEX25 · 25 % Rabatt')).toBeTruthy();

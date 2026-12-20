@@ -327,9 +327,19 @@ describe('the paywall without an account (pay first, plan task 13)', () => {
     expect(screen.getByText(t('paywallSignIn'))).toBeTruthy();
     expect(screen.getByTestId('paywall-later')).toBeTruthy();
     expect(screen.getByTestId('paywall-demo')).toBeTruthy();
-    // Both § 312j buttons stay as they are.
+    // The § 312j button and both plans (2026-12-20: one button for the chosen plan).
     expect(screen.getByTestId('pay')).toBeTruthy();
-    expect(screen.getByTestId('pay-lifetime')).toBeTruthy();
+    expect(screen.getByTestId('plan-year')).toBeTruthy();
+    expect(screen.getByTestId('plan-lifetime')).toBeTruthy();
+    // „Erst ausprobieren: Demo ansehen“ is a text link under the form, „Später“ after it.
+    const ids: string[] = [];
+    const walk = (n: { props: { testID?: string }; children: unknown[] | null }) => {
+      if (n.props.testID) ids.push(n.props.testID);
+      for (const ch of n.children ?? []) if (ch && typeof ch === 'object') walk(ch as typeof n);
+    };
+    walk(screen.toJSON() as unknown as Parameters<typeof walk>[0]);
+    expect(ids.indexOf('pay')).toBeLessThan(ids.indexOf('paywall-demo'));
+    expect(ids.indexOf('paywall-demo')).toBeLessThan(ids.indexOf('paywall-later'));
     // No way back (straight from the welcome slides): the ✕ does what „Später“ does.
     expect(mockHeader.headerRight).toBeDefined();
   });
