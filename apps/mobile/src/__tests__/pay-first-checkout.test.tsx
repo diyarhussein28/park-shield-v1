@@ -7,6 +7,7 @@ import { AuthProvider, useOptionalAuth } from '@/lib/auth';
 import { setLang, t } from '@/lib/i18n';
 import { resetPayFirstForTests, resetSignupModeForTests } from '@/lib/pay-first';
 import { euro } from '@/lib/portal';
+import { pt } from '@/lib/portal-i18n';
 import { clearAccountFlags, getFlag, peekFlag } from '@/lib/prefs';
 import { clearSession, getSession, getSessionKind, setSession } from '@/lib/session';
 
@@ -539,40 +540,137 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     await fireEvent.press(screen.getByTestId('pay'));
     expect(await screen.findByTestId('already-subscribed')).toBeTruthy();
     expect(purchases.purchaseYearly).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalledWith('paywall_buy_year');
     expect(count('POST /v1/billing/store/prepare')).toBe(0);
     expect(count('POST /v1/account/provisional')).toBe(0);
     expect(onPaid).not.toHaveBeenCalled();
     expect(onSecure).not.toHaveBeenCalled();
   });
 
-  it('… and never sells at a coupon price checked for the provisional account (task 13)', async () => {
+  /** Android with a 25 % coupon checked without a session (so for the provisional account P). */
+  const couponForP = async () => {
     Platform.OS = 'android';
     serve({ 'GET /v1/app/signup-mode': ok({ payFirst: true, couponsEnabled: true }) });
-    sdk.getProducts.mockResolvedValue([]);
+    sdk.getProducts.mockResolvedValue([
+      {
+        subscriptionOptions: [
+          {
+            tags: ['ps-coupon-25'],
+            pricingPhases: [{ price: { formatted: '14,99 €', amountMicros: 14_990_000 } }],
+          },
+          {
+            tags: ['ps-coupon-30'],
+            pricingPhases: [{ price: { formatted: '13,99 €', amountMicros: 13_990_000 } }],
+          },
+        ],
+      },
+    ]);
     await show();
     await fireEvent.press(await screen.findByText('Gutscheincode?'));
     await fireEvent.changeText(screen.getByLabelText('Gutscheincode'), 'alex25');
     await fireEvent.press(screen.getByLabelText('Prüfen'));
     expect(await screen.findByText('ALEX25 · 25 % Rabatt')).toBeTruthy();
     expect(await getSession()).toBe(P_TOKEN);
+  };
+  /** The same code checked for A answers with its own offer (another discount for that account). */
+  const CHECK_A = {
+    ...CHECK,
+    pct: 30,
+    offers: [
+      {
+        ...CHECK.offers[0],
+        priceCents: 1399,
+        android: { kind: 'option', tag: 'ps-coupon-30' },
+      },
+    ],
+  };
+
+  it('… checks a coupon held for the provisional account again: it still applies (task 13 review)', async () => {
+    await couponForP();
     await setSession(A_TOKEN);
     serve({
       'GET /v1/me': ok({ id: A_ID, email: 'kim@example.de', provisional: false }),
+      'GET /v1/app/config': ok({ couponsEnabled: true }),
       'POST /v1/billing/store/prepare': ok({ appUserId: A_ID }),
+      'POST /v1/billing/promo/check': ok(CHECK_A),
     });
     await tick();
-    // The button showed the coupon price: this tap buys nothing, the form drops the coupon.
+    // The button carried the coupon price checked for P: this tap buys nothing and says why.
     await fireEvent.press(screen.getByTestId('pay'));
-    await waitFor(() => expect(screen.queryByText('ALEX25 · 25 % Rabatt')).toBeNull());
+    expect(await screen.findByText(t('couponSessionChanged'))).toBeTruthy();
+    expect(t('couponSessionChanged')).toBe(
+      'Sie sind jetzt angemeldet. Wir haben den Gutschein für Ihr Konto neu geprüft. Bitte prüfen Sie den Preis und tippen Sie erneut.',
+    );
+    // Checked again for A, under A's session: A's coupon and the price that will be charged.
+    expect(sent('POST /v1/billing/promo/check')?.bearer).toBe(`Bearer ${A_TOKEN}`);
+    expect(count('POST /v1/billing/promo/check')).toBe(1);
+    expect(screen.getByText('ALEX25 · 30 % Rabatt')).toBeTruthy();
+    expect(screen.queryByText('ALEX25 · 25 % Rabatt')).toBeNull();
+    await waitFor(() =>
+      expect(flat(screen.getByTestId('pay').props.accessibilityLabel)).toBe(
+        'Zahlungspflichtig bestellen – 13,99 € / Jahr',
+      ),
+    );
+    expect(sdk.purchaseSubscriptionOption).not.toHaveBeenCalled();
+    expect(count('POST /v1/billing/store/prepare')).toBe(0);
+    expect(track).not.toHaveBeenCalledWith('paywall_buy_year');
+    // The next tap buys with the coupon for A, through today's path.
+    await fireEvent.press(screen.getByTestId('pay'));
+    await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1));
+    expect(sdk.purchaseSubscriptionOption).toHaveBeenCalledTimes(1);
+    expect(sdk.purchaseSubscriptionOption.mock.calls[0][0].tags).toEqual(['ps-coupon-30']);
+    expect(track).toHaveBeenCalledWith('paywall_buy_year');
+    expect(onSecure).not.toHaveBeenCalled();
+    expect(peekFlag('mustSecure')).toBeFalsy();
+  });
+
+  it('a Stripe paywall left open under a sign-in asks the sticker question first and says so (task 13 review)', async () => {
+    mockStore = false;
+    await show();
+    await screen.findByTestId('pay');
+    await setSession(A_TOKEN);
+    serve({
+      'GET /v1/me': ok({ id: A_ID, email: 'kim@example.de', provisional: false }),
+      'GET /v1/billing/subscription': ok({ subscription: null, hadSubscription: true }),
+    });
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    expect(await screen.findByText(pt('checkout.stickerRequired'))).toBeTruthy();
+    expect(screen.getByText(pt('checkout.stickerQuestion'))).toBeTruthy();
+    expect(count('POST /v1/billing/checkout')).toBe(0);
+    expect(count('POST /v1/portal/subscriptions/renew')).toBe(0);
+    expect(count('POST /v1/account/provisional')).toBe(0);
+    expect(onNeedAccount).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalledWith('paywall_buy_year');
+  });
+
+  it('… and when it no longer applies for the signed-in account says why (task 13 review)', async () => {
+    await couponForP();
+    await setSession(A_TOKEN);
+    serve({
+      'GET /v1/me': ok({ id: A_ID, email: 'kim@example.de', provisional: false }),
+      'GET /v1/app/config': ok({ couponsEnabled: true }),
+      'POST /v1/billing/store/prepare': ok({ appUserId: A_ID }),
+      'POST /v1/billing/promo/check': () => ({
+        status: 409,
+        body: { error: 'promo_not_new_customer' },
+      }),
+    });
+    await tick();
+    await fireEvent.press(screen.getByTestId('pay'));
+    expect(await screen.findByText(t('promo_not_new_customer'))).toBeTruthy();
+    expect(screen.queryByText('ALEX25 · 25 % Rabatt')).toBeNull();
+    expect(screen.queryByText(t('couponSessionChanged'))).toBeNull();
+    expect(flat(screen.getByTestId('pay').props.accessibilityLabel)).toBe(flat(yearLabel()));
     expect(purchases.purchaseYearly).not.toHaveBeenCalled();
     expect(sdk.purchaseSubscriptionOption).not.toHaveBeenCalled();
     expect(count('POST /v1/billing/store/prepare')).toBe(0);
-    // The next tap buys at the normal price for the signed-in account, through today's path.
+    expect(track).not.toHaveBeenCalledWith('paywall_buy_year');
+    // The next tap buys at the normal price for A, through today's path.
     await fireEvent.press(screen.getByTestId('pay'));
     await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1));
     expect(purchases.purchaseYearly).toHaveBeenCalledWith(YEAR_PKG, A_ID);
     expect(onSecure).not.toHaveBeenCalled();
-    expect(peekFlag('mustSecure')).toBeFalsy();
   });
 
   it('a coupon checked on a paywall left open under a sign-in is checked and bought for that account (task 13)', async () => {
@@ -601,9 +699,9 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     expect(await screen.findByText('ALEX25 · 25 % Rabatt')).toBeTruthy();
     expect(sent('POST /v1/billing/promo/check')?.bearer).toBe(`Bearer ${A_TOKEN}`);
     expect(count('POST /v1/account/provisional')).toBe(0);
-    // None of the pay-first account steps: no second account read, no RevenueCat login by the form.
+    // None of the pay-first account steps: no second account read; RevenueCat only for A.
     expect(count('GET /v1/me')).toBe(1);
-    expect(purchases.loginPurchases).not.toHaveBeenCalled();
+    expect(purchases.loginPurchases.mock.calls).toEqual([[A_ID]]);
     await tick();
     await fireEvent.press(screen.getByTestId('pay'));
     await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1));
@@ -623,6 +721,8 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     expect(count('POST /v1/account/provisional')).toBe(0);
     expect(onSecure).not.toHaveBeenCalled();
     expect(peekFlag('mustSecure')).toBeFalsy();
+    // `restore_tap` counts the pay-first path only.
+    expect(track).not.toHaveBeenCalledWith('restore_tap');
   });
 
   it('the form follows a sign-in while it stays mounted: the account’s own state at once (task 13)', async () => {
@@ -648,6 +748,88 @@ describe('the paywall without an account (pay first, plan task 12)', () => {
     await waitFor(() => expect(purchases.yearlyPackage).toHaveBeenCalled());
     await waitFor(() => expect(count('GET /v1/billing/subscription')).toBeGreaterThan(0));
     expect(count('POST /v1/account/provisional')).toBe(0);
+  });
+
+  it('after a sign-in under the form RevenueCat runs for the account before its packages are read (task 13 review)', async () => {
+    // The store SDK throws while it is not set up (react-native-purchases getOfferings).
+    let configured = false;
+    const login = purchases.loginPurchases.getMockImplementation();
+    const year = purchases.yearlyPackage.getMockImplementation();
+    const life = purchases.lifetimePackage.getMockImplementation();
+    purchases.loginPurchases.mockImplementation(async (id: string) => {
+      mockOrder.push(`login:${id}`);
+      configured = true;
+    });
+    purchases.yearlyPackage.mockImplementation(async () => {
+      if (!configured) throw new Error('no singleton instance');
+      mockOrder.push('package:year');
+      return YEAR_PKG;
+    });
+    purchases.lifetimePackage.mockImplementation(async () => {
+      if (!configured) throw new Error('no singleton instance');
+      return LIFE_PKG;
+    });
+    try {
+      let auth!: ReturnType<typeof useOptionalAuth>;
+      const Probe = () => {
+        auth = useOptionalAuth();
+        return null;
+      };
+      await render(
+        <AuthProvider>
+          <Probe />
+          <CheckoutForm onPaid={onPaid} onSecure={onSecure} onNeedAccount={onNeedAccount} />
+        </AuthProvider>,
+      );
+      await screen.findByTestId('pay');
+      await settle();
+      // „Schon Kunde? Anmelden“ before any pay, coupon or restore tap: RevenueCat never ran here.
+      expect(configured).toBe(false);
+      serve({
+        'GET /v1/me': ok({ id: A_ID, email: 'kim@example.de', provisional: false }),
+        'POST /v1/billing/store/prepare': ok({ appUserId: A_ID }),
+      });
+      await act(async () => auth!.adoptSession(A_TOKEN));
+      await waitFor(() => expect(mockOrder).toContain('package:year'));
+      expect(mockOrder.indexOf(`login:${A_ID}`)).toBeLessThan(mockOrder.indexOf('package:year'));
+      await settle();
+      expect(screen.queryByText(t('storeUnavailable'))).toBeNull();
+      await tick();
+      expect(screen.getByTestId('pay').props.accessibilityState?.disabled).toBeFalsy();
+      await fireEvent.press(screen.getByTestId('pay'));
+      await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1));
+      expect(purchases.purchaseYearly).toHaveBeenCalledWith(YEAR_PKG, A_ID);
+      expect(onSecure).not.toHaveBeenCalled();
+    } finally {
+      purchases.loginPurchases.mockImplementation(login);
+      purchases.yearlyPackage.mockImplementation(year);
+      purchases.lifetimePackage.mockImplementation(life);
+    }
+  });
+
+  it('a store package the paywall could not read is read again by the pay tap (task 13 review)', async () => {
+    await setSession(A_TOKEN);
+    serve({
+      'GET /v1/me': ok({ id: A_ID, email: 'kim@example.de', provisional: false }),
+      'POST /v1/billing/store/prepare': ok({ appUserId: A_ID }),
+    });
+    // At mount and on the first tap the store gives no package; on the second tap it does.
+    purchases.yearlyPackage.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    await show();
+    expect(await screen.findByText(t('storeUnavailable'))).toBeTruthy();
+    await tick();
+    // The paywall leaves the button enabled: the tap logs RevenueCat in and reads the packages again.
+    expect(screen.getByTestId('pay').props.accessibilityState?.disabled).toBeFalsy();
+    await fireEvent.press(screen.getByTestId('pay'));
+    expect(
+      await screen.findByText(t('storeErrNotAvailable', { store: t('storeNameApple') })),
+    ).toBeTruthy();
+    expect(purchases.purchaseYearly).not.toHaveBeenCalled();
+    expect(count('POST /v1/billing/store/prepare')).toBe(0);
+    await fireEvent.press(screen.getByTestId('pay'));
+    await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1));
+    expect(purchases.purchaseYearly).toHaveBeenCalledWith(YEAR_PKG, A_ID);
+    expect(purchases.loginPurchases).toHaveBeenCalledWith(A_ID);
   });
 
   it('after a sign-in and a sign-out under the form, a pay-first tap makes a new provisional account (task 13)', async () => {

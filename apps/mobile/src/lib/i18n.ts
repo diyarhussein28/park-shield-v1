@@ -546,6 +546,9 @@ const de = {
   promo_used: 'Sie haben diesen Gutschein schon eingelöst.',
   promo_not_new_customer: 'Dieser Gutschein gilt nur für Neukunden.',
   promo_unavailable: 'Dieser Gutschein ist gerade nicht verfügbar.',
+  // Pay first (task 13 review): a sign-in under the open paywall; the pay tap bought nothing.
+  couponSessionChanged:
+    'Sie sind jetzt angemeldet. Wir haben den Gutschein für Ihr Konto neu geprüft. Bitte prüfen Sie den Preis und tippen Sie erneut.',
   lifetimeNoRenew: 'Kein Abo, keine Verlängerung, nichts zu kündigen.',
   lifetimePayButton: 'Zahlungspflichtig bestellen – {price} einmalig',
   lifetimeActive: 'Lifetime · dauerhaft geschützt',
@@ -1434,6 +1437,8 @@ const en: Record<Key, string> = {
   promo_used: 'You have already redeemed this voucher.',
   promo_not_new_customer: 'This voucher is for new customers only.',
   promo_unavailable: 'This voucher is not available right now.',
+  couponSessionChanged:
+    'You are signed in now. We checked the voucher again for your account. Please check the price and tap again.',
   lifetimeNoRenew: 'No subscription, no renewal, nothing to cancel.',
   lifetimePayButton: 'Order with obligation to pay – {price} once',
   lifetimeActive: 'Lifetime · protected for good',

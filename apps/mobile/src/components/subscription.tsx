@@ -279,6 +279,8 @@ interface Loaded {
   resubscribe: boolean;
   pkg: PurchasesPackage | 'error' | null;
   lifePkg: PurchasesPackage | null;
+  /** A coupon checked for another account: checked again (`kept`), refused, or `dropped` (no account). */
+  coupon: 'kept' | 'refused' | 'dropped' | null;
 }
 
 /** RevenueCat's „product not available“ code: the store offers no package for the term (yet). */
@@ -373,6 +375,13 @@ export function CheckoutForm({
   // The store user of Apple's sheet: „Kauf prüfen“ hands its transactions to RevenueCat first.
   const iosAppUser = useRef<string | null>(null);
 
+  // Pay first: the account the tap buys for. The id already known (a provisional session read at
+  // mount), else the provisional account, created once (a cancelled sheet keeps it for the retry).
+  const accountId = useRef<string | null>(null);
+  const creating = useRef<Promise<string> | null>(null);
+  /** The account id of the session the form shows (`userId`, for callbacks of an older render). */
+  const userIdRef = useRef<string | null>(null);
+
   // Leaving the screen gives the reserved coupon slot back, unless a purchase may be on its way (the store
   // sheet completed or Apple's sheet was opened): then the reservation waits for the match (review I5).
   const couponRef = useRef<CouponCheck | null>(null);
@@ -388,12 +397,21 @@ export function CheckoutForm({
     },
     [],
   );
-  const changeCoupon = (next: CouponCheck | null) => {
+  /**
+   * The account a coupon was checked (and reserved) for: a sign-in under the open form checks it again
+   * for the account signed in then (`load`).
+   */
+  const couponOwner = useRef<string | null>(null);
+  const changeCoupon = (
+    next: CouponCheck | null,
+    owner: string | null = accountId.current ?? userIdRef.current,
+  ) => {
     setIosStep(null);
     setCouponPrices({});
     setCouponCents({});
     keepReservation.current = false;
     released.current = false;
+    couponOwner.current = next ? owner : null;
     setCoupon(next);
   };
   useEffect(() => {
@@ -413,11 +431,6 @@ export function CheckoutForm({
     if (iosStep?.offer.platform === 'ios') void copyAppleCode(iosStep.offer.ios.appleCode);
   }, [iosStep]);
 
-  // Pay first: the account the tap buys for. The id already known (a provisional session read at
-  // mount), else the provisional account, created once (a cancelled sheet keeps it for the retry).
-  const accountId = useRef<string | null>(null);
-  const creating = useRef<Promise<string> | null>(null);
-
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -427,6 +440,8 @@ export function CheckoutForm({
   }, []);
   /** The session kind of the newest read: the same kind is not read again. */
   const requested = useRef<SessionKind | null | undefined>(undefined);
+  /** The session kind the form shows (the newest read that was applied). */
+  const applied = useRef<SessionKind | null | undefined>(undefined);
   const loads = useRef(0);
   /**
    * Reads what the form needs for this session (`k`) and shows it. Resolves with it, or null when the
@@ -434,26 +449,28 @@ export function CheckoutForm({
    */
   const load = async (k: SessionKind | null): Promise<Loaded | null> => {
     const run = ++loads.current;
-    const before = requested.current;
     requested.current = k;
     const current = () => alive.current && loads.current === run;
     // Without a session the account's own reads would only answer 401.
     const signedIn = k !== null;
     // RevenueCat only for a full session; pay first logs it in after a tap (rule A1).
-    const packages =
-      store && k === 'full'
-        ? Promise.all([
-            yearlyPackage()
-              .then((p) => p ?? ('error' as const))
-              .catch(() => 'error' as const),
-            lifetimePackage().catch(() => null),
-          ])
-        : null;
-    void packages?.then(([year, life]) => {
-      if (!current()) return;
-      setPkg(year);
-      setLifePkg(life);
-    });
+    const packagesFor = store && k === 'full';
+    const readPackages = () =>
+      Promise.all([
+        yearlyPackage()
+          .then((p) => p ?? ('error' as const))
+          .catch(() => 'error' as const),
+        lifetimePackage().catch(() => null),
+      ]);
+    // A caller without the pay-first props (abo.tsx): at once, as before (RevenueCat runs already).
+    let packages = packagesFor && !aware ? readPackages() : null;
+    const showPackages = () =>
+      void packages?.then(([year, life]) => {
+        if (!current()) return;
+        setPkg(year);
+        setLifePkg(life);
+      });
+    showPackages();
     try {
       const [tx, sub, me] = await Promise.all([
         api<CheckoutTexts>(`/v1/legal/checkout-texts?locale=${lang()}`),
@@ -471,26 +488,63 @@ export function CheckoutForm({
         signedIn ? api<PortalMe>('/v1/me').catch(() => null) : null,
       ]);
       if (!current()) return null;
+      const id = me?.id ?? null;
+      // The paywall: RevenueCat for this account before its packages. A sign-in under the open form
+      // gets here before the AuthProvider has logged it in, and the store SDK throws while it is not set
+      // up. Idempotent for an account already logged in.
+      const login =
+        packagesFor && aware && id ? loginPurchases(id).catch(() => undefined) : Promise.resolve();
+      if (packagesFor && aware) {
+        packages = login.then(readPackages);
+        showPackages();
+      }
+      // A coupon checked for another account (the provisional one before a sign-in) is checked again
+      // for this one; without an account it goes. Its old reservation cannot be given back: it belongs
+      // to a session that is no longer on this phone, so it expires on its own.
+      const held = couponRef.current;
+      let coupon: Loaded['coupon'] = null;
+      let again: CouponCheck | null = null;
+      let refusal: unknown = null;
+      if (held && couponOwner.current !== id) {
+        if (id) {
+          await login; // Android reads the coupon's store prices through RevenueCat
+          try {
+            again = await checkCoupon(held.code);
+            coupon = 'kept';
+          } catch (err) {
+            refusal = err;
+            coupon = 'refused';
+          }
+        } else coupon = 'dropped';
+        if (!current()) return null;
+      }
+      // Everything at once: the form never shows the new account with the old account's coupon.
+      const previous = applied.current;
+      applied.current = k;
+      userIdRef.current = id;
       setTexts(tx);
       setResubscribe(Boolean(sub.hadSubscription));
       setLive(sub.subscription ?? null);
       setPaused(sub.paused ?? null);
-      setUserId(me?.id ?? null);
+      setUserId(id);
       setKind(k);
-      if (before !== undefined && before !== k) {
-        // Another session than before (a sign-in under the open form): a provisional account made by an
-        // earlier tap, and a coupon checked for it, are not this session's (the reservation expires).
-        accountId.current = null;
-        if (couponRef.current) changeCoupon(null);
+      // A provisional account made by an earlier tap is not this session's.
+      if (previous !== undefined && previous !== k) accountId.current = null;
+      if (coupon === 'kept') changeCoupon(again, id);
+      else if (coupon) changeCoupon(null);
+      if (coupon === 'refused') {
+        const key = couponErrorKey(refusal);
+        setError(key ? t(key) : errorText(refusal));
       }
       const [year, life] = packages ? await packages : [null, null];
       return {
-        userId: me?.id ?? null,
+        userId: id,
         live: sub.subscription ?? null,
         paused: sub.paused ?? null,
         resubscribe: Boolean(sub.hadSubscription),
         pkg: year,
         lifePkg: life,
+        coupon,
       };
     } catch {
       if (current()) setTexts('error');
@@ -659,7 +713,7 @@ export function CheckoutForm({
    * `fresh`: the full session's state read at this tap (fullSince), newer than the form's.
    */
   const submitStore = async (term: PlanTerm, account?: string, fresh?: Loaded) => {
-    const known = fresh
+    let known = fresh
       ? term === 'lifetime'
         ? fresh.lifePkg
         : fresh.pkg
@@ -677,7 +731,16 @@ export function CheckoutForm({
       if (!offer) throw new ApiError(409, { error: 'promo_unavailable' });
     }
     if (!texts || texts === 'error') return;
-    if (!account && !offer && (!known || known === 'error')) return;
+    if (!account && !offer && (!known || known === 'error')) {
+      // The paywall: the store's packages could not be read (e.g. RevenueCat was not ready right after
+      // a sign-in under the open form). The tap logs RevenueCat in and reads them again; still none:
+      // the store's own error text, and the tap may be repeated.
+      const owner = fresh?.userId ?? userId;
+      if (!aware || !owner) return;
+      await loginPurchases(owner);
+      known = await loadPackages(term);
+      if (!known) throw notOffered();
+    }
     // Proof of what was agreed, stored before the store sheet opens (same as the web checkout).
     const prepared = await api<{ appUserId: string }>('/v1/billing/store/prepare', {
       body: {
@@ -720,12 +783,23 @@ export function CheckoutForm({
 
   /**
    * Signed in under the open form (fullSince): today's path for that account. Nothing is bought on this
-   * tap when its state was unreadable, it already has a plan (the form now shows it), Stripe asks the
-   * sticker question first, or the button carried a coupon price checked for the session before (the
-   * form dropped it and shows the normal price now).
+   * tap, and each case says so on screen, when its state was unreadable (the texts error), it already has
+   * a plan or a Play pause (the form shows it now), Stripe asks the sticker question first, or the button
+   * carried a coupon price checked for the session before: the form checked the coupon again for this
+   * account (`couponSessionChanged`, the button shows the price that will be charged) or shows why it no
+   * longer applies (the `promo_*` text set by `load`).
    */
   const submitAsFull = async (term: PlanTerm, fresh: Loaded | null) => {
-    if (!fresh || fresh.live || fresh.paused || (!store && fresh.resubscribe) || coupon) return;
+    if (!fresh || fresh.live || fresh.paused) return;
+    if (!store && fresh.resubscribe) {
+      setStickerMissing(true);
+      return;
+    }
+    if (coupon) {
+      if (fresh.coupon !== 'refused') setInfo(t('couponSessionChanged'));
+      return;
+    }
+    trackBuy(term);
     await (store ? submitStore(term, undefined, fresh) : submitStripe(term));
   };
 
@@ -846,6 +920,10 @@ export function CheckoutForm({
     else setState('canceled');
   };
 
+  /** Anonymous step count (2026-12-18): a pay tap that may buy (not one that only follows a sign-in). */
+  const trackBuy = (term: PlanTerm) =>
+    track(term === 'lifetime' ? 'paywall_buy_lifetime' : 'paywall_buy_year');
+
   const submit = async (term: PlanTerm = 'year') => {
     if (!immediate || !texts || texts === 'error') return;
     if (!store && resubscribe && !sticker) {
@@ -854,7 +932,6 @@ export function CheckoutForm({
     }
     if (inFlight.current) return;
     inFlight.current = true;
-    track(term === 'lifetime' ? 'paywall_buy_lifetime' : 'paywall_buy_year');
     setBusy(true);
     setBusyTerm(term);
     setError(null);
@@ -864,8 +941,14 @@ export function CheckoutForm({
     try {
       const fresh = await fullSince();
       if (fresh !== undefined) await submitAsFull(term, fresh);
-      else if (sessionless) await submitWithoutAccount(term);
-      else await (store ? submitStore(term) : submitStripe(term));
+      else {
+        trackBuy(term);
+        await (sessionless
+          ? submitWithoutAccount(term)
+          : store
+            ? submitStore(term)
+            : submitStripe(term));
+      }
     } catch (err) {
       if (err instanceof EmailFirst) {
         onNeedAccount?.();
@@ -886,7 +969,6 @@ export function CheckoutForm({
     if (sessionless ? !payFirstOn : !userId) return;
     if (inFlight.current) return;
     inFlight.current = true;
-    if (sessionless) track('restore_tap');
     setRestoring(true);
     setError(null);
     setInfo(null);
@@ -895,6 +977,7 @@ export function CheckoutForm({
       // Signed in under the open form (fullSince): today's restore for that account.
       const fresh = await fullSince();
       const withoutAccount = sessionless && fresh === undefined;
+      if (withoutAccount) track('restore_tap');
       const id =
         fresh !== undefined ? fresh?.userId : withoutAccount ? await ensureAccount() : userId;
       if (!id) return;
@@ -1124,8 +1207,9 @@ export function CheckoutForm({
             busy ||
             !immediate ||
             Boolean(iosStep) ||
-            // Without a full session the package loads after the tap (decision 4).
-            (store && !sessionless && !yearOffer && (!pkg || pkg === 'error'))
+            // Without a full session the package loads after the tap (decision 4); on the paywall a
+            // package the store did not give is read again by the tap.
+            (store && !sessionless && !yearOffer && (!pkg || (pkg === 'error' && !aware)))
           }
           testID="pay"
         />

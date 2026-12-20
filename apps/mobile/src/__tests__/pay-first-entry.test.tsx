@@ -5,7 +5,11 @@ import Plans from '@/app/tarif';
 import Welcome from '@/app/willkommen';
 import { AuthProvider } from '@/lib/auth';
 import { setLang, t } from '@/lib/i18n';
-import { resetPayFirstForTests, resetSignupModeForTests } from '@/lib/pay-first';
+import {
+  resetPayFirstForTests,
+  resetSignupModeForTests,
+  SIGNUP_MODE_TIMEOUT_MS,
+} from '@/lib/pay-first';
 import { clearAccountFlags, getFlag, peekFlag } from '@/lib/prefs';
 import { clearSession, getSession, setSession } from '@/lib/session';
 
@@ -213,6 +217,98 @@ describe('the welcome slides (pay first, plan task 13)', () => {
     await act(async () => answer());
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/tarif'));
     expect(mockReplace).not.toHaveBeenCalledWith('/registrieren');
+  });
+});
+
+describe('the welcome tap while the mode is on its way (task 13 review)', () => {
+  /** A signup mode that answers only when `answer()` is called. */
+  const lateMode = (body = { payFirst: true, couponsEnabled: false }) => {
+    let answer!: () => void;
+    const late = new Promise<void>((r) => (answer = r));
+    serve({
+      'GET /v1/app/signup-mode': async () => {
+        await late;
+        return { body };
+      },
+    });
+    return () => answer();
+  };
+
+  it('shows that it works, holds the other choices and replaces once', async () => {
+    const answer = lateMode();
+    await render(<Welcome />);
+    await toLastSlide();
+    await fireEvent.press(screen.getByTestId('ob-start'));
+    expect(screen.getByTestId('ob-start').props.accessibilityState).toEqual({
+      disabled: true,
+      busy: true,
+    });
+    expect(screen.getByTestId('ob-signin').props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId('ob-demo').props.accessibilityState?.disabled).toBe(true);
+    // Repeat taps and the held choices start nothing.
+    await fireEvent.press(screen.getByTestId('ob-start'));
+    await fireEvent.press(screen.getByTestId('ob-signin'));
+    await fireEvent.press(screen.getByTestId('ob-demo'));
+    await settle();
+    expect(mockReplace).not.toHaveBeenCalled();
+    await act(async () => answer());
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/tarif'));
+    await settle();
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('ob-start').props.accessibilityState?.busy).toBe(false);
+    expect(screen.getByTestId('ob-signin').props.accessibilityState?.disabled).toBe(false);
+  });
+
+  it('a mode that never answers leads to the e-mail sign-up after the timeout', async () => {
+    serve({ 'GET /v1/app/signup-mode': () => new Promise<Answer>(() => undefined) });
+    jest.useFakeTimers();
+    try {
+      await render(<Welcome />);
+      await toLastSlide();
+      await fireEvent.press(screen.getByTestId('ob-start'));
+      await act(async () => {
+        jest.advanceTimersByTime(SIGNUP_MODE_TIMEOUT_MS - 100);
+      });
+      expect(mockReplace).not.toHaveBeenCalled();
+      await act(async () => {
+        jest.advanceTimersByTime(200);
+      });
+      await act(async () => {
+        await jest.runOnlyPendingTimersAsync();
+      });
+      expect(mockReplace).toHaveBeenCalledWith('/registrieren');
+      expect(mockReplace).not.toHaveBeenCalledWith('/tarif');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('another choice made during the wait wins', async () => {
+    const answer = lateMode();
+    await render(<Welcome />);
+    await toLastSlide();
+    await fireEvent.press(screen.getByTestId('ob-start'));
+    // Back to the first slide and its „Anmelden“ at the top.
+    await fireEvent(screen.getByTestId('ob-pager'), 'momentumScrollEnd', {
+      nativeEvent: { contentOffset: { x: 0, y: 0 } },
+    });
+    await fireEvent.press(screen.getByTestId('ob-top-signin'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/anmelden'));
+    await act(async () => answer());
+    await settle();
+    expect(mockReplace).not.toHaveBeenCalledWith('/tarif');
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+  });
+
+  it('a mode answer after the screen is gone moves nothing', async () => {
+    const answer = lateMode();
+    const view = await render(<Welcome />);
+    await toLastSlide();
+    await fireEvent.press(screen.getByTestId('ob-start'));
+    await view.unmount();
+    await act(async () => answer());
+    await settle();
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 });
 

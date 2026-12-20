@@ -120,17 +120,43 @@ export default function Welcome() {
   };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)));
-  const leave = async (to: '/registrieren' | '/anmelden' | '/tarif') => {
+  // Every way out counts as a choice: a mode answer that arrives after another choice, or after the
+  // screen is gone, is dropped.
+  const choice = useRef(0);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  const leave = async (to: '/registrieren' | '/anmelden') => {
+    choice.current += 1;
     await setFlag('onboarded', true);
     router.replace(to);
   };
   // „Mein Auto schützen“: a mode still on its way is waited for (it gives up after a few seconds and
-  // then means e-mail first).
+  // then means e-mail first). Meanwhile the button shows that it works, and the other choices on this
+  // slide wait; a second tap starts nothing.
+  const [starting, setStarting] = useState(false);
+  const startingNow = useRef(false);
   const start = async () => {
-    const payFirst = store && payFirstActive(signupMode ?? (await loadSignupMode()), store);
-    await leave(payFirst ? '/tarif' : '/registrieren');
+    if (startingNow.current) return;
+    startingNow.current = true;
+    setStarting(true);
+    const mine = ++choice.current;
+    try {
+      const payFirst = store && payFirstActive(signupMode ?? (await loadSignupMode()), store);
+      if (!mounted.current || choice.current !== mine) return;
+      await setFlag('onboarded', true);
+      router.replace(payFirst ? '/tarif' : '/registrieren');
+    } finally {
+      startingNow.current = false;
+      if (mounted.current) setStarting(false);
+    }
   };
   const demo = () => {
+    choice.current += 1;
     startDemo();
     router.replace('/');
   };
@@ -140,6 +166,7 @@ export default function Welcome() {
       <View style={s.flex} onLayout={(e) => setPageH(e.nativeEvent.layout.height)}>
         <ScrollView
           ref={pager}
+          testID="ob-pager"
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
@@ -275,24 +302,40 @@ export default function Welcome() {
         </View>
         {last ? (
           <>
-            <Button label={t('obStart')} size="lg" onPress={() => void start()} testID="ob-start" />
+            <Button
+              label={t('obStart')}
+              size="lg"
+              onPress={() => void start()}
+              busy={starting}
+              testID="ob-start"
+            />
             <Button
               label={t('obHaveAccountWelcome')}
               variant="ghost"
               onPress={() => void leave('/anmelden')}
+              disabled={starting}
               testID="ob-signin"
             />
           </>
         ) : (
           <Button label={t('obNext')} size="lg" onPress={() => go(page + 1)} testID="ob-next" />
         )}
-        {demoOn && <Button label={t('demoTry')} variant="ghost" onPress={demo} testID="ob-demo" />}
+        {demoOn && (
+          <Button
+            label={t('demoTry')}
+            variant="ghost"
+            onPress={demo}
+            disabled={starting}
+            testID="ob-demo"
+          />
+        )}
         {/* Ad measurement can be changed without an account (iOS, 2026-12-19). */}
         {last && HAS_ANALYTICS && (
           <Button
             label={t('measureLink')}
             variant="ghost"
             onPress={() => router.push({ pathname: '/messung', params: { from: 'link' } })}
+            disabled={starting}
             testID="measure-link"
           />
         )}
