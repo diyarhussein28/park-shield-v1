@@ -37,9 +37,17 @@ import {
   statusChanged,
   type VehicleStatus,
 } from '@/lib/vehicle-status';
-import { radius, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
+import { HEADING_FONT, radius, space, touch, type as typeScale, useTheme } from '@/theme/tokens';
+import { useReducedMotion } from './celebration';
+import { TILE } from './form';
 import { Icon } from './icons';
-import { Banner, Button, Chip } from './ui';
+import { Banner, Button, Chip, YELLOW_CHIP } from './ui';
+
+/** The duration chips (canvas `.dur`): glass, the chosen one yellow. */
+const DUR = {
+  on: { border: '#facc15', bg: 'rgba(250,204,21,0.14)', fg: YELLOW_CHIP.fg },
+  off: { border: 'rgba(255,255,255,0.14)', bg: 'rgba(255,255,255,0.05)' },
+} as const;
 
 type Choice = StatusPreset | 'CUSTOM';
 
@@ -181,8 +189,8 @@ export function BeRightBack({
             { backgroundColor: c.glass, borderColor: c.glassBorder, opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <View style={[s.tileIcon, { backgroundColor: 'rgba(250,204,21,0.14)' }]}>
-            <Icon name="clock" size={20} color={c.highlightYellow} />
+          <View style={[s.tileIcon, { backgroundColor: TILE.yellow.bg }]}>
+            <Icon name="clock" size={20} color={TILE.yellow.fg} />
           </View>
           <Text style={[typeScale.label, { color: c.fg, fontSize: 15 }]}>{t('brbButton')}</Text>
         </Pressable>
@@ -235,16 +243,25 @@ function ActiveBanner({
   return (
     <View
       testID="brb-banner"
-      style={[s.banner, { backgroundColor: c.infoBg, borderColor: c.primary }]}
+      style={[s.banner, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
     >
       <View style={s.bannerHead}>
-        <Icon name="clock" size={20} color={c.infoFg} />
-        <Text accessibilityRole="header" style={[typeScale.label, s.flex, { color: c.infoFg }]}>
+        <View
+          testID="brb-tile"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[s.tileIcon, { backgroundColor: TILE.yellow.bg }]}
+        >
+          <Icon name="clock" size={20} color={TILE.yellow.fg} />
+        </View>
+        <Text accessibilityRole="header" style={[typeScale.label, s.flex, { color: c.fg }]}>
           {t('brbButton')}
         </Text>
-        <Chip tone="ok">{t('brbActive')}</Chip>
+        <Chip tone="ok" dot>
+          {t('brbActive')}
+        </Chip>
       </View>
-      <Text testID="brb-message" style={[typeScale.body, s.message, { color: c.infoFg }]}>
+      <Text testID="brb-message" style={[typeScale.body, s.message, { color: c.fg }]}>
         {message}
       </Text>
       {/* The visible mm:ss ticks every second; screen readers get the minutes, politely, once a
@@ -256,13 +273,13 @@ function ActiveBanner({
       >
         <Text
           testID="brb-countdown"
-          style={[typeScale.heading, { color: c.infoFg, fontVariant: ['tabular-nums'] }]}
+          style={[typeScale.heading, { color: c.fg, fontVariant: ['tabular-nums'] }]}
         >
           {t('brbEndsIn', { time: mmss(left) })}
         </Text>
       </View>
       {status.waitingCount > 0 && (
-        <Text testID="brb-waiting" style={[typeScale.label, { color: c.infoFg }]}>
+        <Text testID="brb-waiting" style={[typeScale.label, { color: YELLOW_CHIP.fg }]}>
           {t('brbWaiting', { count: status.waitingCount })}
         </Text>
       )}
@@ -338,14 +355,14 @@ function RadioRow({
       style={({ pressed }) => [
         s.radio,
         {
-          borderColor: selected ? c.primary : c.border,
-          backgroundColor: selected ? c.infoBg : c.bg,
+          borderColor: selected ? c.highlight : 'rgba(255,255,255,0.12)',
+          backgroundColor: selected ? 'rgba(37,99,235,0.14)' : 'rgba(255,255,255,0.05)',
           opacity: pressed ? 0.85 : 1,
         },
       ]}
     >
-      <View style={[s.dot, { borderColor: selected ? c.primary : c.borderStrong }]}>
-        {selected && <View style={[s.dotInner, { backgroundColor: c.primary }]} />}
+      <View style={[s.dot, { borderColor: selected ? c.highlight : c.borderStrong }]}>
+        {selected && <View style={[s.dotInner, { backgroundColor: c.highlight }]} />}
       </View>
       <Text style={[typeScale.body, s.flex, { color: c.fg }]}>{label}</Text>
     </Pressable>
@@ -353,9 +370,11 @@ function RadioRow({
 }
 
 /**
- * The bottom sheet: presets (the first is preselected), „Eigene Nachricht“ with a live 0/150 counter,
- * the hint and the same check as the API, duration chips (10 min preselected), the preview „So sehen
- * es andere“, the traffic-rules note and „Aktivieren“.
+ * The bottom sheet (redesign 2027, frame 4.6): the yellow clock and the title, what the person at the
+ * car sees, „Wie lange?“ with the duration chips (10 min preselected, the chosen one yellow), „Ihre
+ * Nachricht“ with the presets (the first preselected) or „Eigene Nachricht“ with a live 0/150 counter,
+ * the hint and the same check as the API, the preview „So sehen es andere“ exactly as the scan page
+ * shows it, the traffic-rules note and the yellow „Status setzen“.
  */
 export function StatusSheet({
   visible,
@@ -369,6 +388,7 @@ export function StatusSheet({
   onActivated: (status: VehicleStatus) => void;
 }) {
   const c = useTheme();
+  const reduced = useReducedMotion();
   const [choice, setChoice] = useState<Choice>(STATUS_PRESETS[0]);
   const [text, setText] = useState('');
   const [duration, setDuration] = useState<StatusDuration>(STATUS_DEFAULT_DURATION);
@@ -405,159 +425,192 @@ export function StatusSheet({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={[s.scrim, { backgroundColor: 'rgba(15,23,42,0.45)' }]}>
+    <Modal
+      visible={visible}
+      animationType={reduced ? 'none' : 'slide'}
+      transparent
+      onRequestClose={onClose}
+    >
+      <View style={[s.scrim, { backgroundColor: 'rgba(2,6,14,0.62)' }]}>
         <Pressable
           style={s.flex}
           accessibilityRole="button"
           accessibilityLabel={t('brbClose')}
           onPress={onClose}
         />
-        <SafeAreaView
-          edges={['bottom']}
-          style={[s.sheet, { backgroundColor: c.bg, borderColor: c.border }]}
+        <View
           testID="brb-sheet"
+          style={[s.sheet, { backgroundColor: c.surface, borderColor: 'rgba(255,255,255,0.12)' }]}
         >
-          <View style={[s.grabber, { backgroundColor: c.border }]} />
-          <ScrollView contentContainerStyle={s.sheetBody} keyboardShouldPersistTaps="handled">
-            <View style={s.sheetHead}>
-              <Text accessibilityRole="header" style={[typeScale.title, s.flex, { color: c.fg }]}>
-                {t('brbSheetTitle')}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('brbClose')}
-                hitSlop={12}
-                onPress={onClose}
-                style={s.close}
-              >
-                <Icon name="close" size={24} color={c.muted} />
-              </Pressable>
-            </View>
-            <Text style={[typeScale.body, { color: c.muted }]}>{t('brbSheetIntro')}</Text>
-
-            <Text style={[typeScale.label, { color: c.fg }]}>{t('brbMessage')}</Text>
-            <View accessibilityRole="radiogroup" style={s.list}>
-              {STATUS_PRESETS.map((k) => (
-                <RadioRow
-                  key={k}
-                  label={presetText(k)}
-                  selected={choice === k}
-                  onPress={() => setChoice(k)}
-                  testID={`brb-preset-${k}`}
-                />
-              ))}
-              <RadioRow
-                label={t('brbCustom')}
-                selected={custom}
-                onPress={() => setChoice('CUSTOM')}
-                testID="brb-preset-CUSTOM"
-              />
-            </View>
-            {custom && (
-              <View style={s.list}>
-                <TextInput
-                  testID="brb-text"
-                  value={text}
-                  onChangeText={setText}
-                  multiline
-                  autoFocus
-                  accessibilityLabel={t('brbCustom')}
-                  accessibilityHint={t('brbHint')}
-                  placeholder={t('brbCustomPlaceholder')}
-                  placeholderTextColor={c.muted}
-                  style={[
-                    typeScale.body,
-                    s.input,
-                    { color: c.fg, borderColor: problem ? c.danger : c.borderStrong },
-                  ]}
-                />
-                <View style={s.row}>
-                  <Text style={[typeScale.caption, s.flex, { color: c.muted }]}>
-                    {t('brbHint')}
-                  </Text>
-                  <Text
-                    testID="brb-counter"
-                    accessibilityLiveRegion="polite"
-                    style={[
-                      typeScale.caption,
-                      { color: count > STATUS_TEXT_MAX ? c.dangerText : c.muted },
-                    ]}
-                  >
-                    {t('brbCounter', { count })}
-                  </Text>
+          <SafeAreaView edges={['bottom']} style={s.sheetInner}>
+            <View style={[s.grabber, { backgroundColor: 'rgba(255,255,255,0.25)' }]} />
+            <ScrollView contentContainerStyle={s.sheetBody} keyboardShouldPersistTaps="handled">
+              <View style={s.sheetHead}>
+                <View
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={[s.tileIcon, { backgroundColor: TILE.yellow.bg }]}
+                >
+                  <Icon name="clock" size={20} color={TILE.yellow.fg} />
                 </View>
-                {problem && (
-                  <Text
-                    testID="brb-text-error"
-                    accessibilityRole="alert"
-                    style={[typeScale.label, { color: c.dangerText }]}
-                  >
-                    {t(problem)}
-                  </Text>
-                )}
+                <Text accessibilityRole="header" style={[s.sheetTitle, s.flex, { color: c.fg }]}>
+                  {t('brbSheetTitle')}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('brbClose')}
+                  hitSlop={12}
+                  onPress={onClose}
+                  style={s.close}
+                >
+                  <Icon name="close" size={24} color={c.muted} />
+                </Pressable>
               </View>
-            )}
+              <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
+                {t('brbSheetIntro')}
+              </Text>
 
-            <Text style={[typeScale.label, { color: c.fg }]}>{t('brbDuration')}</Text>
-            <View accessibilityRole="radiogroup" style={s.chips}>
-              {STATUS_DURATIONS.map((m) => {
-                const on = duration === m;
-                return (
-                  <Pressable
-                    key={m}
-                    testID={`brb-duration-${m}`}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: on }}
-                    accessibilityLabel={t('brbMinutesLabel', { count: m })}
-                    onPress={() => setDuration(m)}
+              <Text style={[s.sec, { color: c.muted }]}>{t('brbDuration')}</Text>
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t('brbDuration')}
+                style={s.chips}
+              >
+                {STATUS_DURATIONS.map((m) => {
+                  const on = duration === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      testID={`brb-duration-${m}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={t('brbMinutesLabel', { count: m })}
+                      onPress={() => setDuration(m)}
+                      style={[
+                        s.chip,
+                        {
+                          backgroundColor: on ? DUR.on.bg : DUR.off.bg,
+                          borderColor: on ? DUR.on.border : DUR.off.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[s.chipText, { color: on ? DUR.on.fg : c.fg }]}>
+                        {t('brbMinutes', { count: m })}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={[s.sec, { color: c.muted }]}>{t('brbMessage')}</Text>
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t('brbMessage')}
+                style={s.list}
+              >
+                {STATUS_PRESETS.map((k) => (
+                  <RadioRow
+                    key={k}
+                    label={presetText(k)}
+                    selected={choice === k}
+                    onPress={() => setChoice(k)}
+                    testID={`brb-preset-${k}`}
+                  />
+                ))}
+                <RadioRow
+                  label={t('brbCustom')}
+                  selected={custom}
+                  onPress={() => setChoice('CUSTOM')}
+                  testID="brb-preset-CUSTOM"
+                />
+              </View>
+              {custom && (
+                <View style={s.list}>
+                  <TextInput
+                    testID="brb-text"
+                    value={text}
+                    onChangeText={setText}
+                    multiline
+                    autoFocus
+                    accessibilityLabel={t('brbCustom')}
+                    accessibilityHint={t('brbHint')}
+                    placeholder={t('brbCustomPlaceholder')}
+                    placeholderTextColor={c.muted}
                     style={[
-                      s.chip,
+                      typeScale.body,
+                      s.input,
                       {
-                        backgroundColor: on ? c.primary : c.bg,
-                        borderColor: on ? c.primary : c.borderStrong,
+                        color: c.fg,
+                        backgroundColor: c.glass,
+                        borderColor: problem ? c.danger : c.borderStrong,
                       },
                     ]}
-                  >
-                    <Text style={[typeScale.label, { color: on ? c.primaryFg : c.fg }]}>
-                      {t('brbMinutes', { count: m })}
+                  />
+                  <View style={s.row}>
+                    <Text style={[typeScale.caption, s.flex, { color: c.muted }]}>
+                      {t('brbHint')}
                     </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                    <Text
+                      testID="brb-counter"
+                      accessibilityLiveRegion="polite"
+                      style={[
+                        typeScale.caption,
+                        { color: count > STATUS_TEXT_MAX ? c.dangerText : c.muted },
+                      ]}
+                    >
+                      {t('brbCounter', { count })}
+                    </Text>
+                  </View>
+                  {problem && (
+                    <Text
+                      testID="brb-text-error"
+                      accessibilityRole="alert"
+                      style={[typeScale.label, { color: c.dangerText }]}
+                    >
+                      {t(problem)}
+                    </Text>
+                  )}
+                </View>
+              )}
 
-            <Text style={[typeScale.label, { color: c.fg }]}>{t('brbPreview')}</Text>
-            <View
-              testID="brb-preview"
-              style={[s.preview, { backgroundColor: c.infoBg, borderColor: c.primary }]}
-            >
-              <Text style={[typeScale.caption, { color: c.infoFg }]}>{pt('scanner.brbTitle')}</Text>
-              <Text style={[typeScale.heading, { color: c.infoFg }]}>
-                {preview || t('brbCustomPlaceholder')}
-              </Text>
-              <Text style={[typeScale.label, { color: c.infoFg }]}>
-                {pt('scanner.brbBack', { minutes: duration })}
-              </Text>
-              <View style={[s.fakeButton, { backgroundColor: c.primary }]}>
-                <Text style={[typeScale.label, { color: c.primaryFg }]}>
-                  {pt('scanner.brbWait')}
+              <View
+                testID="brb-preview"
+                style={[s.preview, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
+              >
+                <View style={s.row}>
+                  <Icon name="eye" size={18} color={c.highlight} />
+                  <Text style={[typeScale.label, s.flex, { color: c.fg }]}>{t('brbPreview')}</Text>
+                </View>
+                <Text style={[typeScale.caption, { color: c.muted }]}>
+                  {pt('scanner.brbTitle')}
                 </Text>
+                <Text style={[typeScale.heading, { color: c.fg }]}>
+                  {preview || t('brbCustomPlaceholder')}
+                </Text>
+                <Text style={[typeScale.label, { color: c.muted }]}>
+                  {pt('scanner.brbBack', { minutes: duration })}
+                </Text>
+                <View style={[s.fakeButton, { backgroundColor: c.action }]}>
+                  <Text style={[typeScale.label, { color: c.actionFg }]}>
+                    {pt('scanner.brbWait')}
+                  </Text>
+                </View>
               </View>
-            </View>
 
-            <Banner tone="warn">{t('brbNote')}</Banner>
-            {error && <Banner tone="err">{t(error)}</Banner>}
-            <Button
-              label={t('brbActivate')}
-              size="lg"
-              busy={busy}
-              disabled={Boolean(problem)}
-              onPress={() => void activate()}
-              testID="brb-activate"
-            />
-          </ScrollView>
-        </SafeAreaView>
+              <Banner tone="warn">{t('brbNote')}</Banner>
+              {error && <Banner tone="err">{t(error)}</Banner>}
+              <Button
+                label={t('brbActivate')}
+                variant="accent"
+                size="lg"
+                busy={busy}
+                disabled={Boolean(problem)}
+                onPress={() => void activate()}
+                testID="brb-activate"
+              />
+            </ScrollView>
+          </SafeAreaView>
+        </View>
       </View>
     </Modal>
   );
@@ -583,35 +636,52 @@ const s = StyleSheet.create({
   },
   flex: { flex: 1 },
   row: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  banner: { borderWidth: 2, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
-  bannerHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  banner: { borderWidth: 1, borderRadius: 22, padding: space.lg, gap: space.sm },
+  bannerHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   message: { fontWeight: '700', fontSize: 19, lineHeight: 26 },
   scrim: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     maxHeight: '92%',
-    borderTopLeftRadius: radius.lg + 8,
-    borderTopRightRadius: radius.lg + 8,
-    borderWidth: 1,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    borderTopWidth: 1,
   },
-  grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, marginTop: space.sm },
-  sheetBody: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  sheetInner: { flexShrink: 1 },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: space.md },
+  sheetBody: {
+    paddingHorizontal: 22,
+    paddingTop: space.lg,
+    gap: space.md,
+    paddingBottom: space.xxl,
+  },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  sheetTitle: { fontFamily: HEADING_FONT, fontSize: 26, lineHeight: 31 },
   close: {
     minWidth: touch.min,
     minHeight: touch.min,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  /** Section label (canvas `.sec`): small caps. */
+  sec: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+    marginTop: space.sm,
+    marginHorizontal: space.xs,
+  },
   list: { gap: space.sm },
   radio: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
+    gap: 14,
     minHeight: touch.min,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
     borderWidth: 1.5,
-    borderRadius: radius.md,
+    borderRadius: 20,
   },
   dot: {
     width: 22,
@@ -621,29 +691,33 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotInner: { width: 11, height: 11, borderRadius: 6 },
+  dotInner: { width: 12, height: 12, borderRadius: 6 },
   input: {
     minHeight: 96,
     borderWidth: 1.5,
-    borderRadius: radius.md,
-    padding: space.md,
+    borderRadius: 16,
+    paddingHorizontal: space.lg,
+    paddingVertical: 14,
     textAlignVertical: 'top',
   },
+  // Five chips share one row on a phone and wrap at large text sizes or narrow screens.
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
-    minWidth: 64,
+    flexGrow: 1,
+    minWidth: 60,
     minHeight: touch.min,
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.sm,
     borderWidth: 1.5,
-    borderRadius: radius.pill,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  preview: { borderWidth: 2, borderRadius: radius.lg, padding: space.lg, gap: space.xs },
+  chipText: { fontSize: 14, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
+  preview: { borderWidth: 1, borderRadius: 22, padding: space.lg, gap: space.xs },
   fakeButton: {
     marginTop: space.sm,
     minHeight: 44,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },

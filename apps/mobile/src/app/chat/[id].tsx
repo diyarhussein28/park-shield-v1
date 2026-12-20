@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   AppState,
   FlatList,
@@ -15,18 +16,30 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BlockSenderButton } from '@/components/block-sender';
-import { Banner, Button, useTheme } from '@/components/ui';
+import { Icon } from '@/components/icons';
+import { Banner, Chip, useTheme } from '@/components/ui';
 import { useAlertSync } from '@/lib/alerts-store';
 import { api } from '@/lib/api';
 import { useChat, type ChatError } from '@/lib/chat';
 import { lang, t, type Key } from '@/lib/i18n';
 import { looksPersonal } from '@/lib/personal';
 import type { AlertDetail } from '@/lib/types';
+import { HEADING_FONT_BOLD, type as typeScale } from '@/theme/tokens';
+
+/** The finder's bubble (canvas `.bubble.them`): a light glass over the page. */
+const THEIRS = 'rgba(255,255,255,0.08)';
+const REPLY_KEY: Record<NonNullable<AlertDetail['reply']>, Key> = {
+  coming: 'coming',
+  in_30_min: 'in30',
+  not_nearby: 'notNearby',
+};
 
 /**
- * The owner's chat with the scanner. Text only, 500 characters, 20 messages per side; quick replies;
- * a warning before personal data; "Erledigt" ends it for both sides; „Absender blockieren“ ends it at
- * once, stops the reminder and the SMS and blocks the sender (not for test alerts).
+ * The owner's chat with the scanner (redesign 2027, frame 4.4). Text only, 500 characters, 20
+ * messages per side; quick replies; a warning before personal data; „Chat beenden“ ends it for both
+ * sides; „Absender blockieren“ ends it at once, stops the reminder and the SMS and blocks the sender
+ * (not for test alerts). Above the messages the alert and „Live“ while connected; the finder's
+ * bubbles on the left on glass, the owner's blue on the right, the time below each.
  */
 export default function Chat() {
   const c = useTheme();
@@ -39,6 +52,8 @@ export default function Chat() {
   const { senderChanged } = useAlertSync();
   // Whether blocking is offered: not for test alerts, not when the sender is already blocked.
   const [canBlock, setCanBlock] = useState(false);
+  // The alert's title and the owner's reply, for the header and the first line of the chat.
+  const [info, setInfo] = useState<{ title: string; reply: AlertDetail['reply'] } | null>(null);
   useEffect(() => {
     let live = true;
     void api<AlertDetail>(`/v1/app/alerts/${id}`)
@@ -47,6 +62,10 @@ export default function Chat() {
           setCanBlock(
             !a.isTest && !a.senderBlocked && !a.chat?.senderBlocked && a.status !== 'blocked',
           );
+          setInfo({
+            title: (lang() === 'en' ? a.type?.en : a.type?.de) ?? '',
+            reply: a.reply ?? null,
+          });
         }
       })
       .catch(() => undefined);
@@ -63,6 +82,8 @@ export default function Chat() {
   // Only the person at the vehicle has a limit by default; the owner one only if ops sets it.
   const cap = chat.state?.limits.maxOwnerMessages ?? 0;
   const remaining = cap > 0 ? Math.max(0, cap - mine) : null;
+  // „Gelesen“ under the owner's last message once the person at the vehicle read it.
+  const lastOwn = [...chat.messages].reverse().find((m) => m.from === 'owner')?.id;
 
   // iOS: returning from the background with the keyboard open, KeyboardAvoidingView measures the
   // keyboard wrongly (the list collapses, the composer overlaps itself). So the keyboard closes when
@@ -115,6 +136,7 @@ export default function Chat() {
   const time = (iso: string) =>
     new Intl.DateTimeFormat(lang(), { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
   const errorKey = (e: ChatError) => `chatErr_${e}` as Key;
+  const sendDisabled = !text.trim() || remaining === 0 || busy;
 
   return (
     <SafeAreaView style={[s.flex, { backgroundColor: c.bg }]} edges={['bottom', 'left', 'right']}>
@@ -124,6 +146,23 @@ export default function Chat() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={90}
       >
+        <View style={[s.head, { borderBottomColor: c.glassBorder }]}>
+          <View style={s.flex}>
+            {info?.title ? (
+              <Text accessibilityRole="header" style={[s.headTitle, { color: c.fg }]}>
+                {info.title}
+              </Text>
+            ) : null}
+            <Text style={[typeScale.caption, { color: c.muted, fontWeight: '400' }]}>
+              {t('chatSub')}
+            </Text>
+          </View>
+          {chat.connected && active && (
+            <Chip tone="ok" dot>
+              {t('chatLive')}
+            </Chip>
+          )}
+        </View>
         <FlatList
           ref={list}
           // The list gives way to the keyboard; the composer below never shrinks.
@@ -133,34 +172,54 @@ export default function Chat() {
           keyExtractor={(m) => m.id}
           contentContainerStyle={s.log}
           accessibilityLiveRegion="polite"
-          renderItem={({ item: m }) => (
-            <View
-              style={[
-                s.bubble,
-                m.from === 'owner'
-                  ? { alignSelf: 'flex-end', backgroundColor: c.primary }
-                  : {
-                      alignSelf: 'flex-start',
-                      backgroundColor: c.surface,
-                      borderColor: c.border,
-                      borderWidth: 1,
-                    },
-              ]}
-            >
-              <Text style={{ color: m.from === 'owner' ? c.primaryFg : c.muted, fontSize: 13 }}>
-                {m.from === 'owner' ? t('chatYou') : t('chatScanner')} · {time(m.at)}
+          ListHeaderComponent={
+            info?.reply ? (
+              <Text style={[s.sys, { color: c.muted, backgroundColor: c.glass }]}>
+                {t('chatSysReply', { reply: t(REPLY_KEY[info.reply]) })}
               </Text>
-              <Text style={{ color: m.from === 'owner' ? c.primaryFg : c.fg, fontSize: 17 }}>
-                {m.text}
-              </Text>
-            </View>
-          )}
+            ) : undefined
+          }
+          renderItem={({ item: m }) => {
+            const own = m.from === 'owner';
+            const who = own ? t('chatYou') : t('chatScanner');
+            const read = own && m.id === lastOwn && Boolean(chat.readAt);
+            return (
+              <View style={[s.item, { alignSelf: own ? 'flex-end' : 'flex-start' }]}>
+                <View
+                  testID={`bubble-${m.id}`}
+                  accessible
+                  accessibilityLabel={`${who}, ${time(m.at)}: ${m.text}${read ? `, ${t('chatRead')}` : ''}`}
+                  style={[
+                    s.bubble,
+                    own
+                      ? {
+                          alignSelf: 'flex-end',
+                          backgroundColor: c.action,
+                          borderBottomRightRadius: 6,
+                        }
+                      : {
+                          alignSelf: 'flex-start',
+                          backgroundColor: THEIRS,
+                          borderBottomLeftRadius: 6,
+                        },
+                  ]}
+                >
+                  <Text style={[s.bubbleText, { color: own ? c.actionFg : c.fg }]}>{m.text}</Text>
+                </View>
+                <Text
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                  style={[s.time, { color: c.muted, alignSelf: own ? 'flex-end' : 'flex-start' }]}
+                >
+                  {time(m.at)}
+                  {read ? ` · ${t('chatRead')}` : ''}
+                </Text>
+              </View>
+            );
+          }}
           ListFooterComponent={
             <View style={s.footer}>
               {chat.typing && <Text style={{ color: c.muted }}>{t('chatTyping')}</Text>}
-              {chat.readAt && chat.messages.some((m) => m.from === 'owner') && (
-                <Text style={{ color: c.muted, alignSelf: 'flex-end' }}>{t('chatRead')}</Text>
-              )}
               {endedByBlock ? (
                 <Banner tone="info" testID="chat-blocked">
                   {t('blocked')}
@@ -171,6 +230,8 @@ export default function Chat() {
               {canBlock && !endedByBlock && (
                 <BlockSenderButton
                   alertId={id}
+                  variant="link"
+                  tone="danger"
                   onBlocked={(r) => {
                     Keyboard.dismiss();
                     setBlocked(true);
@@ -190,45 +251,75 @@ export default function Chat() {
           }
         />
         {active && (
-          <View style={[s.composer, { borderTopColor: c.border }]}>
+          <View style={[s.composer, { borderTopColor: c.glassBorder }]}>
+            <Text style={[typeScale.caption, s.privacy, { color: c.muted }]}>
+              {t('chatPrivacy')}
+            </Text>
             <View style={s.quick}>
               {(chat.state?.quickReplies ?? []).map((q) => (
                 <Pressable
                   key={q}
                   accessibilityRole="button"
                   onPress={() => send(q)}
-                  style={[s.chip, { borderColor: c.primary }]}
+                  style={[s.chip, { borderColor: c.primary, backgroundColor: c.glass }]}
                 >
-                  <Text style={{ color: c.primary, fontWeight: '600' }}>{q}</Text>
+                  <Text style={{ color: c.highlight, fontWeight: '600' }}>{q}</Text>
                 </Pressable>
               ))}
             </View>
-            <TextInput
-              accessibilityLabel={t('chatPlaceholder')}
-              placeholder={t('chatPlaceholder')}
-              placeholderTextColor={c.muted}
-              value={text}
-              maxLength={max}
-              multiline
-              onChangeText={(v) => {
-                setText(v);
-                chat.setTyping(v.length > 0);
-              }}
-              style={[s.input, { color: c.fg, borderColor: c.borderStrong }]}
-              testID="chat-input"
-            />
-            <Text style={{ color: c.muted }}>
+            <View style={s.inputRow}>
+              <TextInput
+                accessibilityLabel={t('chatPlaceholder')}
+                placeholder={t('chatPlaceholder')}
+                placeholderTextColor={c.muted}
+                value={text}
+                maxLength={max}
+                multiline
+                onChangeText={(v) => {
+                  setText(v);
+                  chat.setTyping(v.length > 0);
+                }}
+                // The strong outline keeps the field visible (≥ 3:1 against the page).
+                style={[
+                  s.input,
+                  { color: c.fg, borderColor: c.borderStrong, backgroundColor: c.glass },
+                ]}
+                testID="chat-input"
+              />
+              <Pressable
+                testID="chat-send"
+                accessibilityRole="button"
+                accessibilityLabel={t('chatSend')}
+                accessibilityState={{ disabled: sendDisabled, busy }}
+                disabled={sendDisabled}
+                onPress={() => send(text)}
+                style={({ pressed }) => [
+                  s.send,
+                  {
+                    backgroundColor: c.action,
+                    opacity: sendDisabled && !busy ? 0.5 : pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                {busy ? (
+                  <ActivityIndicator color={c.actionFg} />
+                ) : (
+                  <Icon name="send" size={20} color={c.actionFg} />
+                )}
+              </Pressable>
+            </View>
+            <Text style={[typeScale.caption, { color: c.muted }]}>
               {text.length} / {max}
               {remaining !== null ? ` · ${t('chatRemaining', { count: remaining })}` : ''}
             </Text>
-            <Button
-              label={t('chatSend')}
-              onPress={() => send(text)}
-              busy={busy}
-              disabled={!text.trim() || remaining === 0}
-              testID="chat-send"
-            />
-            <Button label={t('chatClose')} variant="secondary" onPress={() => void close()} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('chatClose')}
+              onPress={() => void close()}
+              style={s.closeLink}
+            >
+              <Text style={[typeScale.label, { color: c.highlight }]}>{t('chatClose')}</Text>
+            </Pressable>
           </View>
         )}
       </KeyboardAvoidingView>
@@ -238,10 +329,35 @@ export default function Chat() {
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  log: { padding: 16, gap: 8 },
-  bubble: { maxWidth: '85%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  headTitle: { fontFamily: HEADING_FONT_BOLD, fontSize: 17, lineHeight: 22 },
+  log: { padding: 16, gap: 10 },
+  sys: {
+    alignSelf: 'center',
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '600',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  item: { maxWidth: '80%', gap: 4 },
+  bubble: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 11 },
+  bubbleText: { fontSize: 16, lineHeight: 22 },
+  time: { fontSize: 12, lineHeight: 16, fontWeight: '600', marginHorizontal: 6 },
   footer: { gap: 8, marginTop: 8 },
-  composer: { borderTopWidth: 1, padding: 12, gap: 8, flexShrink: 0 },
+  composer: { borderTopWidth: StyleSheet.hairlineWidth, padding: 12, gap: 8, flexShrink: 0 },
+  privacy: { textAlign: 'center', fontWeight: '400' },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     borderWidth: 1.5,
@@ -250,12 +366,18 @@ const s = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
   },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   input: {
-    minHeight: 48,
+    flex: 1,
+    minHeight: 50,
     maxHeight: 120,
     borderWidth: 2,
-    borderRadius: 14,
-    padding: 10,
+    borderRadius: 25,
+    paddingHorizontal: 16,
+    paddingTop: 13,
+    paddingBottom: 13,
     fontSize: 17,
   },
+  send: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  closeLink: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

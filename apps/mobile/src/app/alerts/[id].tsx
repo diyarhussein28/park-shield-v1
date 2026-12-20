@@ -1,15 +1,20 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import { alertTone } from '@/components/alert-card';
 import {
   BlockSenderButton,
   SenderBlockedStatus,
   UnblockSenderButton,
 } from '@/components/block-sender';
-import { AlertTypeIcon } from '@/components/icons';
+import { useReducedMotion } from '@/components/celebration';
+import { TILE, type RowTone } from '@/components/form';
+import { Icon, alertTypeIcon } from '@/components/icons';
 import { Banner, Button, Card, Chip, Loading, P, Screen, useTheme } from '@/components/ui';
-import { radius, space, type as typeScale } from '@/theme/tokens';
+import { HEADING_FONT, space, type as typeScale } from '@/theme/tokens';
 import { useAlertSync } from '@/lib/alerts-store';
 import { api, ApiError, authHeaders, mediaUrl } from '@/lib/api';
 import { minutesSince } from '@/lib/chat';
@@ -21,12 +26,34 @@ import type { AlertDetail } from '@/lib/types';
 import { coachOnAlert, demoActive } from '@/lib/demo-mode';
 
 type Reply = 'coming' | 'in_30_min' | 'not_nearby';
+type Photo = AlertDetail['photos'][number];
+
+/** The glow behind the type tile and the tile's rim, per tone (canvas `.ic` tints). */
+const GLOW: Record<RowTone, string> = {
+  yellow: '#facc15',
+  red: '#f87171',
+  green: '#4ade80',
+  blue: '#3b82f6',
+};
+const RIM: Record<RowTone, string> = {
+  yellow: 'rgba(250,204,21,0.35)',
+  red: 'rgba(248,113,113,0.35)',
+  green: 'rgba(74,222,128,0.35)',
+  blue: 'rgba(96,165,250,0.35)',
+};
+const GLOW_SIZE = 230;
 
 /**
- * Alert detail. Opening it marks the alert "seen" (shown to the scanner) and, since 2026-11-22, counts
- * as a reaction: the reminder and the SMS are cancelled, like „Ich komme“, a reply, the chat or
- * „Erledigt“; the screen shows where the escalation stands. Photos are streamed from the API with the session (memory cache only,
- * nothing on disk) and saved to the gallery only on "Speichern".
+ * Alert detail (redesign 2027, frame 4.3, spec §4.4). No stock photo: one photo cannot fit all eight
+ * alert types and must not slow down an urgent alert, so the header is a large glowing tile with the
+ * type's icon, then the title. The finder's message with their photo as a thumbnail (tap: large, with
+ * „Speichern“), the replies with „Ich komme“ first and largest, the escalation line and „Absender
+ * blockieren“.
+ *
+ * Opening it marks the alert "seen" (shown to the scanner) and, since 2026-11-22, counts as a
+ * reaction: the reminder and the SMS are cancelled, like „Ich komme“, a reply, the chat or
+ * „Erledigt“; the screen shows where the escalation stands. Photos are streamed from the API with the
+ * session (memory cache only, nothing on disk) and saved to the gallery only on „Speichern“.
  */
 export default function AlertScreen() {
   const c = useTheme();
@@ -36,6 +63,8 @@ export default function AlertScreen() {
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState<Reply | 'chat' | 'report' | null>(null);
   const [headers, setHeaders] = useState<Record<string, string>>({});
+  // The photo shown large, and whether „Speichern“ worked for it.
+  const [viewing, setViewing] = useState<Photo | null>(null);
   const [saved, setSaved] = useState(false);
   const { senderChanged, markSeen } = useAlertSync();
   // „Missbrauch melden“: a second tap confirms, because the photos are deleted for good.
@@ -43,8 +72,6 @@ export default function AlertScreen() {
   const [reportResult, setReportResult] = useState<{ tone: 'ok' | 'err'; text: string } | null>(
     null,
   );
-  // Large text: the two other replies stack instead of squeezing side by side.
-  const stack = useWindowDimensions().fontScale > 1.3;
 
   const load = useCallback(
     async (reveal = false) => {
@@ -137,6 +164,8 @@ export default function AlertScreen() {
   const chat = a.chat;
   const lastSeen = minutesSince(chat?.scanner.lastSeenAt ?? null);
   const urgent = a.severity === 'urgent';
+  const tone = alertTone({ severity: urgent ? 'urgent' : 'normal', isTest: a.isTest }, open);
+  const hidden = a.contentHidden && !a.revealed;
 
   // The owner's block of this sender is computed on the server (every alert of that sender says so).
   // A chat the block ended stays closed, also after „Blockierung aufheben“.
@@ -177,44 +206,83 @@ export default function AlertScreen() {
 
   return (
     <Screen>
-      <Card style={urgent ? { borderColor: c.urgent, borderWidth: 2 } : undefined}>
-        <View style={s.hero}>
-          <AlertTypeIcon code={a.type.code} urgent={urgent} size={32} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text accessibilityRole="header" style={[typeScale.title, { color: c.fg }]}>
-              {type}
-            </Text>
-            <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
-              „{a.vehicle.nickname}“ · {t('at', { time })}
-            </Text>
-          </View>
-        </View>
-        <View style={s.chips}>
-          {done ? (
-            <Chip tone="ok">{t(resolved ? 'acknowledged' : 'answered')}</Chip>
-          ) : a.status === 'expired' ? (
-            <Chip tone="neutral">{t('expired')}</Chip>
-          ) : a.seenAt ? (
-            <Chip tone="info">{t('seen')}</Chip>
-          ) : (
-            <Chip tone={urgent ? 'urgent' : 'info'}>{t('open')}</Chip>
-          )}
-          {a.isTest && <Chip tone="neutral">{t('test')}</Chip>}
-        </View>
-        {a.contentHidden && !a.revealed ? (
-          <>
-            <P>{t('hiddenContent')}</P>
-            <Button label={t('reveal')} variant="secondary" onPress={() => void load(true)} />
-          </>
+      <View style={s.chips}>
+        {done ? (
+          <Chip tone="ok" testID="alert-status">
+            {t(resolved ? 'acknowledged' : 'answered')}
+          </Chip>
+        ) : a.status === 'expired' ? (
+          <Chip tone="neutral" testID="alert-status">
+            {t('expired')}
+          </Chip>
+        ) : open ? (
+          // Seen by the owner is still open until a reply: „Offen“ with the live dot (frame 4.3).
+          <Chip tone={urgent ? 'urgent' : 'yellow'} dot testID="alert-status">
+            {t('open')}
+          </Chip>
         ) : (
-          a.message && (
-            <View style={[s.message, { backgroundColor: c.bg, borderColor: c.border }]}>
-              <Text style={[typeScale.caption, { color: c.muted }]}>{t('message')}</Text>
-              <P>{a.message}</P>
-            </View>
-          )
+          <Chip tone="neutral" testID="alert-status">
+            {t(a.seenAt ? 'seen' : 'open')}
+          </Chip>
         )}
-      </Card>
+        {a.isTest && <Chip tone="neutral">{t('test')}</Chip>}
+      </View>
+
+      <TypeTile code={a.type.code} tone={tone} />
+
+      <View style={s.head}>
+        <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>
+          „{a.vehicle.nickname}“ · {t('at', { time })}
+        </Text>
+        <HeroTitle text={type} highlight={open ? GLOW[tone] : null} />
+      </View>
+
+      {hidden && (
+        <Card>
+          <P>{t('hiddenContent')}</P>
+          <Button label={t('reveal')} variant="secondary" onPress={() => void load(true)} />
+        </Card>
+      )}
+      {((!hidden && a.message) || a.photos.length > 0) && (
+        <Card testID="alert-message" style={s.message}>
+          {a.photos.map((p) => (
+            <Pressable
+              key={p.id}
+              accessibilityRole="button"
+              accessibilityLabel={t('photoOpen', { n: p.position })}
+              onPress={() => {
+                setSaved(false);
+                setViewing(p);
+              }}
+              style={({ pressed }) => [
+                s.thumb,
+                { borderColor: c.glassBorder, opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Image
+                source={{ uri: mediaUrl(a.id, p.id), headers }}
+                // Memory only: the decrypted photo never lands in a disk cache.
+                cachePolicy="memory"
+                accessible={false}
+                style={s.thumbImage}
+                contentFit="cover"
+              />
+            </Pressable>
+          ))}
+          <View style={s.messageText}>
+            {!hidden && a.message && (
+              <Text style={[typeScale.body, { color: c.fg }]}>
+                „<Text>{a.message}</Text>“
+              </Text>
+            )}
+            {a.photos.length > 0 && (
+              <Text style={[typeScale.caption, { color: c.muted, fontWeight: '400' }]}>
+                {pt('history.photos', { count: a.photos.length })}
+              </Text>
+            )}
+          </View>
+        </Card>
+      )}
 
       {resolved && a.reply !== 'coming' ? (
         <Banner tone="ok">{t('escStop_resolved')}</Banner>
@@ -236,23 +304,20 @@ export default function AlertScreen() {
             testID="ack"
           />
           {chatBlock}
-          <View style={[s.tertiary, stack && { flexDirection: 'column' }]}>
-            <View style={s.half}>
-              <Button
-                label={t('in30')}
-                variant="ghost"
-                onPress={() => void reply('in_30_min')}
-                busy={busy === 'in_30_min'}
-              />
-            </View>
-            <View style={s.half}>
-              <Button
-                label={t('notNearby')}
-                variant="ghost"
-                onPress={() => void reply('not_nearby')}
-                busy={busy === 'not_nearby'}
-              />
-            </View>
+          {/* Full width, one under the other at every text size (frame 4.3). */}
+          <View style={s.others}>
+            <Button
+              label={t('in30')}
+              variant="secondary"
+              onPress={() => void reply('in_30_min')}
+              busy={busy === 'in_30_min'}
+            />
+            <Button
+              label={t('notNearby')}
+              variant="secondary"
+              onPress={() => void reply('not_nearby')}
+              busy={busy === 'not_nearby'}
+            />
           </View>
           {/* No „Erledigt“ button (owner decision 2026-11-29): „Ich komme“ already says it. */}
         </View>
@@ -271,39 +336,19 @@ export default function AlertScreen() {
           />
         </Card>
       )}
+      <EscalationState alert={a} />
       {/* Stage 3: not for test alerts (nobody to block); replaced by the blocked state. */}
       {!a.isTest && !a.senderBlocked && a.status !== 'blocked' && (
-        <BlockSenderButton
-          alertId={a.id}
-          onBlocked={(r) => afterSenderChange(true, r.blockedUntil)}
-        />
-      )}
-      <EscalationState alert={a} />
-      {!open && chatBlock && <Card>{chatBlock}</Card>}
-
-      {a.photos.map((p) => (
-        <View key={p.id} style={s.photo}>
-          <Image
-            source={{ uri: mediaUrl(a.id, p.id), headers }}
-            // Memory only: the decrypted photo never lands in a disk cache.
-            cachePolicy="memory"
-            accessibilityLabel={t('photoAlt', { n: p.position })}
-            style={[s.image, { aspectRatio: p.width / Math.max(1, p.height) }]}
-            contentFit="cover"
-          />
-          <Button
-            label={t('savePhoto')}
-            variant="secondary"
-            onPress={() =>
-              void savePhoto(a.id, p.id, p.position).then(
-                () => setSaved(true),
-                () => setError(true),
-              )
-            }
+        <View style={s.center}>
+          <BlockSenderButton
+            alertId={a.id}
+            variant="link"
+            tone="danger"
+            onBlocked={(r) => afterSenderChange(true, r.blockedUntil)}
           />
         </View>
-      ))}
-      {saved && <Banner tone="ok">{t('photoSaved')}</Banner>}
+      )}
+      {!open && chatBlock && <Card>{chatBlock}</Card>}
 
       {a.photoCount > 0 &&
         (confirmReport ? (
@@ -344,13 +389,151 @@ export default function AlertScreen() {
       )}
 
       {error && <Banner tone="err">{t('error')}</Banner>}
+
+      <PhotoViewer
+        alertId={a.id}
+        photo={viewing}
+        headers={headers}
+        saved={saved}
+        failed={error}
+        onSave={(p) =>
+          void savePhoto(a.id, p.id, p.position).then(
+            () => setSaved(true),
+            () => setError(true),
+          )
+        }
+        onClose={() => {
+          setViewing(null);
+          setSaved(false);
+        }}
+      />
     </Screen>
   );
 }
 
 /**
+ * The header's large tile with the type's icon and a soft glow behind it (spec §4.4): decorative, the
+ * title below carries the meaning. Static, no motion.
+ */
+function TypeTile({ code, tone }: { code: string; tone: RowTone }) {
+  const id = `ps-alert-glow-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`;
+  return (
+    <View
+      style={s.hero}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View style={s.glow} pointerEvents="none">
+        <Svg width={GLOW_SIZE} height={GLOW_SIZE}>
+          <Defs>
+            <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={GLOW[tone]} stopOpacity={0.32} />
+              <Stop offset="0.5" stopColor={GLOW[tone]} stopOpacity={0.1} />
+              <Stop offset="1" stopColor={GLOW[tone]} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={GLOW_SIZE / 2} cy={GLOW_SIZE / 2} r={GLOW_SIZE / 2} fill={`url(#${id})`} />
+        </Svg>
+      </View>
+      <View
+        testID="alert-type-tile"
+        style={[s.tile, { backgroundColor: TILE[tone].bg, borderColor: RIM[tone] }]}
+      >
+        <Icon name={alertTypeIcon(code)} size={44} color={TILE[tone].fg} />
+      </View>
+    </View>
+  );
+}
+
+/** The type as the screen's title; while the alert is open its last word in the tone's colour. */
+function HeroTitle({ text, highlight }: { text: string; highlight: string | null }) {
+  const c = useTheme();
+  const at = text.lastIndexOf(' ');
+  return (
+    <Text accessibilityRole="header" style={[s.title, { color: c.fg }]}>
+      {highlight && at > 0 ? (
+        <>
+          {text.slice(0, at + 1)}
+          <Text style={{ color: highlight }}>{text.slice(at + 1)}</Text>
+        </>
+      ) : (
+        text
+      )}
+    </Text>
+  );
+}
+
+/**
+ * The finder's photo, large (spec §4.6), with „Speichern“ — the only way a photo leaves the app. The
+ * same memory-only stream as the thumbnail; nothing is written to disk here.
+ */
+function PhotoViewer({
+  alertId,
+  photo,
+  headers,
+  saved,
+  failed,
+  onSave,
+  onClose,
+}: {
+  alertId: string;
+  photo: Photo | null;
+  headers: Record<string, string>;
+  saved: boolean;
+  failed: boolean;
+  onSave: (p: Photo) => void;
+  onClose: () => void;
+}) {
+  const c = useTheme();
+  const reduced = useReducedMotion();
+  return (
+    <Modal
+      visible={photo !== null}
+      transparent
+      animationType={reduced ? 'none' : 'fade'}
+      onRequestClose={onClose}
+    >
+      {photo && (
+        <View testID="photo-viewer" style={[s.viewer, { backgroundColor: 'rgba(2,6,14,0.94)' }]}>
+          <SafeAreaView style={s.viewerInner} edges={['top', 'bottom', 'left', 'right']}>
+            <View style={s.viewerTop}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('close')}
+                onPress={onClose}
+                hitSlop={8}
+                style={[s.iconBtn, { backgroundColor: c.glass, borderColor: c.glassBorder }]}
+              >
+                <Icon name="close" size={20} color={c.fg} />
+              </Pressable>
+            </View>
+            <View style={s.viewerImage}>
+              <Image
+                testID="photo-large"
+                source={{ uri: mediaUrl(alertId, photo.id), headers }}
+                // Memory only, like the thumbnail.
+                cachePolicy="memory"
+                accessibilityLabel={t('photoAlt', { n: photo.position })}
+                style={[s.large, { aspectRatio: photo.width / Math.max(1, photo.height) }]}
+                contentFit="contain"
+              />
+            </View>
+            <View style={s.viewerActions}>
+              <Button label={t('savePhoto')} variant="secondary" onPress={() => onSave(photo)} />
+              {saved && <Banner tone="ok">{t('photoSaved')}</Banner>}
+              {failed && <Banner tone="err">{t('error')}</Banner>}
+            </View>
+          </SafeAreaView>
+        </View>
+      )}
+    </Modal>
+  );
+}
+
+/**
  * Where the owner's escalation stands (2026-11-21): reminder push after 10 min, one SMS after 30 min,
- * both cancelled once the owner reacted. Test alerts have neither planned (no card then).
+ * both cancelled once the owner reacted. Test alerts have neither planned (nothing shown then). The
+ * canvas' quiet line with a clock in front.
  */
 function EscalationState({ alert: a }: { alert: AlertDetail }) {
   const c = useTheme();
@@ -372,29 +555,67 @@ function EscalationState({ alert: a }: { alert: AlertDetail }) {
   }
   if (!lines.length) return null;
   return (
-    <Card>
-      <View testID="escalation" style={{ gap: 4 }}>
+    <View testID="escalation" style={s.escalation}>
+      <View style={s.escIcon}>
+        <Icon name="clock" size={18} color={c.muted} />
+      </View>
+      <View style={s.escText}>
         <Text accessibilityRole="header" style={[typeScale.label, { color: c.fg }]}>
           {t('escTitle')}
         </Text>
         {lines.map((l) => (
-          <P key={l} muted>
+          <Text key={l} style={[typeScale.caption, { color: c.muted, fontWeight: '400' }]}>
             {l}
-          </P>
+          </Text>
         ))}
       </View>
-    </Card>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  hero: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  message: { borderWidth: 1, borderRadius: radius.md, padding: space.md, gap: 2 },
+  hero: { height: 150, alignItems: 'center', justifyContent: 'center' },
+  glow: {
+    position: 'absolute',
+    top: (150 - GLOW_SIZE) / 2,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  tile: {
+    width: 96,
+    height: 96,
+    borderRadius: 28,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  head: { gap: 6 },
+  title: { fontFamily: HEADING_FONT, fontSize: 32, lineHeight: 38, letterSpacing: -0.6 },
+  message: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10 },
+  thumb: { width: 64, height: 64, borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
+  thumbImage: { width: '100%', height: '100%' },
+  messageText: { flex: 1, gap: 2, paddingVertical: 4, paddingRight: 4 },
   actions: { gap: space.md },
+  others: { gap: 10 },
   chat: { gap: space.sm },
-  tertiary: { flexDirection: 'row', gap: space.sm },
-  half: { flex: 1 },
-  photo: { gap: 6 },
-  image: { width: '100%', borderRadius: radius.lg },
+  center: { alignItems: 'center' },
+  escalation: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  escIcon: { paddingTop: 1 },
+  escText: { flex: 1, gap: 2 },
+  viewer: { flex: 1 },
+  viewerInner: { flex: 1 },
+  viewerTop: { flexDirection: 'row', justifyContent: 'flex-end', padding: space.lg },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewerImage: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg },
+  large: { width: '100%', maxHeight: '100%', borderRadius: 16 },
+  viewerActions: { padding: space.lg, gap: space.sm },
 });

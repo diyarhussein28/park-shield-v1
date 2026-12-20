@@ -49,10 +49,10 @@ function LinkAction({
   onPress: () => void;
   busy?: boolean;
   testID?: string;
-  tone?: 'primary' | 'muted';
+  tone?: 'primary' | 'muted' | 'danger';
 }) {
   const c = useTheme();
-  const color = tone === 'muted' ? c.muted : c.primary;
+  const color = tone === 'muted' ? c.muted : tone === 'danger' ? c.urgent : c.primary;
   return (
     <Pressable
       testID={testID}
@@ -81,11 +81,14 @@ export function BlockSenderButton({
   alertId,
   onBlocked,
   variant = 'secondary',
+  tone,
   testID = 'block-sender',
 }: {
   alertId: string;
   onBlocked: (r: BlockResult) => void | Promise<void>;
   variant?: 'secondary' | 'ghost' | 'link';
+  /** `link` only: the alert screen's red text action (canvas 4.3). */
+  tone?: 'primary' | 'danger';
   testID?: string;
 }) {
   const [busy, setBusy] = useState(false);
@@ -123,6 +126,7 @@ export function BlockSenderButton({
           onPress={confirm}
           busy={busy}
           testID={testID}
+          tone={tone}
         />
       ) : (
         <Button

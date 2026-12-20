@@ -164,10 +164,10 @@ export function Check({
   );
 }
 
-type RowTone = 'blue' | 'yellow' | 'green' | 'red';
+export type RowTone = 'blue' | 'yellow' | 'green' | 'red';
 
 /** Icon tile colours (canvas `.ic`, `.ic.y`, `.ic.g`, `.ic.r`): a translucent tint behind a light icon. */
-const TILE: Record<RowTone, { bg: string; fg: string }> = {
+export const TILE: Record<RowTone, { bg: string; fg: string }> = {
   blue: { bg: 'rgba(96,165,250,0.14)', fg: '#93c5fd' },
   yellow: { bg: 'rgba(250,204,21,0.14)', fg: '#facc15' },
   green: { bg: 'rgba(74,222,128,0.14)', fg: '#86efac' },

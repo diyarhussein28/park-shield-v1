@@ -1,14 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { lang, t } from '@/lib/i18n';
 import type { AlertListItem } from '@/lib/types';
-import { radius, space, type as typeScale, useTheme, type Theme } from '@/theme/tokens';
+import { space, type as typeScale, useTheme } from '@/theme/tokens';
 import {
   BlockSenderButton,
   blockedText,
   SenderBlockedStatus,
   UnblockSenderButton,
 } from './block-sender';
-import { Icon, alertTypeIcon, type IconName } from './icons';
+import { TILE, type RowTone } from './form';
+import { Icon, alertTypeIcon } from './icons';
+import { Chip } from './ui';
 
 /** Done = „Ich komme“ or „Erledigt“ (resolved). */
 export const isDone = (a: AlertListItem) => a.acknowledged || Boolean(a.resolved);
@@ -23,16 +25,8 @@ export function statusLabel(a: AlertListItem): string {
   return t('open');
 }
 
-type Tone = 'info' | 'ok' | 'neutral' | 'urgent';
-
-const statusTone = (a: AlertListItem): Tone =>
-  isDone(a)
-    ? 'ok'
-    : a.status === 'expired'
-      ? 'neutral'
-      : a.severity === 'urgent' && !a.seenAt
-        ? 'urgent'
-        : 'info';
+/** Still waiting for the owner: not answered, not done, not expired. */
+const waiting = (a: AlertListItem) => !isDone(a) && a.status !== 'expired';
 
 /** „21.11., 23:11“ (de) · „11/21, 11:11 PM“ (en). */
 export const shortTime = (iso: string) =>
@@ -43,42 +37,40 @@ export const shortTime = (iso: string) =>
     minute: '2-digit',
   }).format(new Date(iso));
 
-/**
- * The soft purple of „Eigene Nachricht“ cards (design 2026-11-22). Not a theme token: it is used on
- * this card only; the pair keeps AA contrast for the icon on its container.
- */
-const PURPLE = { bg: '#1c1631', border: '#5b3fa8', box: '#2e1f57', icon: '#c4b5fd' };
-
-/** Pill colours: Gesehen soft blue, Erledigt soft green, Test soft grey. */
-const pillColors = (c: Theme, tone: Tone) =>
-  ({
-    info: [c.infoBg, c.infoFg],
-    ok: [c.successBg, c.successFg],
-    neutral: [c.secondary, c.secondaryFg],
-    urgent: [c.dangerBg, c.dangerText],
-  })[tone];
-
-function Pill({ tone, icon, label }: { tone: Tone; icon?: IconName; label: string }) {
-  const c = useTheme();
-  const [bg, fg] = pillColors(c, tone);
+/** Same calendar day on this phone (the list's „Heute“ group). */
+export function isToday(iso: string, now = new Date()): boolean {
+  const d = new Date(iso);
   return (
-    <View
-      accessible
-      accessibilityLabel={label}
-      style={[s.pill, { backgroundColor: bg }]}
-      testID={`pill-${tone}`}
-    >
-      {icon && <Icon name={icon} size={15} color={fg!} />}
-      <Text style={[typeScale.caption, { color: fg, fontWeight: '700' }]}>{label}</Text>
-    </View>
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
   );
 }
 
+/** The row's right-hand time (canvas 4.5): the clock today, the date before („12. Dez.“). */
+function when(iso: string): string {
+  const locale = lang() === 'en' ? 'en-US' : 'de-DE';
+  const opts: Intl.DateTimeFormatOptions = isToday(iso)
+    ? { hour: '2-digit', minute: '2-digit' }
+    : { day: 'numeric', month: 'short' };
+  return new Intl.DateTimeFormat(locale, opts).format(new Date(iso));
+}
+
 /**
- * One alert in the Warnungen tab (design 2026-11-22): a white rounded card on the light background,
- * a rounded-square icon tinted by the alert type, title and short time, vehicle and photo count,
- * status pills, and below a divider the block action — or, once the sender is blocked (server-side,
- * every alert of that sender), the blocked state and „Blockierung aufheben“. Never for test alerts.
+ * The type's icon tile (canvas `.ic`): yellow while the alert waits for the owner, red when it is
+ * urgent too, green for a finished test, blue for everything answered.
+ */
+export function alertTone(a: Pick<AlertListItem, 'severity' | 'isTest'>, open: boolean): RowTone {
+  if (open) return a.severity === 'urgent' ? 'red' : 'yellow';
+  return a.isTest ? 'green' : 'blue';
+}
+
+/**
+ * One alert in the Warnungen tab (redesign 2027, frame 4.5): a row in the group's glass list — the
+ * type's icon tile, the title, the car and the state below, and on the right the yellow chip while it
+ * is open or the time. Below a hairline the block action — or, once the sender is blocked
+ * (server-side, every alert of that sender), the blocked state and „Blockierung aufheben“. Never for
+ * test alerts. The screen reader reads the whole row as one button, as before.
  */
 export function AlertCard({
   alert: a,
@@ -91,25 +83,25 @@ export function AlertCard({
 }) {
   const c = useTheme();
   const urgent = a.severity === 'urgent';
-  const custom = a.type.code === 'custom';
-  const purple = PURPLE;
+  const open = waiting(a);
+  const tone = TILE[alertTone(a, open)];
   const type = lang() === 'en' ? a.type.en : a.type.de;
   const status = statusLabel(a);
-  const done = isDone(a);
   const photos = a.photoCount ? t('photos', { count: a.photoCount }) : null;
-  const subtitle = [`„${a.vehicle.nickname}“`, photos].filter(Boolean).join(' · ');
   const time = shortTime(a.createdAt);
-  const cardBg = custom ? purple.bg : c.surface;
-  const border = urgent && !done ? c.urgent : custom ? purple.border : c.border;
-  const boxBg = urgent ? c.dangerBg : custom ? purple.box : c.infoBg;
-  const iconColor = urgent ? c.urgent : custom ? purple.icon : c.primary;
+  // Open: the state is the chip on the right, the time goes below. Answered: the other way round.
+  const subtitle = [
+    `„${a.vehicle.nickname}“`,
+    photos,
+    a.isTest ? t('test') : null,
+    open ? when(a.createdAt) : status,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const footer = !a.isTest && onSenderChanged;
 
   return (
-    <View
-      testID={`alert-card-${a.id}`}
-      style={[s.wrap, { backgroundColor: cardBg, borderColor: border }]}
-    >
+    <View testID={`alert-card-${a.id}`}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -124,25 +116,28 @@ export function AlertCard({
         ]
           .filter(Boolean)
           .join(', ')}
-        style={({ pressed }) => [s.card, { opacity: pressed ? 0.85 : 1 }]}
+        style={({ pressed }) => [s.row, { opacity: pressed ? 0.85 : 1 }]}
       >
-        <View style={[s.box, { backgroundColor: boxBg }]}>
-          <Icon name={alertTypeIcon(a.type.code)} size={26} color={iconColor} />
+        <View
+          testID={`alert-tile-${a.id}`}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[s.tile, { backgroundColor: tone.bg }]}
+        >
+          <Icon name={alertTypeIcon(a.type.code)} size={20} color={tone.fg} />
         </View>
         <View style={s.text}>
-          <View style={s.head}>
-            <Text style={[typeScale.body, s.type, { color: c.fg }]}>{type}</Text>
-            <Text style={[typeScale.caption, s.time, { color: c.muted }]}>{time}</Text>
-          </View>
-          <Text style={[typeScale.label, { color: c.muted, fontWeight: '400' }]}>{subtitle}</Text>
-          <View style={s.pills}>
-            <Pill tone={statusTone(a)} icon={done ? 'check' : undefined} label={status} />
-            {a.isTest && <Pill tone="neutral" icon="flask" label={t('test')} />}
-          </View>
+          <Text style={[typeScale.body, s.title, { color: c.fg }]}>{type}</Text>
+          <Text style={[typeScale.caption, { color: c.muted, fontWeight: '400' }]}>{subtitle}</Text>
         </View>
+        {open ? (
+          <Chip tone={urgent && !a.seenAt ? 'urgent' : 'yellow'}>{status}</Chip>
+        ) : (
+          <Text style={[typeScale.caption, s.when, { color: c.muted }]}>{when(a.createdAt)}</Text>
+        )}
       </Pressable>
       {footer && (
-        <View style={[s.footer, { borderTopColor: custom ? purple.border : c.border }]}>
+        <View style={[s.footer, { borderTopColor: c.glassBorder }]}>
           {a.senderBlocked ? (
             <>
               <SenderBlockedStatus until={a.blockedUntil} />
@@ -168,32 +163,27 @@ export function AlertCard({
 }
 
 const s = StyleSheet.create({
-  wrap: { borderWidth: 1, borderRadius: radius.lg + 2, overflow: 'hidden' },
-  card: { flexDirection: 'row', gap: space.lg, padding: space.lg, alignItems: 'flex-start' },
-  box: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 62,
+    paddingHorizontal: space.lg,
+    paddingVertical: 13,
+  },
+  tile: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { flex: 1, gap: space.xs },
-  head: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
-  type: { fontWeight: '700', flexShrink: 1 },
-  time: { flexShrink: 0, paddingTop: 2 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: space.md,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-  },
+  text: { flex: 1, gap: 2 },
+  title: { fontWeight: '600', fontSize: 16, lineHeight: 21 },
+  when: { flexShrink: 0, fontWeight: '600' },
   footer: {
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     marginHorizontal: space.lg,
     paddingVertical: space.xs,
-    gap: 0,
   },
 });

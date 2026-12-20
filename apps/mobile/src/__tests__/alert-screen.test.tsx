@@ -1,9 +1,16 @@
+import type * as RN from 'react-native';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { TILE } from '@/components/form';
+import { alertTypeIcon, ICON_PATHS } from '@/components/icons';
+import { YELLOW_CHIP } from '@/components/ui';
+import { mediaUrl } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { savePhoto } from '@/lib/photos';
 import { pt } from '@/lib/portal-i18n';
 import { setSession } from '@/lib/session';
 import type { AlertDetail } from '@/lib/types';
+import { blend, dark } from '@/theme/tokens';
 import AlertScreen from '@/app/alerts/[id]';
 
 const ALERT = '3f1e6a3c-1b2d-4c5e-8f90-1a2b3c4d5e6f';
@@ -19,7 +26,18 @@ jest.mock('expo-router', () => ({
     useEffect(cb, []);
   },
 }));
-jest.mock('expo-image', () => ({ Image: () => null }));
+// Every image the screen draws, with its source and cache policy (a bundled stock photo would show here).
+jest.mock('expo-image', () => {
+  const { Text } = jest.requireActual<typeof RN>('react-native');
+  return {
+    Image: (p: { testID?: string; source: { uri?: string } | number; cachePolicy?: string }) => (
+      <Text testID={p.testID ?? 'image'} accessibilityHint={p.cachePolicy}>
+        {typeof p.source === 'number' ? `bundled:${p.source}` : p.source.uri}
+      </Text>
+    ),
+  };
+});
+jest.mock('@/lib/photos', () => ({ savePhoto: jest.fn(async () => undefined) }));
 jest.mock('expo-media-library', () => ({}));
 jest.mock('expo-file-system', () => ({ File: jest.fn(), Paths: {} }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -311,4 +329,170 @@ it('„In ca. 30 Min“ and „Bin nicht in der Nähe“ confirm what the person
 
   fireEvent.press(screen.getByLabelText(t('notNearby')));
   expect(await screen.findByText(pt('reply.doneNotNearby'))).toBeTruthy();
+});
+
+/** All props objects below a rendered node (the icon's path is a prop of the SVG mock). */
+type Node = { props?: Record<string, unknown>; children?: (Node | string)[] | null };
+const allProps = (node: Node | null): Record<string, unknown>[] => {
+  if (!node) return [];
+  const kids = (node.children ?? []).filter((k): k is Node => typeof k !== 'string');
+  return [node.props ?? {}, ...kids.flatMap(allProps)];
+};
+const flat = (el: { props: { style?: unknown } }) =>
+  StyleSheet.flatten(
+    (typeof el.props.style === 'function'
+      ? (el.props.style as (s: { pressed: boolean }) => unknown)({ pressed: false })
+      : el.props.style) as Parameters<typeof StyleSheet.flatten>[0],
+  ) as Record<string, unknown>;
+
+describe('alert header (spec §4.4): the type tile and the title, no stock photo', () => {
+  const TYPES: [string, string][] = [
+    ['blocking', 'Fahrzeug versperrt Ausfahrt'],
+    ['lights_on', 'Licht brennt noch'],
+    ['window_open', 'Fenster offen'],
+    ['damage', 'Schaden am Fahrzeug'],
+    ['alarm', 'Alarmanlage'],
+    ['towing_risk', 'Abschleppgefahr'],
+    ['custom', 'Eigene Nachricht'],
+    ['waiting', 'Ich warte'],
+  ];
+
+  it.each(TYPES)('shows the type tile and title, no stock photo: %s', async (code, label) => {
+    global.fetch = jest.fn((url: string) =>
+      url.endsWith('/seen')
+        ? respond({ seenAt: '2026-11-19T12:02:00Z' })
+        : respond(detail({ type: { code, de: label, en: label }, message: null })),
+    ) as unknown as typeof fetch;
+    await render(<AlertScreen />);
+    const title = await screen.findByText(label);
+    expect(title.props.accessibilityRole).toBe('header');
+    const tile = screen.getByTestId('alert-type-tile', { includeHiddenElements: true });
+    const icon = ICON_PATHS[alertTypeIcon(code) as keyof typeof ICON_PATHS];
+    expect(icon).toBeTruthy();
+    expect(allProps(tile as unknown as Node).some((p) => p.d === icon)).toBe(true);
+    // The tile is big (spec: a large glowing tile), never a photo.
+    expect(flat(tile).width).toBeGreaterThanOrEqual(80);
+    expect(screen.queryAllByTestId('image', { includeHiddenElements: true })).toHaveLength(0);
+  });
+});
+
+it('shows the finder photo as a thumbnail that opens large, and keeps Speichern and Missbrauch melden', async () => {
+  const photos = [{ id: 'm1', position: 1, width: 1600, height: 1200 }];
+  global.fetch = jest.fn((url: string) =>
+    url.endsWith('/seen')
+      ? respond({ seenAt: '2026-11-19T12:02:00Z' })
+      : respond(detail({ photos, photoCount: 1, message: 'Vorne links ist das Licht an.' })),
+  ) as unknown as typeof fetch;
+  await render(<AlertScreen />);
+  const thumb = await screen.findByLabelText(t('photoOpen', { n: 1 }));
+  // Next to the finder's text, with the approved deletion notice; streamed, memory cache only.
+  expect(screen.getByText('„Vorne links ist das Licht an.“')).toBeTruthy();
+  expect(screen.getByText(pt('history.photos', { count: 1 }))).toBeTruthy();
+  const small = within(thumb).getByTestId('image', { includeHiddenElements: true });
+  expect(small.props.children).toBe(mediaUrl(ALERT, 'm1'));
+  expect(small.props.accessibilityHint).toBe('memory');
+  expect(Number(flat(thumb).width)).toBeGreaterThanOrEqual(44);
+  expect(screen.queryByTestId('photo-viewer')).toBeNull();
+
+  fireEvent.press(thumb);
+  const viewer = await screen.findByTestId('photo-viewer');
+  const large = within(viewer).getByTestId('photo-large');
+  expect(large.props.children).toBe(mediaUrl(ALERT, 'm1'));
+  expect(large.props.accessibilityHint).toBe('memory');
+  fireEvent.press(within(viewer).getByLabelText(t('savePhoto')));
+  await waitFor(() => expect(savePhoto).toHaveBeenCalledWith(ALERT, 'm1', 1));
+  expect(await within(viewer).findByText(t('photoSaved'))).toBeTruthy();
+  fireEvent.press(within(viewer).getByLabelText(t('close')));
+  await waitFor(() => expect(screen.queryByTestId('photo-viewer')).toBeNull());
+  expect(screen.getByTestId('report-abuse')).toBeTruthy();
+});
+
+it('Ich komme stays the first and largest reply', async () => {
+  global.fetch = jest.fn((url: string) =>
+    url.endsWith('/seen') ? respond({ seenAt: '2026-11-19T12:02:00Z' }) : respond(detail()),
+  ) as jest.Mock;
+  await render(<AlertScreen />);
+  await screen.findByTestId('ack');
+  const replies = screen
+    .getAllByRole('button')
+    .filter((b) =>
+      [t('coming'), t('in30'), t('notNearby')].includes(b.props.accessibilityLabel as string),
+    );
+  expect(replies.map((b) => b.props.accessibilityLabel)).toEqual([
+    t('coming'),
+    t('in30'),
+    t('notNearby'),
+  ]);
+  const [coming, ...others] = replies;
+  expect(flat(coming!).minHeight).toBe(58);
+  for (const o of others) {
+    expect(Number(flat(o).minHeight)).toBeGreaterThanOrEqual(56);
+    expect(Number(flat(o).minHeight)).toBeLessThan(58);
+  }
+  // Full width, one under the other (frame 4.3), at any text size: one column, not a row of halves.
+  expect(others[0]!.parent).toBe(others[1]!.parent);
+  expect(flat(others[0]!.parent!).flexDirection ?? 'column').toBe('column');
+  const size = (b: typeof coming) =>
+    Number(
+      StyleSheet.flatten(within(b!).getByText(b!.props.accessibilityLabel).props.style).fontSize,
+    );
+  expect(size(coming)).toBeGreaterThan(size(others[0]));
+});
+
+it('an open alert says „Offen“ with a live dot; the title has its yellow word', async () => {
+  global.fetch = jest.fn((url: string) =>
+    url.endsWith('/seen')
+      ? respond({ seenAt: '2026-11-19T12:02:00Z' })
+      : respond(detail({ seenAt: '2026-11-19T12:02:00Z' })),
+  ) as jest.Mock;
+  await render(<AlertScreen />);
+  await screen.findByTestId('ack');
+  // Seen by the owner is still open until a reply (the list keeps „Gesehen“).
+  const chip = screen.getByTestId('alert-status');
+  expect(chip).toHaveTextContent(t('open'));
+  expect(within(chip).getByTestId('chip-dot')).toBeTruthy();
+  const word = screen.getByText('Nachricht');
+  expect(flat(word).color).toBe('#facc15');
+});
+
+describe('contrast of the new alert, list, chat and sheet colours (≥ 4.5:1 text, ≥ 3:1 icons)', () => {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (a: string, b: string) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi! + 0.05) / (lo! + 0.05);
+  };
+  const glass = blend(dark.glass, dark.bg);
+
+  it('text pairs', () => {
+    const pairs: [string, string, string][] = [
+      ['yellow chip', YELLOW_CHIP.fg, blend(YELLOW_CHIP.bg, glass)],
+      ['yellow chip on the page', YELLOW_CHIP.fg, blend(YELLOW_CHIP.bg, dark.bg)],
+      ['title word yellow', dark.highlightYellow, dark.bg],
+      ['title word red', dark.urgent, dark.bg],
+      ['row subtitle', dark.muted, glass],
+      ['finder bubble', dark.fg, blend('rgba(255,255,255,0.08)', dark.bg)],
+      ['own bubble', dark.actionFg, dark.action],
+      ['chat time', dark.muted, dark.bg],
+      ['quick reply', dark.highlight, glass],
+      ['duration chosen', YELLOW_CHIP.fg, blend('rgba(250,204,21,0.14)', dark.surface)],
+      ['sheet muted', dark.muted, dark.surface],
+      ['block link', dark.urgent, dark.bg],
+      ['accent button', dark.accentFg, dark.accent],
+    ];
+    for (const [name, fg, bg] of pairs)
+      expect([name, contrast(fg, bg) >= 4.5]).toEqual([name, true]);
+  });
+
+  it('icon tiles and the input outline (non-text, ≥ 3:1)', () => {
+    for (const [name, tone] of Object.entries(TILE))
+      expect([name, contrast(tone.fg, blend(tone.bg, glass)) >= 3]).toEqual([name, true]);
+    expect(contrast(dark.borderStrong, dark.bg)).toBeGreaterThanOrEqual(3);
+    expect(contrast(dark.borderStrong, dark.surface)).toBeGreaterThanOrEqual(3);
+  });
 });

@@ -1,6 +1,11 @@
 import { AppState, Keyboard, StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
+import { t } from '@/lib/i18n';
+import { setSession } from '@/lib/session';
+import type { ChatMessage } from '@/lib/types';
 import Chat from '@/app/chat/[id]';
+
+const mockChat: { messages: ChatMessage[]; readAt: string | null } = { messages: [], readAt: null };
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'a1' }),
@@ -18,11 +23,11 @@ jest.mock('@/lib/chat', () => ({
       quickReplies: ['Ich bin in 2 Minuten am Fahrzeug.'],
       scanner: { online: true, lastSeenAt: null },
     },
-    messages: [],
+    messages: mockChat.messages,
     typing: false,
     connected: true,
     error: null,
-    readAt: null,
+    readAt: mockChat.readAt,
     seen: jest.fn(),
     send: jest.fn(),
     setTyping: jest.fn(),
@@ -61,4 +66,85 @@ it('closes the keyboard in the background and rebuilds the layout on return', as
   // Rebuilt, still usable.
   expect(screen.getByTestId('chat-input')).toBeTruthy();
   spy.mockRestore();
+});
+
+describe('the chat in the new look (frame 4.4)', () => {
+  const flat = (el: { props: { style?: unknown } }) =>
+    StyleSheet.flatten(
+      (typeof el.props.style === 'function'
+        ? (el.props.style as (s: { pressed: boolean }) => unknown)({ pressed: false })
+        : el.props.style) as Parameters<typeof StyleSheet.flatten>[0],
+    ) as Record<string, unknown>;
+
+  beforeEach(async () => {
+    await setSession('session-token-0000000000000000000001');
+    // The keyboard test above restores its AppState spy to a mock without a subscription.
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation(
+        () => ({ remove: jest.fn() }) as unknown as ReturnType<typeof AppState.addEventListener>,
+      );
+    mockChat.messages = [
+      {
+        id: 'm1',
+        from: 'scanner',
+        text: 'Danke! Ich warte kurz hier am Auto.',
+        at: '2026-11-19T20:48:00Z',
+      },
+      { id: 'm2', from: 'owner', text: 'Bin in 5 Minuten da.', at: '2026-11-19T20:49:00Z' },
+    ];
+    mockChat.readAt = '2026-11-19T20:50:00Z';
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        id: 'a1',
+        type: { code: 'lights_on', de: 'Licht brennt noch', en: 'Lights are on' },
+        isTest: false,
+        status: 'delivered',
+        reply: 'coming',
+        senderBlocked: false,
+        chat: { senderBlocked: false },
+      }),
+    })) as unknown as typeof fetch;
+  });
+  afterEach(() => {
+    mockChat.messages = [];
+    mockChat.readAt = null;
+  });
+
+  it('bubbles: the finder on the left on glass, mine blue on the right, the time below', async () => {
+    await render(<Chat />);
+    const theirs = screen.getByTestId('bubble-m1');
+    const mine = screen.getByTestId('bubble-m2');
+    expect(flat(theirs).alignSelf).toBe('flex-start');
+    expect(flat(theirs).backgroundColor).toBe('rgba(255,255,255,0.08)');
+    expect(flat(mine).alignSelf).toBe('flex-end');
+    expect(flat(mine).backgroundColor).toBe('#2563eb');
+    // Who wrote it stays readable for screen readers.
+    expect(theirs.props.accessibilityLabel).toContain(t('chatScanner'));
+    expect(mine.props.accessibilityLabel).toContain(t('chatYou'));
+    // The owner's last message says it was read (the bubble's label says it to screen readers).
+    expect(
+      screen.getByText(new RegExp(`· ${t('chatRead')}$`), { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(mine.props.accessibilityLabel).toContain(t('chatRead'));
+    expect(theirs.props.accessibilityLabel).not.toContain(t('chatRead'));
+  });
+
+  it('a header with the alert, „Live“ while connected, the privacy line and a round send button', async () => {
+    await render(<Chat />);
+    expect(await screen.findByText('Licht brennt noch')).toBeTruthy();
+    expect(screen.getByText(t('chatSub'))).toBeTruthy();
+    expect(screen.getByText(t('chatLive'))).toBeTruthy();
+    expect(screen.getByText(t('chatSysReply', { reply: t('coming') }))).toBeTruthy();
+    expect(screen.getByText(t('chatPrivacy'))).toBeTruthy();
+    const send = screen.getByTestId('chat-send');
+    expect(send.props.accessibilityLabel).toBe(t('chatSend'));
+    expect(flat(send).width).toBeGreaterThanOrEqual(44);
+    expect(flat(send).height).toBeGreaterThanOrEqual(44);
+    expect(flat(send).borderRadius).toBe(Number(flat(send).width) / 2);
+    expect(screen.getByLabelText(t('chatClose'))).toBeTruthy();
+    expect(t('chatClose')).toBe('Chat beenden');
+  });
 });

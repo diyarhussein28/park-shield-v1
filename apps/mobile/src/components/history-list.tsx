@@ -1,7 +1,8 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Badge, Choice, Field, H3 } from '@/components/form';
+import { StyleSheet, Text, View } from 'react-native';
+import { Badge, Choice, Field, H3, TILE } from '@/components/form';
+import { Icon, alertTypeIcon } from '@/components/icons';
 import { Banner, Button, Card, P, useTheme } from '@/components/ui';
 import {
   BlockSenderButton,
@@ -13,12 +14,14 @@ import { api } from '@/lib/api';
 import { lang } from '@/lib/i18n';
 import { errorText, openInBrowser, type HistoryAlert } from '@/lib/portal';
 import { pt, type MessageKey } from '@/lib/portal-i18n';
+import { type as typeScale } from '@/theme/tokens';
 
 const REASONS = ['harassment', 'spam', 'false_alarm', 'other'] as const;
 
 /**
  * OW-08 / US-31 (web: /konto/verlauf): the last 90 days, muted alerts included, with blocking. Shown
- * in the Warnungen tab under „Verlauf (90 Tage)“.
+ * in the Warnungen tab under „Alle (90 Tage)“, folded into „Verlauf (90 Tage)“ (redesign 2027): glass
+ * cards with the type's icon tile, everything else as before.
  */
 export function HistoryList() {
   const router = useRouter();
@@ -67,7 +70,12 @@ export function HistoryList() {
   );
 }
 
-const hs = StyleSheet.create({ list: { gap: 12 } });
+const hs = StyleSheet.create({
+  list: { gap: 12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tile: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  box: { gap: 6, borderWidth: 1, borderRadius: 14, padding: 10 },
+});
 
 function AlertCard({
   alert: a,
@@ -142,11 +150,24 @@ function AlertCard({
     }
   };
 
+  const tone = TILE[a.severity === 'urgent' && !a.isTest ? 'red' : 'blue'];
   return (
     <Card>
-      <H3>
-        {lang() === 'en' ? a.type.en : a.type.de} · „{a.vehicle.nickname}“
-      </H3>
+      <View style={hs.head}>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[hs.tile, { backgroundColor: tone.bg }]}
+        >
+          <Icon name={alertTypeIcon(a.type.code)} size={20} color={tone.fg} />
+        </View>
+        <Text
+          accessibilityRole="header"
+          style={[typeScale.body, { flex: 1, color: c.fg, fontWeight: '700' }]}
+        >
+          {lang() === 'en' ? a.type.en : a.type.de} · „{a.vehicle.nickname}“
+        </Text>
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {a.isTest && <Badge>{pt('history.test')}</Badge>}
         {a.severity === 'urgent' && !a.isTest && <Badge tone="warn">!</Badge>}
@@ -162,9 +183,7 @@ function AlertCard({
         (hidden?.message ? (
           <P>{pt('history.message', { message: hidden.message })}</P>
         ) : (
-          <View
-            style={{ gap: 6, borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 10 }}
-          >
+          <View style={[hs.box, { borderColor: c.glassBorder }]}>
             <P muted>{pt('history.hiddenHint')}</P>
             <Button
               label={pt('history.hiddenShow')}
@@ -175,9 +194,7 @@ function AlertCard({
           </View>
         ))}
       {photoCount > 0 && (
-        <View
-          style={{ gap: 6, borderWidth: 1, borderColor: c.border, borderRadius: 12, padding: 10 }}
-        >
+        <View style={[hs.box, { borderColor: c.glassBorder }]}>
           <P>{pt('history.photos', { count: photoCount })}</P>
           {a.photos?.viewPath && (
             <Button

@@ -250,16 +250,24 @@ export function Section({
   );
 }
 
+/**
+ * The canvas' yellow chip (`.chip.y`, an open alert): a translucent yellow over the dark page with a
+ * light yellow text (about 10:1 on `bg`, alert-screen.test checks it).
+ */
+export const YELLOW_CHIP = { bg: 'rgba(250,204,21,0.16)', fg: '#fde68a' } as const;
+
 /** Small status pill. */
 export function Chip({
   children,
   tone = 'info',
   dot,
+  testID,
 }: {
   children: string;
-  tone?: 'info' | 'ok' | 'warn' | 'urgent' | 'neutral';
+  tone?: 'info' | 'ok' | 'warn' | 'urgent' | 'neutral' | 'yellow';
   /** An 8 pt live dot before the text. */
   dot?: boolean;
+  testID?: string;
 }) {
   const c = useTheme();
   const [bg, fg] = {
@@ -268,9 +276,10 @@ export function Chip({
     warn: [c.warningBg, c.warningFg],
     urgent: [c.dangerBg, c.dangerText],
     neutral: [c.secondary, c.secondaryFg],
+    yellow: [YELLOW_CHIP.bg, YELLOW_CHIP.fg],
   }[tone];
   return (
-    <View style={[s.chip, { backgroundColor: bg }]}>
+    <View testID={testID} style={[s.chip, { backgroundColor: bg }]}>
       {dot ? <View testID="chip-dot" style={[s.chipDot, { backgroundColor: fg }]} /> : null}
       <Text style={[typeScale.caption, { color: fg, fontWeight: '700' }]}>{children}</Text>
     </View>

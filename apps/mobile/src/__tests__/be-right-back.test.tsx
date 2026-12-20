@@ -1,5 +1,8 @@
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { BeRightBack } from '@/components/be-right-back';
+import { t } from '@/lib/i18n';
+import { dark } from '@/theme/tokens';
 import { setSession } from '@/lib/session';
 import { mmss, statusChanged } from '@/lib/vehicle-status';
 import { handleResponse, statusPushOf } from '@/lib/push';
@@ -161,6 +164,51 @@ describe('„Bin gleich zurück“ in the app', () => {
     await act(async () => statusChanged(V));
     expect(screen.queryByTestId('brb-banner')).toBeNull();
     expect(screen.getByTestId('brb-open')).toBeTruthy();
+  });
+});
+
+describe('the sheet in the new look (frame 4.6)', () => {
+  const flat = (el: { props: { style?: unknown } }) =>
+    StyleSheet.flatten(
+      (typeof el.props.style === 'function'
+        ? (el.props.style as (s: { pressed: boolean }) => unknown)({ pressed: false })
+        : el.props.style) as Parameters<typeof StyleSheet.flatten>[0],
+    ) as Record<string, unknown>;
+  /** Every text in the rendered tree, in reading order. */
+  const texts = (n: unknown): string[] => {
+    if (typeof n === 'string') return [n];
+    if (!n || typeof n !== 'object') return [];
+    if (Array.isArray(n)) return n.flatMap(texts);
+    return texts((n as { children?: unknown }).children ?? []);
+  };
+
+  it('asks „Wie lange?“ first, with yellow duration chips, then the message and „Status setzen“', async () => {
+    await render(<BeRightBack vehicleId={V} />);
+    await fireEvent.press(await screen.findByTestId('brb-open'));
+    const all = texts(screen.toJSON());
+    expect(all.indexOf(t('brbDuration'))).toBeGreaterThan(-1);
+    expect(all.indexOf(t('brbDuration'))).toBeLessThan(all.indexOf(t('brbMessage')));
+    expect(t('brbDuration')).toBe('Wie lange?');
+    // The chosen duration in yellow, the others on glass; every chip a full touch target.
+    expect(flat(screen.getByTestId('brb-duration-10')).borderColor).toBe('#facc15');
+    expect(flat(screen.getByTestId('brb-duration-5')).borderColor).not.toBe('#facc15');
+    for (const m of [5, 10, 15, 30, 60])
+      expect(
+        Number(flat(screen.getByTestId(`brb-duration-${m}`)).minHeight),
+      ).toBeGreaterThanOrEqual(44);
+    const go = screen.getByTestId('brb-activate');
+    expect(go.props.accessibilityLabel).toBe('Status setzen');
+    expect(flat(go).backgroundColor).toBe(dark.accent);
+    expect(flat(screen.getByTestId('brb-sheet')).backgroundColor).toBe(dark.surface);
+  });
+
+  it('a running status is a glass card with the yellow clock tile', async () => {
+    current = status();
+    await render(<BeRightBack vehicleId={V} />);
+    const banner = await screen.findByTestId('brb-banner');
+    expect(flat(banner).backgroundColor).toBe(dark.glass);
+    expect(flat(banner).borderRadius).toBe(22);
+    expect(screen.getByTestId('brb-tile', { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
