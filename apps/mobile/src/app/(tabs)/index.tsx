@@ -6,7 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BeRightBack, useVehicleStatus } from '@/components/be-right-back';
 import { Icon, LogoMark, Wordmark } from '@/components/icons';
 import { NoCodeCard } from '@/components/no-code';
-import { HowItWorks } from '@/components/no-plan';
+import { NoPlanStart } from '@/components/no-plan';
 import { PhotoHero } from '@/components/photo-hero';
 import { PushOffBanner } from '@/components/push-warning';
 import { PastDue } from '@/components/subscription';
@@ -208,6 +208,7 @@ export default function Home() {
           cachePolicy={photo ? 'memory' : undefined}
           recyclingKey={photo ?? undefined}
           topScrim={insets.top + 140}
+          dim={sub === null ? 0.45 : undefined}
         />
 
         <View style={s.top}>
@@ -289,23 +290,7 @@ export default function Home() {
             automatic permission prompt here (P6): the banner only asks on its button. */}
         {sub && <PushOffBanner pushReady={data?.pushReady} onChanged={reload} />}
 
-        {sub === null && (
-          <Card testID="home-no-plan" style={s.centerCard}>
-            <Text accessibilityRole="header" style={[typeScale.title, s.center, { color: c.fg }]}>
-              {t('homeNoPlanTitle')}
-            </Text>
-            <Text style={[typeScale.body, s.center, { color: c.muted }]}>
-              {t('homeNoPlanText')}
-            </Text>
-            <Button
-              label={t('homeNoPlanCta')}
-              onPress={() => router.push('/tarif')}
-              testID="home-plans"
-            />
-          </Card>
-        )}
-
-        {sub === null && newAccount && <HowItWorks />}
+        {sub === null && <NoPlanStart newAccount={newAccount} />}
 
         {sub && first && !decal && <NoCodeCard vehicle={first} onCreated={() => load()} />}
 

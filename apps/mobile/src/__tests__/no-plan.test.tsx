@@ -108,6 +108,27 @@ describe('Start without a plan', () => {
     expect(screen.getByText(t('sampleAlertTitle'))).toBeTruthy();
   });
 
+  it('shows the greyed photo, the real sticker and one Jetzt schützen button', async () => {
+    await inAlerts(<Home />);
+    expect(await screen.findByTestId('home-no-plan')).toBeTruthy();
+    // The bundled car photo, dimmed (not the owner's own photo).
+    expect(screen.getByTestId('hero-car', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('hero-dim', { includeHiddenElements: true })).toBeTruthy();
+    // The real 80 × 80 sticker (square) with the MUSTER overlay.
+    const decal = screen.getByTestId('sample-decal');
+    expect(decal).toBeTruthy();
+    expect(screen.getByTestId('sample-decal-image').props.source).toBe(
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- bundled picture
+      require('../../assets/images/sticker-80x80.png'),
+    );
+    expect(screen.getByText(t('sampleDecalOverlay'))).toBeTruthy();
+    // One „Jetzt schützen“ button that opens the plan.
+    expect(screen.getAllByLabelText(t('lockedCta'))).toHaveLength(1);
+    expect(t('lockedCta')).toBe('Jetzt schützen');
+    await fireEvent.press(screen.getByTestId('home-plans'));
+    expect(mockPush).toHaveBeenCalledWith('/tarif');
+  });
+
   it('a former customer sees the plain „no plan“ card only', async () => {
     mockNewAccount = false;
     await inAlerts(<Home />);

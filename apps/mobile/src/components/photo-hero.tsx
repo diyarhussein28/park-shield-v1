@@ -17,6 +17,7 @@ export function PhotoHero({
   cachePolicy,
   recyclingKey,
   topScrim,
+  dim,
 }: {
   source: ImageSource | number;
   height: number;
@@ -28,6 +29,8 @@ export function PhotoHero({
   recyclingKey?: string;
   /** Height in pt of an extra dark scrim at the top, so text over any photo keeps 4.5:1. */
   topScrim?: number;
+  /** 0 to 1: a navy veil over the whole photo (the „not protected“ Start shows it muted). */
+  dim?: number;
 }) {
   const c = useTheme();
   return (
@@ -48,6 +51,12 @@ export function PhotoHero({
         style={StyleSheet.absoluteFill}
         accessible={false}
       />
+      {dim ? (
+        <View
+          testID="hero-dim"
+          style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: dim }]}
+        />
+      ) : null}
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
           <LinearGradient id="photoFade" x1="0" y1="0" x2="0" y2="1">

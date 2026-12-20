@@ -365,7 +365,7 @@ describe('Start (Home)', () => {
     await show();
     expect(await screen.findByText(t('homeNoPlanTitle'))).toBeTruthy();
     expect(screen.queryByText(pt('portal.startTitle'))).toBeNull();
-    await fireEvent.press(screen.getByLabelText(t('homeNoPlanCta')));
+    await fireEvent.press(screen.getByLabelText(t('lockedCta')));
     expect(mockPush).toHaveBeenCalledWith('/tarif');
   });
 

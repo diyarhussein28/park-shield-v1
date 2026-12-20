@@ -1,16 +1,73 @@
 import { useRouter } from 'expo-router';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/icons';
-import { Button, Chip } from '@/components/ui';
+import { Button, Card, Chip, Title } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
 
-const SAMPLE_DECAL = require('../../assets/sample-decal.png');
+/* eslint-disable @typescript-eslint/no-require-imports -- bundled picture (Metro asset id) */
+// The real 80 × 80 sticker (square), the same artwork the owner gets.
+const STICKER = require('../../assets/images/sticker-80x80.png');
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
- * „So funktioniert ParkShield“ (design 2026-12-15 §A2) on Start for accounts that never had a plan: a
- * sample alert, the sample decal with a large „MUSTER“ over it (a bundled picture of code BEISPIEL,
- * which belongs to no vehicle: nothing here can be printed and used), and the three steps.
+ * Start without a plan (redesign 2027, frame 4.7): „Nicht geschützt“, the headline, the real sticker
+ * with a „MUSTER“ over it (a bundled picture of code BEISPIEL, which belongs to no vehicle: nothing
+ * here can be printed and used), the price line and the ONE button „Jetzt schützen“ to the plans.
+ * New accounts (never had a plan) also get the explainer below (`HowItWorks`).
+ */
+export function NoPlanStart({ newAccount }: { newAccount: boolean }) {
+  const c = useTheme();
+  const router = useRouter();
+  return (
+    <>
+      <View testID="home-no-plan" style={s.hero}>
+        <Chip tone="warn" dot>
+          {t('homeNoPlanChip')}
+        </Chip>
+        <Title highlight={t('homeNoPlanHighlight')} tone="yellow">
+          {t('homeNoPlanTitle')}
+        </Title>
+        <Text style={[typeScale.body, { color: c.muted }]}>{t('homeNoPlanText')}</Text>
+      </View>
+
+      <Card style={s.priceCard}>
+        <View
+          testID="sample-decal"
+          accessible
+          accessibilityLabel={`${t('sampleBadge')}: ${t('sampleDecalOverlay')}`}
+          style={[s.decal, { borderColor: c.glassBorder }]}
+        >
+          <Image
+            testID="sample-decal-image"
+            source={STICKER}
+            style={s.decalImage}
+            resizeMode="contain"
+          />
+          <View style={s.overlay} pointerEvents="none">
+            <Text style={[s.overlayText, { color: c.urgent, borderColor: c.urgent }]}>
+              {t('sampleDecalOverlay')}
+            </Text>
+          </View>
+        </View>
+        <View style={s.flex}>
+          <Text style={[typeScale.label, { color: c.fg, fontWeight: '700' }]}>
+            {t('homeNoPlanPrice')}
+          </Text>
+          <Text style={[typeScale.caption, { color: c.muted }]}>{t('homeNoPlanPriceSub')}</Text>
+        </View>
+      </Card>
+
+      <Button label={t('lockedCta')} onPress={() => router.push('/tarif')} testID="home-plans" />
+
+      {newAccount && <HowItWorks />}
+    </>
+  );
+}
+
+/**
+ * „So funktioniert ParkShield“ (design 2026-12-15 §A2) for accounts that never had a plan: a sample
+ * alert and the three steps.
  */
 export function HowItWorks() {
   const c = useTheme();
@@ -20,10 +77,7 @@ export function HowItWorks() {
     ['phone', t('howStep3')],
   ];
   return (
-    <View
-      testID="how-it-works"
-      style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}
-    >
+    <Card testID="how-it-works">
       <Text accessibilityRole="header" style={[typeScale.heading, { color: c.fg }]}>
         {t('howItWorksTitle')}
       </Text>
@@ -43,27 +97,13 @@ export function HowItWorks() {
         <Chip tone="neutral">{t('sampleBadge')}</Chip>
       </View>
 
-      <View
-        testID="sample-decal"
-        accessible
-        accessibilityLabel={`${t('sampleBadge')}: ${t('sampleDecalOverlay')}`}
-        style={[s.decal, { borderColor: c.border }]}
-      >
-        <Image source={SAMPLE_DECAL} style={s.decalImage} resizeMode="contain" />
-        <View style={s.overlay} pointerEvents="none">
-          <Text style={[s.overlayText, { color: c.urgent, borderColor: c.urgent }]}>
-            {t('sampleDecalOverlay')}
-          </Text>
-        </View>
-      </View>
-
       {steps.map(([icon, text]) => (
         <View key={icon} style={s.step}>
           <Icon name={icon} size={20} color={c.primary} />
           <Text style={[typeScale.body, s.flex, { color: c.fg }]}>{text}</Text>
         </View>
       ))}
-    </View>
+    </Card>
   );
 }
 
@@ -105,23 +145,24 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  hero: { gap: space.sm, alignItems: 'flex-start' },
+  priceCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   decal: {
-    alignSelf: 'center',
-    width: 200,
-    height: 200,
+    width: 80,
+    height: 80,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 10,
     overflow: 'hidden',
   },
-  decalImage: { width: '100%', height: '100%', opacity: 0.55 },
+  decalImage: { width: '100%', height: '100%', opacity: 0.7 },
   overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   overlayText: {
-    fontSize: 34,
+    fontSize: 14,
     fontWeight: '800',
-    letterSpacing: 4,
-    borderWidth: 3,
-    borderRadius: 8,
-    paddingHorizontal: 10,
+    letterSpacing: 1,
+    borderWidth: 2,
+    borderRadius: 5,
+    paddingHorizontal: 4,
     transform: [{ rotate: '-18deg' }],
     backgroundColor: 'rgba(255,255,255,0.85)',
   },
