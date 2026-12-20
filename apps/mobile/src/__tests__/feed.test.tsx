@@ -305,6 +305,47 @@ describe('Start (Home)', () => {
     expect(screen.queryByTestId('setup-strip')).toBeNull();
   });
 
+  it('„Alles ruhig“ never before it is known: not while the car and the set-up load', async () => {
+    api({});
+    const real = global.fetch as unknown as (url: string, init?: object) => Promise<Response>;
+    const asked: string[] = [];
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    global.fetch = jest.fn(async (url: string, init?: object) => {
+      const path = url.replace('https://api.test', '');
+      asked.push(path);
+      if (path === '/v1/me/protection' || path === '/v1/vehicles') await held;
+      return real(url, init);
+    }) as unknown as typeof fetch;
+    await show();
+    // The plan and the alerts are known, the car and its set-up not yet: no status card at all.
+    await waitFor(() => expect(asked).toContain('/v1/me/protection'));
+    await waitFor(() => expect(asked).toContain('/v1/app/alerts'));
+    await act(async () => {});
+    expect(screen.queryByTestId('home-quiet')).toBeNull();
+    expect(screen.queryByTestId('setup-strip')).toBeNull();
+    // Loaded, everything set up and an active code: now it is true.
+    await act(async () => release());
+    expect(await screen.findByTestId('home-quiet')).toBeTruthy();
+  });
+
+  it('„Alles ruhig“ is not shown when the set-up cannot be read', async () => {
+    api({});
+    const real = global.fetch as unknown as (url: string, init?: object) => Promise<Response>;
+    global.fetch = jest.fn(async (url: string, init?: object) => {
+      if (url.endsWith('/v1/me/protection')) throw new Error('offline');
+      return real(url, init);
+    }) as unknown as typeof fetch;
+    await show();
+    // The car with its active code is there (the tiles), but whether it is set up is unknown.
+    expect(await screen.findByTestId('home-view')).toBeTruthy();
+    await act(async () => {});
+    expect(screen.queryByTestId('home-quiet')).toBeNull();
+    expect(screen.queryByText(t('startQuietTitle'))).toBeNull();
+  });
+
   it('has the two tiles Bin gleich zurück and Aufkleber testen', async () => {
     api({ brb: { enabled: true, status: null } });
     await show();

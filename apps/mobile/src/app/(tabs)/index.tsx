@@ -155,9 +155,17 @@ export default function Home() {
     beRightBackUntil: sub ? brbUntil : null,
     next: nextStep,
   });
-  // „Alles ruhig“ only when the car has an active code; without one the code card says what to do.
-  const showCard =
-    Boolean(sub) && (card.kind !== 'quiet' || (Boolean(data) && (!first || Boolean(decal))));
+  // „Alles ruhig“ only when it is known to be true: the alerts, the vehicles and the set-up (from
+  // `/v1/me/protection`) are loaded, the set-up is complete and the car has an active code (without
+  // one the code card says what to do). While any of it is unknown, or the protection read failed,
+  // no status card at all.
+  const quietKnown =
+    Boolean(data) &&
+    vehicles !== null &&
+    summary !== null &&
+    summary.complete &&
+    Boolean(first && decal);
+  const showCard = Boolean(sub) && (card.kind !== 'quiet' || quietKnown);
 
   // The status chip: no active code beats everything, then a plan that ends, then the set-up steps.
   const status: { tone: 'ok' | 'warn' | 'urgent'; text: string } | null =
