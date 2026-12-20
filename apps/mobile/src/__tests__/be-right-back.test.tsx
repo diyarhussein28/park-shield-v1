@@ -109,6 +109,26 @@ describe('„Bin gleich zurück“ in the app', () => {
     expect(screen.getByText('Aktiv')).toBeTruthy();
   });
 
+  it('the vehicle list row (frame 5.2) opens the same sheet and gives way to the banner', async () => {
+    const view = await render(<BeRightBack vehicleId={V} mode="row" />);
+    const row = await screen.findByTestId('brb-open');
+    // A row of the glass list: the yellow clock tile, the title and the chevron.
+    expect(screen.getByTestId('row-icon-tile')).toBeTruthy();
+    expect(screen.getByTestId('row-chevron')).toBeTruthy();
+    expect(row.props.accessibilityLabel).toBe(t('brbButton'));
+    await fireEvent.press(row);
+    await fireEvent.press(screen.getByTestId('brb-activate'));
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      presetKey: 'BACK_FEW_MIN',
+      durationMin: 10,
+    });
+    // While a status runs the row is gone (the vehicle page shows the banner above its list).
+    expect(screen.queryByTestId('brb-open')).toBeNull();
+    await view.unmount();
+    await render(<BeRightBack vehicleId={V} mode="banner" />);
+    expect(await screen.findByTestId('brb-banner')).toBeTruthy();
+  });
+
   it('counts the custom text live and checks it like the API', async () => {
     await render(<BeRightBack vehicleId={V} />);
     await fireEvent.press(await screen.findByTestId('brb-open'));
