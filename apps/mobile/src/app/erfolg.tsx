@@ -1,4 +1,5 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { PLAN_LIMIT_DEFAULTS } from '@parkshield/shared/plans';
+import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from '@/components/celebration';
@@ -7,7 +8,7 @@ import { Button, Card, P, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { newCarHref } from '@/lib/car-setup';
 import { t } from '@/lib/i18n';
-import type { SubscriptionSummary } from '@/lib/portal';
+import type { PortalVehicle, SubscriptionSummary } from '@/lib/portal';
 import { getFlag } from '@/lib/prefs';
 import { permission } from '@/lib/push';
 import { space, type as typeScale, useTheme } from '@/theme/tokens';
@@ -99,13 +100,16 @@ function NextSteps() {
  * purchase, `kind=free` for complimentary access. The notification permission (our explanation first,
  * P6) is asked right after the payment (owner decision 2026-11-29); the car set-up asks again after the
  * car is created if it is still open. (The former second moment after the first QR code is gone: every
- * new car goes through the set-up's sticker step and test, Task 14.)
+ * new car goes through the set-up's sticker step and test, Task 14.) The target is decided before
+ * navigating (an owner who already has a car, e.g. a renewed plan, goes to Fahrzeuge, the set-up's own
+ * rule), so no later replace fights the notification screen pushed above it.
  */
 export default function Success() {
   const router = useRouter();
   const { kind } = useLocalSearchParams<{ kind?: string }>();
   // A Lifetime purchase is no subscription: „Ihr Abo läuft“ would be wrong (device test 2026-12-10).
   const [lifetime, setLifetime] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (kind !== 'paid') return;
@@ -126,8 +130,16 @@ export default function Success() {
   };
 
   const next = async () => {
-    // „Auto anlegen“ starts the car set-up (redesign 2027, frame 2.7 → 3.1).
-    router.replace(newCarHref);
+    setBusy(true);
+    // „Auto anlegen“ starts the car set-up (redesign 2027, frame 2.7 → 3.1); at the plan's vehicle
+    // limit there is nothing to create, so Fahrzeuge (read once here; offline: the set-up, which says
+    // what is wrong when creating).
+    const full = await api<{ vehicles: PortalVehicle[] }>('/v1/vehicles')
+      .then((r) => r.vehicles.length >= PLAN_LIMIT_DEFAULTS.vehicles)
+      .catch(() => false);
+    const target: Href = full ? '/fahrzeuge' : newCarHref;
+    router.replace(target);
+    setBusy(false);
     // Owner decision 2026-11-29: right after the payment, before anything else, the app asks for
     // notifications (alerts arrive by push only). The set-up asks again after the car if skipped.
     await askPush();
@@ -148,7 +160,12 @@ export default function Success() {
         </P>
       </View>
       <NextSteps />
-      <Button label={t('addCarCta')} onPress={() => void next()} testID="success-next" />
+      <Button
+        label={t('addCarCta')}
+        busy={busy}
+        onPress={() => void next()}
+        testID="success-next"
+      />
     </Screen>
   );
 }
