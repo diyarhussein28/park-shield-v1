@@ -81,6 +81,7 @@ export class SessionService {
         'u.id as userId',
         'u.email',
         'u.provisional_at',
+        'u.merged_into',
         'u.preferred_lang',
         'u.kind',
       ])
@@ -99,8 +100,10 @@ export class SessionService {
     };
     // Same shape as before pay first: a full session carries no `provisional` field.
     if (row.email !== null) return { ...base, email: row.email, kind: row.kind };
-    // No e-mail: only a provisional customer (CHECK users_email_or_provisional). Anything else is no session.
-    if (row.kind !== 'customer' || row.provisional_at === null) return null;
+    // No e-mail: only a provisional customer (CHECK users_email_or_provisional). Anything else is no session; so
+    // is one merged into an existing account („Konto sichern“ E3 revokes its sessions too, defence in depth).
+    if (row.kind !== 'customer' || row.provisional_at === null || row.merged_into !== null)
+      return null;
     return { ...base, email: null, kind: 'customer', provisional: true };
   }
 
