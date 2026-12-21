@@ -3257,8 +3257,11 @@ Images (same day, owner's OK): the 4 old images were replaced by **20 new ones**
 „ParkShield-Google-Ads-Bilder“ (8 × 1:1, 6 × 4:5, 6 × 1.91:1; local copies in
 `apps/mobile/assets/store/ads/drive/img21/`, git-ignored). Ad strength „Good“ (images 20/20, videos 9/20). After the save
 Google marked the ad **„Approved (limited)“ – Misleading Ad Design** (automated check, runs to a limited audience):
-most likely the images that show a lock screen or system-style notification („Sofort als Mitteilung“). When the asset
-review finishes, remove the assets Google names (or appeal); do not add more mock system notifications to ad images.
+checked the same evening: all 20 images are „Eligible“; the one disapproved asset was the **video
+„ParkShield YouTube Ad 15s 16x9 upload“ (youtu.be/uZD1mGPwmbY)**, whose cover frame shows an iOS-style notification
+banner. It was removed from the ad (now 8 videos); the ad status may show „Limited“ until Google re-reviews. Its 1:1
+and 9:16 versions stayed approved. Do not use mock system notifications in ad cover frames (a custom YouTube thumbnail
+without the banner may make the 16:9 version usable again).
 
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
 built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
