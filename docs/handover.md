@@ -4174,4 +4174,4 @@ MwSt.) and both store badges.
   („localhost“) and the dev-only Start note are covered. Sound: the real `ps_alert.wav` plus a synthesized bed; trending
   music can be added in the TikTok/Instagram app.
 - Local test data only: one fake `user_devices` row and `last_test_at` set on the local DB for the reel account.
-- Open with the owner: swap the KI car photo for a real one (then no label needed), wording changes.
+- **Owner approved draft 1 on 2026-12-21** (with the KI car photo and its label). Optional later: a real car photo (then no label needed).
