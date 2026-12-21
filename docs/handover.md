@@ -3242,6 +3242,18 @@ and the 3 € one then runs alone. Next: from 2026-12-21 read its cost per insta
 suggested). Keep the app in **one** account only from then on (Google's „Unfair advantage“ policy), and remember
 the second campaign keeps charging the bank account until it is paused.
 
+**Android campaign renewed (2026-12-21, owner decision):** „DE – Android – Installationen (Start)“ in Ads account
+205-243-7146 (Chrome `authuser=0`, and222row) runs again at **8 €/day with no end date** (it had ended 2026-12-20 after
+30 installs for 47,34 €; the 40,05 € credit is used up, the bank direct debit pays, balance 7,18 € due 2027-01-01).
+Videos: the owner uploaded six new 15 s ads unlisted to the Diyar Hussein channel (`ParkShield_YouTube_Ad_15s` and
+`ParkShield_Zugeparkt_YouTube_15s`, each 16:9 / 1:1 / 9:16: youtube.com/shorts/hg__piz46Bs, shorts/SQvwkryx7G8,
+shorts/8fPR46cpirw, shorts/XH6cpX7ILOQ, youtu.be/Fwa2VXa4aM8, youtu.be/uZD1mGPwmbY; sources in the Drive folder
+„google-ads“). The ad now has **9 videos**: these six plus the three 30 s „Erreichbar ohne Handynummer“ (the only old
+videos with installs); the 19 s, 35 s and 50 s ones were removed (no installs). The Diyar Hussein Google account is
+not signed in to Chrome any more (only and222row and fplcopilot.review), so new uploads go through the owner.
+Compressed copies (< 10 MB) are in `apps/mobile/assets/store/ads/drive/up15/` (git-ignored). Google may spend up to
+twice the daily budget on a single day; check cost per install after 3–4 days.
+
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
 built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
 `eas build -p ios --profile production --auto-submit-with-profile=testflight` (EAS build `3178d5f2`, submission
