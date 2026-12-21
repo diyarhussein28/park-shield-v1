@@ -22,6 +22,12 @@ export interface OrderRow {
   note: string | null;
   product: string;
   codeHint: string;
+  /** The in-house sticker of this order (2026-12-21): printed number and its stock page id. */
+  serial: string | null;
+  stickerId: string | null;
+  tokenStatus: string;
+  /** The order's sticker is reserved for the vehicle and still on our shelf. */
+  ownSticker: boolean;
   nickname: string | null;
   customerId: string | null;
   customer: string | null;

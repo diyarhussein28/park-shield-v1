@@ -1,3 +1,4 @@
+import { stickerSentOut } from '../vehicles/sticker-out';
 import {
   ConflictException,
   Inject,
@@ -112,10 +113,25 @@ export class OrdersService {
     ]);
     const free = welcome || granted > 0;
     const stock = await this.fromStock();
+    // One code from stock (2026-12-21): the vehicle's code is a sticker on our shelf, so the sticker
+    // we ship carries the same code (plus the chip). Not once that sticker went out: a further one
+    // is another sticker with a new code (change-over).
+    const decal = vehicle.decal;
+    const own =
+      stock && decal !== null && decal.changeOver === null
+        ? await this.db
+            .selectFrom('qr_tokens as t')
+            .innerJoin('token_batches as b', 'b.id', 't.batch_id')
+            .select(['t.serial_no', stickerSentOut('t.id').as('out')])
+            .where('t.id', '=', decal.tokenId)
+            .where('b.kind', '=', 'inhouse_nfc')
+            .executeTakeFirst()
+        : undefined;
+    const sameCode = Boolean(own && own.serial_no !== null && !own.out);
     return {
       selfPrint: { priceCents: 0 },
       // `stock`: the generic QR + NFC sticker from our stock (2026-11-27), no name or design printed.
-      shipped: { priceCents: free ? 0 : price, free, welcomePrint: welcome, stock },
+      shipped: { priceCents: free ? 0 : price, free, welcomePrint: welcome, stock, sameCode },
       // B1: what will be printed (the confirmation step shows it before the order is placed).
       personalization: {
         label: vehicle.nickname,
@@ -480,7 +496,7 @@ export class OrdersService {
       .execute();
     for (const t of active)
       await this.tags.transition(trx, t.id, 'revoked', 'stripe_webhook', 'paid_new_code');
-    const fresh = await this.tokens.issue(trx, vehicleId, null, 'stripe_webhook');
+    const fresh = await this.tokens.assign(trx, vehicleId, 'stripe_webhook');
     // The new code has the one design every decal has (column defaults, 2026-11-29).
     await trx
       .updateTable('decal_order_items')

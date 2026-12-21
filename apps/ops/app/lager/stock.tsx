@@ -34,6 +34,10 @@ export interface Stats {
   revoked: number;
   lowThreshold: number;
   low: boolean;
+  /** One code from stock (2026-12-21): the numbers new vehicles get their code from. */
+  fromStock: boolean;
+  assignRange: { from: number; to: number; fromLabel: string; toLabel: string } | null;
+  assignable: number;
 }
 
 const STAT_KEYS = [
@@ -82,6 +86,10 @@ export function StockView({
   const [found, setFound] = useState<Found['stickers'] | null>(null);
   const [stats, setStats] = useState(s0);
   const [lost, setLost] = useState<{ id: string; sure: boolean; note: string } | null>(null);
+  const [range, setRange] = useState({
+    from: s0?.assignRange ? String(s0.assignRange.from) : '',
+    to: s0?.assignRange ? String(s0.assignRange.to) : '',
+  });
   const canExport = me.permissions.includes('tokens.export');
 
   async function run(fn: () => Promise<unknown>, ok: string) {
@@ -130,6 +138,102 @@ export function StockView({
                   </div>
                 ))}
               </dl>
+            </Stack>
+          </Card>
+        )}
+        {stats && (
+          <Card>
+            <Stack gap={3}>
+              <Heading level={2} className="text-xl">
+                {t('opsStock.rangeTitle')}
+              </Heading>
+              <Text muted>{t('opsStock.rangeIntro')}</Text>
+              {!stats.fromStock && <Notice tone="info">{t('opsStock.rangeOnlyStock')}</Notice>}
+              {stats.assignRange ? (
+                stats.assignable > 0 ? (
+                  <Text>
+                    {t('opsStock.rangeCurrent', {
+                      from: stats.assignRange.fromLabel,
+                      to: stats.assignRange.toLabel,
+                      count: stats.assignable,
+                    })}
+                  </Text>
+                ) : (
+                  <Notice tone="warning">{t('opsStock.rangeEmpty')}</Notice>
+                )
+              ) : (
+                <Text muted>{t('opsStock.rangeNone')}</Text>
+              )}
+              <form
+                className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end"
+                aria-label={t('opsStock.rangeTitle')}
+                onSubmit={async (e: FormEvent) => {
+                  e.preventDefault();
+                  const from = Number(range.from);
+                  const to = Number(range.to);
+                  if (from > to) {
+                    setMsg({ tone: 'danger', text: t('opsStock.rangeInvalid') });
+                    return;
+                  }
+                  await run(
+                    () =>
+                      opsApi('/ops/v1/stickers/assign-range', {
+                        method: 'PUT',
+                        body: { range: { from, to } },
+                      }),
+                    t('opsStock.rangeSaved'),
+                  );
+                }}
+              >
+                <Field label={t('opsStock.rangeFrom')}>
+                  {({ id }) => (
+                    <Input
+                      id={id}
+                      type="number"
+                      required
+                      min={1}
+                      value={range.from}
+                      onChange={(e) => setRange({ ...range, from: e.target.value })}
+                    />
+                  )}
+                </Field>
+                <Field label={t('opsStock.rangeTo')}>
+                  {({ id }) => (
+                    <Input
+                      id={id}
+                      type="number"
+                      required
+                      min={1}
+                      value={range.to}
+                      onChange={(e) => setRange({ ...range, to: e.target.value })}
+                    />
+                  )}
+                </Field>
+                <Button type="submit" className="w-fit">
+                  {t('opsStock.rangeSave')}
+                </Button>
+              </form>
+              {stats.assignRange && (
+                <Button
+                  variant="secondary"
+                  className="w-fit"
+                  onClick={async () => {
+                    if (
+                      await run(
+                        () =>
+                          opsApi('/ops/v1/stickers/assign-range', {
+                            method: 'PUT',
+                            body: { range: null },
+                          }),
+                        t('opsStock.rangeSaved'),
+                      )
+                    )
+                      setRange({ from: '', to: '' });
+                  }}
+                >
+                  {t('opsStock.rangeClear')}
+                </Button>
+              )}
             </Stack>
           </Card>
         )}

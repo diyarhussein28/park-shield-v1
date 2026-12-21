@@ -1588,6 +1588,7 @@ const de = {
     vehicles: 'Fahrzeuge und Codes',
     plate: 'Kennzeichen',
     code: 'Code …{hint}',
+    sticker: 'Aufkleber {serial}',
     lastScan: 'Letzter Scan',
     lastTest: 'Letzter Test',
     channels: 'Kanäle',
@@ -1975,6 +1976,11 @@ const de = {
     packLabel: 'QR-Code des Aufklebers',
     pack: 'Verpacken',
     packed: 'Verpackt. Der Aufkleber gehört jetzt zu diesem Fahrzeug.',
+    packOwn:
+      'Für dieses Fahrzeug ist der Aufkleber {serial} reserviert; er trägt schon den Code des Fahrzeugs. Aus dem Lager holen, Chip beschreiben, prüfen und sperren, dann hier scannen.',
+    packOwnLink: 'Aufkleber {serial} öffnen (Chip)',
+    packOwnFallback:
+      'Ist er beschädigt oder nicht auffindbar, einen anderen freien Aufkleber scannen: Das Fahrzeug bekommt dann dessen Code, der bisherige funktioniert bis zum Test, spätestens 14 Tage nach dem Versand.',
     errNotInStock:
       'Dieser Code ist kein freier Aufkleber aus unserem NFC-Lager (Partner-Aufkleber, schon vergeben oder ausgesondert).',
     errNfcNotReady: 'Der Chip dieses Aufklebers ist noch nicht beschrieben, geprüft und gesperrt.',
@@ -2046,6 +2052,21 @@ const de = {
     exportZip: 'QR-Bilder (ZIP)',
     zipTooLarge: 'QR-Bilder nur für Chargen bis {max} Aufkleber',
     statsTitle: 'Bestand',
+    rangeTitle: 'Nummern für neue Fahrzeuge',
+    rangeIntro:
+      'Jedes neue Fahrzeug bekommt sofort den Code des freien Aufklebers mit der kleinsten Nummer aus diesem Bereich; genau diesen Aufkleber verschicken Sie später. Tragen Sie nur Nummern ein, deren Aufkleber gedruckt hier liegen.',
+    rangeOnlyStock: 'Gilt nur, solange Aufkleber aus dem Lager verschickt werden.',
+    rangeFrom: 'Von Nummer (z. B. 1 für PS-000001)',
+    rangeTo: 'Bis Nummer',
+    rangeSave: 'Nummern speichern',
+    rangeClear: 'Keine Nummern vergeben',
+    rangeCurrent: 'Vergeben wird aus {from} bis {to}: noch {count} frei.',
+    rangeNone:
+      'Keine Nummern gewählt: Neue Fahrzeuge bekommen einen eigenen Code ohne Aufkleber aus dem Lager.',
+    rangeEmpty:
+      'Alle Aufkleber dieses Bereichs sind vergeben: Neue Fahrzeuge bekommen jetzt einen Code ohne Aufkleber. Bitte den Bereich erweitern.',
+    rangeInvalid: '„Von“ darf nicht größer als „Bis“ sein.',
+    rangeSaved: 'Nummern gespeichert.',
     lowStock:
       'Nur noch {ready} Aufkleber sind bereit zum Verpacken (Warnung unter {threshold}). Bitte eine neue Charge drucken und programmieren.',
     stat_ready: 'Bereit zum Verpacken',
@@ -2087,6 +2108,7 @@ const de = {
     status_ready: 'Bereit zum Verpacken',
     status_in_stock: 'Im Lager',
     status_assigned: 'Einem Fahrzeug zugeordnet',
+    status_reserved: 'Für ein Fahrzeug reserviert, noch im Lager',
     status_revoked: 'Ausgesondert',
     reason: 'Grund: {reason}',
     stepWritten: 'Chip beschrieben',
@@ -2501,6 +2523,8 @@ const de = {
     k_fulfillment_old_code_grace_days:
       'Alter Code gilt nach Versand des Lager-Aufklebers noch (Tage)',
     k_stock_low_threshold: 'Warnung, wenn weniger Aufkleber bereit zum Verpacken sind als',
+    k_stock_assign_range:
+      'Aufkleber-Nummern für neue Fahrzeuge (auch im Aufkleber-Lager einstellbar)',
     k_health_email_failure_pct: 'E-Mail: kritisch ab Fehlerquote (%)',
     k_health_push_failure_pct: 'Push: kritisch ab Fehlerquote (%)',
     k_health_stripe_webhook_failures: 'Stripe: kritisch ab Webhook-Fehlern pro Tag',

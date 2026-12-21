@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql, type Transaction } from 'kysely';
 import type { FieldCrypto } from '../core/crypto';
 import { randomCrockford, sha256 } from '../core/crypto';
+import { SettingsService } from '../core/settings.service';
 import { CRYPTO } from '../core/tokens';
 import type { DB } from '../db/types.generated';
 import { TagsService, type TagActor } from './tags.service';
@@ -24,7 +25,55 @@ export class TokensService {
   constructor(
     @Inject(CRYPTO) private readonly crypto: FieldCrypto,
     @Inject(TagsService) private readonly tags: TagsService,
+    @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
+
+  /**
+   * The code a vehicle gets (registration, every new code). Owner decision 2026-12-21
+   * (docs/superpowers/specs/2026-12-21-one-code-from-stock-design.md): in stock mode it is the code
+   * of a real sticker from our in-house stock, so the QR code the owner prints himself is the code of
+   * the sticker we ship later, only its NFC chip is added. The lowest free serial number inside
+   * `stock.assign_range` (the stickers on hand, chosen in ops); `SKIP LOCKED` on the code row only, so
+   * two sign-ups at once never get the same sticker. Without such a sticker: a random code, as before.
+   */
+  async assign(
+    trx: Transaction<DB>,
+    vehicleId: string,
+    actor: TagActor = 'owner',
+  ): Promise<{ id: string; code: string; serial: number | null }> {
+    const range = await this.settings.get<{ from: number; to: number } | null>(
+      'stock.assign_range',
+      null,
+    );
+    if (range && (await this.settings.get('fulfillment.mode', 'on_demand')) === 'from_stock') {
+      const sticker = await trx
+        .selectFrom('qr_tokens as t')
+        .innerJoin('token_batches as b', 'b.id', 't.batch_id')
+        .select(['t.id', 't.code_enc', 't.serial_no'])
+        .where('t.status', '=', 'in_stock')
+        .where('t.vehicle_id', 'is', null)
+        .where('t.serial_no', '>=', range.from)
+        .where('t.serial_no', '<=', range.to)
+        .where('b.kind', '=', 'inhouse_nfc')
+        .orderBy('t.serial_no')
+        .limit(1)
+        .forUpdate('t')
+        .skipLocked()
+        .executeTakeFirst();
+      if (sticker) {
+        await this.tags.transition(
+          trx,
+          sticker.id,
+          'assigned',
+          actor,
+          'stock_registration',
+          vehicleId,
+        );
+        return { id: sticker.id, code: this.decrypt(sticker.code_enc), serial: sticker.serial_no };
+      }
+    }
+    return { ...(await this.issue(trx, vehicleId, null, actor)), serial: null };
+  }
 
   /**
    * A code for a vehicle, assigned at once (it works as soon as the sticker is on the car, no

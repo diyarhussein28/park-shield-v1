@@ -161,6 +161,16 @@ export const SETTINGS: Record<string, Def> = {
   'fulfillment.old_code_grace_days': { group: 'contracts', schema: int(1, 60), default: 14 },
   // Warn in ops when fewer in-house stickers than this are ready to pack (2026-11-27).
   'stock.low_threshold': { group: 'contracts', schema: int(0, 100000), default: 50 },
+  // The serial numbers a new vehicle may get (owner decision 2026-12-21: the stickers on hand, e.g.
+  // PS-000001 to PS-001000). Null: no stock code is handed out, every vehicle gets a random code.
+  'stock.assign_range': {
+    group: 'contracts',
+    schema: z
+      .object({ from: int(1, 9_999_999), to: int(1, 9_999_999) })
+      .refine((r) => r.from <= r.to, { message: 'from_after_to' })
+      .nullable(),
+    default: null,
+  },
 
   'health.sms_failure_pct': { group: 'health', schema: int(1, 100), default: 5 },
   'health.email_failure_pct': { group: 'health', schema: int(1, 100), default: 5 },

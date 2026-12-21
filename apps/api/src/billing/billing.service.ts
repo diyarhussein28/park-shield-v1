@@ -970,7 +970,7 @@ export class BillingService {
       for (const v of vehicles) {
         if (seen.has(v.vehicleId)) continue;
         seen.add(v.vehicleId);
-        const fresh = await this.tokens.issue(trx, v.vehicleId, null, 'system');
+        const fresh = await this.tokens.assign(trx, v.vehicleId, 'system');
         await trx
           .updateTable('qr_tokens')
           .set({ cta_header: v.cta_header, design_template_id: v.design_template_id })

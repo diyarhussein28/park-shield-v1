@@ -31,6 +31,7 @@ export interface StickerData {
     verifiedAt: string | null;
     lockedAt: string | null;
     ready: boolean;
+    reserved: boolean;
   };
 }
 interface Target {
@@ -130,7 +131,8 @@ export function StickerDetail({
       </OpsShell>
     );
   const s = data.sticker;
-  const workable = s.status === 'in_stock' && !s.lockedAt;
+  // A reserved sticker (the code of a vehicle since registration, 2026-12-21) gets its chip here too.
+  const workable = (s.status === 'in_stock' || s.reserved) && !s.lockedAt;
 
   async function call(path: string, body: unknown, ok: MessageKey) {
     const res = await opsApi<StickerData>(`/ops/v1/stickers/${id}${path}`, { body });
@@ -227,7 +229,9 @@ export function StickerDetail({
           <Stack gap={3}>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={s.ready ? 'success' : s.status === 'revoked' ? 'danger' : 'info'}>
-                {t(`opsSticker.status_${s.ready ? 'ready' : s.status}` as MessageKey)}
+                {t(
+                  `opsSticker.status_${s.reserved ? 'reserved' : s.ready ? 'ready' : s.status}` as MessageKey,
+                )}
               </Badge>
               {s.chip && <Badge>{s.chip}</Badge>}
               {s.revokeReason && (
