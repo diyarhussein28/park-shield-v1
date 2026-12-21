@@ -4070,5 +4070,11 @@ that same sticker's chip and ships it. One code per car from the first day, no c
   (`ownSticker`); „Beschädigt“ and „Charge verloren“ check and lock the row inside the transaction, so a code a
   sign-up just took cannot be revoked; after „Sperren“ and a new code the open order packs the new reserved
   sticker; the batch print file and export keep reserved stickers (they must exist on paper).
-- **Rollout:** test server first. Production needs the owner's OK: `fulfillment.mode = from_stock` and the
-  numbers on hand chosen in ops. Existing cars keep their code.
+- **Rollout:** test server `9621e14` (2026-12-21). **Production `v1.0.20` = `3fe853b`** (2026-12-21, owner's OK):
+  the server part only, applied on top of `v1.0.19` without the unreleased work on `main` (pay first, app
+  1.7.0 server parts and their migrations); `main` records it with the merge `6094561` (`-s ours`, main already had
+  the same change), so later tags from `main` contain it. Production `fulfillment.mode = from_stock` since then
+  (SQL with an audit row). **Open for the owner:** choose the numbers on hand on production's stock page; until
+  then new cars get a random code as before. From the switch on, every production order waits for packing in
+  ops (nothing goes to a print partner). The 1.6.0 app still shows the old „neuer Code“ line on the print
+  confirmation until 1.7.0. Existing cars keep their code.
