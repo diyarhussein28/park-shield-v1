@@ -71,6 +71,7 @@ export async function pickPhoto(): Promise<string | null> {
 
 /** Copies a picked image into the document directory as this vehicle's photo; returns its URI. */
 export async function saveVehiclePhoto(vehicleId: string, pickedUri: string): Promise<string> {
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- anchored, fixed 36-char class, no nested quantifier; the id is our own vehicle id
   if (!ID.test(vehicleId)) throw new Error('invalid_vehicle');
   const ext = /\.(png|heic|webp)$/i.exec(pickedUri)?.[1]?.toLowerCase() ?? 'jpg';
   const name = `vehicle-${vehicleId}-${Date.now()}.${ext}`;
