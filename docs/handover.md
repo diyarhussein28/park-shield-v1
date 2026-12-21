@@ -4078,3 +4078,20 @@ that same sticker's chip and ships it. One code per car from the first day, no c
   then new cars get a random code as before. From the switch on, every production order waits for packing in
   ops (nothing goes to a print partner). The 1.6.0 app still shows the old „neuer Code“ line on the print
   confirmation until 1.7.0. Existing cars keep their code.
+
+## 90. Release 1.7.0 to the stores (2026-12-21, owner „نعم، ابدأ“)
+
+- **Before:** CI on `main` was red since the car-photo commit (Semgrep `regex_dos` false positive on the vehicle-id
+  check in `apps/mobile/src/lib/vehicle-photo.ts`): suppressed with a reason (`6e7296b`). The owner reported that the
+  lawyer confirmed every open point of `LEGAL_REVIEW.md` §23 (no Apple „tracking“, consent text, privacy §4, the
+  1.7.0 privacy labels). The Lifetime store withdrawal line went back to the approved text (`2e48b31`, a „Diesen
+  Tarif“ variant waits for the lawyer, `LEGAL_REVIEW.md` §25). The owner reports the Android checks of §88 as done.
+- **Server:** test server `2e48b31`; extra production backup by hand (restore check ok); **`park-shield.de` runs
+  `v1.0.21` (= `2e48b31`)**: migrations `20261220000000`–`…0300` applied, `GET /v1/app/signup-mode` →
+  `{"payFirst":false,"couponsEnabled":true}`, `/datenschutz#werbemessung` live, no errors in the logs.
+- **Store builds from `2e48b31`** (profile `production`, server `park-shield.de`, channel `production`): iOS
+  **1.7.0 (22)** EAS `76fe1ae6`, uploaded with `eas submit --profile testflight` (submission `9c315109`); Android
+  **1.7.0 (22)** EAS `d8c15510` (AAB).
+- **App Store Connect:** version **1.7.0** created; German „What's New“, the shortened App Review notes and the
+  description line „kein Tracking ohne Ihre Einwilligung“ saved (texts in `docs/store-listing.md`); App Privacy
+  published with the four 1.7.0 changes; release „Automatically release this version“ (as for 1.6.0).

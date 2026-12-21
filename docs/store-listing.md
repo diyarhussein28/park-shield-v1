@@ -151,6 +151,34 @@ shows an App Store offer code, which the customer redeems in Apple's own offer-c
 other or cheaper products are sold. During this review the feature is switched off on our server, so the link is
 not shown; we are happy to switch it on and send a test coupon if you want to see it.“
 
+### Notes and „What's New“ as submitted for 1.7.0 (2026-12-21)
+
+The old notes had grown to 3945 of 4000 characters (with outdated lines on the mobile number). For 1.7.0 they were
+replaced by a shorter text in App Store Connect: 1. screen recordings, 2. purpose and audience, 3. login (e-mail only,
+optional SMS number, sandbox, „Aufkleber testen“, blocking, account deletion Konto → Datenschutz-Einstellungen →
+Konto löschen, language, demo), 4. new in 1.7.0 (design; plan screen with yearly and Lifetime, „Vertrag,
+Verlängerung und Widerruf“, AGB/privacy links, „Käufe wiederherstellen“, „Gutscheincode“ via Apple's offer-code
+sheet; optional ad measurement: asked once, Google Analytics for Firebase only after „Zustimmen“, no AdSupport, no
+IDFA, no user id, not linked, so no tracking and no ATT prompt), 5. external services (adds Google Analytics for
+Firebase, only after consent), 6. region. Pay first is off in production, so its paragraph below was not added.
+
+„What's New“ (German):
+
+> • Neues Design: Start, Warnungen, Fahrzeuge und Konto sind übersichtlicher – mit Ihrem Auto und dem nächsten
+> Schritt auf einen Blick.
+> • Neue Tarifseite: Jahrestarif oder einmal Lifetime, klar nebeneinander.
+> • Die Glocke auf der Startseite zeigt, wie viele Warnungen offen sind.
+> • Ihr Autofoto wird ganz gezeigt und erst mit „Speichern“ übernommen.
+> • Datenschutz: Sie entscheiden, ob wir die Wirkung unserer Werbung messen dürfen – nur mit Ihrer Einwilligung,
+> jederzeit änderbar.
+> • Viele kleine Verbesserungen und Fehlerbehebungen.
+
+Google Play release notes (the same without the iPhone-only measurement line).
+
+App Privacy published 2026-12-21 as in the table below: Coarse Location (Analytics, not linked), Product
+Interaction (Analytics, Developer's Advertising or Marketing, not linked), Device ID (+ Analytics, + Developer's
+Advertising or Marketing, linked), Purchase History (+ Analytics, linked); tracking „No“ everywhere.
+
 ### Notes addition for version 1.7.0 (pay first)
 
 Add this paragraph to the notes above when 1.7.0 is submitted:
