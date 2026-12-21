@@ -872,9 +872,6 @@ const de = {
   storeCancelButton: 'Bei {store} kündigen',
   storeWithdrawText:
     'Dieses Abo haben Sie über {store} gekauft. Über Widerruf und Erstattung entscheidet {store}. Beantragen Sie die Erstattung direkt dort.',
-  // TODO [LEGAL REVIEW] the same withdrawal information for a Lifetime purchase, only „Tarif“ for „Abo“.
-  storeWithdrawTextLifetime:
-    'Diesen Tarif haben Sie über {store} gekauft. Über Widerruf und Erstattung entscheidet {store}. Beantragen Sie die Erstattung direkt dort.',
   storeRefundButton: 'Erstattung bei {store} beantragen',
   storeWithdrawFormNote: 'Sie können uns Ihren Widerruf zusätzlich mit diesem Formular mitteilen.',
   storeReceipts:
@@ -1770,8 +1767,6 @@ const en: Record<Key, string> = {
   storeCancelButton: 'Cancel at {store}',
   storeWithdrawText:
     'You bought this subscription through {store}. {store} decides on withdrawal and refunds. Please request the refund there.',
-  storeWithdrawTextLifetime:
-    'You bought this plan through {store}. {store} decides on withdrawal and refunds. Please request the refund there.',
   storeRefundButton: 'Request a refund from {store}',
   storeWithdrawFormNote: 'You can also tell us about your withdrawal with this form.',
   storeReceipts:

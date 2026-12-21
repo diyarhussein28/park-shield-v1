@@ -473,7 +473,6 @@ describe('Lifetime never says „Abo“ (owner recording 2026-12-20)', () => {
       for (const key of [
         'payStoreSecureIosLifetime',
         'payStoreSecureAndroidLifetime',
-        'storeWithdrawTextLifetime',
         'storeReceiptsLifetime',
         'welcomeCtaTextLifetime',
         'planRowLifetime',

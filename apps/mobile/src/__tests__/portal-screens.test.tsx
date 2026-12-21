@@ -1962,14 +1962,13 @@ describe('owner recordings 2026-12-20', () => {
     mockScreenOptions = {};
   });
 
-  it('Lifetime bought at Apple: the plan screen says „Tarif“ and „Kauf“, never „Abo“', async () => {
+  it('Lifetime bought at Apple: „Tarif“ and „Kauf“; the withdrawal line stays the approved legal text', async () => {
     storePlan({ interval: 'lifetime', lifetime: true, currentPeriodEnd: null });
     await render(<Account />);
     const store = t('storeNameApple');
     expect(await screen.findByText(t('storeReceiptsLifetime', { store }))).toBeTruthy();
-    expect(screen.getByText(t('storeWithdrawTextLifetime', { store }))).toBeTruthy();
+    expect(screen.getByText(t('storeWithdrawText', { store }))).toBeTruthy();
     expect(screen.queryByText(t('storeReceipts', { store }))).toBeNull();
-    expect(screen.queryByText(t('storeWithdrawText', { store }))).toBeNull();
     expect(mockScreenOptions.title).toBe(t('planRowLifetime'));
   });
 

@@ -1789,13 +1789,12 @@ export function ContractCard({
 }
 
 /**
- * „Über Widerruf und Erstattung entscheidet {store}“ for a store purchase: „Dieses Abo“, or for Lifetime
- * (paid once, no subscription) „Diesen Tarif“ (owner's recording 2026-12-20).
+ * „Über Widerruf und Erstattung entscheidet {store}“ for a store purchase. A legal text: Lifetime keeps the
+ * lawyer-approved wording too; a Lifetime variant („Diesen Tarif“) waits for the lawyer (2026-12-21,
+ * LEGAL_REVIEW.md §25).
  */
 export const storeWithdrawText = (sub: SubscriptionSummary) =>
-  t(isLifetimePlan(sub) ? 'storeWithdrawTextLifetime' : 'storeWithdrawText', {
-    store: storeName(sub.provider),
-  });
+  t('storeWithdrawText', { store: storeName(sub.provider) });
 
 /** „Belege für Ihr Abo“ from the store, or for Lifetime „für Ihren Kauf“ (2026-12-20). */
 export const storeReceiptsText = (sub: SubscriptionSummary | null | undefined) =>

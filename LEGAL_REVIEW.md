@@ -756,6 +756,9 @@ for consent. What changed, so a review finds it:
 - **Open for the lawyer:** confirm the final consent-screen text (`apps/mobile/src/lib/i18n.ts`
   `measureTitle` / `measureText`) and the §4 paragraph; confirm that Google may be listed under the Google Ads
   data processing terms; App Store privacy labels for 1.7.0 (`docs/store-listing.md`).
+- **Answered 2026-12-21 (owner):** the lawyer confirmed every point above: importing the install into Google Ads
+  is not Apple „tracking“ (no ATT prompt, no „Used to track you“), the consent-screen text, the §4 paragraph,
+  Google under the Google Ads data processing terms and the 1.7.0 privacy labels.
 
 ## 24. Pay first, e-mail right after (2026-12-20, app 1.7.0, behind `signup.pay_first`, off)
 
@@ -803,3 +806,11 @@ contract rows, in the same step (as the account's own contract rows are deleted)
 **Texts to see before the switch goes on:** the new German app texts and the e-mail `secure_account_code` are listed
 in [`docs/pay-first-copy-changes.md`](docs/pay-first-copy-changes.md). The paywall buttons, the immediate-start
 declaration and the renewal sentence are unchanged.
+
+## 25. Lifetime wording in the app (2026-12-21, app 1.7.0)
+
+App 1.7.0 avoids „Abo“ for Lifetime buyers in plain UI texts (plan row, receipts line, store payment line). The
+**withdrawal line** for a store purchase is a legal text, so it stays the approved wording for Lifetime too
+(„Dieses Abo haben Sie über {store} gekauft. Über Widerruf und Erstattung entscheidet {store} …“). Open for the
+lawyer: may it say „Diesen Tarif“ for a Lifetime purchase? Same question for `stickerNotice` and
+`printPersonalNotice`, which say „Widerruf des Abos“ also to Lifetime buyers.
