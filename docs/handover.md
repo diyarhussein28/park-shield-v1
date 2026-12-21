@@ -4114,3 +4114,28 @@ that same sticker's chip and ships it. One code per car from the first day, no c
   `docs/store-listing.md` and sends it for review (managed publishing is off, so it goes live on approval).
 - **After both are live (§49):** tag `app-v1.7.0` = `2e48b31`, raise `version` to `1.8.0` on `main`; then the
   Google Ads iOS campaign and the Apple Ads pause (§85 step 7).
+
+## 91. iOS 1.7.0 live, Google Ads iOS campaign built with the owner (2026-12-21)
+
+- **iOS 1.7.0 (22) is live:** App Review approved it 2026-12-21 17:37 and it was released automatically („Ready for
+  Distribution“, build 22 = EAS `76fe1ae6`, commit `2e48b31`, profile `production`, API `park-shield.de`). Checked in
+  the build logs: `@react-native-firebase/analytics` with `withoutAdIdSupport` (FirebaseAnalyticsCore /
+  GoogleAppMeasurementCore, no AdSupport, no AppTrackingTransparency, no `NSUserTrackingUsageDescription`),
+  `GoogleService-Info.plist` copied, Info.plist written with `FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO`, the four
+  `GOOGLE_ANALYTICS_DEFAULT_ALLOW_*` = NO, IDFV off, ad-network registration YES, `SKAdNetworkItems` =
+  `cstr6suwn9.skadnetwork`. The `production` update channel has no update for runtime 1.7.0, so the build runs its own
+  JS. App Privacy (published) declares no tracking. Production `v1.0.21` = `2e48b31`: `/datenschutz#werbemessung` live.
+- **Why Google Ads saw only the Android app:** the Firebase iOS app had **no App Store ID**. Set to `6838108115` in
+  Firebase → Project settings → iOS app `de.parkshield.app` (Team ID was already set). After that the Ads conversion
+  wizard lists „ParkShield (iOS)“ from GA4 property `571066423`.
+- **Conversion created** in Ads account 673-601-8891 (the fplcopilot Google account; `authuser=2` in the owner's Mac
+  Chrome): „parkshield-f4861 – de.parkshield.app (iOS) First open“, source Mobile App (Firebase), category Download,
+  **Primary**, count One, 30 days, „Awaiting conversions“. Google Play was added again as a data source in the same
+  wizard so the Android conversion „de.parkshield.app (Android) installs …“ (Google Play, Primary, Active) stays as it
+  was.
+- **Note:** the Android campaign now runs in the other Ads account (205-243-7146, §80 addendum) and the iOS campaign
+  is built in 673-601-8891. iOS and Android app campaigns serve different devices and store listings, so they do not
+  meet in one auction; if Google ever flags „Unfair advantage“, move one of them.
+- **Next (one step at a time with the owner):** app campaign „DE – iOS – Installationen“ (iOS app `6838108115`,
+  Germany presence, German, 8 €/day, install volume), assets (videos from the §80 list, iPhone images, 5 headlines /
+  5 descriptions), the owner checks and publishes, Apple Ads „DE – Suche – Allgemein“ paused the same day.
