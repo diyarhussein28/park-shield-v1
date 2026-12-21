@@ -4095,3 +4095,10 @@ that same sticker's chip and ships it. One code per car from the first day, no c
 - **App Store Connect:** version **1.7.0** created; German „What's New“, the shortened App Review notes and the
   description line „kein Tracking ohne Ihre Einwilligung“ saved (texts in `docs/store-listing.md`); App Privacy
   published with the four 1.7.0 changes; release „Automatically release this version“ (as for 1.6.0).
+- **iOS 1.7.0 (22) submitted for App Review 2026-12-21, 02:51** (build 22 picked, never 20/21: those are the
+  TestFlight builds against the test server); status „Waiting for Review“, released automatically on approval.
+- **Android 1.7.0 (22):** the AAB (73 MB, `~/Downloads/ParkShield-1.7.0-22-production.aab` on the owner's Mac) is too
+  big for the browser upload tool; the owner uploads it to Play **production** (Germany) with the release notes from
+  `docs/store-listing.md` and sends it for review (managed publishing is off, so it goes live on approval).
+- **After both are live (§49):** tag `app-v1.7.0` = `2e48b31`, raise `version` to `1.8.0` on `main`; then the
+  Google Ads iOS campaign and the Apple Ads pause (§85 step 7).
