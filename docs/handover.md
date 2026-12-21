@@ -3261,7 +3261,9 @@ checked the same evening: all 20 images are „Eligible“; the one disapproved 
 „ParkShield YouTube Ad 15s 16x9 upload“ (youtu.be/uZD1mGPwmbY)**, whose cover frame shows an iOS-style notification
 banner. It was removed from the ad (now 8 videos); the ad status may show „Limited“ until Google re-reviews. Its 1:1
 and 9:16 versions stayed approved. Do not use mock system notifications in ad cover frames (a custom YouTube thumbnail
-without the banner may make the 16:9 version usable again).
+without the banner may make the 16:9 version usable again). The iOS campaign „DE – iOS – Installationen“ (673-601-8891,
+10 €/day) got the same verdict after its review (32 of 33 assets approved, all 20 images); the same video was removed
+there too (now 5 videos).
 
 **Google Ads promotions (checked 2026-12-21, Billing → Promotions):** both accounts have the same offer „Get €400 credit
 for spending €400“, **expiring 2027-02-14**: 205-243-7146 (Android) had spent 66,18 €, 673-601-8891 (iOS) 7,10 €. The
