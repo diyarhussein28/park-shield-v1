@@ -3253,6 +3253,12 @@ videos with installs); the 19 s, 35 s and 50 s ones were removed (no installs). 
 not signed in to Chrome any more (only and222row and fplcopilot.review), so new uploads go through the owner.
 Compressed copies (< 10 MB) are in `apps/mobile/assets/store/ads/drive/up15/` (git-ignored). Google may spend up to
 twice the daily budget on a single day; check cost per install after 3–4 days.
+Images (same day, owner's OK): the 4 old images were replaced by **20 new ones** from the Drive folder
+„ParkShield-Google-Ads-Bilder“ (8 × 1:1, 6 × 4:5, 6 × 1.91:1; local copies in
+`apps/mobile/assets/store/ads/drive/img21/`, git-ignored). Ad strength „Good“ (images 20/20, videos 9/20). After the save
+Google marked the ad **„Approved (limited)“ – Misleading Ad Design** (automated check, runs to a limited audience):
+most likely the images that show a lock screen or system-style notification („Sofort als Mitteilung“). When the asset
+review finishes, remove the assets Google names (or appeal); do not add more mock system notifications to ad images.
 
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
 built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
