@@ -3263,6 +3263,11 @@ banner. It was removed from the ad (now 8 videos); the ad status may show „Lim
 and 9:16 versions stayed approved. Do not use mock system notifications in ad cover frames (a custom YouTube thumbnail
 without the banner may make the 16:9 version usable again).
 
+**Google Ads promotions (checked 2026-12-21, Billing → Promotions):** both accounts have the same offer „Get €400 credit
+for spending €400“, **expiring 2027-02-14**: 205-243-7146 (Android) had spent 66,18 €, 673-601-8891 (iOS) 7,10 €. The
+credit comes only after 400 € of real ad spend in that account by the deadline; at 8 €/day (Android) and 10 €/day
+(iOS, once it runs) both accounts would reach it. Do not raise budgets only to hit the threshold.
+
 **iOS 1.5.0 (16) submitted for App Review (2026-12-16, ~23:07 local, owner instruction „submit it apple store“):**
 built from `main` (`42397cf`; the app is 1.4.0 plus the version number) with
 `eas build -p ios --profile production --auto-submit-with-profile=testflight` (EAS build `3178d5f2`, submission
