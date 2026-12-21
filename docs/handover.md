@@ -4153,3 +4153,25 @@ that same sticker's chip and ships it. One code per car from the first day, no c
 - **Next (one step at a time with the owner):** app campaign „DE – iOS – Installationen“ (iOS app `6838108115`,
   Germany presence, German, 8 €/day, install volume), assets (videos from the §80 list, iPhone images, 5 headlines /
   5 descriptions), the owner checks and publishes, Apple Ads „DE – Suche – Allgemein“ paused the same day.
+
+## 92. Product reel for app 1.7.0 (Instagram / TikTok, 2026-12-21)
+
+The old product video showed the pre-redesign screens, so a new 9:16 reel (25 s, German, „Sie“, no voice) was cut
+from **real 1.7.0 screens**: two iOS simulators (owner iPhone 17 Pro in Expo Go, finder iPhone 15 Pro in Safari)
+against the local dev stack. It shows a paid test account, the scanner page (`/s/<code>`, „Fahrzeug versperrt
+Ausfahrt“ → „Warnung senden“), the alert screen with „Ich komme“, the finder's page turning to „Der Fahrzeughalter ist
+unterwegs“, Start („Geschützt · Alles ruhig“) and Fahrzeuge. Also: the real 80 × 80 stock sticker rendered with
+`layoutStockSticker`, the real shield+QR logo and an end card with 19,99 € / Jahr or 29,99 € einmalig (incl. 19 %
+MwSt.) and both store badges.
+
+- Files (git-ignored): `.local/reel/ParkShield_Reel_App17_9x16.mp4` (master), `…_upload.mp4` (3 MB), `…_cover.jpg`.
+  Sources and scripts in `.local/reel/v17/` (`render.py` scenes/captions, `audio.py`, recordings `scan_rec.mp4` /
+  `owner_rec.mp4`, frames in `seg/*Full`). Re-render: `python render.py --still <t>` for checks, then
+  `--out video_noaudio.mp4`, `python audio.py`, mux with loudnorm (−14 LUFS).
+- Honesty points: the app's default car photo (`hero-car.jpg`) is a Gemini image, so the Start scene carries
+  „Auto-Foto: Beispielbild, KI-generiert“; the push banner is drawn in post with the real push text („Neue Warnung zu
+  Ihrem Fahrzeug. Tippen Sie für Details.“) because Expo Go has no Firebase; the local Safari address bar
+  („localhost“) and the dev-only Start note are covered. Sound: the real `ps_alert.wav` plus a synthesized bed; trending
+  music can be added in the TikTok/Instagram app.
+- Local test data only: one fake `user_devices` row and `last_test_at` set on the local DB for the reel account.
+- Open with the owner: swap the KI car photo for a real one (then no label needed), wording changes.
