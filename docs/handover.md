@@ -3264,6 +3264,9 @@ and 9:16 versions stayed approved. Do not use mock system notifications in ad co
 without the banner may make the 16:9 version usable again). The iOS campaign „DE – iOS – Installationen“ (673-601-8891,
 10 €/day) got the same verdict after its review (32 of 33 assets approved, all 20 images); the same video was removed
 there too (now 5 videos).
+Budget (owner decision 2026-12-22): the Android campaign goes to **10 €/day from 2026-12-23** through the one-time
+automated rule „Android Budget 10 EUR ab 23.12.“ (Tools → Bulk actions → Rules, rule id 63266957, runs 2026-12-23
+00:00–01:00 CET, e-mail to the account owner on changes or errors). Check the campaign budget shows 10 € afterwards.
 
 **Google Ads promotions (checked 2026-12-21, Billing → Promotions):** both accounts have the same offer „Get €400 credit
 for spending €400“, **expiring 2027-02-14**: 205-243-7146 (Android) had spent 66,18 €, 673-601-8891 (iOS) 7,10 €. The
