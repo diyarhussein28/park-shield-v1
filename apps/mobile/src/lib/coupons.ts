@@ -172,8 +172,25 @@ let pending: string | null = null;
 export const setPendingCoupon = (code: string) => {
   pending = code.trim() || null;
 };
+/** Like `setPendingCoupon`, but never overrides one already pending (a partner link wins). */
+export const setDefaultCoupon = (code: string) => {
+  if (pending === null) pending = code.trim() || null;
+};
 export const takePendingCoupon = (): string | null => {
   const code = pending;
   pending = null;
   return code;
 };
+
+/**
+ * Christmas 2026/27 campaign (owner decision 2026-12-22): 25 % off, applied automatically on the
+ * paywall — nobody types a code. Needs a matching store coupon `WEIHNACHT25` created in ops (25 %,
+ * yearly + Lifetime) with the kill switch `promo.store_enabled` on; without it the silent check
+ * fails and the paywall just shows the normal prices (the banner still shows while the campaign runs,
+ * since it is a date, not a server read).
+ */
+export const CHRISTMAS_PROMO = { code: 'WEIHNACHT25', pct: 25 } as const;
+const CHRISTMAS_START = new Date('2026-12-23T00:00:00+01:00');
+const CHRISTMAS_END = new Date('2027-01-02T00:00:00+01:00');
+export const christmasPromoActive = (now = new Date()) =>
+  now >= CHRISTMAS_START && now < CHRISTMAS_END;

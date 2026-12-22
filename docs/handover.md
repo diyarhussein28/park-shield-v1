@@ -4218,3 +4218,42 @@ Owner request: a Meta app install campaign for iOS only, 10 €/day for 5 days. 
   contains AI-made people; if so tick „Ad includes media created or edited with AI“.
 - **Measurement:** Meta reports link clicks only; installs are seen in App Store Connect (App Analytics → sources) and
   the Google Ads iOS conversion. No pixel on `park-shield.de` (privacy policy unchanged).
+
+## 94. Christmas campaign on the paywall: automatic 25 % off (2026-12-22, app code built, not deployed)
+
+**Why:** 117 downloads but no real payment yet (§86). Owner wants a holiday push on the existing paywall until
+1 January 2027: a Christmas-looking banner and a 25 % discount applied **without the customer typing a code**.
+
+**Built** (`apps/mobile/src/lib/coupons.ts`, `apps/mobile/src/app/tarif.tsx`, `apps/mobile/src/lib/i18n.ts`):
+reuses the store-coupon mechanism (§76/§76a/§76b, `docs/runbooks/store-coupons.md`), not a new discount path.
+
+- `CHRISTMAS_PROMO = { code: 'WEIHNACHT25', pct: 25 }` and `christmasPromoActive(now)`: true from
+  2026-12-23T00:00 to 2027-01-01T24:00 (Europe/Berlin), a plain date check (no server read, so it needs no new
+  release to start or stop on time once shipped).
+- `setDefaultCoupon(code)`: like `setPendingCoupon` (the existing `/app/gutschein/<code>` partner-link
+  mechanism) but never overrides a code already pending — a partner link still wins.
+- The paywall (`tarif.tsx`), on mount, while store billing is used: `setDefaultCoupon('WEIHNACHT25')` when the
+  campaign is active. `CouponField` (unchanged) then checks and reserves it by itself, exactly as it already
+  does for a partner link: the customer sees the discounted price appear without opening or typing anything.
+  A Christmas banner (`Banner tone="info"`, new i18n key `paywallChristmasBanner`, DE + EN) shows above the
+  title while the campaign runs, naming the 25 % and the end date. No new illustration or screen redesign —
+  that is the separate app-redesign project (§86); this is scoped to ship in a week without it.
+- Tests: `coupons.test.ts` (date window, partner link priority); `tsc`/`eslint` clean; existing paywall/coupon
+  tests (`paywall-plans.test.tsx`, `paywall-later.test.tsx`) still green. No new screen-render test for the
+  banner itself (time-boxed); not run on a simulator or device (no mobile runtime in this session).
+
+**Still open before it does anything for a real customer:**
+
+1. **Production coupon, in ops** (`docs/runbooks/store-coupons.md` §2–3): switch on
+   „Store-Gutscheine: Codes prüfen und reservieren“ (`promo.store_enabled`, currently off in production, on
+   only on the test server), wait ≤ 10 min for the Apple custom codes, then create the store coupon itself:
+   code `WEIHNACHT25`, 25 %, „Gilt für“ both terms, a high usage limit, „Gültig bis“ 2027-01-02. Without this
+   the app's silent check just fails and the paywall shows normal prices (the banner still shows: it is a date,
+   not a server read — do not ship the app part before the ops part, or the banner would promise a discount
+   that is not there yet).
+2. **Ship the app part**: no native change, so an EAS Update to `preview` (test) then `production` is enough —
+   no new store build or review (`docs/handover.md` §37 on EAS Update channels).
+3. Test on the test server first (ops coupon there, then the EAS Update to `preview`): open the paywall, confirm
+   the banner and the auto-applied price, buy once with a sandbox/test purchase.
+4. The website/Stripe fallback path (test environments, resubscribing without the store) is **not** covered —
+   that uses Stripe's own promo codes, a different system; out of scope for this week.

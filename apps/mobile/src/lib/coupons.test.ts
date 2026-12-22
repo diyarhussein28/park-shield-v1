@@ -3,6 +3,8 @@ import Purchases from 'react-native-purchases';
 import { Platform } from 'react-native';
 import {
   buyCoupon,
+  christmasPromoActive,
+  setDefaultCoupon,
   setPendingCoupon,
   syncAppleRedemption,
   takePendingCoupon,
@@ -90,6 +92,29 @@ it('the pending coupon is taken once, from memory', () => {
   setPendingCoupon(' SOMMER25 ');
   expect(takePendingCoupon()).toBe('SOMMER25');
   expect(takePendingCoupon()).toBeNull();
+});
+
+describe('setDefaultCoupon (Christmas campaign)', () => {
+  it('sets the pending coupon when nothing is pending yet', () => {
+    setDefaultCoupon('WEIHNACHT25');
+    expect(takePendingCoupon()).toBe('WEIHNACHT25');
+  });
+
+  it('never overrides a partner link already pending', () => {
+    setPendingCoupon('PETER25');
+    setDefaultCoupon('WEIHNACHT25');
+    expect(takePendingCoupon()).toBe('PETER25');
+  });
+});
+
+describe('christmasPromoActive', () => {
+  it('is only active from 23 Dec 2026 to 1 Jan 2027', () => {
+    expect(christmasPromoActive(new Date('2026-12-22T23:59:00+01:00'))).toBe(false);
+    expect(christmasPromoActive(new Date('2026-12-23T00:00:00+01:00'))).toBe(true);
+    expect(christmasPromoActive(new Date('2026-12-31T12:00:00+01:00'))).toBe(true);
+    expect(christmasPromoActive(new Date('2027-01-01T23:59:00+01:00'))).toBe(true);
+    expect(christmasPromoActive(new Date('2027-01-02T00:00:00+01:00'))).toBe(false);
+  });
 });
 
 describe('syncAppleRedemption', () => {

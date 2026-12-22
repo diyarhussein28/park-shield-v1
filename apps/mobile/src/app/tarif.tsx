@@ -11,6 +11,7 @@ import { isComplimentary } from '@/lib/billing';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
 import { payFirstActive, useSignupMode } from '@/lib/pay-first';
+import { CHRISTMAS_PROMO, christmasPromoActive, setDefaultCoupon } from '@/lib/coupons';
 import type { SubscriptionSummary } from '@/lib/portal';
 import { setValue } from '@/lib/prefs';
 import { useOptionalProfile } from '@/lib/profile';
@@ -105,6 +106,13 @@ export default function Plans() {
   // Anonymous step count (2026-12-18).
   useEffect(() => track('paywall_view'), []);
 
+  // Christmas campaign (owner decision 2026-12-22): 25 % off, applied automatically, no code to type.
+  // A partner link's coupon (set before this screen mounted) always wins.
+  useEffect(() => {
+    if (store && christmasPromoActive()) setDefaultCoupon(CHRISTMAS_PROMO.code);
+  }, [store]);
+  const christmas = store && christmasPromoActive();
+
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
   // „Später“ (design 2026-12-15 §A1): the first time it asks once whether to remind; never again.
   const later = async () => {
@@ -183,6 +191,13 @@ export default function Plans() {
             next={t('signUpNext5')}
           />
         )
+      )}
+      {/* Christmas campaign (owner decision 2026-12-22): the discount is already applied below, so this
+          only announces it; no code input is shown here. */}
+      {christmas && (
+        <Banner tone="info" testID="paywall-christmas">
+          {t('paywallChristmasBanner', { pct: CHRISTMAS_PROMO.pct })}
+        </Banner>
       )}
       {/* Header of frame 2.1: the title with the real sticker tilted beside it (it wraps, never
           overlaps, at large text and 320 pt), then the four benefits. */}
