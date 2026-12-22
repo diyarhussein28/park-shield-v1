@@ -4177,3 +4177,39 @@ MwSt.) and both store badges.
   music can be added in the TikTok/Instagram app.
 - Local test data only: one fake `user_devices` row and `last_test_at` set on the local DB for the reel account.
 - **Owner approved draft 1 on 2026-12-21** (with the KI car photo and its label). Optional later: a real car photo (then no label needed).
+
+## 93. Meta Ads: iPhone campaign (2026-12-22, draft, not published)
+
+Owner request: a Meta app install campaign for iOS only, 10 €/day for 5 days. Ad account `1673029924497424`
+(portfolio „ParkShield | Fahrer kontaktieren“, business `956294830749600`), owner's Chrome.
+
+- **Meta for Developers app „ParkShield“ created** (owner registered as a developer first and confirmed the password):
+  App ID `1877674586763720`, use case „App Ads mit dem Werbeanzeigenmanager“ (no Marketing API, no Facebook Login),
+  portfolio „Parkshield“ (business `2264539744103031`, unverified), contact e-mail = the owner's Facebook account
+  address. Settings → Allgemeines: privacy URL `https://park-shield.de/datenschutz`, terms `https://park-shield.de/agb`,
+  platform **iOS** with bundle `de.parkshield.app` and iPhone Store ID `6838108115`, **„Events in der App automatisch
+  erfassen“ off**. Settings → Erweitert: authorised ad account `1673029924497424`. App mode: unpublished (not needed).
+- **Why no install campaign:** the app has **no Meta SDK** (owner decision: no Meta SDK in the app) and its
+  `SKAdNetworkItems` list only Google's id. Ads Manager refuses the app in an iOS 14+ campaign („can't use Aggregated
+  Event Measurement because conversion data is missing … set up the Facebook SDK for iOS“), and a Traffic campaign with
+  conversion location „App“ warns that it will not reach iOS 14.5+. Adding Meta's SKAdNetwork ids
+  (`v9wttpbfk9.skadnetwork`, `n38lu8286q.skadnetwork`) in a store build might not be enough for AEM; not tried.
+- **Owner decision: Traffic campaign instead** (draft): campaign „DE – iPhone – App Store Klicks (5 Tage)“, objective
+  Traffic, ad set „DE – iOS – 18+“: conversion location Website, goal **link clicks**, ad set budget **10 €/day** (Meta
+  may spend up to 17,50 € on one day, at most 70 € a week), start 2026-12-22, **end 2026-12-27 01:50**, Germany, 18–65+,
+  devices **Mobile → iOS → iPhones (all)** (iPads/iPods removed), Advantage+ placements. Ad „iPhone – App Store – v1“:
+  page ParkShield, Instagram `parkshield.de`, the existing 1080×1920 Instagram video „Zugeparkt?“ (ParkShield logo),
+  primary text „Zugeparkt, Licht an, Fenster offen? Mit dem ParkShield-Aufkleber erreicht man Sie per QR-Code – ohne Ihre
+  Telefonnummer, Ihren Namen oder Ihr Kennzeichen zu sehen. Die Nachricht kommt sofort in Ihrer App an.“, headline
+  „ParkShield – jetzt für iPhone“, description „19,99 € / Jahr inkl. 19 % MwSt.“, button **Download**, destination
+  **`https://park-shield.de/app`** (Meta refuses `apps.apple.com` links outside App Install campaigns: error #1487810).
+  No AI images, AI video touch-ups, AI text improvements and „Add details to ad layout“ all **off**; Meta's own
+  extensions „App store details“ / „Website highlights“ / „Website summaries“ stay on (no switch offered).
+  The earlier draft „New App promotion Campaign“ (App promotion, never published) was deleted.
+- **Blocker:** Ads Manager error #3858013 „You must have a verified phone number associated with your ad account“ →
+  the owner adds and confirms a phone number (button „Add phone number“ in the ad editor), then checks the ad and presses
+  „Continue to publish“ himself or gives the go-ahead. If it starts later than 2026-12-22, move the end date so it runs
+  5 days. Also open: Meta's „Verify who's behind your ads“ banner (not yet required). Check whether the chosen video
+  contains AI-made people; if so tick „Ad includes media created or edited with AI“.
+- **Measurement:** Meta reports link clicks only; installs are seen in App Store Connect (App Analytics → sources) and
+  the Google Ads iOS conversion. No pixel on `park-shield.de` (privacy policy unchanged).
