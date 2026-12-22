@@ -4206,7 +4206,12 @@ Owner request: a Meta app install campaign for iOS only, 10 €/day for 5 days. 
   No AI images, AI video touch-ups, AI text improvements and „Add details to ad layout“ all **off**; Meta's own
   extensions „App store details“ / „Website highlights“ / „Website summaries“ stay on (no switch offered).
   The earlier draft „New App promotion Campaign“ (App promotion, never published) was deleted.
-- **Blocker:** Ads Manager error #3858013 „You must have a verified phone number associated with your ad account“ →
+- **Published 2026-12-22 ~02:05** after the owner verified the ad account's phone number and said „publish“
+  („Skip and publish“, no extra AI ads): 1 campaign, 1 ad set, 1 ad; the ad was „Processing“ (Meta review) right
+  after. Runs until 2026-12-27 01:50. The Facebook e-mails „Your Facebook video couldn't be displayed“
+  (`Auto_Cropped_AR_IG_9_X_16 / 4_X_5 / 2_X_3`) were Meta's failed automatic crops of the Instagram video; the ad
+  uses the original 9:16 video.
+- **Was blocked by:** Ads Manager error #3858013 „You must have a verified phone number associated with your ad account“ →
   the owner adds and confirms a phone number (button „Add phone number“ in the ad editor), then checks the ad and presses
   „Continue to publish“ himself or gives the go-ahead. If it starts later than 2026-12-22, move the end date so it runs
   5 days. Also open: Meta's „Verify who's behind your ads“ banner (not yet required). Check whether the chosen video
