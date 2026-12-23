@@ -452,8 +452,10 @@ const de = {
   paywallBenefit3: 'Scannen oder Handy anhalten (NFC) – Aufkleber gratis per Post',
   paywallBenefit4: 'Server in Deutschland, keine Werbung',
   paywallLater: 'Später',
-  paywallChristmasBanner:
-    'Weihnachtsangebot: {pct} % Rabatt auf Jahres- und Lifetime-Plan – automatisch eingetragen, nur bis zum 1. Januar.',
+  paywallChristmasTitle: 'Weihnachtsangebot',
+  paywallChristmasSub: '{pct} % Rabatt auf Jahres- und Lifetime-Plan – automatisch eingetragen',
+  paywallChristmasUntil: 'Nur bis 1. Januar',
+  couponDiscountBadge: '−{pct} %',
   // Pay first: the paywall without an account; existing and complimentary customers sign in (spec §6.1).
   paywallSignIn: 'Schon Kunde oder Gratiszugang? Anmelden',
   remindAskTitle: 'Sollen wir Sie erinnern?',
@@ -1383,8 +1385,10 @@ const en: Record<Key, string> = {
   paywallBenefit3: 'Scan or hold your phone to it (NFC) – decal free by post',
   paywallBenefit4: 'Servers in Germany, no ads',
   paywallLater: 'Later',
-  paywallChristmasBanner:
-    'Christmas offer: {pct} % off the yearly and Lifetime plan – applied automatically, only until 1 January.',
+  paywallChristmasTitle: 'Christmas offer',
+  paywallChristmasSub: '{pct} % off the yearly and Lifetime plan – applied automatically',
+  paywallChristmasUntil: 'Only until 1 January',
+  couponDiscountBadge: '−{pct} %',
   paywallSignIn: 'Already a customer or free access? Sign in',
   remindAskTitle: 'Shall we remind you?',
   remindAskText:

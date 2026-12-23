@@ -84,6 +84,12 @@ export const APP_ICON_PATHS = {
   trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
   /** The finder sees (canvas 4.6 preview): an eye. */
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  /** The Christmas campaign banner (2026-12-23): a wrapped gift. */
+  gift: 'M3 8h18v4H3Z M5 12h14v9H5Z M12 8v13 M7.5 8c-1.5 0-2.5-1-2.5-2.5S6 3 7.5 3 12 8 12 8 M16.5 8c1.5 0 2.5-1 2.5-2.5S18 3 16.5 3 12 8 12 8',
+  /** The Christmas campaign's end date pill: a calendar. */
+  calendarEvent: 'M4 5h16v16H4Z M4 9h16 M8 3v4 M16 3v4',
+  /** Decorative only (the Christmas campaign banner): a snowflake. */
+  snowflake: 'M12 2v20 M2 12h20 M4.5 4.5l15 15 M19.5 4.5l-15 15',
 } as const;
 
 const PATHS = { ...ICON_PATHS, ...APP_ICON_PATHS };

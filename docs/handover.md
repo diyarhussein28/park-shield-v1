@@ -4271,3 +4271,28 @@ applies only on the **next** app start, not the one that fetched it — expected
    the normal prices by itself, no further action needed.
 4. The website/Stripe fallback path (test environments, resubscribing without the store) is **not** covered —
    that uses Stripe's own promo codes, a different system; out of scope for this week.
+
+**Richer visual design, live in production (2026-12-23, commit pending)**: the owner asked for the same
+elements as a Santa-photo mock-up they sent (snowy ribbon banner, a "-25 %" badge, a "Nur bis 01.01." date
+pill, the old price struck through) but in the app's own brand colours and icon style, no photorealistic
+Santa or red (red already means danger/urgent elsewhere in the app). Built:
+
+- Three new app-only icons (`apps/mobile/src/components/icons.tsx`): `gift`, `calendarEvent`, `snowflake`
+  (24 px grid, stroke 2, same style as the rest).
+- The Christmas banner (`tarif.tsx`) redone as a bordered card: a gift icon in a yellow tile, "Weihnachtsangebot"
+  + the discount line, a blue "Nur bis 1. Januar" pill with a calendar icon, two decorative snowflakes
+  (`aria`-hidden equivalent: `accessible={false}` on `Icon`). Three i18n keys replaced the old one-line
+  banner text (`paywallChristmasTitle`, `paywallChristmasSub`, `paywallChristmasUntil`, DE + EN).
+- A generic **"-25 %" corner badge** on `PlanOption` (`subscription.tsx`): a new `discountBadge` prop, shown
+  whenever a coupon applies to that term (`yearOffer` / `lifeOffer`), not Christmas-specific — any future
+  coupon (partner link or campaign) gets the same badge automatically. New i18n key `couponDiscountBadge`
+  (`−{pct} %`).
+- Verified end to end on the same real Android device as before (sideload, App Review login): had to fully
+  **uninstall and reinstall** the preview APK (not just `pm clear`) before expo-updates would pick up the
+  newest manifest — a plain relaunch or app-data clear kept re-resolving an hour-old cached manifest even
+  though `curl`-ing the update endpoint directly already returned the latest one; this looks like a
+  client-side caching quirk of this specific test device, not a server issue (confirmed the server/CDN was
+  already serving the right manifest throughout). Screenshots confirm both the banner and the badge on both
+  plan cards.
+- Published to `preview` first, verified, then to **`production`** (both platforms) on the owner's explicit
+  go-ahead in chat — live immediately since the campaign's own date gate had already started (23 Dec).

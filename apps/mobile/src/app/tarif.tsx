@@ -4,7 +4,7 @@ import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/icons';
 import { StepProgress } from '@/components/list';
 import { CheckoutForm } from '@/components/subscription';
-import { Banner, Button, Screen, Title } from '@/components/ui';
+import { Banner, Button, Screen, Title, YELLOW_CHIP } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useOptionalAuth } from '@/lib/auth';
 import { isComplimentary } from '@/lib/billing';
@@ -192,12 +192,37 @@ export default function Plans() {
           />
         )
       )}
-      {/* Christmas campaign (owner decision 2026-12-22): the discount is already applied below, so this
-          only announces it; no code input is shown here. */}
+      {/* Christmas campaign (owner decision 2026-12-22/23): the discount is already applied below, so
+          this only announces it; no code input is shown here. The snowflakes are decorative only. */}
       {christmas && (
-        <Banner tone="info" testID="paywall-christmas">
-          {t('paywallChristmasBanner', { pct: CHRISTMAS_PROMO.pct })}
-        </Banner>
+        <View
+          testID="paywall-christmas"
+          style={[s.christmas, { backgroundColor: c.infoBg, borderColor: c.highlight }]}
+        >
+          <View style={[s.christmasSnowTl, { opacity: 0.6 }]}>
+            <Icon name="snowflake" size={14} color={c.highlight} />
+          </View>
+          <View style={[s.christmasSnowBr, { opacity: 0.5 }]}>
+            <Icon name="snowflake" size={11} color={c.highlight} />
+          </View>
+          <View style={s.christmasHead}>
+            <View style={[s.christmasIcon, { backgroundColor: YELLOW_CHIP.bg }]}>
+              <Icon name="gift" size={18} color={YELLOW_CHIP.fg} />
+            </View>
+            <View style={s.flex}>
+              <Text style={[typeScale.caption, { color: c.muted }]}>{t('paywallChristmasTitle')}</Text>
+              <Text style={[typeScale.body, { color: c.fg, fontWeight: '700' }]}>
+                {t('paywallChristmasSub', { pct: CHRISTMAS_PROMO.pct })}
+              </Text>
+            </View>
+          </View>
+          <View style={[s.christmasUntil, { backgroundColor: c.tileBlue }]}>
+            <Icon name="calendarEvent" size={13} color={c.tileBlueFg} />
+            <Text style={[typeScale.caption, { color: c.tileBlueFg, fontWeight: '700' }]}>
+              {t('paywallChristmasUntil')}
+            </Text>
+          </View>
+        </View>
       )}
       {/* Header of frame 2.1: the title with the real sticker tilted beside it (it wraps, never
           overlaps, at large text and 320 pt), then the four benefits. */}
@@ -278,4 +303,31 @@ const s = StyleSheet.create({
   benefits: { gap: space.sm },
   benefit: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   benefitText: { flex: 1, flexShrink: 1 },
+  flex: { flex: 1, flexShrink: 1 },
+  christmas: {
+    borderWidth: 1.5,
+    borderRadius: 16,
+    padding: space.md,
+    gap: space.sm,
+    overflow: 'hidden',
+  },
+  christmasSnowTl: { position: 'absolute', top: 8, left: 10 },
+  christmasSnowBr: { position: 'absolute', bottom: 8, right: 10 },
+  christmasHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  christmasIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  christmasUntil: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
 });

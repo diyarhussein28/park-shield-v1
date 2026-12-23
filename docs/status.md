@@ -10,7 +10,11 @@ on one laptop, so **everyone (and every AI agent) on every machine reads the sam
 > The repository is **public**. Never write secrets, keys, passwords, customer data, phone numbers
 > or e-mail addresses of real customers here. Names of env vars are fine; their values are not.
 
-_Last updated: 2026-12-22 (**Christmas campaign live in production**: the paywall applies a 25 % store coupon
+_Last updated: 2026-12-23 (**Christmas campaign redesigned, back in production**: richer banner (gift icon,
+snowflakes, a blue "Nur bis 1. Januar" date pill) and a generic yellow "-25 %" corner badge on any plan card a
+coupon applies to (not Christmas-only); three new app icons (`gift`, `calendarEvent`, `snowflake`); verified
+end to end on the same real Android device, then published to `production` on the owner's go-ahead —
+`docs/handover.md` §94 addendum). Before: 2026-12-22 (**Christmas campaign live in production**: the paywall applies a 25 % store coupon
 (`WEIHNACHT25`) automatically — no code to type — while a Christmas banner shows, 2026-12-23 through
 1 January 2027 (date check, no server read, reverts by itself after); tested end to end on a real Android
 device first (sideloaded preview build), then the production coupon was created directly via SQL (ops needs a

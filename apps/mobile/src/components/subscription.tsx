@@ -74,7 +74,7 @@ import { useReducedMotion } from './celebration';
 import { CouponField, couponPriceLines } from './coupon-field';
 import { Badge, Check, Choice, Field } from './form';
 import { Icon } from './icons';
-import { Banner, Button, Card, Chip, P, Title, useTheme } from './ui';
+import { Banner, Button, Card, Chip, P, Title, YELLOW_CHIP, useTheme } from './ui';
 
 /** The one plan's price (19,99 € incl. VAT), formatted for the app's language. */
 export const planPrice = () => euro(PLAN_PRICE_CENTS, lang());
@@ -1208,6 +1208,7 @@ export function CheckoutForm({
           checked={!lifetime}
           title={t('planCardYearlyTitle', { price: yearPayPrice })}
           sub={t('planCardYearlySub')}
+          discountBadge={yearOffer ? t('couponDiscountBadge', { pct: coupon?.pct ?? 0 }) : undefined}
           onPress={() => setPlan('year')}
           disabled={busy}
         />
@@ -1218,6 +1219,7 @@ export function CheckoutForm({
             title={t('planCardLifetimeTitle', { price: lifePayPrice })}
             sub={t('planCardLifetimeSub')}
             chip={t('planCardLifetimeChip')}
+            discountBadge={lifeOffer ? t('couponDiscountBadge', { pct: coupon?.pct ?? 0 }) : undefined}
             onPress={() => setPlan('lifetime')}
             disabled={busy}
           />
@@ -1456,6 +1458,7 @@ function PlanOption({
   title,
   sub,
   chip,
+  discountBadge,
   checked,
   onPress,
   disabled,
@@ -1464,6 +1467,8 @@ function PlanOption({
   title: string;
   sub: string;
   chip?: string;
+  /** A coupon applied to this term (e.g. the Christmas campaign): a small "−25 %" corner badge. */
+  discountBadge?: string;
   checked: boolean;
   onPress: () => void;
   disabled?: boolean;
@@ -1472,10 +1477,17 @@ function PlanOption({
   const c = useTheme();
   return (
     <View style={[s.ring, { borderColor: checked ? c.tileBlue : 'transparent' }]}>
+      {discountBadge && (
+        <View style={[s.optBadge, { backgroundColor: YELLOW_CHIP.bg }]} pointerEvents="none">
+          <Text style={[typeScale.caption, { color: YELLOW_CHIP.fg, fontWeight: '700' }]}>
+            {discountBadge}
+          </Text>
+        </View>
+      )}
       <Pressable
         testID={testID}
         accessibilityRole="radio"
-        accessibilityLabel={[title, sub, chip].filter(Boolean).join(', ')}
+        accessibilityLabel={[title, sub, chip, discountBadge].filter(Boolean).join(', ')}
         accessibilityState={{ checked, disabled: Boolean(disabled) }}
         disabled={disabled}
         onPress={onPress}
@@ -1873,6 +1885,15 @@ const s = StyleSheet.create({
   },
   optText: { flex: 1, flexShrink: 1, gap: 2 },
   optChip: { flexShrink: 1, maxWidth: '45%' },
+  optBadge: {
+    position: 'absolute',
+    top: -8,
+    right: 10,
+    zIndex: 1,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
   radio: {
     width: 22,
     height: 22,
