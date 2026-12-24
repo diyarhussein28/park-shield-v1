@@ -3169,6 +3169,9 @@ the review page shows „6 images, 6 videos, 5 headlines, and 5 descriptions“ 
 in diagnostics, policy or billing, but it stopped serving at 05:00 after 9,86 € (no impressions since; on 2026-12-23
 it stopped at 09:00 after 10,15 €), as if the old 10 € were still the limit. Cause unknown. Look at the hourly
 segment again on 2026-12-25; if it stops near 10 € once more, ask Google support. iOS: 27,49 € that day, still serving.
+Same evening (owner request): one-time rule „Android Budget 34 EUR 24.12. abends“ sets the Android budget to 34 €/day on
+2026-12-24 between 19:00 and 20:00 CET, to make Google take the budget value again; the rule of 2026-12-27 (back to
+10 €) is unchanged.
 
 ## 81. New store screenshots (2026-12-16)
 
