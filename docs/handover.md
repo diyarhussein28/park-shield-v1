@@ -3183,8 +3183,8 @@ limit should be lifted around 2027-01-04 (5 working days, holidays excluded). Th
 **Doubt about that answer:** the iOS account is as new and also pays by direct debit, yet spent about 31 € on 2026-12-24,
 so „new + direct debit“ alone does not explain the Android limit. Its first automatic 50 € debit was pending that day.
 **Second support answer (AI agent, about 21:47):** no daily spending limit is active now and the drop is normal bidding
-fluctuation. That contradicts the first answer and does not explain 15 hours without impressions. Chat and phone were
-not offered, so an **e-mail request for a check by a person** was sent through the contact form the same evening
+fluctuation. That contradicts the first answer and does not explain 15 hours without impressions. Live chat with
+a person was not available (the form can also ask for a call back, it needs a phone number), so an **e-mail request for a check by a person** was sent through the contact form the same evening
 (reply by e-mail to the account's login address, „usually within one working day“, holidays may delay it). It asks whether
 a limit exists or existed, why serving stopped at 05:00 and what to do. No case number was shown. At 21:49 the campaign
 was still at 9,86 €.
