@@ -4302,3 +4302,10 @@ Santa or red (red already means danger/urgent elsewhere in the app). Built:
   plan cards.
 - Published to `preview` first, verified, then to **`production`** (both platforms) on the owner's explicit
   go-ahead in chat — live immediately since the campaign's own date gate had already started (23 Dec).
+
+**Christmas e-mail to sign-ups without a plan (2026-12-24, owner decision):** one mail in the shared
+layout (`renderLayout`, Mailjet, tracking off, tag `weihnacht_2026`, reply-to `contact@park-shield.de`) to the 8 active
+accounts created since 2026-12-18 without any contract: thanks, the 25 % offer until 1 January and the code
+`WEIHNACHT25`. To do: honour „Abmelden“ replies in the `contact@`
+mailbox by hand; no further mailing before an opt-in exists in the app and the lawyer has seen it.
+Script and hash-only send log: `.local/marketing/email/` (git-ignored, one laptop).
