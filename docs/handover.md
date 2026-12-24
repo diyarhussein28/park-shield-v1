@@ -4318,4 +4318,5 @@ Order page in ops, „Als versendet markieren“: „Sendungsnummer (optional)�
 article no longer promise a tracking number („Sie bekommen eine E-Mail, sobald er unterwegs ist“).
 No migration. Tests: `back-office.test.ts`, `templates.test.ts`. Deployed 2026-12-24 with
 the owner's OK: test server `9eac553`, production **`v1.0.22`** (same commit). Not clicked through in the ops
-browser (staff passkey needed). To do: the app texts go out as an EAS Update or with the next build.
+browser (staff passkey needed). The app texts go out with the next
+app version, no EAS Update (owner decision 2026-12-24).
