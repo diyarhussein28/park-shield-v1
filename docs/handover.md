@@ -3165,6 +3165,11 @@ youtu.be/31Tbpymz_RU (so-gehts 16:9), shorts/UKmBFpmPdCk (so-gehts 1:1), shorts/
 hero videos are marked „KI verwendet“. The Google Ads draft once dropped images and audience on a reload; check
 the review page shows „6 images, 6 videos, 5 headlines, and 5 descriptions“ and the audience before publishing.
 
+**Check 2026-12-24, 18:35 (read only, nothing changed):** the Android campaign shows 33 €/day and „Eligible“, no issue
+in diagnostics, policy or billing, but it stopped serving at 05:00 after 9,86 € (no impressions since; on 2026-12-23
+it stopped at 09:00 after 10,15 €), as if the old 10 € were still the limit. Cause unknown. Look at the hourly
+segment again on 2026-12-25; if it stops near 10 € once more, ask Google support. iOS: 27,49 € that day, still serving.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
