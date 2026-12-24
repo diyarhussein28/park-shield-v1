@@ -10,7 +10,7 @@ on one laptop, so **everyone (and every AI agent) on every machine reads the sam
 > The repository is **public**. Never write secrets, keys, passwords, customer data, phone numbers
 > or e-mail addresses of real customers here. Names of env vars are fine; their values are not.
 
-_Last updated: 2026-12-23 (**Christmas campaign redesigned, back in production**: richer banner (gift icon,
+_Last updated: 2026-12-24 (Google Ads: Android campaign at 33 €/day for 2026-12-24 to 26, back to 10 €/day on 2026-12-27 by an automated rule; the iOS campaign also runs at 33 €/day, without an end; `docs/handover.md` §80 addendum). Before: 2026-12-23 (**Christmas campaign redesigned, back in production**: richer banner (gift icon,
 snowflakes, a blue "Nur bis 1. Januar" date pill) and a generic yellow "-25 %" corner badge on any plan card a
 coupon applies to (not Christmas-only); three new app icons (`gift`, `calendarEvent`, `snowflake`); verified
 end to end on the same real Android device, then published to `production` on the owner's go-ahead —

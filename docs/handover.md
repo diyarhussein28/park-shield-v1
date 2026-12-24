@@ -3267,6 +3267,12 @@ there too (now 5 videos).
 Budget (owner decision 2026-12-22): the Android campaign goes to **10 €/day from 2026-12-23** through the one-time
 automated rule „Android Budget 10 EUR ab 23.12.“ (Tools → Bulk actions → Rules, rule id 63266957, runs 2026-12-23
 00:00–01:00 CET, e-mail to the account owner on changes or errors). Check the campaign budget shows 10 € afterwards.
+**2026-12-24 (owner request):** the rule had run (10 €). The Android budget is now **33 €/day for three days
+(2026-12-24 to 2026-12-26)**; the one-time rule „Android Budget zurueck auf 10 EUR ab 27.12.“ returns it to 10 €/day on
+2026-12-27, 00:00–01:00 CET. Numbers then: Android 48 installs / 75,68 € in total (2026-12-21 to 23: 16 installs /
+27,50 €); iOS (673-601-8891) 1 counted install / 129 clicks / 29,66 € since 2026-12-21, still learning (only users who
+agree on `/messung` are counted). The iOS budget was raised by hand to **33 €/day on 2026-12-24 with no end date and no
+return rule**. Google's „Confirm it's you“ in 205-243-7146 was skipped; it is mandatory after 2026-12-30.
 
 **Google Ads promotions (checked 2026-12-21, Billing → Promotions):** both accounts have the same offer „Get €400 credit
 for spending €400“, **expiring 2027-02-14**: 205-243-7146 (Android) had spent 66,18 €, 673-601-8891 (iOS) 7,10 €. The
