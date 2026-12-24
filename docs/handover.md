@@ -3180,6 +3180,8 @@ and the bank account is removed (owner's step). Until then a higher Android budg
 **2026-12-24, 21:42:** the owner made a card the primary payment method and the bank account is gone from the list, so the
 limit should be lifted around 2027-01-04 (5 working days, holidays excluded). The budget is back at 10 € from 2026-12-27
 (rule); raise it only after a day clearly above 10 € is possible again.
+**Doubt about that answer:** the iOS account is as new and also pays by direct debit, yet spent about 31 € on 2026-12-24,
+so „new + direct debit“ alone does not explain the Android limit. Its first automatic 50 € debit was pending that day.
 
 ## 81. New store screenshots (2026-12-16)
 
