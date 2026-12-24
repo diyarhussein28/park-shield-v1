@@ -3177,6 +3177,9 @@ the account has a temporary, automatic daily spending limit of about 10 € beca
 it overrides the campaign budget, is not shown in the account and cannot be raised by support staff. It rises by itself
 with successful payments, or usually within about 5 working days after a credit card becomes the primary payment method
 and the bank account is removed (owner's step). Until then a higher Android budget has no effect. Not confirmed by a person.
+**2026-12-24, 21:42:** the owner made a card the primary payment method and the bank account is gone from the list, so the
+limit should be lifted around 2027-01-04 (5 working days, holidays excluded). The budget is back at 10 € from 2026-12-27
+(rule); raise it only after a day clearly above 10 € is possible again.
 
 ## 81. New store screenshots (2026-12-16)
 
