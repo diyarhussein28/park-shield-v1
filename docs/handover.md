@@ -3188,6 +3188,12 @@ a person was not available (the form can also ask for a call back, it needs a ph
 (reply by e-mail to the account's login address, „usually within one working day“, holidays may delay it). It asks whether
 a limit exists or existed, why serving stopped at 05:00 and what to do. No case number was shown. At 21:49 the campaign
 was still at 9,86 €.
+**Resolved for now, 2026-12-24, about 22:10:** Google's e-mail reply (signed „powered by Google AI“) confirms a temporary
+daily spending limit on the Android account (new, direct debit at first); the amount is confidential and it is adjusted
+automatically over time. The same evening the first 50 € were charged to the new card, and the campaign serves again:
+22,11 € and 35 clicks that day (9,86 € and 21 clicks at 21:49), so more than 10 €/day is possible. Cause and effect are
+likely, not proven. Google also reports a known fault with 1–2 hour drops of Android app campaigns on AdMob/Display (fix
+planned for early January) and advises against pausing or changing budgets because of it. Budget rule of 2026-12-27 unchanged.
 
 ## 81. New store screenshots (2026-12-16)
 
