@@ -1208,7 +1208,9 @@ export function CheckoutForm({
           checked={!lifetime}
           title={t('planCardYearlyTitle', { price: yearPayPrice })}
           sub={t('planCardYearlySub')}
-          discountBadge={yearOffer ? t('couponDiscountBadge', { pct: coupon?.pct ?? 0 }) : undefined}
+          discountBadge={
+            yearOffer ? t('couponDiscountBadge', { pct: coupon?.pct ?? 0 }) : undefined
+          }
           onPress={() => setPlan('year')}
           disabled={busy}
         />
@@ -1219,7 +1221,9 @@ export function CheckoutForm({
             title={t('planCardLifetimeTitle', { price: lifePayPrice })}
             sub={t('planCardLifetimeSub')}
             chip={t('planCardLifetimeChip')}
-            discountBadge={lifeOffer ? t('couponDiscountBadge', { pct: coupon?.pct ?? 0 }) : undefined}
+            discountBadge={
+              lifeOffer ? t('couponDiscountBadge', { pct: coupon?.pct ?? 0 }) : undefined
+            }
             onPress={() => setPlan('lifetime')}
             disabled={busy}
           />

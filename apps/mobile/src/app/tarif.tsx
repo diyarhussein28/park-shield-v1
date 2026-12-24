@@ -210,7 +210,9 @@ export default function Plans() {
               <Icon name="gift" size={18} color={YELLOW_CHIP.fg} />
             </View>
             <View style={s.flex}>
-              <Text style={[typeScale.caption, { color: c.muted }]}>{t('paywallChristmasTitle')}</Text>
+              <Text style={[typeScale.caption, { color: c.muted }]}>
+                {t('paywallChristmasTitle')}
+              </Text>
               <Text style={[typeScale.body, { color: c.fg, fontWeight: '700' }]}>
                 {t('paywallChristmasSub', { pct: CHRISTMAS_PROMO.pct })}
               </Text>
