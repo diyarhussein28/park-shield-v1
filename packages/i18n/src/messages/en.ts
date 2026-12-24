@@ -1890,6 +1890,9 @@ const en: typeof de = {
     createdLabel: 'Ordered',
     printRef: 'Print job',
     trackingLabel: 'Tracking number',
+    trackingOptional: 'Tracking number (optional)',
+    trackingHint:
+      'Leave empty when shipping without a tracking number: the customer e-mail then mentions none.',
     note: 'Note',
     reprints: 'Reprints',
     shipTitle: 'Shipping',

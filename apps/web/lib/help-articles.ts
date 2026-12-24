@@ -271,7 +271,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       body: [
         'Im Fahrzeug finden Sie unter „Aufkleber drucken“ zwei Wege: „Selbst drucken – kostenlos“ (PDF 80 × 80 mm mit Schnittmarken, PNG oder SVG, mit Ihrem Design und Fahrzeugnamen, nur QR-Code) und „Drucken und zusenden lassen“.',
         'Zugesandt bekommen Sie unseren neutralen Aufkleber mit QR-Code und NFC-Chip (8 × 8 cm, ohne Name und ohne Kennzeichen, mit Seriennummer). Er hat einen eigenen Code; Ihr bisheriger Code funktioniert weiter, bis Sie den neuen Aufkleber getestet haben, längstens 14 Tage nach dem Versand.',
-        'Der erste zugesandte Aufkleber ist kostenlos (Willkommensdruck). Jeder weitere kostet 3 € einmalig inklusive Mehrwertsteuer und Versand. Er kommt in der Regel innerhalb weniger Werktage; die Sendungsnummer schicken wir Ihnen per E-Mail.',
+        'Der erste zugesandte Aufkleber ist kostenlos (Willkommensdruck). Jeder weitere kostet 3 € einmalig inklusive Mehrwertsteuer und Versand. Er kommt in der Regel innerhalb weniger Werktage; sobald er unterwegs ist, bekommen Sie eine E-Mail.',
         'Normales Papier hält Sonne, Regen und Waschanlage nicht lange stand. Wir empfehlen wetterfeste Polyester-Etiketten für Laserdrucker.',
       ],
     },
@@ -282,7 +282,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       body: [
         'In your vehicle, “Print your decal” offers two ways: “Print it yourself – free” (PDF 80 × 80 mm with cut marks, PNG or SVG, with your design and vehicle name, QR code only) and “Have it printed and sent”.',
         'We send you our neutral decal with QR code and NFC chip (8 × 8 cm, no name and no licence plate, with a serial number). It has a code of its own; your previous code keeps working until you have tested the new decal, at most 14 days after shipping.',
-        'The first decal we send is free (welcome print). Each further one costs €3 once, VAT and shipping included. It usually arrives within a few working days; we e-mail you the tracking number.',
+        'The first decal we send is free (welcome print). Each further one costs €3 once, VAT and shipping included. It usually arrives within a few working days; we e-mail you once it is on its way.',
         'Ordinary paper does not stand up to sun, rain and car washes for long. We recommend weatherproof polyester labels for laser printers.',
       ],
     },

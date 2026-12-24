@@ -259,7 +259,7 @@ export class FulfilmentService {
     };
   }
 
-  async markShipped(by: StaffContext, orderId: string, trackingNumber: string) {
+  async markShipped(by: StaffContext, orderId: string, trackingNumber: string | null) {
     if (!(await this.orders.markShipped(orderId, trackingNumber))) {
       const o = await this.db
         .selectFrom('decal_orders')

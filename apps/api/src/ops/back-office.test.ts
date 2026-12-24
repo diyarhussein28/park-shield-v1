@@ -130,6 +130,22 @@ async function includedOrder(c: Awaited<ReturnType<typeof customer>>) {
 }
 
 describe('US-39 orders, reprints, partners and batches (AD-07)', () => {
+  it('ships without a tracking number: nothing is stored and the e-mail names none', async () => {
+    const orderId = await includedOrder(await customer('ohne-nummer@example.de'));
+    const lager = await staffAs(['fulfillment']);
+    const ship = (trackingNumber?: string) =>
+      post(lager, `/ops/v1/orders/${orderId}/shipped`, { trackingNumber });
+    expect((await ship('123')).statusCode).toBe(400); // too short to be a real number
+    expect((await ship('  ')).statusCode).toBe(200);
+    expect((await get(lager, `/ops/v1/orders/${orderId}`)).json().order).toMatchObject({
+      status: 'shipped',
+      trackingNumber: null,
+    });
+    const text = (await lastMail(h, 'decal_shipped'))?.text;
+    expect(text).toContain('wurde versandt.');
+    expect(text).not.toContain('Sendungsnummer');
+  });
+
   it('runs the order pipeline: shipped, returned with a mail, reprint with the stored address', async () => {
     const c = await customer();
     const orderId = await includedOrder(c);

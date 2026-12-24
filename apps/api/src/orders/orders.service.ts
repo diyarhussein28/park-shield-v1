@@ -602,8 +602,8 @@ export class OrdersService {
       .execute();
   }
 
-  /** Print partner callback: shipped with tracking number, e-mailed to the owner (US-11). */
-  async markShipped(orderId: string, trackingNumber: string): Promise<boolean> {
+  /** Shipped, e-mailed to the owner (US-11); a plain letter has no tracking number (null). */
+  async markShipped(orderId: string, trackingNumber: string | null): Promise<boolean> {
     // FROM_STOCK: a `paid` order has no sticker in it until the packer scanned one (2026-11-28, found
     // in the NFC end-to-end test). Orders already sent to the printer (`in_production`) still ship.
     const shippable = (await this.fromStock())
@@ -637,7 +637,7 @@ export class OrdersService {
       locale: user.preferred_lang,
       values: {
         nickname: item.nickname,
-        trackingNumber,
+        trackingNumber: trackingNumber ?? 'none', // `none` leaves the sentence out
         days: Number(
           await this.settings.get('fulfillment.old_code_grace_days', OLD_CODE_GRACE_DAYS_DEFAULT),
         ),

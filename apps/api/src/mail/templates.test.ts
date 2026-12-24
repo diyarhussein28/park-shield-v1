@@ -226,4 +226,25 @@ describe('mail templates', () => {
     const d = renderMail('decal_shipped', 'de', values, 'https://x.example/y', [], [], frame);
     expect(d.html).toMatch(/<h1[^>]*>Ihr Aufkleber ist unterwegs<\/h1>/);
   });
+
+  it('decal_shipped names the tracking number only when there is one', () => {
+    const mail = (locale: 'de' | 'en', trackingNumber: string) =>
+      renderMail(
+        'decal_shipped',
+        locale,
+        { ...values, trackingNumber },
+        'https://x.example/y',
+        [],
+        [],
+        frame,
+      );
+    expect(mail('de', '00340434161234').text).toContain(
+      'wurde versandt. Sendungsnummer: 00340434161234.',
+    );
+    expect(mail('en', '00340434161234').text).toContain('Tracking number: 00340434161234.');
+    for (const m of [mail('de', 'none'), mail('en', 'none')]) {
+      expect(m.html + m.text).not.toMatch(/Sendungsnummer|Tracking number|none\./);
+      expect(m.text).toMatch(/(wurde versandt|has been shipped)\.\s/);
+    }
+  });
 });

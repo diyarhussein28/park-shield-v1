@@ -1965,6 +1965,9 @@ const de = {
     createdLabel: 'Bestellt',
     printRef: 'Druckauftrag',
     trackingLabel: 'Sendungsnummer',
+    trackingOptional: 'Sendungsnummer (optional)',
+    trackingHint:
+      'Leer lassen bei Versand ohne Sendungsnummer: Die E-Mail an den Kunden nennt dann keine.',
     note: 'Notiz',
     reprints: 'Nachdrucke',
     shipTitle: 'Versand',

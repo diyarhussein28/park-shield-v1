@@ -244,16 +244,15 @@ export function OrderDetail({
               className="flex flex-col gap-3 sm:flex-row sm:items-end"
               onSubmit={async (e: FormEvent) => {
                 e.preventDefault();
-                if (await act('/shipped', { trackingNumber: tracking }, 'opsOrders.saved'))
+                if (await act('/shipped', { trackingNumber: tracking.trim() }, 'opsOrders.saved'))
                   setTracking('');
               }}
             >
               <div className="sm:min-w-72">
-                <Field label={t('opsOrders.trackingLabel')}>
+                <Field label={t('opsOrders.trackingOptional')} hint={t('opsOrders.trackingHint')}>
                   {({ id: fid }) => (
                     <Input
                       id={fid}
-                      required
                       minLength={6}
                       maxLength={64}
                       value={tracking}

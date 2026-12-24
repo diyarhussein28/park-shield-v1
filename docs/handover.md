@@ -4309,3 +4309,12 @@ accounts created since 2026-12-18 without any contract: thanks, the 25 % offer u
 `WEIHNACHT25`. To do: honour „Abmelden“ replies in the `contact@`
 mailbox by hand; no further mailing before an opt-in exists in the app and the lawyer has seen it.
 Script and hash-only send log: `.local/marketing/email/` (git-ignored, one laptop).
+
+## 95. Tracking number is optional in ops (2026-12-24, owner decision, not deployed)
+
+Order page in ops, „Als versendet markieren“: „Sendungsnummer (optional)“. Empty = a plain letter:
+`POST /ops/v1/orders/:id/shipped` stores `tracking_number` NULL and the e-mail `decal_shipped` leaves the
+„Sendungsnummer: …“ sentence out; a filled-in number still needs 6 to 64 characters. App texts and the help
+article no longer promise a tracking number („Sie bekommen eine E-Mail, sobald er unterwegs ist“).
+No migration. Tests: `back-office.test.ts`, `templates.test.ts`. To do (owner's OK first): deploy the server
+(API, ops, website) to test and production; the app texts go out as an EAS Update or with the next build.

@@ -49,7 +49,16 @@ const pdf = (reply: FastifyReply, file: Buffer, name: string) =>
     .header('cache-control', 'no-store')
     .send(file);
 
-const Tracking = z.object({ trackingNumber: z.string().trim().min(6).max(64) });
+/** Optional: a plain letter has no tracking number (an empty field counts as none). */
+const Tracking = z.object({
+  trackingNumber: z
+    .string()
+    .trim()
+    .max(64)
+    .refine((v) => v === '' || v.length >= 6)
+    .nullish()
+    .transform((v) => v || null),
+});
 const Scan = z.object({ scanned: z.string().trim().min(10).max(200) });
 const Note = z.object({ note: z.string().trim().min(3).max(200) });
 const Reprint = z.object({

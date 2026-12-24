@@ -28,7 +28,7 @@ Stories are listed in actual build order; each depends on the ones before it. Po
 |---|---|---|---|---|
 | US-09 | As an owner, I want to add a vehicle with a nickname and plate | Plate encrypted, never shown to scanners. Count per plan, with upgrade prompt at the limit. | 3 | 3 |
 | US-10 | As an owner, I want to design and preview my decal | 6 templates, CTA header, live SVG preview, print-ready PDF (CMYK, 3 mm bleed). Decal carries the line "ParkShield verlangt nie eine Zahlung" and the domain `pkshd.de` printed next to the QR code (SC-15). | 8 | 3 |
-| US-11 *(changed)* | As an owner, I want to order my included decal and track it | One included decal at first subscription only. Shipping address encrypted. Order sent to printer automatically (API or daily SFTP). Tracking number by e-mail. Instant PDF. | 8 | 3 |
+| US-11 *(changed)* | As an owner, I want to order my included decal and track it | One included decal at first subscription only. Shipping address encrypted. Order sent to printer automatically (API or daily SFTP). Shipping e-mail, with the tracking number if there is one. Instant PDF. | 8 | 3 |
 | US-12 | As an owner, I want to activate my decal by test-scanning it | In the portal I tap "Aufkleber testen", which opens a 10-minute test window for that code (`qr_tokens.test_window_until`; server-side, so the cookie-free scanner page on `pkshd.de` needs no login). The next scan in the window shows "Testmodus", sends a test alert on all channels, activates the code and updates `last_test_at`. Scans outside the window behave normally. | 3 | 4 |
 | US-13 | As an owner, I want to revoke a leaked code and get a replacement | Immediate revocation; old code shows "inactive". Replacement €5.90 or free PDF. | 3 | 4 |
 

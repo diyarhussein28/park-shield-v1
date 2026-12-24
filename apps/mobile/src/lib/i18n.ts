@@ -349,7 +349,7 @@ const de = {
   stickerOrderGo: 'Aufkleber bestellen',
   stickerPackTitle: 'Ihr Aufkleber wird vorbereitet',
   stickerPackInfo:
-    'Wir verpacken ihn und schicken ihn los; Sie bekommen eine E-Mail mit der Sendungsnummer. Dann: innen an die Scheibe kleben und testen.',
+    'Wir verpacken ihn und schicken ihn los; Sie bekommen eine E-Mail, sobald er unterwegs ist. Dann: innen an die Scheibe kleben und testen.',
   stickerPackGo: 'Bestellung ansehen',
   stickerAttachTitle: 'Aufkleber anbringen und testen',
   stickerAttachInfo:
@@ -727,7 +727,7 @@ const de = {
   printShipSubmitFree: 'Kostenlos bestellen',
   printShipSubmitPaid: 'Zahlungspflichtig bestellen – {price}',
   printShipDone:
-    'Bestellt. Als Nächstes: Wir verpacken Ihren Aufkleber und schicken ihn los; Sie bekommen eine E-Mail mit der Sendungsnummer. Dann kleben Sie ihn innen an die Windschutzscheibe und tippen auf „Aufkleber testen“.',
+    'Bestellt. Als Nächstes: Wir verpacken Ihren Aufkleber und schicken ihn los; Sie bekommen eine E-Mail, sobald er unterwegs ist. Dann kleben Sie ihn innen an die Windschutzscheibe und tippen auf „Aufkleber testen“.',
   printNoCode: 'Erstellen Sie zuerst einen neuen Code, dann können Sie ihn drucken.',
   printOrders: 'Ihre Bestellungen',
   orderDoneTitle: 'Bestellung eingegangen',
@@ -740,7 +740,7 @@ const de = {
   orderNextTitle: 'So geht es weiter',
   orderStepReceived: 'Bestellung bestätigt',
   orderStepPrint: 'Wir drucken und verpacken Ihren Aufkleber',
-  orderStepShip: 'Versand per Post – Sie bekommen eine E-Mail mit der Sendungsnummer',
+  orderStepShip: 'Versand per Post – Sie bekommen eine E-Mail, sobald er unterwegs ist',
   orderStepStick: 'Innen an die Windschutzscheibe kleben und „Aufkleber testen“ tippen',
   orderInProgress: 'In Bearbeitung',
   orderWhereStatus: 'Den Stand sehen Sie jederzeit beim Fahrzeug unter „Ihre Bestellungen“.',
@@ -1288,7 +1288,7 @@ const en: Record<Key, string> = {
   stickerOrderGo: 'Order the sticker',
   stickerPackTitle: 'Your sticker is being prepared',
   stickerPackInfo:
-    'We pack it and send it off; you get an e-mail with the tracking number. Then: stick it inside the windscreen and test it.',
+    'We pack it and send it off; you get an e-mail once it is on its way. Then: stick it inside the windscreen and test it.',
   stickerPackGo: 'View the order',
   stickerAttachTitle: 'Stick on and test the sticker',
   stickerAttachInfo:
@@ -1638,7 +1638,7 @@ const en: Record<Key, string> = {
   printShipSubmitFree: 'Order free of charge',
   printShipSubmitPaid: 'Order with obligation to pay – {price}',
   printShipDone:
-    'Ordered. Next: we pack your sticker and send it off; you get an e-mail with the tracking number. Then stick it inside the windscreen and tap “Test the decal”.',
+    'Ordered. Next: we pack your sticker and send it off; you get an e-mail once it is on its way. Then stick it inside the windscreen and tap “Test the decal”.',
   printNoCode: 'Create a new code first, then you can print it.',
   printOrders: 'Your orders',
   orderDoneTitle: 'Order received',
@@ -1651,7 +1651,7 @@ const en: Record<Key, string> = {
   orderNextTitle: 'What happens next',
   orderStepReceived: 'Order confirmed',
   orderStepPrint: 'We print and pack your sticker',
-  orderStepShip: 'Sent by post – you get an e-mail with the tracking number',
+  orderStepShip: 'Sent by post – you get an e-mail once it is on its way',
   orderStepStick: 'Stick it inside the windscreen and tap “Test sticker”',
   orderInProgress: 'In progress',
   orderWhereStatus: 'You can see the status at any time with the vehicle under “Your orders”.',
