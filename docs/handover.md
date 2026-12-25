@@ -3201,6 +3201,10 @@ rule is named. By hour the ads ran until about 09:00 (1,708 impressions, 9.82 �
 reviews take one business day, contact support after more than a week. Do not edit the ad (it restarts the review). The
 Android campaign (205-243-7146) is „Eligible“. App Store downloads until 2026-12-23: 142 App Units in Trends, 64
 first-time downloads in Analytics (difference unexplained).
+**Support contacted the same day (owner request):** the AI agent confirmed the temporary re-review, usually 24 to 48 hours
+(1 to 2 working days), and said support cannot speed it up; no live chat was offered, only a phone number and e-mail. An
+**e-mail request for a check by a person** was sent through the contact form (trigger, affected asset or policy, end of
+the review, changes needed). The answer goes to the login address of the iOS Ads account; no case number was read.
 
 ## 81. New store screenshots (2026-12-16)
 
