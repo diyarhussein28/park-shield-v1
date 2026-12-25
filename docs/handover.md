@@ -3236,7 +3236,7 @@ Checked again at 18:52: billing shows the full 123.01 € and an „Overdelivery
 At 23:25: billing corrected to 119.77 € with a credit of 80.55 €, so still about 39 € net; paused, 148 clicks, no new spending.
 The owner decided to keep the campaign paused, not to delete it.
 
-**Android pacing, checked 2026-12-25 23:45 (nothing changed):** on 2026-12-25 20.60 € of 37.28 € went between 00:00 and 02:00 (9 of 16
+**Android pacing, checked 2026-12-25 23:30 (nothing changed):** on 2026-12-25 20.60 € of 37.28 € went between 00:00 and 02:00 (9 of 16
 installs) and almost nothing after 12:00. The app campaign settings offer no ad schedule and no delivery option, only budget and an optional
 „target cost per install“ (not set; bidding is maximize installs). Cost per install: 1.31 € up to 2026-12-23 (55 installs, 72.25 €),
 2.74 € on 2026-12-24/25 at 33–34 €/day (27 installs, 73.94 €). Proposed to the owner: target 2.00 €; Google advises a budget of 50 times
