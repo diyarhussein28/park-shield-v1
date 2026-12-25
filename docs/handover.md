@@ -3232,6 +3232,7 @@ keeps „2 Tage“, budget and ad unchanged.
 changed; Google overdelivered. Billing already shows an „Overdelivery“ credit of 67.68 €, so about 40 € (twice the daily budget,
 Google's cap per day) should remain; the reports still lag, check the credit again. Lesson: a day can cost up to twice the
 daily budget, so set half of the wanted daily maximum, and set a maximum CPC with „Maximize clicks“.
+Checked again at 18:52: billing shows the full 123.01 € and an „Overdelivery“ credit of 83.78 €, so about 39 € remain.
 
 ## 81. New store screenshots (2026-12-16)
 
