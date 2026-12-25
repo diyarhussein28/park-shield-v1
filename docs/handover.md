@@ -3194,6 +3194,13 @@ automatically over time. The same evening the first 50 € were charged to the n
 22,11 € and 35 clicks that day (9,86 € and 21 clicks at 21:49), so more than 10 €/day is possible. Cause and effect are
 likely, not proven. Google also reports a known fault with 1–2 hour drops of Android app campaigns on AdMob/Display (fix
 planned for early January) and advises against pausing or changing budgets because of it. Budget rule of 2026-12-27 unchanged.
+**2026-12-25, 13:35 (iOS campaign not serving):** „DE – iOS – Installationen“ (673-601-8891) is „Eligible (Limited)“ with
+policy „Under Re-Review – Not allowed in Germany“ on the whole ad (all 35 assets), found by Google's automated checks; no
+rule is named. By hour the ads ran until about 09:00 (1,708 impressions, 9.82 €), then zero. Google's help page
+(adspolicy/answer/1722120): an ad under re-review does not serve, the status is temporary and cannot be appealed; most
+reviews take one business day, contact support after more than a week. Do not edit the ad (it restarts the review). The
+Android campaign (205-243-7146) is „Eligible“. App Store downloads until 2026-12-23: 142 App Units in Trends, 64
+first-time downloads in Analytics (difference unexplained).
 
 ## 81. New store screenshots (2026-12-16)
 
