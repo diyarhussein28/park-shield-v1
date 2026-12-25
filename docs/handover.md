@@ -3227,6 +3227,11 @@ headlines and 5 new descriptions; Google's asset enhancements, auto-generated vi
 privacy promise), so this campaign reports **clicks, not installs**. It ends by itself.
 **Extended to 2026-12-27 (owner decision, same day)** because the ad was still „Under review“ with no impressions; the name
 keeps „2 Tage“, budget and ad unchanged.
+**Paused 2026-12-25 about 18:30 (owner request, he had already paused the ad at 17:47):** it served clicks worth 123.01 € on a
+20 €/day budget within about two hours of the approval (152 clicks, 7,197 impressions, 0.81 € per click). The budget was never
+changed; Google overdelivered. Billing already shows an „Overdelivery“ credit of 67.68 €, so about 40 € (twice the daily budget,
+Google's cap per day) should remain; the reports still lag, check the credit again. Lesson: a day can cost up to twice the
+daily budget, so set half of the wanted daily maximum, and set a maximum CPC with „Maximize clicks“.
 
 ## 81. New store screenshots (2026-12-16)
 
