@@ -3241,6 +3241,9 @@ installs) and almost nothing after 12:00. The app campaign settings offer no ad 
 „target cost per install“ (not set; bidding is maximize installs). Cost per install: 1.31 € up to 2026-12-23 (55 installs, 72.25 €),
 2.74 € on 2026-12-24/25 at 33–34 €/day (27 installs, 73.94 €). Proposed to the owner: target 2.00 €; Google advises a budget of 50 times
 the target, so a low target can slow serving.
+**Set the same night, about 23:40 (owner decision): target cost per install 1.50 €** (bid strategy now Target CPA; budget 34 €/day and the
+rule of 2026-12-27 unchanged). It is an average, not a cap. Check on 2026-12-26 in the evening: impressions, spend by hour, cost per
+install; if it hardly serves, raise the target to 2.00 €.
 
 ## 81. New store screenshots (2026-12-16)
 
