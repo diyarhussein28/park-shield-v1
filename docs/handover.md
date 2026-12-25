@@ -3245,6 +3245,10 @@ the target, so a low target can slow serving.
 rule of 2026-12-27 unchanged). It is an average, not a cap. Check on 2026-12-26 in the evening: impressions, spend by hour, cost per
 install; if it hardly serves, raise the target to 2.00 €.
 
+**App Store downloads on 2026-12-24 (read 2026-12-26):** 14 first-time downloads (12 app referrer, 2 App Store browse), the same 14 as
+App Units in Trends; 2026-12-23: 6, 2026-12-22: 14. App Units since the release: 156. About 600 unique product page views from app
+referrers that day, so roughly 2 % of the visitors installed. Google spent 33.03 € on the iOS campaign that day.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
