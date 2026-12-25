@@ -3213,6 +3213,9 @@ serving). If it is still under review on 2026-12-28 (first working day), answer 
 **Reply sent the same day (owner request):** the campaign was timed for the Christmas holidays, so a person should finish the
 review with priority; asked whether a person took the case, by when it ends and whom else to contact (support case
 9-5235000041449, answer comes to the iOS Ads account's mailbox).
+**Answer (2026-12-25, 14:15):** refused. Support cannot speed up or override a review, and there is no other team or escalation
+path; normally 1 to 2 working days from 2026-12-25 09:00, then serving resumes by itself. Keep the campaign unchanged; check
+again on 2026-12-28.
 
 **2026-12-25, Display campaign for two days (owner request):** „DE - Display - Mobil - 2 Tage“ (campaign 24669874955) in
 Ads account 205-243-7146, published and enabled: **20 €/day, 2026-12-25 to 2026-12-26** (Display campaigns take dates
