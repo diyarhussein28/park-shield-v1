@@ -3222,6 +3222,8 @@ display ad to `https://park-shield.de/app`: 13 of the app campaign's 20 images, 
 headlines and 5 new descriptions; Google's asset enhancements, auto-generated video and AI images are off. Ad strength
 „Excellent“; the ad was „Pending – Under review“ right after publishing. The website has no Google tag (none was added:
 privacy promise), so this campaign reports **clicks, not installs**. It ends by itself.
+**Extended to 2026-12-27 (owner decision, same day)** because the ad was still „Under review“ with no impressions; the name
+keeps „2 Tage“, budget and ad unchanged.
 
 ## 81. New store screenshots (2026-12-16)
 
