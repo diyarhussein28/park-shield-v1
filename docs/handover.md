@@ -3205,6 +3205,11 @@ first-time downloads in Analytics (difference unexplained).
 (1 to 2 working days), and said support cannot speed it up; no live chat was offered, only a phone number and e-mail. An
 **e-mail request for a check by a person** was sent through the contact form (trigger, affected asset or policy, end of
 the review, changes needed). The answer goes to the login address of the iOS Ads account; no case number was read.
+**Support's e-mail answer (2026-12-25, signed „powered by Google AI“):** a routine automated re-check, not caused by a change
+of ours; no policy violation and no disapproval; usually 24 to 48 hours, then serving resumes by itself; no appeal possible
+and nothing to do. **Leave the iOS campaign alone until it is approved: no change to texts, creatives, budget or bidding
+(it restarts the review).** Checked right after: still „Eligible (Limited)“, 1,714 impressions and 9.82 € that day (not
+serving). If it is still under review on 2026-12-28 (first working day), answer the e-mail.
 
 **2026-12-25, Display campaign for two days (owner request):** „DE - Display - Mobil - 2 Tage“ (campaign 24669874955) in
 Ads account 205-243-7146, published and enabled: **20 €/day, 2026-12-25 to 2026-12-26** (Display campaigns take dates
