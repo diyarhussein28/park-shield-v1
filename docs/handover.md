@@ -3206,6 +3206,15 @@ first-time downloads in Analytics (difference unexplained).
 **e-mail request for a check by a person** was sent through the contact form (trigger, affected asset or policy, end of
 the review, changes needed). The answer goes to the login address of the iOS Ads account; no case number was read.
 
+**2026-12-25, Display campaign for two days (owner request):** „DE - Display - Mobil - 2 Tage“ (campaign 24669874955) in
+Ads account 205-243-7146, published and enabled: **20 €/day, 2026-12-25 to 2026-12-26** (Display campaigns take dates
+only, no hours), Germany (presence), German, **mobile phones only** (no computers or tablets, all operating systems),
+„Maximize clicks“, audiences Auto Enthusiasts and in-market Motor Vehicles, optimized targeting off. One responsive
+display ad to `https://park-shield.de/app`: 13 of the app campaign's 20 images, 5 videos (limit; three „Zugeparkt“ 15 s, „YouTube Ad 15s“ 1:1, „Erreichbar“ 30 s 9:16), its 5
+headlines and 5 new descriptions; Google's asset enhancements, auto-generated video and AI images are off. Ad strength
+„Excellent“; the ad was „Pending – Under review“ right after publishing. The website has no Google tag (none was added:
+privacy promise), so this campaign reports **clicks, not installs**. It ends by itself.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
