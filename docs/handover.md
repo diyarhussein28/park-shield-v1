@@ -3210,6 +3210,9 @@ of ours; no policy violation and no disapproval; usually 24 to 48 hours, then se
 and nothing to do. **Leave the iOS campaign alone until it is approved: no change to texts, creatives, budget or bidding
 (it restarts the review).** Checked right after: still „Eligible (Limited)“, 1,714 impressions and 9.82 € that day (not
 serving). If it is still under review on 2026-12-28 (first working day), answer the e-mail.
+**Reply sent the same day (owner request):** the campaign was timed for the Christmas holidays, so a person should finish the
+review with priority; asked whether a person took the case, by when it ends and whom else to contact (support case
+9-5235000041449, answer comes to the iOS Ads account's mailbox).
 
 **2026-12-25, Display campaign for two days (owner request):** „DE - Display - Mobil - 2 Tage“ (campaign 24669874955) in
 Ads account 205-243-7146, published and enabled: **20 €/day, 2026-12-25 to 2026-12-26** (Display campaigns take dates
