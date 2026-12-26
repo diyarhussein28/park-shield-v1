@@ -3249,6 +3249,9 @@ install; if it hardly serves, raise the target to 2.00 €.
 declined („Insufficient funds“), and the account shows „Your ads aren't running – Make a payment towards your overdue account
 balance“ (balance 98.26 €). The owner has to pay; nothing was changed. On 2026-12-26 until then: 5.94 €, 2 installs (2.97 € each),
 almost all between 02:00 and 03:00, too little to judge the 1.50 € target. Start the check again once the ads run.
+**Paid the same night, about 03:35 (owner approved, he did the identity check himself):** 101.78 € as a manual payment; the „ads aren't
+running“ banner is gone and the campaign is „Eligible“, but no new spending was visible yet. 2026-12-26 so far: 5.94 €, 3 installs
+(1.98 € each). Google raised the automatic charge threshold from 100 € to **200 €**: keep that much on the card, or the ads stop again.
 
 **App Store downloads on 2026-12-24 (read 2026-12-26):** 14 first-time downloads (12 app referrer, 2 App Store browse), the same 14 as
 App Units in Trends; 2026-12-23: 6, 2026-12-22: 14. App Units since the release: 156. About 600 unique product page views from app
