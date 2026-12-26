@@ -3245,6 +3245,11 @@ the target, so a low target can slow serving.
 rule of 2026-12-27 unchanged). It is an average, not a cap. Check on 2026-12-26 in the evening: impressions, spend by hour, cost per
 install; if it hardly serves, raise the target to 2.00 €.
 
+**Android ads stopped by a declined payment (seen 2026-12-26 about 03:30):** Google's 100 € threshold charge of 2026-12-25 was
+declined („Insufficient funds“), and the account shows „Your ads aren't running – Make a payment towards your overdue account
+balance“ (balance 98.26 €). The owner has to pay; nothing was changed. On 2026-12-26 until then: 5.94 €, 2 installs (2.97 € each),
+almost all between 02:00 and 03:00, too little to judge the 1.50 € target. Start the check again once the ads run.
+
 **App Store downloads on 2026-12-24 (read 2026-12-26):** 14 first-time downloads (12 app referrer, 2 App Store browse), the same 14 as
 App Units in Trends; 2026-12-23: 6, 2026-12-22: 14. App Units since the release: 156. About 600 unique product page views from app
 referrers that day, so roughly 2 % of the visitors installed. Google spent 33.03 € on the iOS campaign that day.
