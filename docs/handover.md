@@ -3252,6 +3252,10 @@ almost all between 02:00 and 03:00, too little to judge the 1.50 € target. Sta
 **Paid the same night, about 03:35 (owner approved, he did the identity check himself):** 101.78 € as a manual payment; the „ads aren't
 running“ banner is gone and the campaign is „Eligible“, but no new spending was visible yet. 2026-12-26 so far: 5.94 €, 3 installs
 (1.98 € each). Google raised the automatic charge threshold from 100 € to **200 €**: keep that much on the card, or the ads stop again.
+**Checked 2026-12-26 13:20:** the ads run again (open balance 2.94 €). The owner raised the target cost per install from 1.50 € to **1.70 €**
+in the Google Ads mobile app at 11:31. Today: 8.86 €, 7 installs, **1.27 € each** (2026-12-25: 2.33 €). By hour: 02–03 5.61 € / 4 installs,
+11–12 1.61 € / 3, all other hours together 1.64 € / 0. Google shows „Limited by budget“ and suggests 68 €/day; not applied, because only
+8.86 € of 34 € was spent by then. The rule still lowers the budget to 10 €/day on 2026-12-27.
 
 **App Store downloads on 2026-12-24 (read 2026-12-26):** 14 first-time downloads (12 app referrer, 2 App Store browse), the same 14 as
 App Units in Trends; 2026-12-23: 6, 2026-12-22: 14. App Units since the release: 156. About 600 unique product page views from app
