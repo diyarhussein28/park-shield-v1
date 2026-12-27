@@ -4337,6 +4337,14 @@ Owner request: a Meta app install campaign for iOS only, 10 €/day for 5 days. 
 - **Measurement:** Meta reports link clicks only; installs are seen in App Store Connect (App Analytics → sources) and
   the Google Ads iOS conversion. No pixel on `park-shield.de` (privacy policy unchanged).
 
+- **Checked 2026-12-27:** the iPhone campaign is completed (620 link clicks, 73,81 €, 0,12 € per click). The only
+  active campaign is a post boosted from Instagram („Instagram post: Zugeparkt? …“, 2026-12-27 02:14 to 2027-01-01
+  02:14, 50 € in total, 8,78 € spent, 87 link clicks; placements Instagram Feed, Stories, Reels, Profile feed). The
+  owner asked for mobile phones only: **not possible in place**, Ads Manager says „Ad set can only be edited on
+  Instagram“ (only the budget can change). It needs a new Ads Manager campaign with „Mobile“ as the device, with the
+  boosted one switched off; waiting for the owner. The „Impression device“ breakdown was switched on in the reports
+  (data from 2026-12-28), so the desktop share can be read then.
+
 ## 94. Christmas campaign on the paywall: automatic 25 % off (2026-12-22, built, tested on a real device, live in production)
 
 **Why:** 117 downloads but no real payment yet (§86). Owner wants a holiday push on the existing paywall until
