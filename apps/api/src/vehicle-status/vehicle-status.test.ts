@@ -408,7 +408,10 @@ describe('ending and independence', () => {
       h.db,
     );
     await svc.sweep();
-    const all = JSON.stringify(await appPushes(h));
+    // Only what is sent: the random message id of the fake can contain any letters, e.g. „XY“.
+    const pushes = await appPushes(h);
+    expect(pushes.length).toBeGreaterThan(0);
+    const all = JSON.stringify(pushes.map((p) => p.body));
     expect(all).not.toContain('XY');
     expect(all).not.toContain(LABEL);
     expect(all).not.toContain('Post');
