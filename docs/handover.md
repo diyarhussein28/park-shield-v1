@@ -3284,6 +3284,13 @@ refunded on 2026-12-02 (both UTC). The sales total on the Trends overview belong
 **Google Play sales:** the two Lifetime purchases of 2026-12-23 and 2026-12-26 are from real customers (owner, 2026-12-27), so
 Android has the first real store sales.
 
+**Anonymous step counts, production, 2026-12-19 to 2026-12-27 (read 2026-12-27; Android / iOS):** first slide 56 / 25, third slide
+25 / 23, sign-up opened 20 / 20, **code requested 4 / 10**, plan screen 8 / 7, buy tapped 2 / 1, bought 2 / 0. 14 new accounts
+since 2026-12-22. Biggest loss: 26 of 40 leave at the e-mail field. The demo was opened 31 times but finished once. Google Ads
+reported 63 Android installs for 24 to 26 December, the app counted 25 first opens there. `register_done` (23) is higher than the
+codes requested and not reliable. Pay first (§87) moves the e-mail behind the purchase; it still waits for
+`LEGAL_REVIEW.md` §24 Q1 to Q3. Small numbers, team devices included.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
