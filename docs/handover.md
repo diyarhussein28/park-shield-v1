@@ -3257,6 +3257,12 @@ in the Google Ads mobile app at 11:31. Today: 8.86 €, 7 installs, **1.27 € e
 11–12 1.61 € / 3, all other hours together 1.64 € / 0. Google shows „Limited by budget“ and suggests 68 €/day; not applied, because only
 8.86 € of 34 € was spent by then. The rule still lowers the budget to 10 €/day on 2026-12-27.
 
+**Checked 2026-12-27 02:16 (iOS):** „DE – iOS – Installationen“ (673-601-8891) is „Ended“. On 2026-12-26 at 12:41 the end
+date was changed in the Google Ads mobile app from „No end date“ to 2026-12-26 23:59:59. The ad group is also still
+„Under Re-Review“. Nothing was spent on 26 December; in total 70.07 €, 9,004 impressions and 8 measured installs
+(8.76 € each; only people who agree on `/messung` count). It serves again only after the review ends **and** the end date
+is moved or removed (budget still 33 €/day). Nothing was changed; the owner decides.
+
 **Checked 2026-12-27 00:37 (Android):** 26 December closed at 72.69 €, 36 installs, 2.02 € per install. The owner
 changed the campaign in the Google Ads mobile app: 15:21 target cost per install (1.70 €) removed, bidding is now
 „Maximize conversions“ without a limit; 17:38 budget 34 € → 70 €. From 17:00 to 19:00 the campaign then spent 62.18 €
