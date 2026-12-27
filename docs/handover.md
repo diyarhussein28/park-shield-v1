@@ -3281,6 +3281,9 @@ include our test devices; about 98 devices still have the app). Apple's Analytic
 **App Store sales until 2026-12-26 (Trends → Sales):** none for ParkShield after refunds: one yearly plan sold on 2026-12-01 and
 refunded on 2026-12-02 (both UTC). The sales total on the Trends overview belongs to another app in the same Apple account.
 
+**Google Play sales:** the two Lifetime purchases of 2026-12-23 and 2026-12-26 are from real customers (owner, 2026-12-27), so
+Android has the first real store sales.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
