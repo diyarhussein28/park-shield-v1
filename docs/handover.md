@@ -3274,6 +3274,10 @@ signed up on 26 December (until 22:45, all platforms), so most installs do not r
 App Units in Trends; 2026-12-23: 6, 2026-12-22: 14. App Units since the release: 156. About 600 unique product page views from app
 referrers that day, so roughly 2 % of the visitors installed. Google spent 33.03 € on the iOS campaign that day.
 
+**Downloads until 2026-12-26 (read 2026-12-27): 285.** App Store 159 App Units (Trends, since the release; count only the
+ParkShield row, the overview total also contains other apps), Google Play 126 device acquisitions (2026-11-29 to 12-26, may
+include our test devices; about 98 devices still have the app). Apple's Analytics page showed fewer first-time downloads before.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
