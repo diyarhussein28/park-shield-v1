@@ -3278,6 +3278,9 @@ referrers that day, so roughly 2 % of the visitors installed. Google spent 33.03
 ParkShield row, the overview total also contains other apps), Google Play 126 device acquisitions (2026-11-29 to 12-26, may
 include our test devices; about 98 devices still have the app). Apple's Analytics page showed fewer first-time downloads before.
 
+**App Store sales until 2026-12-26 (Trends → Sales):** none for ParkShield after refunds: one yearly plan sold on 2026-12-01 and
+refunded on 2026-12-02 (both UTC). The sales total on the Trends overview belongs to another app in the same Apple account.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
