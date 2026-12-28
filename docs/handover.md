@@ -3312,6 +3312,15 @@ parkshield 4, falschparker 2, falschparker melden, auto zugeparkt and auto qr co
 never came near its 5 €/day: search volume and bids (0.60 €) were the limit, not the budget. The owner asked for a
 temporary App Store campaign while the Google iOS ad is under re-review; proposed, nothing created yet.
 
+**Apple Ads, new campaign prepared, not created (2026-12-28):** the owner asked for a draft only. Apple Ads has no saved
+drafts in this form, so the values live only in the open browser tab; if it is closed, enter them again: „DE – Suche –
+Jahreswechsel“, search results, Germany, 2026-12-29 00:00 to 2027-01-04 00:00, 10 €/day, manual bids, ad group
+„Allgemein“, Search Match on at 0.30 €, 16 broad keywords at 1.00 € (falschparker, falschparker melden, falschparker app,
+falschparker anzeigen, zugeparkt, auto zugeparkt, einfahrt zugeparkt, parkplatz blockiert, parkplatz zugeparkt, auto qr
+code, qr code auto, auto aufkleber, halter benachrichtigen, halter kontaktieren, fahrzeughalter kontaktieren,
+abschleppen), parkshield at 0.60 €, and the same 9 broad negatives as before. Billing: a valid card is on file; the only
+invoice (2026-12-23) charged 0.00 €, and a promo credit was applied on 2026-12-16 (remaining amount not shown).
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
