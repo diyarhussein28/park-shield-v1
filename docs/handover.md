@@ -3306,6 +3306,12 @@ named and no date is given beyond „24 to 48 hours“. New: do not edit the **c
 runs (it resets the queue). For a longer run the end date has to be extended; the mail does not say whether that edit
 also resets the review, so the safe order is approval first, then the end date.
 
+**Apple Ads, checked 2026-12-28:** „DE – Suche – Allgemein“ is **removed** („Entfernt“), so a restart needs a new
+campaign. December figures: 11.61 €, 1,019 impressions, 26 taps (0.45 €), 9 installs (1.29 €). Installs by keyword:
+parkshield 4, falschparker 2, falschparker melden, auto zugeparkt and auto qr code 1 each; the other keywords none. It
+never came near its 5 €/day: search volume and bids (0.60 €) were the limit, not the budget. The owner asked for a
+temporary App Store campaign while the Google iOS ad is under re-review; proposed, nothing created yet.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
