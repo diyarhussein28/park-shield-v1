@@ -3300,6 +3300,12 @@ unavailable while an ad is under re-review. Support: automated review, no person
 after that a manual review can be requested. A new **e-mail request for a check by a person** was sent through the
 contact form (answer goes to the iOS Ads account's mailbox). Nothing in the campaign was changed.
 
+**Support's answer (2026-12-28, 21:18, case 4-9506000041561, AI-generated):** the review cannot be sped up; „Under
+Re-Review“ is a temporary re-check, not a disapproval; no appeal until there is a policy decision; no policy or asset is
+named and no date is given beyond „24 to 48 hours“. New: do not edit the **campaign settings** either while the review
+runs (it resets the queue). For a longer run the end date has to be extended; the mail does not say whether that edit
+also resets the review, so the safe order is approval first, then the end date.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
