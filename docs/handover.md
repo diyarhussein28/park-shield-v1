@@ -3291,6 +3291,15 @@ reported 63 Android installs for 24 to 26 December, the app counted 25 first ope
 codes requested and not reliable. Pay first (§87) moves the e-mail behind the purchase; it still waits for
 `LEGAL_REVIEW.md` §24 Q1 to Q3. Small numbers, team devices included.
 
+**2026-12-28, iOS campaign, still under re-review (owner request: appeal and follow up):** status „Eligible (Limited)“, ad
+„Under Re-Review“, 70.05 € and 9,004 impressions in total, nothing served since 2026-12-25. Conversions now read 16
+installs (4.38 € each; 8 on 2026-12-27, late reports). On 2026-12-27 at 21:06 the end date was moved in the Google Ads mobile app
+from 2026-12-26 to **2026-12-28, 23:59:59**, so the campaign ends again tonight even if the ad is approved. The status popup
+shows „Appeal“, but its form link only opens the support chat; support and the contact form both say an appeal is
+unavailable while an ad is under re-review. Support: automated review, no person has looked at it, due 2026-12-28 to 29;
+after that a manual review can be requested. A new **e-mail request for a check by a person** was sent through the
+contact form (answer goes to the iOS Ads account's mailbox). Nothing in the campaign was changed.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
