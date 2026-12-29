@@ -3338,6 +3338,9 @@ zugeparkt“ brought 4 installs for 3.18 €, „falschparker app“ 1 for 2.77 
 default „Letzte 7 Tage“ leaves out the current day, so it showed 0 for everything (the zeros noted this morning came from
 that view). Irrelevant search terms so far, impressions only and no cost: easy park, handyparken münchen, mobilet parken.
 
+**Negative keywords added 2026-12-29 (owner decision):** easy park, handyparken and mobilet parken, broad match, on
+campaign level (12 negatives in total; the first nine sit on the ad group).
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
