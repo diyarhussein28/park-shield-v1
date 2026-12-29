@@ -3326,6 +3326,10 @@ from the prepared form, not by the agent. The page loaded right after creation s
 erreicht“ and 0.00 € spent. Not checked since: the Apple Ads session on the PC has expired, so the live status, the
 keyword bids after creation and the card (the owner wanted to replace it first) are open.
 
+**Checked 2026-12-29, morning:** campaign 2145436000 is running („Laufen“), 10 €/day, ends 2027-01-04 00:00; all 17
+keywords are running with the bids above; 0 impressions and 0.00 € so far (Apple's reports lag by about three hours). The
+owner has replaced the card on file.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
