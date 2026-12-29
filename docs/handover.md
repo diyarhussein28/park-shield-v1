@@ -3333,6 +3333,11 @@ owner has replaced the card on file.
 **Default bid raised 2026-12-29 (owner decision):** ad group „Allgemein“ from 0.30 € to 0.60 € (applies to Search Match
 only); the 17 keyword bids are unchanged.
 
+**First day, 2026-12-29 about 15:20:** 7.72 € of 10 €, 343 impressions, 12 taps (0.64 €), 5 installs (1.54 €). „parkplatz
+zugeparkt“ brought 4 installs for 3.18 €, „falschparker app“ 1 for 2.77 €. **Set the report range to „Heute“:** the
+default „Letzte 7 Tage“ leaves out the current day, so it showed 0 for everything (the zeros noted this morning came from
+that view). Irrelevant search terms so far, impressions only and no cost: easy park, handyparken münchen, mobilet parken.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
