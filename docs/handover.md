@@ -3321,6 +3321,11 @@ code, qr code auto, auto aufkleber, halter benachrichtigen, halter kontaktieren,
 abschleppen), parkshield at 0.60 €, and the same 9 broad negatives as before. Billing: a valid card is on file; the only
 invoice (2026-12-23) charged 0.00 €, and a promo credit was applied on 2026-12-16 (remaining amount not shown).
 
+**Apple Ads campaign created (seen 2026-12-29):** „DE – Suche – Jahreswechsel“ now exists as campaign 2145436000, created
+from the prepared form, not by the agent. The page loaded right after creation said „Kampagnen-Startdatum nicht
+erreicht“ and 0.00 € spent. Not checked since: the Apple Ads session on the PC has expired, so the live status, the
+keyword bids after creation and the card (the owner wanted to replace it first) are open.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
