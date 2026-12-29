@@ -3330,6 +3330,9 @@ keyword bids after creation and the card (the owner wanted to replace it first) 
 keywords are running with the bids above; 0 impressions and 0.00 € so far (Apple's reports lag by about three hours). The
 owner has replaced the card on file.
 
+**Default bid raised 2026-12-29 (owner decision):** ad group „Allgemein“ from 0.30 € to 0.60 € (applies to Search Match
+only); the 17 keyword bids are unchanged.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
