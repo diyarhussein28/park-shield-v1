@@ -4555,3 +4555,52 @@ Owner decision 2027-01-01; the owner reports that the lawyer accepted the propos
 **Open decisions:** a refund after the order but before packing does not stop the free sticker (the rule of
 2026-11-22 for confirmed orders). With 1,99 € a month that costs more than it earned. Pay first (`signup.pay_first`)
 does not show the trial or the monthly plan; do not switch both on together.
+
+### 96a. Start here: for the next agent (2027-01-01)
+
+**Where it stands.** Code complete and pushed to `main`, CI green. Test server runs `f05dbe1` with
+`plans.monthly_enabled` and `trial.enabled` on; the app part is on the EAS channel `preview` (runtime 1.7.0). Production
+(server, app channel, switches) has nothing of this. The yearly trial is proven with a real Google Play purchase; the
+monthly plan has never been bought.
+
+**Next steps, in this order:**
+
+1. **Monthly plan in RevenueCat (blocked, needs the owner).** Chrome on this PC is signed in to a RevenueCat account that
+   shows only „FPL Copilot“: do not touch that project. The owner has to sign in with the account that sees ParkShield.
+   Then: import `parkshield_monthly:monthly` (Play), attach it to `parkshield_pro`, add it as `$rc_monthly` to offering
+   `default`. No app or server change is needed; the paywall then shows „Monatlich · 1,99 €“.
+2. **Buy the monthly trial on the Galaxy S25** and check trial → first payment (1,99 €, one `payment_notifications` row) →
+   cancel. The trial is only for a Google account that never had a ParkShield subscription: on the phone,
+   `and222row` and `and2222row` have had one, so use `fplcopilot.review` or Google's „Play Billing Lab“. Then the declined
+   test card.
+3. **Owner decision open:** stop the free sticker when the money is refunded before packing (recommended before
+   launch). Today `cancelUnpersonalized` leaves a confirmed order alone. Not built; ask first.
+4. **iOS:** nothing exists in App Store Connect yet (step 2 of the list above), nothing tested.
+5. Lawyer wording (`LEGAL_REVIEW.md` §26), then production: server release tag, switches, app release (§49). Only on the
+   owner's word.
+
+**Not tested:** push for „sticker available“ and „trial ends soon“ on a device, the 2-day reminder with a real store
+trial (store sandbox trials are minutes long, so it never fires there by design), packing and shipping after a trial on the
+test server (covered by API tests).
+
+**Left behind on purpose:** the App Review account `PS-2026-000068` on the test server has a car „Testwagen“ (stock
+code no. 5) and a cancelled test contract; no sticker was ordered. Local dev DB: account `trial1@example.de`.
+
+**Working notes for this PC:**
+
+- Play Console: the ParkShield developer account is the **second** Google account in Chrome (`/console/u/1/`, „Diyar
+  Hussein“). `u/0` is another developer account: do not touch it.
+- Phone over USB: `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`. The installed app is the sideloaded preview build; a
+  new EAS Update applies on the second start. Look at Google's sheet before buying: it must say „Test card“ and „You will
+  not be charged“.
+- Local stack: start Docker Desktop, `docker start valkey` (port 6380), then `bash .local/dev-fakes.sh`. After an unclean stop
+  PostgreSQL (port 5434) needs several minutes of recovery: wait, do not kill it.
+- Without a store: put a subscriber into Valkey as `dev:store:<user id>` (`FakeStore`) and post an event to
+  `/v1/webhooks/revenuecat` with `authorization: dev-revenuecat-webhook`. Expo Go never shows the store paywall.
+- E2E: `.env` has an old LAN address and the store links, which make tests fail. Run with
+  `WEB_BASE_URL=http://localhost:3000`, and the store-link and accessibility tests against a web app started with
+  `APP_STORE_URL= PLAY_STORE_URL=`.
+- The API suite runs four times faster in shards: one database (`TEST_DATABASE_URL`) and one `TEST_VALKEY_DB` per
+  `vitest --shard`. Do not run the app's Jest tests at the same time (timeouts).
+- The disk was full once (about 5 to 12 GB free): run Playwright with `--trace off` and watch the space.
+- npm is set to the `http` registry here: `npm audit` and updates need `--registry=https://registry.npmjs.org/`.
