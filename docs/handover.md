@@ -4505,7 +4505,7 @@ the owner's OK: test server `9eac553`, production **`v1.0.22`** (same commit). N
 browser (staff passkey needed). The app texts go out with the next
 app version, no EAS Update (owner decision 2026-12-24).
 
-## 96. Monthly plan and 7-day store trial (2027-01-01, on `main`, both switches off, not deployed)
+## 96. Monthly plan and 7-day store trial (2027-01-01, on the test server; production unchanged)
 
 Owner decision 2027-01-01; the owner reports that the lawyer accepted the proposal. Design and states:
 `docs/superpowers/specs/2027-01-01-monthly-trial-design.md`. Migration `20270101000000_trial_and_monthly`.
@@ -4520,18 +4520,35 @@ Owner decision 2027-01-01; the owner reports that the lawyer accepted the propos
   page and test alert, failed charge, first payment sent twice (one payment), free order in stock mode, refund (scan
   page inactive). Found and fixed there: no sticker prompt on Start after the payment, yearly and monthly both marked
   as chosen, "Kostenlos testen bis" after a failed charge. The paywall was checked with a simulated store answer.
-- **Not tested: a real store purchase.** In the Play Console (account „Diyar Hussein“) `parkshield_monthly` exists with
-  base plan `monthly` (monthly, Germany only, 1,99 €, 7-day grace) as a **draft**: not activated, no trial offer yet.
+- **Real Google Play purchase passed on the test server (2027-01-01, `f05dbe1`, EAS Update `preview` `2419310d`):** yearly
+  trial with Google's test card on the Galaxy S25 (sideloaded preview build). Play shortens 7 days to 3 minutes.
+
+  | Step | Result |
+  | --- | --- |
+  | Paywall with `WEIHNACHT25` | the coupon price, no trial; coupon removed → the trial with the date and the price |
+  | Purchase, app killed before the answer | `INITIAL_PURCHASE` → `active`, trial end set, no payment, one contract confirmation |
+  | After the trial's end, before Google's event | still no payment (never inferred from the time) |
+  | `RENEWAL` 39 s later | `first_paid_at`, one payment of 19,99 €, free sticker order open |
+  | Cancelled in Google Play | `CANCELLATION` → no renewal, active until the period ends |
+
+- **Play Console:** `parkshield_monthly` / `monthly` (1,99 €, Germany) active. Offer `trial-7d` active on the monthly and
+  the yearly plan: 7 days free, tag `rc-ignore-offer`, only for users who **never had any subscription** in the app. License
+  testers (list „ParkShield intern“): the phone's two other Google accounts added with the owner's OK.
+- **Trap:** a sideloaded build buys with another Google account of the phone than the one the Play Store shows. „This
+  version of the application is not configured for billing“ = that account is no license tester.
+- The test account is the App Review account (`PS-2026-000068`): its contract is cancelled and must have ended before the
+  next review (§87). Push was not checked on it (notifications are off there).
 
 **To do before switching on, in this order:**
 
-1. Play Console: activate the base plan `monthly` (created as a draft 2027-01-01). Offer `trial` (7 days free, new customers only) on it and on `parkshield_yearly:yearly`, each with the tag
-   **`rc-ignore-offer`**: without it RevenueCat gives the trial to old app versions whose paywall does not explain it.
+1. ✅ Play Console (2027-01-01, above).
 2. App Store Connect: `parkshield_monthly` in the group "ParkShield", with a 7-day free introductory offer. The yearly
    product gets its offer only once most customers have the new version: Apple applies it in every version.
-3. RevenueCat: both products in entitlement `parkshield_pro`, monthly as `$rc_monthly` in offering `default`.
-4. Deploy to the test server, EAS Update to `preview`, switches on there, then a license-tester purchase on Android and
-   a sandbox purchase on iOS: trial, conversion, cancel, failed card.
+3. RevenueCat: `parkshield_monthly:monthly` (Play) and the iOS product in entitlement `parkshield_pro`, monthly as
+   `$rc_monthly` in offering `default`. **Blocks the monthly plan everywhere:** until then the app shows yearly and
+   Lifetime only. Needs a login that sees the ParkShield project.
+4. ✅ Test server with both switches on (audited) and the yearly trial on Android. Open: the monthly plan, a failed card
+   („Test card, always declines“) and everything on iOS.
 5. The lawyer reads the final wording (`LEGAL_REVIEW.md` §26). The new AGB paragraph goes live with the next server
    release even while the switches are off.
 
