@@ -44,7 +44,7 @@ it('starts dark with the navy splash', () => {
       .default;
     const cfg = make({ config: {} } as ConfigContext);
     expect(cfg.userInterfaceStyle).toBe('dark');
-    expect(cfg.version).toBe('1.7.0');
+    expect(cfg.version).toBe('1.8.0');
     const splash = (cfg.plugins ?? []).find(
       (p) => Array.isArray(p) && p[0] === 'expo-splash-screen',
     );
