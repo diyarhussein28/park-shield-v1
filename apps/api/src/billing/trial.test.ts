@@ -356,6 +356,110 @@ describe('the first payment', () => {
   });
 });
 
+describe('a store refund and the free sticker', () => {
+  const orders = () =>
+    h.db
+      .selectFrom('decal_orders')
+      .select(['status', 'canceled_at', 'total_gross_cents'])
+      .orderBy('created_at')
+      .execute();
+  const refund = (o: Owner) =>
+    store()
+      .set(o.userId, paid(o.userId, { refundedAt: new Date() }))
+      .then(() =>
+        sync(o.userId, { type: 'CANCELLATION', eventId: 'rf', cancelReason: 'CUSTOMER_SUPPORT' }),
+      );
+  async function ordered() {
+    const o = await owner();
+    await startTrial(o);
+    const car = await addCar(o);
+    await pay(o);
+    expect((await order(o, car)).json().free).toBe(true);
+    return { o, car };
+  }
+
+  it('cancels the order that is not packed yet', async () => {
+    const { o } = await ordered();
+    await refund(o);
+    expect(await orders()).toMatchObject([{ status: 'canceled', canceled_at: expect.any(Date) }]);
+  });
+
+  it('gives the free sticker back for a later payment, once', async () => {
+    const { o, car } = await ordered();
+    await refund(o);
+    await refund(o);
+    expect((await o.get('/v1/orders')).includedAvailable).toBe(false);
+    await store().set(
+      o.userId,
+      paid(o.userId, { transactionId: 'GPA.2', originalPurchaseAt: new Date() }),
+    );
+    await sync(o.userId, { type: 'INITIAL_PURCHASE', eventId: 'e9' });
+    expect((await order(o, car)).json().free).toBe(true);
+    expect((await o.get('/v1/orders')).includedAvailable).toBe(false);
+  });
+
+  it('gives a replacement granted by ops back as a replacement', async () => {
+    const o = await owner();
+    await h.db
+      .updateTable('users')
+      .set({ free_welcome_print_used: true, free_replacements: 1 })
+      .execute();
+    await startTrial(o);
+    const car = await addCar(o);
+    await pay(o);
+    expect((await order(o, car)).json().free).toBe(true);
+    await refund(o);
+    expect(await orders()).toMatchObject([{ status: 'canceled' }]);
+    expect(
+      await h.db
+        .selectFrom('users')
+        .select(['free_welcome_print_used', 'free_replacements'])
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ free_welcome_print_used: true, free_replacements: 1 });
+  });
+
+  it.each(['in_production', 'packed', 'shipped'] as const)(
+    'leaves an order that is already %s',
+    async (status) => {
+      const { o } = await ordered();
+      await h.db.updateTable('decal_orders').set({ status }).execute();
+      await refund(o);
+      expect(await orders()).toMatchObject([{ status, canceled_at: null }]);
+      expect(
+        await h.db.selectFrom('users').select('free_welcome_print_used').executeTakeFirstOrThrow(),
+      ).toEqual({ free_welcome_print_used: true });
+    },
+  );
+
+  it('leaves a sticker the customer paid for', async () => {
+    const { o } = await ordered();
+    await h.db
+      .updateTable('decal_orders')
+      .set({ total_gross_cents: 300, paid_print: true, included_in_plan: false })
+      .execute();
+    await refund(o);
+    expect(await orders()).toMatchObject([{ status: 'paid', canceled_at: null }]);
+  });
+
+  it('leaves the order while another contract is live', async () => {
+    const { o } = await ordered();
+    // One live contract per account: the store's month is over, another contract protects now.
+    await h.db.updateTable('subscriptions').set({ status: 'expired' }).execute();
+    await h.db
+      .insertInto('subscriptions')
+      .values({
+        user_id: o.userId,
+        plan: 'standard',
+        interval: 'lifetime',
+        provider: 'complimentary',
+        status: 'active',
+      } as never)
+      .execute();
+    await refund(o);
+    expect(await orders()).toMatchObject([{ status: 'paid', canceled_at: null }]);
+  });
+});
+
 describe('the trial reminder', () => {
   const nearEnd = {
     periodEnd: new Date(Date.now() + 1.5 * DAY),

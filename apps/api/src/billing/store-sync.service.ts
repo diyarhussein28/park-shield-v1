@@ -1087,8 +1087,8 @@ export class StoreSyncService {
         paidAt: new Date(),
       });
     }
-    // B4: a store refund before personalisation cancels the fulfillment order (nothing is shipped).
-    if (result.refunded) await this.orders.cancelUnpersonalized(owner);
+    // A store refund cancels the free sticker that is not packed yet (owner decision 2027-01-01).
+    if (result.refunded) await this.orders.cancelFreeAfterRefund(owner);
     if (hint?.eventId) await this.markProcessed(hint.eventId);
     if (result.ownedElsewhere) return 'owned_elsewhere';
     return result.live ? 'active' : 'pending';

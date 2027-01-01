@@ -190,7 +190,7 @@ export class OrdersService {
   }
 
   /**
-   * B4/B6: a withdrawal or a store refund BEFORE personalisation cancels the fulfillment order, so
+   * B4/B6: a withdrawal or a store refund (`cancelFreeAfterRefund`) BEFORE personalisation cancels the fulfillment order, so
    * nothing is shipped. Confirmed (personalised) orders stay; old orders without `personalized_at`
    * that were not printed yet are cancelled. Returns the number of cancelled orders.
    */
@@ -203,6 +203,52 @@ export class OrdersService {
       .where('status', 'in', ['pending_payment', 'paid'])
       .executeTakeFirst();
     return Number(r.numUpdatedRows);
+  }
+
+  /**
+   * The store refunded the contract (owner decision 2027-01-01): a free sticker that is still `paid`
+   * (not packed, not at the printer) is cancelled, and the customer gets the free order back for a later
+   * payment. Not a sticker the customer paid for, and not while another contract is live. The packer locks
+   * the order row, so an order is either packed or cancelled, never both. A withdrawal is different
+   * (`cancelUnpersonalized`): there the sticker's value is kept, so it is still sent.
+   */
+  async cancelFreeAfterRefund(userId: string): Promise<number> {
+    await this.cancelUnpersonalized(userId);
+    return this.db.transaction().execute(async (trx) => {
+      await sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`.execute(trx);
+      const canceled = await trx
+        .updateTable('decal_orders')
+        .set({ status: 'canceled', canceled_at: sql`now()` })
+        .where('user_id', '=', userId)
+        .where('status', '=', 'paid')
+        .where('total_gross_cents', '=', 0)
+        .where((eb) => eb.or([eb('included_in_plan', '=', true), eb('is_replacement', '=', true)]))
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('subscriptions as s')
+                .select('s.id')
+                .where('s.user_id', '=', userId)
+                .where('s.status', 'in', ['active', 'past_due']),
+            ),
+          ),
+        )
+        .returning('included_in_plan')
+        .execute();
+      const welcome = canceled.some((o) => o.included_in_plan);
+      const granted = canceled.filter((o) => !o.included_in_plan).length;
+      if (canceled.length)
+        await trx
+          .updateTable('users')
+          .set({
+            ...(welcome ? { free_welcome_print_used: false } : {}),
+            free_replacements: sql`free_replacements + ${granted}`,
+          })
+          .where('id', '=', userId)
+          .execute();
+      return canceled.length;
+    });
   }
 
   /** Whether a sticker was personalised for this customer before `at` (B4 sticker deduction). */
