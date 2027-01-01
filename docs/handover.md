@@ -4650,3 +4650,13 @@ Tests: `billing/trial.test.ts`, „a store refund and the free sticker“. Not y
   with the new app version, never alone.
 - The monthly plan is level 2 in the group, the yearly one level 1: a switch from month to year takes effect at once and Apple
   refunds the rest of the month. Same level = the switch waits for the next renewal. Decide before the submission.
+
+### 96e. Declined-card message live for store users (2027-01-01, owner's request)
+
+- EAS Update to **`production`**, runtime 1.7.0, both platforms: Android update `01a2d30f`, iOS group `8d01ef8b`. Branch
+  `hotfix/app-1.7.0-declined-card` (`b76db7c`) = the code already live there (`93f104e`, §94) **plus this one fix**. Nothing else from
+  `main` went out: no trial, no monthly plan, no shipping texts of §95. The next 1.7.0 hotfix starts from this branch.
+- Checked: test red then green, app tests 803 passed, and both published bundles downloaded and compared with the old ones (same
+  function count, three more strings, same store keys, server address and config). Not clicked through in a store build.
+- Undo: republish the group before it (`eas update:republish --group`): Android `2aaed478`, iOS `423c8fe9`.
+- iPhone keeps the old text on purpose: there, code 3 means that purchases are blocked on the device.
