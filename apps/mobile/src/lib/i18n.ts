@@ -872,6 +872,8 @@ const de = {
     'Die Zahlung ist noch nicht abgeschlossen. Ihr Schutz beginnt, sobald {store} sie bestätigt.',
   storeErrNotAllowed:
     'Käufe sind auf diesem Gerät nicht erlaubt (zum Beispiel durch Jugendschutz-Einstellungen). Bitte prüfen Sie die Einstellungen von {store}.',
+  storeErrDeclined:
+    '{store} hat den Kauf abgelehnt. Es wurde nichts berechnet. Bitte prüfen Sie Ihre Zahlungsmethode und ob Käufe auf diesem Gerät erlaubt sind.',
   // „Abo und Rechnungen“ without a live plan: why the last one ended (API `ended`), 2026-11-25.
   endedWithdrawn:
     'Sie haben Ihren Vertrag am {date} widerrufen. Mit einem neuen Abo sind Sie wieder geschützt.',
@@ -1791,6 +1793,8 @@ const en: Record<Key, string> = {
     'The payment is not complete yet. Your protection starts as soon as {store} confirms it.',
   storeErrNotAllowed:
     'Purchases are not allowed on this device (for example by parental controls). Please check the {store} settings.',
+  storeErrDeclined:
+    '{store} declined the purchase. Nothing was charged. Please check your payment method and whether purchases are allowed on this device.',
   endedWithdrawn:
     'You withdrew from your contract on {date}. A new subscription protects you again.',
   endedRefunded:

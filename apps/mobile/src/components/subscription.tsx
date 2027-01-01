@@ -114,7 +114,10 @@ export const stickerValueText = (cents: number = STICKER_VALUE_CENTS) =>
 
 /** The text for a failed store purchase or restore: the store's reason when known, else generic. */
 export const storePurchaseErrorText = (err: unknown) => {
-  const key = storeErrorKey(err);
+  const code = storeErrorKey(err);
+  // Google Play reports a declined card with the same code as blocked purchases (device test 2027-01-01).
+  const key =
+    code === 'storeErrNotAllowed' && Platform.OS === 'android' ? 'storeErrDeclined' : code;
   return key
     ? t(key, { store: storeName(Platform.OS === 'ios' ? 'app_store' : 'play_store') })
     : errorText(err);

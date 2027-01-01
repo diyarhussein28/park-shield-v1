@@ -149,6 +149,17 @@ describe.each(['android', 'ios'] as const)('%s', (platform) => {
   });
 });
 
+it('a card Google Play declines: says so, nothing about parental controls', async () => {
+  store.purchaseYearly!.mockRejectedValueOnce({ code: '3' });
+  await render(<CheckoutForm onPaid={jest.fn()} />);
+  await screen.findByTestId('plan-month');
+  await buy();
+  expect(
+    await screen.findByText(/hat den Kauf abgelehnt\. Es wurde nichts berechnet\./),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Jugendschutz/)).toBeNull();
+});
+
 it('both switches off: the paywall as before, bought without an offer', async () => {
   mode = { couponsEnabled: false };
   await render(<CheckoutForm onPaid={jest.fn()} />);
