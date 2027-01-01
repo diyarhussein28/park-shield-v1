@@ -88,6 +88,7 @@ import { ProvidersModule } from './providers/providers.module';
 import { EntitlementService } from './billing/entitlements.service';
 import { OrdersController } from './orders/orders.controller';
 import { OrdersService } from './orders/orders.service';
+import { TrialsService } from './billing/trials.service';
 import { WelcomePrintReminderService } from './orders/welcome-print-reminder.service';
 import { TokensService } from './vehicles/tokens.service';
 import { TagsService } from './vehicles/tags.service';
@@ -342,6 +343,7 @@ export class WorkerModule {
         // payment@ mails with the letter attached (2026-11-22): sent by the worker only.
         PaymentNotifyService,
         WelcomePrintReminderService,
+        TrialsService,
         // Pay first: deletes RevenueCat customers of deleted provisional accounts (worker only, never the APIs).
         RevenueCatCleanupService,
         OutboxService,

@@ -96,7 +96,7 @@ const templates = {
               icon: 'tag',
               label: 'Preis',
               value:
-                '{lifetime, select, yes {{price} einmalig (inkl. 19 % MwSt.)} other {{firstYear, select, yes {{price} im ersten Jahr inkl. MwSt., danach {renewalPrice} pro Jahr} other {{price} / Jahr (inkl. 19 % MwSt.)}}}}',
+                '{lifetime, select, yes {{price} einmalig (inkl. 19 % MwSt.)} other {{firstYear, select, yes {{price} im ersten Jahr inkl. MwSt., danach {renewalPrice} pro Jahr} other {{price} / {period, select, month {Monat} other {Jahr}} (inkl. 19 % MwSt.)}}}}',
             },
             {
               icon: 'gift',
@@ -106,6 +106,12 @@ const templates = {
             },
             { icon: 'car', label: 'Fahrzeuge', value: '1 Fahrzeug' },
             { icon: 'calendar', label: 'Vertragsbeginn', value: '{startedLabel}' },
+            {
+              icon: 'gift',
+              label: 'Kostenlose Testphase',
+              value:
+                '{trial, select, yes {bis {trialLabel}, danach {price} pro {period, select, month {Monat} other {Jahr}}} other {}}',
+            },
             {
               icon: 'refresh',
               label:
@@ -200,6 +206,17 @@ const templates = {
         'Kündigen können Sie jederzeit ohne Anmeldung über den Link unten.',
       ],
       action: 'Verträge hier kündigen',
+    },
+    // TODO [LEGAL REVIEW] (2027-01-01)
+    trial_ending: {
+      subject: 'Ihre kostenlose Testphase endet am {endsAt, date, long}',
+      lines: [
+        'Ihre ParkShield-Testphase (Vertrag {contractNo}) endet am {endsAt, date, long}.',
+        'Kündigen Sie bis dahin nicht, kostet Ihr Abo danach {price} {interval, select, month {pro Monat} other {pro Jahr}}, inklusive 19 % Umsatzsteuer. Der Betrag wird über {store} abgebucht.',
+        'Kündigen können Sie in den Abo-Einstellungen von {store} (in der App unter „Vertrag hier kündigen“), am besten spätestens 24 Stunden vor dem Ende der Testphase.',
+        'Nach der ersten Zahlung können Sie Ihren kostenlosen Aufkleber bestellen.',
+      ],
+      action: 'App öffnen',
     },
     payment_failed: {
       subject: 'Ihre Zahlung für ParkShield hat nicht geklappt',
@@ -666,7 +683,7 @@ const templates = {
               icon: 'tag',
               label: 'Price',
               value:
-                '{lifetime, select, yes {{price} once (incl. 19% VAT)} other {{firstYear, select, yes {{price} for the first year incl. VAT, then {renewalPrice} per year} other {{price} / year (incl. 19% VAT)}}}}',
+                '{lifetime, select, yes {{price} once (incl. 19% VAT)} other {{firstYear, select, yes {{price} for the first year incl. VAT, then {renewalPrice} per year} other {{price} / {period, select, month {month} other {year}} (incl. 19% VAT)}}}}',
             },
             {
               icon: 'gift',
@@ -676,6 +693,12 @@ const templates = {
             },
             { icon: 'car', label: 'Vehicles', value: '1 vehicle' },
             { icon: 'calendar', label: 'Start date', value: '{startedLabel}' },
+            {
+              icon: 'gift',
+              label: 'Free trial',
+              value:
+                '{trial, select, yes {until {trialLabel}, then {price} per {period, select, month {month} other {year}}} other {}}',
+            },
             {
               icon: 'refresh',
               label:
@@ -766,6 +789,16 @@ const templates = {
         'You can cancel at any time without signing in via the link below.',
       ],
       action: 'Cancel contract here',
+    },
+    trial_ending: {
+      subject: 'Your free trial ends on {endsAt, date, long}',
+      lines: [
+        'Your ParkShield trial (contract {contractNo}) ends on {endsAt, date, long}.',
+        'Unless you cancel before then, your subscription costs {price} {interval, select, month {per month} other {per year}} afterwards, including 19% VAT. {store} collects the amount.',
+        'You can cancel in the {store} subscription settings (in the app under “Cancel contract”), ideally at least 24 hours before the trial ends.',
+        'After the first payment you can order your free decal.',
+      ],
+      action: 'Open the app',
     },
     payment_failed: {
       subject: 'Your ParkShield payment did not go through',

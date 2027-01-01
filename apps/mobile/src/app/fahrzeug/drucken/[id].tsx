@@ -122,16 +122,25 @@ export default function PrintScreen() {
         </>
       ) : (
         <>
-          <Shipped
-            vehicle={v}
-            options={options}
-            onOrdered={load}
-            // The set-up opens the confirmation only for the free welcome print (owner decision
-            // 2026-11-29); a paid sticker is the owner's own choice on this screen.
-            startOpen={bestellen === '1' && (!inSetup || options.shipped.free)}
-            complimentary={complimentary}
-            setup={inSetup}
-          />
+          {options.shipped.trial ? (
+            <Card>
+              <View testID="print-trial">
+                <PriceHead title={t('trialStickerTitle')} tone="info" />
+              </View>
+              <P>{t('trialStickerText')}</P>
+            </Card>
+          ) : (
+            <Shipped
+              vehicle={v}
+              options={options}
+              onOrdered={load}
+              // The set-up opens the confirmation only for the free welcome print (owner decision
+              // 2026-11-29); a paid sticker is the owner's own choice on this screen.
+              startOpen={bestellen === '1' && (!inSetup || options.shipped.free)}
+              complimentary={complimentary}
+              setup={inSetup}
+            />
+          )}
           <SelfPrint vehicleId={v.id} />
         </>
       )}

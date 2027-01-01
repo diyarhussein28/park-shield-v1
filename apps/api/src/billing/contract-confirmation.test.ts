@@ -10,6 +10,9 @@ import {
 import { renderMail } from '../mail/templates';
 
 const mailValues = {
+  period: 'year',
+  trial: 'no',
+  trialLabel: '',
   contractNo: 'PS-7K3Q9X2M',
   customerNo: 'PS-2027-000042',
   sticker: 'yes',

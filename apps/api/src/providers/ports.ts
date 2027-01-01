@@ -356,6 +356,10 @@ export interface StoreSubscriber {
   willRenew: boolean;
   /** Lifetime plan (non-consumable, 2026-11-26): never expires; `periodEnd` is not used. */
   lifetime?: boolean;
+  /** Billing period of the product; missing = yearly (the only period before 2027-01-01). */
+  interval?: 'year' | 'month';
+  /** The store says this period is the free trial (`period_type`), so nothing was paid yet. */
+  trial?: boolean;
   /** Google Play „Pause“: the subscription resumes on this date (no entitlement until then). */
   autoResumeAt?: Date | null;
   billingIssueAt: Date | null;

@@ -114,6 +114,7 @@ export class LegalController {
       terms: { version: terms.version, text: terms.body },
       renewalMode: mode,
       renewalRule: renewalRule(l, { renewalMode: mode }),
+      renewalRuleMonthly: renewalRule(l, { renewalMode: mode, interval: 'month' }),
     };
   }
 

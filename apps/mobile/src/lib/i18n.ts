@@ -563,6 +563,25 @@ const de = {
   lifetimePayButton: 'Zahlungspflichtig bestellen – {price} einmalig',
   // The paywall's plan choice and its one order button (owner and lawyer 2026-12-20). The button's
   // accessibility label stays `payButton` / `lifetimePayButton`.
+  // Monthly plan and the stores' free trial (2027-01-01). TODO [LEGAL REVIEW]
+  planCardMonthlyTitle: 'Monatlich · {price}',
+  planCardMonthlySub: 'verlängert sich jeden Monat',
+  pricePerMonth: '{price} / Monat',
+  monthlyPriceInclVat: '{price} / Monat inkl. 19 % MwSt.',
+  monthlyTerm: 'Laufzeit: 1 Monat · verlängert sich automatisch um jeweils 1 Monat',
+  trialThen: '{days} Tage kostenlos, dann {price}',
+  trialFacts:
+    '{days} Tage kostenlos testen. Erste Zahlung am {date}: {price}, danach automatische Verlängerung. Kündigen Sie bis spätestens 24 Stunden vor Ende der Testphase, zahlen Sie nichts.',
+  trialStickerLater:
+    'In der Testphase nutzen Sie Ihren QR-Code zum Selbstausdrucken. Den kostenlosen Aufkleber bestellen Sie nach der ersten Zahlung.',
+  trialUntil: 'Kostenlos testen bis {date}',
+  trialStickerTitle: 'Aufkleber nach der Testphase',
+  trialStickerText:
+    'Ihren kostenlosen Aufkleber können Sie nach der ersten Zahlung bestellen. Bis dahin drucken Sie Ihren QR-Code einfach selbst aus.',
+  trialPrintTitle: 'QR-Code ausdrucken und testen',
+  trialPrintInfo:
+    'Drucken Sie Ihren QR-Code aus, legen Sie ihn ins Auto und scannen Sie ihn einmal. Den Aufkleber bestellen Sie nach der Testphase kostenlos.',
+  trialPrintGo: 'QR-Code drucken',
   planCardYearlyTitle: 'Jährlich · {price}',
   planCardYearlySub: 'verlängert sich automatisch',
   planCardLifetimeTitle: 'Lifetime · {price}',
@@ -1486,6 +1505,24 @@ const en: Record<Key, string> = {
     'You are signed in now. We checked the voucher again for your account. Please check the price and tap again.',
   lifetimeNoRenew: 'No subscription, no renewal, nothing to cancel.',
   lifetimePayButton: 'Order with obligation to pay – {price} once',
+  planCardMonthlyTitle: 'Monthly · {price}',
+  planCardMonthlySub: 'renews every month',
+  pricePerMonth: '{price} / month',
+  monthlyPriceInclVat: '{price} / month incl. 19% VAT',
+  monthlyTerm: 'Term: 1 month · renews automatically by 1 month at a time',
+  trialThen: '{days} days free, then {price}',
+  trialFacts:
+    'Try it free for {days} days. First payment on {date}: {price}, then it renews automatically. Cancel at least 24 hours before the trial ends and you pay nothing.',
+  trialStickerLater:
+    'During the trial you use your QR code to print yourself. You order the free sticker after the first payment.',
+  trialUntil: 'Free trial until {date}',
+  trialStickerTitle: 'Sticker after the trial',
+  trialStickerText:
+    'You can order your free sticker after the first payment. Until then, simply print your QR code yourself.',
+  trialPrintTitle: 'Print and test your QR code',
+  trialPrintInfo:
+    'Print your QR code, place it in the car and scan it once. You order the sticker for free after the trial.',
+  trialPrintGo: 'Print QR code',
   planCardYearlyTitle: 'Yearly · {price}',
   planCardYearlySub: 'renews automatically',
   planCardLifetimeTitle: 'Lifetime · {price}',

@@ -42,7 +42,7 @@ export function StickerSetupHead({ options }: { options: PrintOptions }) {
       <SetupProgress step={CAR_SETUP_STEP.sticker} />
       <SetupPhoto source={envelope} height={226} focusY={0.58}>
         <View style={s.priceSpot}>
-          <PriceChip>{priceText(options)}</PriceChip>
+          {!options.shipped.trial && <PriceChip>{priceText(options)}</PriceChip>}
         </View>
       </SetupPhoto>
       {/* Without the free welcome print: the print screen's own title, both options below. */}
@@ -53,7 +53,9 @@ export function StickerSetupHead({ options }: { options: PrintOptions }) {
       )}
       <View style={s.chips}>
         {/* Only our stock sticker has the chip; an on-demand print is QR only. */}
-        {options.shipped.stock && <Chip tone="info">{t('setupChipQrNfc')}</Chip>}
+        {options.shipped.stock && !options.shipped.trial && (
+          <Chip tone="info">{t('setupChipQrNfc')}</Chip>
+        )}
         <Chip tone="neutral">{t('setupChipInside')}</Chip>
       </View>
     </View>

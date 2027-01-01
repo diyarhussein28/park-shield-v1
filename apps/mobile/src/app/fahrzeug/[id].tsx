@@ -214,7 +214,7 @@ function VehicleDetail() {
 
       {!demo && (
         <>
-          {decal && options && !options.shipped.free && (
+          {decal && options && !options.shipped.free && !options.shipped.trial && (
             <StickerOrderCard vehicleId={v.id} options={options} lastOrder={lastOrder} />
           )}
           {decal && (

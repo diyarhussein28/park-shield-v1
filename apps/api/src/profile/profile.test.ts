@@ -214,11 +214,15 @@ describe('app config', () => {
     expect((await get(s, '/v1/app/config')).json()).toEqual({
       lockAfterSeconds: 300,
       couponsEnabled: false,
+      monthlyEnabled: false,
+      trialEnabled: false,
     });
     await setSetting(h, 'app.lock_after_seconds', 30);
     expect((await get(s, '/v1/app/config')).json()).toEqual({
       lockAfterSeconds: 30,
       couponsEnabled: false,
+      monthlyEnabled: false,
+      trialEnabled: false,
     });
     expect((await h.app.inject({ method: 'GET', url: '/v1/app/config' })).statusCode).toBe(401);
   });

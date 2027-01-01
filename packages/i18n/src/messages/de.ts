@@ -1274,6 +1274,8 @@ const de = {
     funnel_paywall_view: 'Bezahlseite gesehen',
     funnel_paywall_buy_year: '„Jahresabo“ getippt',
     funnel_paywall_buy_lifetime: '„Lifetime“ getippt',
+    funnel_paywall_buy_month: '„Monatlich“ getippt',
+    funnel_trial_started: 'Testphase gestartet',
     funnel_paywall_later: '„Später“ getippt',
     funnel_purchase_done: 'Bezahlt',
     funnel_purchase_cancelled: 'Kauf abgebrochen',
@@ -1600,6 +1602,9 @@ const de = {
     subSource: 'Gekauft über',
     subStorePrice: 'Store-Preis {price}',
     subNoRenew: 'verlängert sich nicht',
+    subMonthly: 'Monatsabo',
+    subTrial: 'Testphase bis {date}, noch nicht bezahlt',
+    subTrialPaid: 'nach Testphase bezahlt am {date}',
     subLifetime: 'Lifetime (einmal bezahlt)',
     subComplimentaryUnlimited: 'Gratiszugang, unbefristet',
     subComplimentaryUntil: 'Gratiszugang bis {date}',
@@ -2519,6 +2524,12 @@ const de = {
     k_prices_store_lifetime_cents:
       'Lifetime-Preis in App Store / Google Play (Cent, Rückfall für Bestätigungen)',
     k_promo_store_enabled: 'Store-Gutscheine: Codes prüfen und reservieren',
+    k_prices_store_month_cents: 'Monatsabo im App Store / Google Play (Cent, Ersatzwert)',
+    k_plans_monthly_enabled:
+      'Monatsabo in der App anbieten (Produkt muss in beiden Stores aktiv sein)',
+    k_trial_enabled:
+      'Kostenlose Testphase in der App anbieten (Angebot muss in den Stores aktiv sein)',
+    k_trial_reminder_days: 'Erinnerung so viele Tage vor dem Ende der Testphase',
     k_signup_pay_first: 'Erst kaufen, dann E-Mail: Kauf im Store vor der Anmeldung anbieten',
     k_promo_reservation_minutes: 'Store-Gutscheine: Reservierung eines Codes (Minuten)',
     k_promo_match_grace_minutes:

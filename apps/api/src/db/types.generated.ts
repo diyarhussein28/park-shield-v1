@@ -933,6 +933,7 @@ export interface Subscriptions {
   current_period_end: Timestamp | null;
   current_period_start: Timestamp | null;
   customer_type: Generated<string>;
+  first_paid_at: Timestamp | null;
   id: Generated<string>;
   immediate_start_consent_id: string | null;
   interval: Generated<BillingInterval>;
@@ -959,6 +960,9 @@ export interface Subscriptions {
   store_product_id: string | null;
   stripe_payment_intent: string | null;
   stripe_subscription_id: string | null;
+  trial_ends_at: Timestamp | null;
+  trial_reminded_at: Timestamp | null;
+  trial_started_at: Timestamp | null;
   updated_at: Generated<Timestamp>;
   user_id: string | null;
   will_renew: Generated<boolean>;

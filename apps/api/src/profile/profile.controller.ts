@@ -132,6 +132,8 @@ export class ProfileController {
         LOCK_AFTER_SECONDS_DEFAULT,
       ),
       couponsEnabled: Boolean(await this.settings.get('promo.store_enabled', false)),
+      monthlyEnabled: Boolean(await this.settings.get('plans.monthly_enabled', false)),
+      trialEnabled: Boolean(await this.settings.get('trial.enabled', false)),
     };
   }
 }

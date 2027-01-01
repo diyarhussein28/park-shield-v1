@@ -3098,6 +3098,70 @@ Diyar Hussein Dienstleistungen · Monheimer Str. 24 · 51371 Leverkusen",
 }
 `;
 
+exports[`mail templates > trial_ending: snapshot in the shared layout (DE and EN) > de 1`] = `
+{
+  "subject": "Ihre kostenlose Testphase endet am 3. August 2028",
+  "text": "Ihre kostenlose Testphase endet am 3. August 2028
+
+Ihre ParkShield-Testphase (Vertrag PS-7K3Q9X2M) endet am 3. August 2028.
+
+Kündigen Sie bis dahin nicht, kostet Ihr Abo danach 10,00 € pro Monat, inklusive 19 % Umsatzsteuer. Der Betrag wird über Google Play abgebucht.
+
+Kündigen können Sie in den Abo-Einstellungen von Google Play (in der App unter „Vertrag hier kündigen“), am besten spätestens 24 Stunden vor dem Ende der Testphase.
+
+Nach der ersten Zahlung können Sie Ihren kostenlosen Aufkleber bestellen.
+
+App öffnen: https://park-shield.de/x
+
+Hilfe benötigt? Hilfe-Center: https://park-shield.de/hilfe
+
+— ParkShield · Erreichbar bleiben, ohne Ihre Telefonnummer zu teilen. Smarter QR-Schutz für Ihr Fahrzeug.
+
+Hosted in Germany · https://park-shield.de
+
+Datenschutz: https://park-shield.de/datenschutz
+AGB: https://park-shield.de/agb
+Impressum: https://park-shield.de/impressum
+Widerrufsbelehrung: https://park-shield.de/widerruf
+
+Diyar Hussein Dienstleistungen · Monheimer Str. 24 · 51371 Leverkusen
+
+Dies ist eine automatische Nachricht von ParkShield. Bitte antworten Sie nicht auf diese E-Mail.",
+}
+`;
+
+exports[`mail templates > trial_ending: snapshot in the shared layout (DE and EN) > en 1`] = `
+{
+  "subject": "Your free trial ends on August 3, 2028",
+  "text": "Your free trial ends on August 3, 2028
+
+Your ParkShield trial (contract PS-7K3Q9X2M) ends on August 3, 2028.
+
+Unless you cancel before then, your subscription costs 10,00 € per month afterwards, including 19% VAT. Google Play collects the amount.
+
+You can cancel in the Google Play subscription settings (in the app under “Cancel contract”), ideally at least 24 hours before the trial ends.
+
+After the first payment you can order your free decal.
+
+Open the app: https://park-shield.de/x
+
+Need help? Help Center: https://park-shield.de/hilfe
+
+— ParkShield · Stay reachable without sharing your phone number. Smart QR protection for your vehicle.
+
+Hosted in Germany · https://park-shield.de
+
+Privacy Policy: https://park-shield.de/datenschutz
+Terms & Conditions: https://park-shield.de/agb
+Legal notice: https://park-shield.de/impressum
+Withdrawal policy: https://park-shield.de/widerruf
+
+Diyar Hussein Dienstleistungen · Monheimer Str. 24 · 51371 Leverkusen
+
+This is an automated message from ParkShield. Please do not reply to this e-mail.",
+}
+`;
+
 exports[`mail templates > withdrawal_received: snapshot in the shared layout (DE and EN) > de 1`] = `
 {
   "subject": "Eingangsbestätigung Ihres Widerrufs",

@@ -68,13 +68,31 @@ export class OrdersService {
    * the first year's subscription, once per account (`users.free_welcome_print_used`).
    */
   async includedAvailable(userId: string): Promise<boolean> {
-    if (!(await this.entitlements.current(userId))) return false;
+    if (!(await this.entitlements.current(userId)) || (await this.inTrial(userId))) return false;
     const u = await this.db
       .selectFrom('users')
       .select('free_welcome_print_used')
       .where('id', '=', userId)
       .executeTakeFirst();
     return u ? !u.free_welcome_print_used : false;
+  }
+
+  /** The live contract is in the store's free trial: the store has not charged yet. */
+  async inTrial(userId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('subscriptions')
+      .select('id')
+      .where('user_id', '=', userId)
+      .where('status', 'in', ['active', 'past_due'])
+      .where('trial_ends_at', 'is not', null)
+      .where('first_paid_at', 'is', null)
+      .executeTakeFirst();
+    return Boolean(row);
+  }
+
+  /** No sticker, free or paid, before the first payment (owner decision 2027-01-01). */
+  private async refuseInTrial(userId: string): Promise<void> {
+    if (await this.inTrial(userId)) throw new ConflictException({ error: 'trial_active' });
   }
 
   /** Free replacements granted by ops (AD-08: code revoked on the owner's behalf). */
@@ -106,11 +124,12 @@ export class OrdersService {
   async printOptions(userId: string, vehicleId: string) {
     // Only for the owner's own vehicle (404 otherwise, like every other vehicle route).
     const vehicle = await this.vehicles.get(userId, vehicleId);
-    const [welcome, granted, price, address] = await Promise.all([
+    const [welcome, granted, price, address, trial] = await Promise.all([
       this.includedAvailable(userId),
       this.freeReplacements(userId),
       this.printPrice(),
       this.profiles.postalAddress(userId),
+      this.inTrial(userId),
     ]);
     const free = welcome || granted > 0;
     const stock = await this.fromStock();
@@ -132,7 +151,14 @@ export class OrdersService {
     return {
       selfPrint: { priceCents: 0 },
       // `stock`: the generic QR + NFC sticker from our stock (2026-11-27), no name or design printed.
-      shipped: { priceCents: free ? 0 : price, free, welcomePrint: welcome, stock, sameCode },
+      shipped: {
+        priceCents: free ? 0 : price,
+        free,
+        welcomePrint: welcome,
+        stock,
+        sameCode,
+        trial,
+      },
       // B1: what will be printed (the confirmation step shows it before the order is placed).
       personalization: {
         label: vehicle.nickname,
@@ -206,6 +232,7 @@ export class OrdersService {
     appReturn?: string,
   ): Promise<{ id?: string; url: string; free: boolean }> {
     await this.entitlements.require(userId);
+    await this.refuseInTrial(userId);
     const { token, vehicle } = await this.vehicles.currentToken(userId, vehicleId);
     // B1: the vehicle label is printed on the sticker; it must be valid before anything is ordered.
     // The generic stock sticker prints no vehicle name: only an on-demand print checks it.
@@ -375,6 +402,7 @@ export class OrdersService {
     appReturn?: string,
   ): Promise<{ id: string; url: string; priceCents: number }> {
     await this.entitlements.require(userId);
+    await this.refuseInTrial(userId);
     const vehicle = await this.vehicles.get(userId, vehicleId);
     // The generic stock sticker prints no vehicle name: only an on-demand print checks it.
     if (!(await this.fromStock()) && !vehicleLabelOk(vehicle.nickname))

@@ -29,7 +29,9 @@ const PRODUCT: Record<Kind, string> = {
 export const productLabel = (kind: string, interval: string | null | undefined) =>
   interval === 'lifetime' && kind === 'subscription'
     ? 'ParkShield Lifetime (einmalig)'
-    : (PRODUCT[kind as Kind] ?? kind);
+    : interval === 'month' && (kind === 'subscription' || kind === 'renewal')
+      ? `ParkShield-Monatsabo (${kind === 'renewal' ? 'Verlängerung' : 'neu'})`
+      : (PRODUCT[kind as Kind] ?? kind);
 
 const euro = (cents: number) =>
   new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(cents / 100);

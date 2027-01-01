@@ -25,6 +25,8 @@ import { BillingService } from './billing.service';
 import { queuePaymentNotification } from './payment-notify.queue';
 
 export const STORE_SYNC_TOPIC = 'store.sync';
+/** The first payment after a free trial: the push that the sticker can be ordered now. */
+export const TRIAL_PAID_TOPIC = 'trial.paid';
 
 /** Used only when no REVENUECAT_WEBHOOK_AUTH is set, in test environments (fake store). */
 export const DEV_WEBHOOK_AUTH = 'dev-revenuecat-webhook';
@@ -173,6 +175,13 @@ export function storeStatus(
     pausedUntil: resume && resume.getTime() > now.getTime() ? resume : null,
   };
 }
+
+/**
+ * The store charged the current period. Never inferred from the date or the entitlement: a trial, a failed
+ * charge (also in its grace period), a refund and a zero price are no payment.
+ */
+export const isPaidPeriod = (s: StoreSubscriber): boolean =>
+  !s.trial && !s.billingIssueAt && !s.refundedAt && s.priceCents !== 0;
 
 const LIVE = ['active', 'past_due'] as const;
 
@@ -408,9 +417,17 @@ export class StoreSyncService {
    * Worker (and „Käufe wiederherstellen“): read the subscriber from RevenueCat and bring our record
    * up to date. Idempotent: the same state twice changes nothing and mails nothing.
    */
-  /** The store price when RevenueCat reports none: the lifetime or the yearly fallback setting. */
+  /** The store price when RevenueCat reports none: the fallback setting of the plan. */
   private storePrice(sub: StoreSubscriber): Promise<number> {
-    return sub.lifetime ? this.billing.storeLifetimePrice() : this.billing.storeYearPrice();
+    if (sub.lifetime) return this.billing.storeLifetimePrice();
+    return sub.interval === 'month'
+      ? this.billing.storeMonthPrice()
+      : this.billing.storeYearPrice();
+  }
+
+  /** The contract's price: what the store charged, or in a trial (reported as 0) what it will charge. */
+  private async contractPrice(sub: StoreSubscriber): Promise<number> {
+    return sub.trial || sub.priceCents === null ? this.storePrice(sub) : sub.priceCents;
   }
 
   async sync(userId: string, hint?: SyncHint): Promise<StoreSyncStatus> {
@@ -555,13 +572,14 @@ export class StoreSyncService {
         store_original_transaction_id: originalId,
         store_product_id: sub.productId,
         store_last_transaction_id: hint?.transactionId ?? sub.transactionId,
-        store_price_cents: sub.priceCents ?? (await this.storePrice(sub)),
+        store_price_cents: await this.contractPrice(sub),
+        ...(sub.trial ? { trial_started_at: sub.periodStart, trial_ends_at: sub.periodEnd } : {}),
         will_renew: sub.willRenew,
         cancel_at_period_end: !sub.willRenew && !sub.lifetime,
         original_purchase_at: sub.originalPurchaseAt,
         current_period_start: sub.periodStart,
         current_period_end: sub.lifetime ? null : sub.periodEnd,
-        interval: sub.lifetime ? 'lifetime' : 'year',
+        interval: sub.lifetime ? 'lifetime' : (sub.interval ?? 'year'),
         management_url: sub.managementUrl,
         customer_type: 'b2c',
         renewal_mode: renewalMode,
@@ -604,8 +622,12 @@ export class StoreSyncService {
     checked: boolean,
   ): Promise<SyncResult> {
     const own = same.user_id === userId;
+    // The first payment after a trial arrives as RENEWAL too; payment@ reports it as the new contract.
+    const openTrial = same.trial_ends_at !== null && same.first_paid_at === null;
     const renewal =
-      hint?.type === 'RENEWAL' && same.current_period_start?.getTime() !== sub.periodStart.getTime()
+      !openTrial &&
+      hint?.type === 'RENEWAL' &&
+      same.current_period_start?.getTime() !== sub.periodStart.getTime()
         ? same.id
         : null;
     // Never two live contracts: an ended store row only comes back while no other one of its account is live.
@@ -675,10 +697,18 @@ export class StoreSyncService {
         cancel_at_period_end: !sub.willRenew && !sub.lifetime,
         current_period_start: sub.periodStart,
         current_period_end: sub.lifetime ? null : sub.periodEnd,
-        ...(sub.lifetime ? { interval: 'lifetime' as const } : {}),
+        ...(sub.lifetime
+          ? { interval: 'lifetime' as const }
+          : sub.interval
+            ? { interval: sub.interval }
+            : {}),
+        // Still the trial (a store may extend it): keep its end. Never turns a paid contract into a trial.
+        ...(sub.trial && same.trial_ends_at && !same.first_paid_at
+          ? { trial_ends_at: sub.periodEnd }
+          : {}),
         store_product_id: sub.productId,
         store_last_transaction_id: hint?.transactionId ?? sub.transactionId,
-        store_price_cents: sub.priceCents ?? (await this.storePrice(sub)),
+        store_price_cents: await this.contractPrice(sub),
         management_url: sub.managementUrl,
         ...(hint?.originalTransactionId && same.store_original_transaction_id?.startsWith('rc:')
           ? { store_original_transaction_id: hint.originalTransactionId }
@@ -694,6 +724,42 @@ export class StoreSyncService {
         ...overrides,
       })
       .where('id', '=', same.id)
+      .execute();
+    if (live && isPaidPeriod(sub) && overrides.status !== 'incomplete')
+      await this.markFirstPayment(trx, same.id, sub, hint);
+  }
+
+  /**
+   * The first payment after a trial, once per contract: `first_paid_at` guards payment@ and the push, all in
+   * the sync's transaction, so a replayed or reordered event changes nothing. No-op without an open trial.
+   */
+  private async markFirstPayment(
+    trx: Db,
+    subscriptionId: string,
+    sub: StoreSubscriber,
+    hint: SyncHint | undefined,
+  ): Promise<void> {
+    const paid = await trx
+      .updateTable('subscriptions')
+      .set({ first_paid_at: sql`now()` })
+      .where('id', '=', subscriptionId)
+      .where('trial_ends_at', 'is not', null)
+      .where('first_paid_at', 'is', null)
+      .returning('user_id')
+      .executeTakeFirst();
+    if (!paid?.user_id) return;
+    await queuePaymentNotification(trx, {
+      eventId: `rc:new:${subscriptionId}`,
+      kind: 'subscription',
+      userId: paid.user_id,
+      subscriptionId,
+      amountCents: await this.contractPrice(sub),
+      paymentRef: hint?.transactionId ?? sub.transactionId ?? null,
+      paidAt: new Date(),
+    });
+    await trx
+      .insertInto('outbox_events')
+      .values({ topic: TRIAL_PAID_TOPIC, payload: JSON.stringify({ userId: paid.user_id }) })
       .execute();
   }
 
@@ -884,7 +950,7 @@ export class StoreSyncService {
       current_period_end: x.periodEnd,
       store_product_id: x.productId,
       store_last_transaction_id: x.transactionId,
-      store_price_cents: x.priceCents ?? (await this.storePrice(x)),
+      store_price_cents: await this.contractPrice(x),
       management_url: x.managementUrl,
       ...(refunded ? { refunded_at: sql<Date>`coalesce(refunded_at, now())` } : {}),
     };
@@ -909,7 +975,8 @@ export class StoreSyncService {
             provider: x.store,
             store_original_transaction_id: originalId,
             original_purchase_at: x.originalPurchaseAt,
-            interval: 'year',
+            interval: x.interval ?? 'year',
+            ...(x.trial ? { trial_started_at: x.periodStart, trial_ends_at: x.periodEnd } : {}),
             customer_type: 'b2c',
             renewal_mode: await this.legalTexts.renewalMode('b2c'),
             contract_no: `PS-${randomCrockford(8)}`,
@@ -995,15 +1062,18 @@ export class StoreSyncService {
     }
     if (fresh) {
       await queueWelcomeLetterCheck(this.db, userId);
-      await queuePaymentNotification(this.db, {
-        eventId: `rc:new:${fresh}`,
-        kind: 'subscription',
-        userId,
-        subscriptionId: fresh,
-        amountCents: sub?.priceCents ?? (sub ? await this.storePrice(sub) : 0),
-        paymentRef: hint?.transactionId ?? sub?.transactionId ?? null,
-        paidAt: new Date(),
-      });
+      // Nothing is paid in a trial: `markFirstPayment` reports the payment when the store has charged.
+      if (!(await this.billing.inTrial(userId))) {
+        await queuePaymentNotification(this.db, {
+          eventId: `rc:new:${fresh}`,
+          kind: 'subscription',
+          userId,
+          subscriptionId: fresh,
+          amountCents: sub ? await this.contractPrice(sub) : 0,
+          paymentRef: hint?.transactionId ?? sub?.transactionId ?? null,
+          paidAt: new Date(),
+        });
+      }
       await this.billing.sendContractConfirmation(fresh);
     }
     if (result.renewal && hint?.eventId) {
@@ -1012,7 +1082,7 @@ export class StoreSyncService {
         kind: 'renewal',
         userId: owner,
         subscriptionId: result.renewal,
-        amountCents: sub?.priceCents ?? (await this.billing.storeYearPrice()),
+        amountCents: sub ? await this.contractPrice(sub) : await this.billing.storeYearPrice(),
         paymentRef: hint.transactionId ?? sub?.transactionId ?? null,
         paidAt: new Date(),
       });

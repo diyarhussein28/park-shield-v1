@@ -175,6 +175,8 @@ export interface PrintOptions {
     welcomePrint: boolean;
     stock?: boolean;
     sameCode?: boolean;
+    /** Free trial: no sticker, free or paid, before the first payment (2027-01-01). */
+    trial?: boolean;
   };
   /** B1: what is printed on the decal (the vehicle label and the chosen design). */
   personalization?: { label: string; labelValid: boolean; template: DecalTemplate; cta: string };
@@ -213,6 +215,8 @@ export interface SubscriptionSummary {
   interval: 'year' | 'month' | 'lifetime';
   /** Paid once (2026-11-26): no renewal, no period end, nothing to cancel. */
   lifetime?: boolean;
+  /** The store's free trial runs until then (null: no trial, or already paid). */
+  trialEndsAt?: string | null;
   renewalMode: 'annual' | 'monthly_after_first_term';
   withdrawalOpenUntil: string | null;
   /** Where it was bought (docs/billing-unified.md); Stripe for older API answers. */
@@ -332,6 +336,7 @@ export function errorText(err: unknown): string {
     if (err.body?.error === 'demo_read_only') return t('demoReadOnly');
     if (err.body?.error === 'demo_push_denied') return t('demoPushNeeded');
     if (err.body?.error === 'demo_push_unavailable') return t('demoPushUnavailable');
+    if (err.body?.error === 'trial_active') return t('trialStickerText');
     if (err.body?.error === 'label_invalid') return t('labelInvalid');
   }
   return pt('auth.genericError');

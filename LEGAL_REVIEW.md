@@ -814,3 +814,18 @@ App 1.7.0 avoids „Abo“ for Lifetime buyers in plain UI texts (plan row, rece
 („Dieses Abo haben Sie über {store} gekauft. Über Widerruf und Erstattung entscheidet {store} …“). Open for the
 lawyer: may it say „Diesen Tarif“ for a Lifetime purchase? Same question for `stickerNotice` and
 `printPersonalNotice`, which say „Widerruf des Abos“ also to Lifetime buyers.
+
+## 26. Monthly plan and free trial (2027-01-01, behind `plans.monthly_enabled` and `trial.enabled`, off)
+
+The owner reports that the lawyer accepted the proposal (monthly plan, 7-day trial, sticker after the first
+payment). The proposal did not contain the final wording, so these texts still need one look before the switches
+go on:
+
+1. AGB § 4, new paragraph (monthly term, trial, sticker after the first payment), `LEGAL_DOC_VERSION` 2027-01-01.
+   It goes live on the website with the next server release, also while the switches are off.
+2. Contract confirmation (mail and PDF): monthly term, "Kostenlose Testphase bis ...", first payment.
+3. Paywall: "7 Tage kostenlos testen. Erste Zahlung am ...", button "Zahlungspflichtig bestellen" with
+   "7 Tage kostenlos, dann ...", and the unchanged immediate-start declaration.
+4. Trial reminder e-mail two days before the first payment.
+5. Withdrawal: the app and the mails keep the one withdrawal right counted from the contract (trial start). Is a
+   second period after the first payment or after the sticker needed (CJEU C-565/22)?

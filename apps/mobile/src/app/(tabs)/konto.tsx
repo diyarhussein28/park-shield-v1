@@ -49,6 +49,8 @@ function planChip(
     sub.unifiedStatus === 'CANCEL_SCHEDULED' ||
     sub.willRenew === false ||
     sub.provider === 'complimentary';
+  if (sub.trialEndsAt && !ends)
+    return { tone: 'ok', text: t('trialUntil', { date: shortDate(sub.trialEndsAt) }) };
   return {
     tone: 'ok',
     text: t(ends ? 'accountActiveUntil' : 'accountRenewsOn', {

@@ -43,6 +43,8 @@ export function setupSteps(
   protection: Protection,
   vehicles: PortalVehicle[],
   orders: SetupOrder[] = [],
+  /** In a free trial there is no sticker to order yet: print the code at home. */
+  trial = false,
 ): SetupStep[] {
   const first = vehicles[0] ?? null;
   const vehicleHref: Href = first
@@ -57,26 +59,33 @@ export function setupSteps(
     : '/fahrzeuge';
   const sticker = stickerState(orders, first?.id);
   const decal: Pick<SetupStep, 'title' | 'info' | 'go' | 'href'> =
-    sticker === 'order'
+    sticker === 'order' && trial
       ? {
-          title: t('stickerOrderTitle'),
-          info: t('stickerOrderInfo'),
-          go: t('stickerOrderGo'),
-          href: orderHref,
+          title: t('trialPrintTitle'),
+          info: t('trialPrintInfo'),
+          go: t('trialPrintGo'),
+          href: printHref,
         }
-      : sticker === 'pack'
+      : sticker === 'order'
         ? {
-            title: t('stickerPackTitle'),
-            info: t('stickerPackInfo'),
-            go: t('stickerPackGo'),
-            href: printHref,
+            title: t('stickerOrderTitle'),
+            info: t('stickerOrderInfo'),
+            go: t('stickerOrderGo'),
+            href: orderHref,
           }
-        : {
-            title: t('stickerAttachTitle'),
-            info: t('stickerAttachInfo'),
-            go: pt('protection.goDecal'),
-            href: vehicleHref,
-          };
+        : sticker === 'pack'
+          ? {
+              title: t('stickerPackTitle'),
+              info: t('stickerPackInfo'),
+              go: t('stickerPackGo'),
+              href: printHref,
+            }
+          : {
+              title: t('stickerAttachTitle'),
+              info: t('stickerAttachInfo'),
+              go: pt('protection.goDecal'),
+              href: vehicleHref,
+            };
   return [
     {
       key: 'vehicle',

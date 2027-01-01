@@ -10,12 +10,14 @@ type Locale = 'de' | 'en';
 // 2026-12-18: e-mail-only sign-up; mobile number optional (consent), name and address only for a sticker
 // order, anonymous sign-up step counts (owner decision, approved by the lawyer).
 // 2026-12-19: opt-in ad measurement in the iPhone app (Google Analytics for Firebase, LEGAL_REVIEW.md §23).
-export const LEGAL_DOC_VERSION = '2026-12-19';
+export const LEGAL_DOC_VERSION = '2027-01-01';
 
 /** What the texts depend on at runtime (app_settings), so a switch needs no code change. */
 export interface LegalContext {
   /** § 309 Nr. 9 BGB: see renewal.mode_b2c. */
   renewalMode: 'annual' | 'monthly_after_first_term';
+  /** The contract's own period; missing = yearly. Only the store's monthly plan sets `month`. */
+  interval?: 'year' | 'month';
 }
 
 export const DEFAULT_LEGAL_CONTEXT: LegalContext = { renewalMode: 'annual' };
@@ -188,6 +190,8 @@ const de = (ctx: LegalContext): Record<LegalSlug, LegalDoc> => ({
         heading: '§ 4 Laufzeit und Kündigung',
         paragraphs: [
           renewalRule('de', ctx),
+          // TODO [LEGAL REVIEW] Monthly plan and free trial (owner decision 2027-01-01, LEGAL_REVIEW.md §26).
+          'Bieten wir in der App ein Monatsabo an, kostet es den dort vor der Bestellung angezeigten Preis, läuft einen Monat und verlängert sich um jeweils einen weiteren Monat, wenn Sie nicht vor Ablauf kündigen. Bieten wir eine kostenlose Testphase an, zeigen wir vor der Bestellung ihre Dauer, den Tag der ersten Zahlung und den Preis danach; kündigen Sie vor ihrem Ende, entstehen keine Kosten. Der im Preis enthaltene gedruckte Aufkleber kann nach der ersten Zahlung bestellt werden.',
           'Sie können jederzeit über „Verträge hier kündigen“ kündigen, auch ohne Anmeldung. Wir bestätigen den Eingang sofort per E-Mail und nennen das Vertragsende. Bis dahin bleibt Ihr Schutz aktiv. Das Recht zur außerordentlichen Kündigung bleibt unberührt.',
         ],
       },
@@ -370,6 +374,8 @@ const en = (ctx: LegalContext): Record<LegalSlug, LegalDoc> => ({
           // TODO [LEGAL REVIEW] Single plan (owner decision 2026-11-21).
           'ParkShield costs €19.99 per year including 19% VAT for one vehicle, billed yearly in advance. App notifications, the reminder, SMS escalation (if you confirm a mobile number), alert photos, chat and one printed and shipped decal (welcome print) are included. Every further printed and shipped decal costs €3 once, VAT and shipping included; the PDF to print yourself is always free. The included personalised decal incl. shipping is worth €3; it is made to your specifications (your design and vehicle name, never the licence plate). Subscriptions bought in the app are sold by Apple or Google; payment, receipts and cancellation then run through your Apple or Google account.',
           renewalRule('en', ctx),
+          // TODO [LEGAL REVIEW] Monthly plan and free trial (2027-01-01).
+          'If we offer a monthly subscription in the app, it costs the price shown there before you order, runs for one month and renews by another month unless you cancel before the end. If we offer a free trial, we show its length, the day of the first payment and the price afterwards before you order; if you cancel before it ends, nothing is charged. The printed decal included in the price can be ordered after the first payment.',
           'Cancel any time via “Cancel contract here”, even without signing in. ParkShield does not replace emergency calls: in danger, call 110 or 112.',
         ],
       },
@@ -445,6 +451,11 @@ export function legalDoc(
 
 /** Renewal rule in one sentence, as shown at checkout and in e-mails. TODO [LEGAL REVIEW] */
 export function renewalRule(locale: Locale, ctx: LegalContext = DEFAULT_LEGAL_CONTEXT): string {
+  if (ctx.interval === 'month') {
+    return locale === 'en'
+      ? 'The contract runs for one month and renews by another month unless you cancel before the end of the month. A cancellation takes effect at the end of the paid month.'
+      : 'Der Vertrag läuft einen Monat und verlängert sich um jeweils einen weiteren Monat, wenn Sie nicht vor Ablauf kündigen. Eine Kündigung wirkt zum Ende des bezahlten Monats.';
+  }
   if (locale === 'en') {
     return ctx.renewalMode === 'annual'
       ? 'The contract runs for 12 months and renews by another 12 months unless you cancel before the end of the term. A cancellation takes effect at the end of the current 12-month period; there is no refund for the rest of the period.'

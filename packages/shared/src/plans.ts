@@ -39,10 +39,16 @@ export const VAT_RATE_DE = 0.19;
  * `lifetime` = 29,99 € once (no renewal, nothing to cancel). Same plan, same features, one vehicle.
  */
 export type PlanTerm = 'year' | 'lifetime';
+/** What the app sells through the stores: the monthly plan is not sold on Stripe. */
+export type StorePlanTerm = PlanTerm | 'month';
 /** Lifetime price in euro cents, VAT included, paid once (setting `prices.lifetime_cents`). */
 export const LIFETIME_PRICE_CENTS = 2999;
 /** The same lifetime plan bought in the App Store / Google Play (setting `prices.store_lifetime_cents`). */
 export const STORE_LIFETIME_PRICE_CENTS = 2999;
+/** The monthly plan (owner decision 2027-01-01), sold only through the stores (`prices.store_month_cents`). */
+export const STORE_MONTH_PRICE_CENTS = 199;
+/** The stores' free trial of the monthly and the yearly plan. */
+export const TRIAL_DAYS = 7;
 /**
  * From which year on the lifetime plan costs less than the yearly one: the first n with
  * n × yearly > lifetime (19,99 € / 29,99 € → the 2nd year). Pure, used by every price comparison text.

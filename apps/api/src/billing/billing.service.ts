@@ -34,6 +34,7 @@ import {
   type PlanTerm,
   renewalRule,
   STICKER_VALUE_CENTS,
+  STORE_MONTH_PRICE_CENTS,
   type LegalSlug,
 } from '@parkshield/shared';
 import {
@@ -111,6 +112,8 @@ const CONFIRMATION_COLUMNS = [
   'sticker_value_cents',
   'store_price_cents',
   'interval',
+  'trial_ends_at',
+  'first_paid_at',
   'user_id',
 ] as const;
 
@@ -190,6 +193,16 @@ export class BillingService {
    */
   async storeYearPrice(): Promise<number> {
     return Number(await this.settings.get('prices.store_year_cents', 1999));
+  }
+
+  /** The monthly plan's price (store only; setting `prices.store_month_cents`, default 1,99 €). */
+  async storeMonthPrice(): Promise<number> {
+    return Number(await this.settings.get('prices.store_month_cents', STORE_MONTH_PRICE_CENTS));
+  }
+
+  /** The live contract is still in the store's free trial: nothing was paid yet. */
+  inTrial(userId: string): Promise<boolean> {
+    return this.orders.inTrial(userId);
   }
 
   /** Lifetime price, paid once (setting `prices.lifetime_cents`, default 29,99 €). */
@@ -275,6 +288,8 @@ export class BillingService {
       cancelAtPeriodEnd: complimentary ? false : s.cancel_at_period_end,
       canceledAt: s.canceled_at,
       interval: s.interval,
+      // The store's free trial, until the store has charged for the first time.
+      trialEndsAt: s.trial_ends_at && !s.first_paid_at ? s.trial_ends_at : null,
       renewalMode: s.renewal_mode,
       // § 356a BGB: the portal shows "Vertrag widerrufen" while the period runs.
       withdrawalOpenUntil:
@@ -368,9 +383,11 @@ export class BillingService {
       return stripe
         ? this.lifetimePrice()
         : (sub.store_price_cents ?? (await this.storeLifetimePrice()));
-    return stripe
-      ? this.priceFor('standard', sub.promo_code_id ?? undefined)
-      : (sub.store_price_cents ?? (await this.storeYearPrice()));
+    if (stripe) return this.priceFor('standard', sub.promo_code_id ?? undefined);
+    return (
+      sub.store_price_cents ??
+      (await (sub.interval === 'month' ? this.storeMonthPrice() : this.storeYearPrice()))
+    );
   }
 
   /** Gross price after an optional promo, in cents (used by the local fake checkout). */
@@ -940,7 +957,9 @@ export class BillingService {
     const lifetime = sub.interval === 'lifetime';
     const price = await this.contractPriceCents(sub);
     // Store coupon: a discounted first year renews at the full yearly price (PAngV, § 312j BGB).
-    const fullYear = store && !lifetime ? await this.storeYearPrice() : null;
+    const monthly = sub.interval === 'month';
+    const trialEndsAt = sub.trial_ends_at && !sub.first_paid_at ? sub.trial_ends_at : null;
+    const fullYear = store && !lifetime && !monthly ? await this.storeYearPrice() : null;
     const renewalPrice =
       fullYear !== null && sub.store_price_cents !== null && sub.store_price_cents < fullYear
         ? euro(fullYear, locale)
@@ -988,6 +1007,8 @@ export class BillingService {
       stickerValue: sticker,
       store,
       lifetime,
+      monthly,
+      trialEndsAt,
       renewalPrice,
     });
     const pdf = await renderContractConfirmationPdf(content, {
@@ -1011,7 +1032,10 @@ export class BillingService {
         firstYear: renewalPrice ? 'yes' : 'no',
         renewalPrice: renewalPrice ?? '',
         provider: sub.provider,
-        renewalRule: renewalRule(locale, { renewalMode }),
+        period: monthly ? 'month' : 'year',
+        trial: trialEndsAt ? 'yes' : 'no',
+        trialLabel: trialEndsAt ? contractDate(trialEndsAt, locale, withTime) : '',
+        renewalRule: renewalRule(locale, { renewalMode, interval: monthly ? 'month' : 'year' }),
         consent: consent && consentText ? 'yes' : 'no',
         consentLabel: contractDate(consent?.accepted_at ?? startedAt, locale, true),
         consentText: consentText?.body ?? '',

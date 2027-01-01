@@ -45,7 +45,11 @@ export class TokensService {
       'stock.assign_range',
       null,
     );
-    if (range && (await this.settings.get('fulfillment.mode', 'on_demand')) === 'from_stock') {
+    if (
+      range &&
+      (await this.settings.get('fulfillment.mode', 'on_demand')) === 'from_stock' &&
+      !(await this.ownerInTrial(trx, vehicleId))
+    ) {
       const sticker = await trx
         .selectFrom('qr_tokens as t')
         .innerJoin('token_batches as b', 'b.id', 't.batch_id')
@@ -73,6 +77,20 @@ export class TokensService {
       }
     }
     return { ...(await this.issue(trx, vehicleId, null, actor)), serial: null };
+  }
+
+  /** A free trial takes no sticker from the stock: its code is random (owner decision 2027-01-01). */
+  private async ownerInTrial(trx: Transaction<DB>, vehicleId: string): Promise<boolean> {
+    const row = await trx
+      .selectFrom('subscriptions as s')
+      .innerJoin('vehicles as v', 'v.owner_user_id', 's.user_id')
+      .select('s.id')
+      .where('v.id', '=', vehicleId)
+      .where('s.status', 'in', ['active', 'past_due'])
+      .where('s.trial_ends_at', 'is not', null)
+      .where('s.first_paid_at', 'is', null)
+      .executeTakeFirst();
+    return Boolean(row);
   }
 
   /**

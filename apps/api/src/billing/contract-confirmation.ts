@@ -61,6 +61,10 @@ export interface ContractConfirmationInput {
   store?: Store | null;
   /** Lifetime plan (2026-11-26): paid once, no renewal, nothing to cancel. */
   lifetime?: boolean;
+  /** The monthly plan (2027-01-01): one-month term, renews monthly. */
+  monthly?: boolean;
+  /** The store's free trial runs until then; the first payment follows. Null: no trial. */
+  trialEndsAt?: Date | null;
   /**
    * Store coupon (2026-12-09): `price` is a discounted first year and this is the yearly price after it,
    * e.g. „19,99 €“ (PAngV, § 312j BGB). Null/undefined: the price applies every year.
@@ -228,6 +232,13 @@ export function firstYearLine(locale: Locale, price: string, renewalPrice: strin
     : `${price} for the first year incl. VAT, then ${renewalPrice} per year`;
 }
 
+/** The free trial and what follows it, with the date of the first payment. TODO [LEGAL REVIEW] */
+export function trialRule(locale: Locale, endsAt: string, price: string, monthly: boolean): string {
+  return locale === 'de'
+    ? `Kostenlose Testphase bis ${endsAt}. Kündigen Sie bis dahin nicht, kostet das Abo danach ${price} pro ${monthly ? 'Monat' : 'Jahr'} inkl. MwSt. und verlängert sich automatisch. Den kostenlosen Aufkleber können Sie nach der ersten Zahlung bestellen; bis dahin nutzen Sie Ihren QR-Code zum Selbstausdrucken.`
+    : `Free trial until ${endsAt}. Unless you cancel before then, the subscription costs ${price} per ${monthly ? 'month' : 'year'} incl. VAT afterwards and renews automatically. You can order the free decal after the first payment; until then you use your QR code to print yourself.`;
+}
+
 export function contractConfirmationContent(i: ContractConfirmationInput): PdfContent {
   const de = i.locale === 'de';
   const l = i.locale;
@@ -238,7 +249,12 @@ export function contractConfirmationContent(i: ContractConfirmationInput): PdfCo
   const isForm = (h: string) => /Muster-Widerrufsformular|model withdrawal form/i.test(h);
   const policy = widerruf.sections.filter((s) => !isForm(s.heading));
   const life = i.lifetime === true;
-  const rule = life ? lifetimeRule(l) : renewalRule(l, { renewalMode: i.renewalMode });
+  const month = i.monthly === true;
+  const trialEnd = i.trialEndsAt ? contractDate(i.trialEndsAt, l, i.withTime) : null;
+  const trialText = trialEnd ? trialRule(l, trialEnd, i.price, month) : null;
+  const rule = life
+    ? lifetimeRule(l)
+    : renewalRule(l, { renewalMode: i.renewalMode, interval: month ? 'month' : 'year' });
   const c = i.company;
   const s = i.store ?? null;
 
@@ -269,13 +285,14 @@ export function contractConfirmationContent(i: ContractConfirmationInput): PdfCo
       : 'Paid through Stripe on park-shield.de; you find your invoices in your account under “Plan”. This document is a contract confirmation, not an invoice.';
 
   // Page 1 summaries; the full wording is in „Rechtliche Informationen“ and the appendices.
-  const shortTerm = life
-    ? rule
-    : i.renewalMode === 'annual'
-      ? de
-        ? 'Laufzeit 12 Monate; verlängert sich automatisch um jeweils 12 Monate. Eine Kündigung wirkt zum Ende des laufenden Zeitraums.'
-        : 'Term 12 months; renews automatically by 12 months at a time. A cancellation takes effect at the end of the current period.'
-      : rule;
+  const shortTerm =
+    life || month
+      ? rule
+      : i.renewalMode === 'annual'
+        ? de
+          ? 'Laufzeit 12 Monate; verlängert sich automatisch um jeweils 12 Monate. Eine Kündigung wirkt zum Ende des laufenden Zeitraums.'
+          : 'Term 12 months; renews automatically by 12 months at a time. A cancellation takes effect at the end of the current period.'
+        : rule;
   const shortCancel = life
     ? cancel
     : s
@@ -306,7 +323,17 @@ export function contractConfirmationContent(i: ContractConfirmationInput): PdfCo
     { icon: 'car', label: de ? 'Fahrzeuge' : 'Vehicles', value: de ? '1 Fahrzeug' : '1 vehicle' },
     {
       icon: 'tag',
-      label: life ? (de ? 'Preis' : 'Price') : de ? 'Jahrespreis' : 'Annual price',
+      label: life
+        ? de
+          ? 'Preis'
+          : 'Price'
+        : month
+          ? de
+            ? 'Monatspreis'
+            : 'Monthly price'
+          : de
+            ? 'Jahrespreis'
+            : 'Annual price',
       value: life
         ? de
           ? `${i.price} einmalig (inkl. 19 % MwSt.)`
@@ -314,8 +341,8 @@ export function contractConfirmationContent(i: ContractConfirmationInput): PdfCo
         : i.renewalPrice
           ? firstYearLine(l, i.price, i.renewalPrice)
           : de
-            ? `${i.price} / Jahr (inkl. 19 % MwSt.)`
-            : `${i.price} / year (incl. 19% VAT)`,
+            ? `${i.price} / ${month ? 'Monat' : 'Jahr'} (inkl. 19 % MwSt.)`
+            : `${i.price} / ${month ? 'month' : 'year'} (incl. 19% VAT)`,
     },
     ...(i.stickerValue
       ? [
@@ -333,6 +360,15 @@ export function contractConfirmationContent(i: ContractConfirmationInput): PdfCo
       label: de ? 'Vertragsbeginn' : 'Start date',
       value: contractDate(i.startedAt, l, i.withTime),
     },
+    ...(trialEnd
+      ? [
+          {
+            icon: 'gift' as const,
+            label: de ? 'Kostenlose Testphase' : 'Free trial',
+            value: de ? `bis ${trialEnd}` : `until ${trialEnd}`,
+          },
+        ]
+      : []),
     {
       icon: 'refresh',
       label: life
@@ -437,7 +473,7 @@ export function contractConfirmationContent(i: ContractConfirmationInput): PdfCo
       {
         part: 'renewal',
         heading: de ? 'Laufzeit und Kündigung' : 'Term and cancellation',
-        paragraphs: [shortTerm, shortCancel],
+        paragraphs: [...(trialText ? [trialText] : []), shortTerm, shortCancel],
       },
       {
         part: 'withdrawal',
@@ -470,7 +506,7 @@ export function contractConfirmationContent(i: ContractConfirmationInput): PdfCo
           {
             icon: 'calendar',
             heading: de ? 'Laufzeit und Verlängerung' : 'Term and renewal',
-            paragraphs: [rule],
+            paragraphs: [...(trialText ? [trialText] : []), rule],
           },
           { icon: 'refresh', heading: de ? 'Kündigung' : 'Cancellation', paragraphs: [cancel] },
           {

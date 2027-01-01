@@ -44,6 +44,10 @@ export interface CustomerView {
     willRenew: boolean;
     /** Paid once (2026-11-26): no renewal, no period end. */
     lifetime?: boolean;
+    interval?: 'year' | 'month' | 'lifetime';
+    /** The store's free trial; paid once `firstPaidAt` is set. */
+    trialEndsAt?: string | null;
+    firstPaidAt?: string | null;
     storePriceCents: number | null;
   }[];
   vehicles: {
@@ -192,6 +196,17 @@ export function Customer360({
                     (s.cancelAtPeriodEnd || !s.willRenew)
                       ? ` · ${t('opsCustomers.subNoRenew')}`
                       : ''}
+                    {s.interval === 'month' ? ` · ${t('opsCustomers.subMonthly')}` : ''}
+                    {s.trialEndsAt ? (
+                      <>
+                        {' · '}
+                        <Badge tone={s.firstPaidAt ? 'success' : 'info'}>
+                          {s.firstPaidAt
+                            ? t('opsCustomers.subTrialPaid', { date: d(s.firstPaidAt) })
+                            : t('opsCustomers.subTrial', { date: d(s.trialEndsAt) })}
+                        </Badge>
+                      </>
+                    ) : null}
                     <br />
                     <span className="text-muted" data-testid="sub-provider">
                       {t('opsCustomers.subSource')}: {label(t, 'provider', s.provider)}

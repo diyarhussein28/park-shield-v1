@@ -86,6 +86,10 @@ const values = {
   lifetime: 'no',
   firstYear: 'no',
   renewalPrice: '19,99 €',
+  period: 'year',
+  trial: 'no',
+  trialLabel: '',
+  store: 'Google Play',
   consent: 'yes',
   consentLabel: '3. August 2027, 11:14 Uhr',
   breakdown:

@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import Purchases, { type PurchasesPackage } from 'react-native-purchases';
+import Purchases, { type PurchasesPackage, type SubscriptionOption } from 'react-native-purchases';
 import { storeBillingAvailable } from './billing';
 
 /**
@@ -61,7 +61,17 @@ export async function logoutPurchases(): Promise<void> {
 export async function yearlyPackage(): Promise<PurchasesPackage | null> {
   const offerings = await Purchases.getOfferings();
   const current = offerings.current;
-  return current?.annual ?? current?.availablePackages[0] ?? null;
+  return (
+    current?.annual ??
+    // Never the monthly plan under the yearly label.
+    current?.availablePackages.find((p) => p !== current.monthly && p !== current.lifetime) ??
+    null
+  );
+}
+
+/** The monthly package (2027-01-01), or null while the store offers none. */
+export async function monthlyPackage(): Promise<PurchasesPackage | null> {
+  return (await Purchases.getOfferings()).current?.monthly ?? null;
 }
 
 /**
@@ -84,11 +94,13 @@ export type StorePurchaseResult = 'purchased' | 'canceled';
 export async function purchaseYearly(
   pkg: PurchasesPackage,
   userId: string,
+  /** Google Play: the trial offer to buy instead of the plain plan. */
+  option?: SubscriptionOption,
 ): Promise<StorePurchaseResult> {
   await loginPurchases(userId);
   if (configuredFor !== userId) throw new Error('store_not_signed_in');
   try {
-    await Purchases.purchasePackage(pkg);
+    await (option ? Purchases.purchaseSubscriptionOption(option) : Purchases.purchasePackage(pkg));
     return 'purchased';
   } catch (err) {
     const e = err as { userCancelled?: boolean | null; code?: string };

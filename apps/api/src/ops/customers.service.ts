@@ -348,6 +348,8 @@ export class CustomersService {
           'store_product_id',
           'store_price_cents',
           'paused_until',
+          'trial_ends_at',
+          'first_paid_at',
         ])
         .where('user_id', '=', userId)
         .orderBy('created_at', 'desc')
@@ -492,6 +494,9 @@ export class CustomersService {
         unifiedStatus: unifiedStatus(s),
         // Paid once (2026-11-26): no renewal, no period end.
         lifetime: s.interval === 'lifetime',
+        interval: s.interval,
+        trialEndsAt: s.trial_ends_at,
+        firstPaidAt: s.first_paid_at,
         willRenew: s.will_renew,
         refundedAt: s.refunded_at,
         storeProductId: s.store_product_id,

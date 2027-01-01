@@ -31,7 +31,7 @@ export interface LetterSnapshot {
      * `lifetime` = paid once (2026-11-26). Letters made before 2026-11-28 have none: they were
      * all printed as yearly, a Lifetime customer's letter among them (re-create it in ops).
      */
-    interval?: 'year' | 'lifetime';
+    interval?: 'year' | 'month' | 'lifetime';
     /** Who took the payment; letters made before 2026-11-28 have none (the row is left out). */
     provider?: 'stripe' | 'app_store' | 'play_store';
     /** Complimentary access (Gratiszugang): free, `until` null = unlimited; no payment row. */
@@ -128,6 +128,7 @@ export function letterContent(s: LetterSnapshot): LetterContent {
   const vars = { name: s.customer.name, plan: s.contract.planName, portalUrl: s.portalUrl };
   const firm = [c.name, c.legalForm].filter(Boolean).join(' ');
   const life = s.contract.interval === 'lifetime';
+  const monthly = s.contract.interval === 'month';
   const price = euro(s.contract.priceCents);
   const p = s.contract.provider;
   const free = s.contract.complimentary;
@@ -150,7 +151,7 @@ export function letterContent(s: LetterSnapshot): LetterContent {
         ? `${euro(0)} (Gratiszugang, kein Abo)`
         : life
           ? `${price} einmalig (inkl. 19 % USt.)`
-          : `${price} / Jahr (inkl. 19 % USt.)`,
+          : `${price} / ${monthly ? 'Monat' : 'Jahr'} (inkl. 19 % USt.)`,
     ],
     [free ? 'Zugang seit' : 'Vertragsbeginn', longDate(s.contract.startedAt)],
     [
@@ -161,9 +162,11 @@ export function letterContent(s: LetterSnapshot): LetterContent {
           : 'Unbefristet (kein Abo, keine Verlängerung)'
         : life
           ? 'Unbefristet (kein Abo, keine Verlängerung)'
-          : s.contract.renewalMode === 'annual'
-            ? '12 Monate, verlängert sich jährlich'
-            : '12 Monate, danach monatlich',
+          : monthly
+            ? '1 Monat, verlängert sich monatlich'
+            : s.contract.renewalMode === 'annual'
+              ? '12 Monate, verlängert sich jährlich'
+              : '12 Monate, danach monatlich',
     ],
   ];
   if (p) info.push(['Zahlung über', p === 'stripe' ? 'Stripe (park-shield.de)' : STORE_NAME[p]]);

@@ -25,9 +25,15 @@ import {
   SMS_ESCALATE_TOPIC,
 } from '../notifications/owner-reminder.service';
 import { OrdersService, PRINT_TOPIC } from '../orders/orders.service';
+import { TrialsService } from '../billing/trials.service';
 import { WelcomePrintReminderService } from '../orders/welcome-print-reminder.service';
 import { ChangeOverService } from '../vehicles/change-over.service';
-import { STORE_SYNC_TOPIC, StoreSyncService, type SyncHint } from '../billing/store-sync.service';
+import {
+  STORE_SYNC_TOPIC,
+  TRIAL_PAID_TOPIC,
+  StoreSyncService,
+  type SyncHint,
+} from '../billing/store-sync.service';
 import { RemindersService } from '../preferences/reminders.service';
 import { DISPATCH_TOPIC, FOLLOWUP_TOPIC } from '../scan/scan.service';
 import { AlertMediaService } from '../alert-media/alert-media.service';
@@ -83,6 +89,7 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     @Inject(OwnerReminderService) private readonly ownerReminders: OwnerReminderService,
     @Inject(StoreSyncService) private readonly storeSync: StoreSyncService,
     @Inject(WelcomePrintReminderService) private readonly welcomePrint: WelcomePrintReminderService,
+    @Inject(TrialsService) private readonly trials: TrialsService,
     @Inject(ChangeOverService) private readonly changeOver: ChangeOverService,
     @Inject(VehicleStatusService) private readonly vehicleStatus: VehicleStatusService,
     @Inject(AppleCodesService) private readonly appleCodes: AppleCodesService,
@@ -116,6 +123,8 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
     this.outbox.register(STORE_SYNC_TOPIC, async (p) => {
       await this.storeSync.sync(String(p.userId), p.hint as SyncHint | undefined);
     });
+    // The first payment after a free trial: the sticker can be ordered now.
+    this.outbox.register(TRIAL_PAID_TOPIC, (p) => this.trials.stickerAvailable(String(p.userId)));
     // Store coupons: attribution of a committed store purchase, and its refund (own jobs, idempotent): a
     // failure here retries on its own and never touches the purchase or the entitlement.
     this.outbox.register(PROMO_MATCH_TOPIC, async (p) => {
@@ -152,6 +161,13 @@ export class WorkerBootstrap implements OnApplicationBootstrap {
       everyMs: HOUR,
       quiet: true,
       run: () => this.welcomePrint.sweep(),
+    });
+    // Free trials that will renew: one reminder before the first payment.
+    this.scheduler.every({
+      name: 'trials.remind',
+      everyMs: HOUR,
+      quiet: true,
+      run: () => this.trials.remind(),
     });
     // Store coupons: one Apple custom code per tier, made, topped up and rotated (needs promo.store_enabled).
     this.scheduler.every({

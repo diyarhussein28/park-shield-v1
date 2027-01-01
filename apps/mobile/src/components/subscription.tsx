@@ -3,7 +3,9 @@ import {
   PLAN_PRICE_CENTS,
   STORE_LIFETIME_PRICE_CENTS,
   STORE_PLAN_PRICE_CENTS,
+  STORE_MONTH_PRICE_CENTS,
   type PlanTerm,
+  type StorePlanTerm,
 } from '@parkshield/shared/plans';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -55,6 +57,7 @@ import {
   type CouponOffer,
 } from '@/lib/coupons';
 import { track } from '@/lib/funnel';
+import { useStoreOffers, type StoreTrial } from '@/lib/store-offers';
 import { lang, t, type Key } from '@/lib/i18n';
 import {
   errorText,
@@ -183,6 +186,9 @@ export const planTerm = (sub: SubscriptionSummary) =>
         ? t('planTermMonth')
         : t('planTermYear');
 
+/** The day a trial that starts now is charged for the first time (the store's day count). */
+const firstPayment = (days: number) => longDate(new Date(Date.now() + days * 86_400_000));
+
 /**
  * The head of the plan card (web: SubscriptionInfo; canvas 6.2): „ParkShield · Jährlich“ with the status
  * chip, then the most important line large (renews on / ends on, Lifetime, the free access), then the
@@ -201,6 +207,10 @@ export function SubscriptionInfo({ sub }: { sub: SubscriptionSummary }) {
       </View>
     ) : sub.lifetime ? (
       <Text style={[typeScale.heading, { color: c.fg }]}>{t('lifetimeActive')}</Text>
+    ) : sub.trialEndsAt && !sub.cancelAtPeriodEnd ? (
+      <Text testID="trial-until" style={[typeScale.heading, { color: c.fg }]}>
+        {t('trialUntil', { date: longDate(sub.trialEndsAt) })}
+      </Text>
     ) : end ? (
       <Text style={[typeScale.heading, { color: c.fg }]}>
         {sub.cancelAtPeriodEnd
@@ -254,6 +264,8 @@ interface CheckoutTexts {
   immediateStart: { version: number; text: string };
   terms: { version: number; text: string };
   renewalRule: string;
+  /** Missing from a server without the monthly plan. */
+  renewalRuleMonthly?: string;
 }
 
 export type CheckoutState =
@@ -371,10 +383,10 @@ export function CheckoutForm({
   const [pkg, setPkg] = useState<PurchasesPackage | null | 'error'>(null);
   // Lifetime (2026-11-26): the store's non-consumable; null = the store offers none (no button).
   const [lifePkg, setLifePkg] = useState<PurchasesPackage | null>(null);
-  const [busyTerm, setBusyTerm] = useState<PlanTerm>('year');
+  const [busyTerm, setBusyTerm] = useState<StorePlanTerm>('year');
   const [sticker, setSticker] = useState<'keep' | 'replace' | null>(null);
   // The paywall's plan choice (owner and lawyer 2026-12-20): yearly when it opens.
-  const [plan, setPlan] = useState<PlanTerm>('year');
+  const [plan, setPlan] = useState<StorePlanTerm>('year');
   const [detailsOpen, setDetailsOpen] = useState(false);
   // „Mehr lesen“ under the immediate-start declaration.
   const [consentOpen, setConsentOpen] = useState(false);
@@ -662,8 +674,19 @@ export function CheckoutForm({
     : lifePrice;
   // Without a full session the store is not asked before the tap: both plans stay (decision 4).
   const lifetimeOffered = !store || sessionless || Boolean(lifePkg) || Boolean(lifeOffer);
-  /** The plan the button buys: Lifetime only while it is offered. */
-  const selectedTerm: PlanTerm = plan === 'lifetime' && lifetimeOffered ? 'lifetime' : 'year';
+  // The monthly plan and the trials need the store's own answer for this account, so only a full session
+  // sees them (pay first asks the store nothing before the tap).
+  const offers = useStoreOffers(
+    store && kind === 'full' && pkg && pkg !== 'error' && texts && texts !== 'error' ? pkg : null,
+  );
+  const monthPkg = texts && texts !== 'error' && texts.renewalRuleMonthly ? offers.monthly : null;
+  const monthPrice = monthPkg?.product.priceString ?? euro(STORE_MONTH_PRICE_CENTS, lang());
+  /** The plan the button buys: Lifetime and monthly only while they are offered. */
+  const selectedTerm: StorePlanTerm =
+    (plan === 'lifetime' && lifetimeOffered) || (plan === 'month' && monthPkg) ? plan : 'year';
+  /** A coupon and the trial are two offers of one product: the coupon the customer chose wins. */
+  const trialFor = (term: StorePlanTerm): StoreTrial | null =>
+    term === 'month' ? offers.monthTrial : term === 'year' && !yearOffer ? offers.yearTrial : null;
 
   const check = (sessionId: string | null) =>
     api<{ status: 'active' | 'pending' }>('/v1/billing/checkout/confirm', {
@@ -770,14 +793,17 @@ export function CheckoutForm({
    * `account`: pay first, the provisional account the tap made sure of (RevenueCat after `prepare`).
    * `fresh`: the full session's state read at this tap (fullSince), newer than the form's.
    */
-  const submitStore = async (term: PlanTerm, account?: string, fresh?: Loaded) => {
-    let known = fresh
-      ? term === 'lifetime'
-        ? fresh.lifePkg
-        : fresh.pkg
-      : term === 'lifetime'
-        ? lifePkg
-        : pkg;
+  const submitStore = async (term: StorePlanTerm, account?: string, fresh?: Loaded) => {
+    let known =
+      term === 'month'
+        ? monthPkg
+        : fresh
+          ? term === 'lifetime'
+            ? fresh.lifePkg
+            : fresh.pkg
+          : term === 'lifetime'
+            ? lifePkg
+            : pkg;
     // A term the coupon does not offer is bought at the normal price, without the coupon.
     let offer = coupon?.offers.find((o) => o.term === term);
     if (offer && coupon && released.current) {
@@ -789,7 +815,8 @@ export function CheckoutForm({
       if (!offer) throw new ApiError(409, { error: 'promo_unavailable' });
     }
     if (!texts || texts === 'error') return;
-    if (!account && !offer && (!known || known === 'error')) {
+    if (term === 'month' && !known) throw notOffered();
+    if (!account && !offer && term !== 'month' && (!known || known === 'error')) {
       // The paywall: the store's packages could not be read (e.g. RevenueCat was not ready right after
       // a sign-in under the open form). The tap logs RevenueCat in and reads them again; still none:
       // the store's own error text, and the tap may be repeated. A paywall that opened with a full
@@ -820,16 +847,21 @@ export function CheckoutForm({
       await finishCoupon(offer, id);
       return;
     }
-    const chosen = account ? await loadPackages(term) : (known as PurchasesPackage);
+    const chosen =
+      account && term !== 'month' ? await loadPackages(term) : (known as PurchasesPackage);
     if (!chosen) throw notOffered();
-    const r = await purchaseYearly(chosen, id);
+    const trial = trialFor(term);
+    const r = trial?.option
+      ? await purchaseYearly(chosen, id, trial.option)
+      : await purchaseYearly(chosen, id);
+    if (r !== 'canceled' && trial) track('trial_started');
     if (r === 'canceled') setState('canceled');
     else if (account) await afterPurchase();
     else await confirm(syncStore);
   };
 
   /** Pay first, no full session: the provisional account and the store, or the e-mail sign-up. */
-  const submitWithoutAccount = async (term: PlanTerm) => {
+  const submitWithoutAccount = async (term: StorePlanTerm) => {
     const payFirst =
       store &&
       (kind === 'provisional' || payFirstActive(signupMode ?? (await loadSignupMode()), store));
@@ -850,7 +882,7 @@ export function CheckoutForm({
    * read (`promo_unavailable`, the button shows the normal price; review F2). A coupon checked for this
    * very account (nothing changed for it) buys on this tap.
    */
-  const submitAsFull = async (term: PlanTerm, fresh: Loaded | null) => {
+  const submitAsFull = async (term: StorePlanTerm, fresh: Loaded | null) => {
     if (!fresh || fresh.live || fresh.paused) return;
     if (!store && fresh.resubscribe) {
       setStickerMissing(true);
@@ -962,7 +994,7 @@ export function CheckoutForm({
     }
   };
 
-  const submitStripe = async (term: PlanTerm) => {
+  const submitStripe = async (term: StorePlanTerm) => {
     if (!texts || texts === 'error') return;
     const lifetime = term === 'lifetime';
     const body = {
@@ -988,10 +1020,9 @@ export function CheckoutForm({
   };
 
   /** Anonymous step count (2026-12-18): a pay tap that may buy (not one that only follows a sign-in). */
-  const trackBuy = (term: PlanTerm) =>
-    track(term === 'lifetime' ? 'paywall_buy_lifetime' : 'paywall_buy_year');
+  const trackBuy = (term: StorePlanTerm) => track(`paywall_buy_${term}`);
 
-  const submit = async (term: PlanTerm = 'year') => {
+  const submit = async (term: StorePlanTerm = 'year') => {
     if (!immediate || !texts || texts === 'error') return;
     if (!store && resubscribe && !sticker) {
       setStickerMissing(true);
@@ -1139,22 +1170,34 @@ export function CheckoutForm({
 
   const storeMissing = store && pkg === 'error';
   const lifetime = selectedTerm === 'lifetime';
+  const monthly = selectedTerm === 'month';
+  const trial = trialFor(selectedTerm);
+  const yearTrial = trialFor('year');
+  const monthTrial = trialFor('month');
+  const planPeriodPrice = monthly
+    ? t('pricePerMonth', { price: monthPrice })
+    : t('payButtonYearSub', { price });
   // § 312j BGB: the button's accessible name is the full order label with the price, as before; an iOS
   // coupon buys through Apple's code sheet (the tap shows the code first), named as before.
-  const iosCoupon = !lifetime && yearOffer?.platform === 'ios';
+  const iosCoupon = selectedTerm === 'year' && yearOffer?.platform === 'ios';
   const payLabel = lifetime
     ? t('lifetimePayButton', { price: lifePayPrice })
     : iosCoupon
       ? t('couponIosBuy')
-      : t('payButton', { price: yearPayPrice });
-  const payDisabled = lifetime
-    ? busy || !immediate || Boolean(iosStep)
-    : busy ||
-      !immediate ||
-      Boolean(iosStep) ||
-      // Without a full session the package loads after the tap (decision 4); on a paywall that opened
-      // without one, a package the store did not give is read again by the tap (F1).
-      (store && !sessionless && !yearOffer && (!pkg || (pkg === 'error' && !loginFirst)));
+      : trial
+        ? `${t('payButtonMain')} – ${t('trialThen', { days: trial.days, price: planPeriodPrice })}`
+        : monthly
+          ? `${t('payButtonMain')} – ${planPeriodPrice}`
+          : t('payButton', { price: yearPayPrice });
+  const payDisabled =
+    lifetime || monthly
+      ? busy || !immediate || Boolean(iosStep)
+      : busy ||
+        !immediate ||
+        Boolean(iosStep) ||
+        // Without a full session the package loads after the tap (decision 4); on a paywall that opened
+        // without one, a package the store did not give is read again by the tap (F1).
+        (store && !sessionless && !yearOffer && (!pkg || (pkg === 'error' && !loginFirst)));
   const [consentFirst, consentRest] = firstSentence(texts.immediateStart.text);
   // A year coupon: the regular price after the first year stays above the button (§ 312j BGB), worded
   // exactly as in the coupon field.
@@ -1207,13 +1250,37 @@ export function CheckoutForm({
           testID="plan-year"
           checked={!lifetime}
           title={t('planCardYearlyTitle', { price: yearPayPrice })}
-          sub={t('planCardYearlySub')}
+          sub={
+            yearTrial
+              ? t('trialThen', {
+                  days: yearTrial.days,
+                  price: t('payButtonYearSub', { price }),
+                })
+              : t('planCardYearlySub')
+          }
           discountBadge={
             yearOffer ? t('couponDiscountBadge', { pct: coupon?.pct ?? 0 }) : undefined
           }
           onPress={() => setPlan('year')}
           disabled={busy}
         />
+        {monthPkg && (
+          <PlanOption
+            testID="plan-month"
+            checked={monthly}
+            title={t('planCardMonthlyTitle', { price: monthPrice })}
+            sub={
+              monthTrial
+                ? t('trialThen', {
+                    days: monthTrial.days,
+                    price: t('pricePerMonth', { price: monthPrice }),
+                  })
+                : t('planCardMonthlySub')
+            }
+            onPress={() => setPlan('month')}
+            disabled={busy}
+          />
+        )}
         {lifetimeOffered && (
           <PlanOption
             testID="plan-lifetime"
@@ -1231,9 +1298,19 @@ export function CheckoutForm({
       </View>
       {/* § 312j BGB: price, term and renewal stay visible directly under the plans, before the button. */}
       <View testID="pay-facts" style={s.facts}>
-        {!lifetime && yearCouponLine && (
+        {selectedTerm === 'year' && yearCouponLine && (
           <Text testID="pay-facts-coupon" style={[typeScale.caption, { color: c.muted }]}>
             {yearCouponLine}
+          </Text>
+        )}
+        {/* The trial: when it ends, what is charged then, and how to avoid it (§ 312j BGB). */}
+        {trial && (
+          <Text testID="pay-facts-trial" style={[typeScale.label, { color: c.fg }]}>
+            {t('trialFacts', {
+              days: trial.days,
+              date: firstPayment(trial.days),
+              price: planPeriodPrice,
+            })}
           </Text>
         )}
         {/* PAngV § 6: the price includes VAT. Yearly: the plan header's wording before 2026-12-20, with
@@ -1241,13 +1318,22 @@ export function CheckoutForm({
         <Text testID="pay-facts-vat" style={[typeScale.caption, { color: c.muted }]}>
           {lifetime
             ? t('lifetimePriceInclVat', { price: lifePayPrice })
-            : pt('landing.priceInclVat', { price })}
+            : monthly
+              ? t('monthlyPriceInclVat', { price: monthPrice })
+              : pt('landing.priceInclVat', { price })}
         </Text>
         <Text testID="pay-facts-term" style={[typeScale.caption, { color: c.muted }]}>
           {lifetime
             ? t('lifetimeNoRenew')
-            : `${pt('checkout.summaryTerm')} · ${t('paywallYearly')}`}
+            : monthly
+              ? t('monthlyTerm')
+              : `${pt('checkout.summaryTerm')} · ${t('paywallYearly')}`}
         </Text>
+        {trial && (
+          <Text testID="pay-facts-sticker" style={[typeScale.caption, { color: c.muted }]}>
+            {t('trialStickerLater')}
+          </Text>
+        )}
       </View>
       {/* Every contract text word for word, one tap away in a sheet (owner and lawyer 2026-12-20). */}
       <Pressable
@@ -1353,7 +1439,11 @@ export function CheckoutForm({
         sub={
           lifetime
             ? t('payButtonOnceSub', { price: lifePayPrice })
-            : t('payButtonYearSub', { price: yearPayPrice })
+            : trial
+              ? t('trialThen', { days: trial.days, price: planPeriodPrice })
+              : monthly
+                ? planPeriodPrice
+                : t('payButtonYearSub', { price: yearPayPrice })
         }
         accent={lifetime}
         onPress={() => void submit(selectedTerm)}
@@ -1448,6 +1538,7 @@ export function CheckoutForm({
         visible={detailsOpen}
         onClose={() => setDetailsOpen(false)}
         lifetime={lifetime}
+        monthly={monthly}
         texts={texts}
       />
     </View>
@@ -1623,11 +1714,13 @@ function PayDetailsSheet({
   visible,
   onClose,
   lifetime,
+  monthly,
   texts,
 }: {
   visible: boolean;
   onClose: () => void;
   lifetime: boolean;
+  monthly: boolean;
   texts: CheckoutTexts;
 }) {
   const c = useTheme();
@@ -1680,7 +1773,11 @@ function PayDetailsSheet({
               </View>
               <View style={s.lsec} testID="pay-details-renewal">
                 <Text style={[typeScale.label, { color: c.fg }]}>{t('payDetailsRenewal')}</Text>
-                <Text style={body}>{lifetime ? t('lifetimeNoRenew') : texts.renewalRule}</Text>
+                <Text style={body}>
+                  {lifetime
+                    ? t('lifetimeNoRenew')
+                    : (monthly && texts.renewalRuleMonthly) || texts.renewalRule}
+                </Text>
               </View>
               <View
                 style={[s.lsec, s.lsecRule, { borderTopColor: c.separator }]}

@@ -41,8 +41,12 @@ export class WelcomePrintReminderService {
             .select('s.id')
             .whereRef('s.user_id', '=', 'u.id')
             .where('s.status', 'in', ['active', 'past_due'])
+            // A free trial has no sticker to order yet; after it the days count from the payment.
+            .where((w) =>
+              w.or([w('s.trial_ends_at', 'is', null), w('s.first_paid_at', 'is not', null)]),
+            )
             .where(
-              's.created_at',
+              sql<Date>`coalesce(s.first_paid_at, s.created_at)`,
               '<',
               sql<Date>`now() - (CASE WHEN u.welcome_print_reminders = 0 THEN interval '1 day' ELSE interval '3 days' END)`,
             ),

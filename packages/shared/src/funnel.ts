@@ -18,6 +18,8 @@ export const FUNNEL_STEPS = [
   'paywall_view',
   'paywall_buy_year',
   'paywall_buy_lifetime',
+  'paywall_buy_month',
+  'trial_started',
   'paywall_later',
   'purchase_done',
   'purchase_cancelled',

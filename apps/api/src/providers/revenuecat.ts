@@ -12,6 +12,8 @@ interface RcSubscription {
   original_purchase_date: string;
   store: string;
   is_sandbox: boolean;
+  /** `normal`, `trial`, `intro` or `prepaid`: the only proof that a period was a free trial. */
+  period_type?: string | null;
   unsubscribe_detected_at: string | null;
   billing_issues_detected_at: string | null;
   /** Google Play only: a paused subscription resumes on this date. */
@@ -58,6 +60,10 @@ export function storeProvider(
   if (allowTestStore && s === 'TEST_STORE') return 'app_store';
   return null;
 }
+
+/** `parkshield_monthly` (both stores; Play may append the base plan: `parkshield_monthly:monthly`). */
+export const productInterval = (productId: string): 'year' | 'month' =>
+  productId.split(':')[0] === 'parkshield_monthly' ? 'month' : 'year';
 
 /** Maps the v1 subscriber object to the ParkShield entitlement (pure, unit-tested). */
 export function parseSubscriber(
@@ -123,6 +129,8 @@ function subscriptionOf(
     periodStart: new Date(sub.purchase_date),
     periodEnd: toDate(sub.expires_date ?? ent?.expires_date) ?? new Date(sub.purchase_date),
     willRenew: !sub.unsubscribe_detected_at,
+    interval: productInterval(productId),
+    trial: sub.period_type?.toLowerCase() === 'trial',
     autoResumeAt: toDate(sub.auto_resume_date),
     billingIssueAt: toDate(sub.billing_issues_detected_at),
     refundedAt: toDate(sub.refunded_at),

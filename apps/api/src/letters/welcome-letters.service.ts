@@ -405,7 +405,7 @@ export class WelcomeLettersService {
         priceCents: price,
         renewalMode:
           sub.renewal_mode === 'annual' ? 'annual' : ('monthly_after_first_term' as const),
-        interval: sub.interval === 'lifetime' ? 'lifetime' : 'year',
+        interval: sub.interval,
         provider: sub.provider === 'complimentary' ? undefined : sub.provider,
         ...(complimentary
           ? { complimentary: { until: sub.current_period_end?.toISOString() ?? null } }

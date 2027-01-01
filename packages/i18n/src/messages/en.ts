@@ -1211,6 +1211,8 @@ const en: typeof de = {
     funnel_paywall_view: 'Paywall seen',
     funnel_paywall_buy_year: '“Yearly” tapped',
     funnel_paywall_buy_lifetime: '“Lifetime” tapped',
+    funnel_paywall_buy_month: '“Monthly” tapped',
+    funnel_trial_started: 'Trial started',
     funnel_paywall_later: '“Later” tapped',
     funnel_purchase_done: 'Paid',
     funnel_purchase_cancelled: 'Purchase cancelled',
@@ -1530,6 +1532,9 @@ const en: typeof de = {
     subSource: 'Bought through',
     subStorePrice: 'Store price {price}',
     subNoRenew: 'does not renew',
+    subMonthly: 'monthly plan',
+    subTrial: 'trial until {date}, not paid yet',
+    subTrialPaid: 'paid after the trial on {date}',
     subLifetime: 'Lifetime (paid once)',
     subComplimentaryUnlimited: 'Complimentary access, unlimited',
     subComplimentaryUntil: 'Complimentary access until {date}',
@@ -2437,6 +2442,11 @@ const en: typeof de = {
     k_prices_store_lifetime_cents:
       'Lifetime price in the App Store / Google Play (cents, fallback for confirmations)',
     k_promo_store_enabled: 'Store coupons: check and reserve codes',
+    k_prices_store_month_cents: 'Monthly plan in the App Store / Google Play (cents, fallback)',
+    k_plans_monthly_enabled:
+      'Offer the monthly plan in the app (the product must be active in both stores)',
+    k_trial_enabled: 'Offer the free trial in the app (the offer must be active in the stores)',
+    k_trial_reminder_days: 'Remind this many days before the trial ends',
     k_signup_pay_first: 'Pay first, e-mail after: offer the store purchase before sign-in',
     k_promo_reservation_minutes: 'Store coupons: reservation of a code (minutes)',
     k_promo_match_grace_minutes:

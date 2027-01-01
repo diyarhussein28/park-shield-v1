@@ -90,6 +90,8 @@ export const SETTINGS: Record<string, Def> = {
   // personalisation (§ 312g Abs. 2 Nr. 1 BGB). TODO [LEGAL REVIEW]
   // App Store / Google Play yearly price for contract confirmations when RevenueCat reports none.
   'prices.store_year_cents': { group: 'limits', schema: int(100, 100_000), default: 1999 },
+  // Monthly plan (store only, 2027-01-01): what the trial shows, and the fallback for confirmations.
+  'prices.store_month_cents': { group: 'limits', schema: int(50, 100_000), default: 199 },
   'prices.sticker_value_cents': { group: 'limits', schema: int(0, 2000), default: 300 },
   // Lifetime plan (owner decision 2026-11-26): paid once, no renewal. Stripe charges exactly this
   // (one-time Checkout); the store price string wins in the app, this is the fallback for confirmations.
@@ -206,6 +208,11 @@ export const SETTINGS: Record<string, Def> = {
   // Off = no new provisional accounts (404 `pay_first_off`) and the app keeps the e-mail-first order;
   // provisional accounts that exist keep working and can still be secured.
   'signup.pay_first': { group: 'general', schema: bool, default: false, killSwitch: true },
+  // Monthly plan and the stores' free trial (docs/superpowers/specs/2027-01-01-monthly-trial-design.md):
+  // what the paywall offers. Contracts the store already made keep working whatever these say.
+  'plans.monthly_enabled': { group: 'general', schema: bool, default: false, killSwitch: true },
+  'trial.enabled': { group: 'general', schema: bool, default: false, killSwitch: true },
+  'trial.reminder_days': { group: 'general', schema: int(1, 5), default: 2 },
   'promo.reservation_minutes': { group: 'limits', schema: int(5, 1440), default: 30 },
   'promo.match_grace_minutes': { group: 'limits', schema: int(30, 10080), default: 1440 },
   'promo.apple_quota_per_quarter': {

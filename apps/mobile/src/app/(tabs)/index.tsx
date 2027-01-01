@@ -138,7 +138,10 @@ export default function Home() {
     })();
   }, [sub, newAccount, router]);
 
-  const steps = protection && vehicles ? setupSteps(protection, vehicles, orders) : null;
+  const steps =
+    protection && vehicles
+      ? setupSteps(protection, vehicles, orders, Boolean(sub?.trialEndsAt))
+      : null;
   const summary = steps ? setupSummary(steps) : null;
   const first = vehicles?.[0] ?? null;
   const decal = first?.decal ?? null;
