@@ -217,6 +217,8 @@ export interface SubscriptionSummary {
   lifetime?: boolean;
   /** The store's free trial runs until then (null: no trial, or already paid). */
   trialEndsAt?: string | null;
+  /** Paid after a free trial: the free sticker opened only then. */
+  afterTrial?: boolean;
   renewalMode: 'annual' | 'monthly_after_first_term';
   withdrawalOpenUntil: string | null;
   /** Where it was bought (docs/billing-unified.md); Stripe for older API answers. */

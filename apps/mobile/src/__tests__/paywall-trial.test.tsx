@@ -109,6 +109,10 @@ describe.each(['android', 'ios'] as const)('%s', (platform) => {
     const onPaid = jest.fn();
     await render(<CheckoutForm onPaid={onPaid} />);
     await fireEvent.press(await screen.findByTestId('plan-month'));
+    const checked = ['plan-year', 'plan-month', 'plan-lifetime'].filter(
+      (id) => screen.getByTestId(id).props.accessibilityState.checked,
+    );
+    expect(checked).toEqual(['plan-month']);
     expect(plain('pay-facts-vat')).toBe('1,99 € / Monat inkl. 19 % MwSt.');
     expect(plain('pay-facts-term')).toBe(t('monthlyTerm'));
     await fireEvent.press(screen.getByTestId('pay-details'));

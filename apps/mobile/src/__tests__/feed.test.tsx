@@ -247,6 +247,24 @@ describe('Start (Home)', () => {
     expect(screen.getByTestId('home-bell').props.accessibilityLabel).toBe(t('tabAlerts'));
   });
 
+  it('after a trial the free sticker stays on Start until it is ordered (2027-01-01)', async () => {
+    const tested = [{ ...vehicle, decal: { ...decal, lastTestAt: '2026-11-19T12:00:00Z' } }];
+    api({ sub: subscription({ afterTrial: true }), vehicles: tested, free: true });
+    const view = await show();
+    expect(await screen.findByTestId('welcome-print-cta')).toBeTruthy();
+    await view.unmount();
+    // Ordered, or a customer who never had a trial: Start as before.
+    api({ sub: subscription({ afterTrial: true }), vehicles: tested });
+    const ordered = await show();
+    await screen.findByTestId('home-tiles');
+    expect(screen.queryByTestId('welcome-print-cta')).toBeNull();
+    await ordered.unmount();
+    api({ vehicles: tested, free: true });
+    await show();
+    await screen.findByTestId('home-tiles');
+    expect(screen.queryByTestId('welcome-print-cta')).toBeNull();
+  });
+
   it('a closed („Erledigt“) alert is not open on Start either', async () => {
     api({ alerts: [alert({ resolved: true })] });
     await show();

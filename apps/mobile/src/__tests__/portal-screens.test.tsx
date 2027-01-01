@@ -1457,6 +1457,15 @@ describe('print options', () => {
     await fireEvent.changeText(screen.getByLabelText(pt('order.city')), 'Köln');
   };
 
+  it('a free trial sells no sticker, only self-printing (2027-01-01)', async () => {
+    routes({ priceCents: 300, free: false, welcomePrint: false, trial: true });
+    await render(<PrintScreen />);
+    expect(await screen.findByText(t('trialStickerText'))).toBeTruthy();
+    expect(screen.queryByTestId('ship-start')).toBeNull();
+    expect(screen.queryByTestId('print-ship')).toBeNull();
+    expect(screen.getByTestId('print-self')).toBeTruthy();
+  });
+
   it('the order comes first, self-printing below it (2026-11-29)', async () => {
     routes({ priceCents: 0, free: true, welcomePrint: true });
     await render(<PrintScreen />);

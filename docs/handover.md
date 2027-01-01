@@ -4504,3 +4504,37 @@ No migration. Tests: `back-office.test.ts`, `templates.test.ts`. Deployed 2026-1
 the owner's OK: test server `9eac553`, production **`v1.0.22`** (same commit). Not clicked through in the ops
 browser (staff passkey needed). The app texts go out with the next
 app version, no EAS Update (owner decision 2026-12-24).
+
+## 96. Monthly plan and 7-day store trial (2027-01-01, on `main`, both switches off, not deployed)
+
+Owner decision 2027-01-01; the owner reports that the lawyer accepted the proposal. Design and states:
+`docs/superpowers/specs/2027-01-01-monthly-trial-design.md`. Migration `20270101000000_trial_and_monthly`.
+
+- **Trial:** protection at once with a random QR code (never from the sticker stock), no sticker order, free or
+  paid (409 `trial_active`), no payment@ mail. Reminder by e-mail and push 2 days before it ends.
+- **First payment:** only when RevenueCat says so (`period_type` is no trial, no billing issue, no refund, price
+  not zero). Once per contract: payment@, push "sticker available", free order, prompt on Start.
+- **Trial code after the order:** today's change-over, until the new sticker is tested or 14 days after shipping.
+- **Switches** `plans.monthly_enabled`, `trial.enabled` (ops → Einstellungen; the app reads `/v1/app/config`).
+- **Tested on a Galaxy S25 (Expo Go, local stack, fake store):** sign-up, trial, car, self-print step, real scan
+  page and test alert, failed charge, first payment sent twice (one payment), free order in stock mode, refund (scan
+  page inactive). Found and fixed there: no sticker prompt on Start after the payment, yearly and monthly both marked
+  as chosen, "Kostenlos testen bis" after a failed charge. The paywall was checked with a simulated store answer.
+- **Not tested: a real store purchase.** In the Play Console (account „Diyar Hussein“) `parkshield_monthly` exists with
+  base plan `monthly` (monthly, Germany only, 1,99 €, 7-day grace) as a **draft**: not activated, no trial offer yet.
+
+**To do before switching on, in this order:**
+
+1. Play Console: activate the base plan `monthly` (created as a draft 2027-01-01). Offer `trial` (7 days free, new customers only) on it and on `parkshield_yearly:yearly`, each with the tag
+   **`rc-ignore-offer`**: without it RevenueCat gives the trial to old app versions whose paywall does not explain it.
+2. App Store Connect: `parkshield_monthly` in the group "ParkShield", with a 7-day free introductory offer. The yearly
+   product gets its offer only once most customers have the new version: Apple applies it in every version.
+3. RevenueCat: both products in entitlement `parkshield_pro`, monthly as `$rc_monthly` in offering `default`.
+4. Deploy to the test server, EAS Update to `preview`, switches on there, then a license-tester purchase on Android and
+   a sandbox purchase on iOS: trial, conversion, cancel, failed card.
+5. The lawyer reads the final wording (`LEGAL_REVIEW.md` §26). The new AGB paragraph goes live with the next server
+   release even while the switches are off.
+
+**Open decisions:** a refund after the order but before packing does not stop the free sticker (the rule of
+2026-11-22 for confirmed orders). With 1,99 € a month that costs more than it earned. Pay first (`signup.pay_first`)
+does not show the trial or the monthly plan; do not switch both on together.

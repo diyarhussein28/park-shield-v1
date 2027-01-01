@@ -207,7 +207,7 @@ export function SubscriptionInfo({ sub }: { sub: SubscriptionSummary }) {
       </View>
     ) : sub.lifetime ? (
       <Text style={[typeScale.heading, { color: c.fg }]}>{t('lifetimeActive')}</Text>
-    ) : sub.trialEndsAt && !sub.cancelAtPeriodEnd ? (
+    ) : active && sub.trialEndsAt && !sub.cancelAtPeriodEnd ? (
       <Text testID="trial-until" style={[typeScale.heading, { color: c.fg }]}>
         {t('trialUntil', { date: longDate(sub.trialEndsAt) })}
       </Text>
@@ -1248,7 +1248,7 @@ export function CheckoutForm({
       >
         <PlanOption
           testID="plan-year"
-          checked={!lifetime}
+          checked={selectedTerm === 'year'}
           title={t('planCardYearlyTitle', { price: yearPayPrice })}
           sub={
             yearTrial

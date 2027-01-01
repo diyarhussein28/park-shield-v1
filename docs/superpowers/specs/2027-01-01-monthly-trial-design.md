@@ -52,7 +52,7 @@ The server handles trial and monthly contracts whatever the switches say: the st
 
 ## Store set-up rules
 
-- **Google Play:** the trial offer carries the tag `rc-ignore-offer`. Otherwise RevenueCat picks the trial for
+- **Google Play:** the trial offer is for new customers only and carries the tag `rc-ignore-offer`. Otherwise RevenueCat picks the trial for
   every app version by itself, also for old ones whose paywall does not explain it.
 - **Apple:** an introductory offer applies to every version. Add it to the **yearly** product only once the
   version with this paywall is the one customers use; the new monthly product can have it from the start.

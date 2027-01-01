@@ -20,6 +20,7 @@ import { PushOffBanner } from '@/components/push-warning';
 import { PastDue } from '@/components/subscription';
 import { Banner, Button, Card, Chip, scrollEndPadding } from '@/components/ui';
 import { api } from '@/lib/api';
+import { WelcomePrintCta } from '@/components/welcome-print-cta';
 import { showWelcomePrintCta } from '@/lib/billing';
 import { stickerTestHref } from '@/lib/car-setup';
 import { useAlerts } from '@/lib/alerts-store';
@@ -440,6 +441,12 @@ export default function Home() {
               <Text style={[typeScale.caption, { color: c.muted }]}>{t('startQuietSub')}</Text>
             </View>
           </Card>
+        )}
+
+        {/* The trial's code is tested already, so no set-up step is left to offer the sticker that opened
+            with the first payment. It stays until the sticker is ordered. */}
+        {sub?.afterTrial && first && welcomeCta && !stickerOpen && (
+          <WelcomePrintCta vehicleId={first.id} />
         )}
 
         {/* The two tiles. */}

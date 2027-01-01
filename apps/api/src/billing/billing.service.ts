@@ -290,6 +290,8 @@ export class BillingService {
       interval: s.interval,
       // The store's free trial, until the store has charged for the first time.
       trialEndsAt: s.trial_ends_at && !s.first_paid_at ? s.trial_ends_at : null,
+      // Paid after a trial: Start offers the free sticker, which the trial did not have.
+      afterTrial: Boolean(s.first_paid_at),
       renewalMode: s.renewal_mode,
       // § 356a BGB: the portal shows "Vertrag widerrufen" while the period runs.
       withdrawalOpenUntil:
