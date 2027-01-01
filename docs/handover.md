@@ -4557,7 +4557,7 @@ does not show the trial or the monthly plan; do not switch both on together.
 ### 96a. Start here: for the next agent (2027-01-01)
 
 **Where it stands.** Code complete and pushed to `main`, CI green. Test server runs `f05dbe1` with
-`plans.monthly_enabled` and `trial.enabled` on; the app part is on the EAS channel `preview` (runtime 1.7.0). Production
+`plans.monthly_enabled` and `trial.enabled` on; the app part is on the EAS channel `preview` (runtime 1.7.0; `main` is 1.8.0 since §96f). Production
 (server, app channel, switches) has nothing of this. The yearly trial and the
 monthly plan (without its trial) are proven with real Google Play purchases.
 
@@ -4568,7 +4568,7 @@ monthly plan (without its trial) are proven with real Google Play purchases.
    Store shows, and that account has used its trial. Either install a build from Play internal testing with an account
    that never subscribed (it uses the installing account), or use Google's „Play Billing Lab“.
 3. ✅ A store refund stops the free sticker that is not packed yet (§96c).
-4. **iOS:** products prepared, not submitted (§96d). Next: a TestFlight build, a sandbox purchase, the review screenshot.
+4. **iOS:** products prepared, not submitted (§96d). TestFlight build 1.8.0 (24) is up (§96f). Next: a sandbox purchase (`docs/test-guide.md` §12c), the review screenshot.
 5. Lawyer wording (`LEGAL_REVIEW.md` §26), then production: server release tag, switches, app release (§49). Only on the
    owner's word.
 
@@ -4660,3 +4660,17 @@ Tests: `billing/trial.test.ts`, „a store refund and the free sticker“. Not y
   function count, three more strings, same store keys, server address and config). Not clicked through in a store build.
 - Undo: republish the group before it (`eas update:republish --group`): Android `2aaed478`, iOS `423c8fe9`.
 - iPhone keeps the old text on purpose: there, code 3 means that purchases are blocked on the device.
+
+### 96f. TestFlight 1.8.0 (24) for the monthly plan (2027-01-01, owner's request)
+
+- `main` is now **1.8.0** (1.7.0 is in the stores, Apple takes no more builds for it; §49 step 5).
+- iOS **1.8.0 (24)**: EAS `d09aec24`, commit `5f093dc`, profile `testflight` (test server, channel `preview`), uploaded with submission
+  `431e90d0` for the internal group „Team (Expo)“. Nothing was submitted for review. **Never pick build 24 for the App Store:** it
+  talks to the test server. Build 23 does not exist (its upload broke off).
+- Purchase test on an iPhone: `docs/test-guide.md` §12c. Not done yet.
+- **EAS Updates from `main` no longer reach 1.7.0 test builds**, such as the sideloaded app on the Android test phone. It needs a 1.8.0
+  `preview` build before the next Android test of new code.
+- `.easignore` (new) keeps marketing videos and servers out of the upload. It replaces every `.gitignore` for EAS, so keep it in step.
+  Git history alone is 238 MB, and from this PC the big upload broke off. Build without it, from a clean and pushed tree:
+  `cd apps/mobile && EAS_NO_VCS=1 EAS_PROJECT_ROOT=C:/Users/dodo/parkshield-v1 npx eas-cli build --platform ios --profile testflight
+  --auto-submit-with-profile=testflight --message "… (<commit>)"`. Expo then shows no commit, so put it into the message.

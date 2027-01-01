@@ -289,6 +289,27 @@ store coupon (e.g. `TESTC25`, tier 25, limit 5). Old 1.2.0 installs do not show 
       Universal Link from the same domain) it shows a page with the code, „Code kopieren“, „In der App öffnen“
       (`parkshield://app/gutschein/TESTC25`) and the store badges.
 
+## 12c. Monthly plan and 7-day trial on iPhone (since 2027-01-01, app 1.8.0)
+
+TestFlight build 1.8.0 (24) talks to the test server. TestFlight purchases use Apple's sandbox: no money moves.
+
+**Before:** use an Apple Account that never bought ParkShield (a Lifetime or an earlier trial on it hides the trial or comes back
+with the purchase), and a new ParkShield account with a fresh e-mail address.
+
+- [ ] Paywall: monthly, yearly and Lifetime are shown; monthly 1,99 €. Only the **monthly** plan names 7 free days: the yearly
+      one has no trial on iPhone yet (`docs/handover.md` §96d).
+- [ ] **Take a screenshot of this screen with the monthly plan chosen.** App Review needs it for the product.
+- [ ] Choose monthly and buy. **Read Apple's sheet before confirming:** „ParkShield Monatsabo“, free first, then 1,99 € per month,
+      and a note that this is a sandbox or TestFlight purchase. If one of these is missing, cancel.
+- [ ] The app says that the trial runs and until when. Add a car: the QR code works, the free sticker cannot be ordered yet.
+- [ ] Ops → customer: provider App Store, monthly, in trial.
+- [ ] After the trial (TestFlight shortens the periods): the plan is paid, the push about the sticker arrives, the sticker can be ordered.
+- [ ] Second run with another new Apple Account: cancel during the trial (Konto → Abo → App Store). The protection stays until the end
+      of the trial, nothing is charged, no sticker.
+
+If the monthly plan is missing: App Store Connect still says „Missing Metadata“ for it until the review screenshot is uploaded. Upload
+the screenshot, wait, and start the app again.
+
 ## 13. Reporting a problem
 
 For each problem note: page (URL **without** codes or `#t=` links), what you did, what you
