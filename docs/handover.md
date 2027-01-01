@@ -4567,9 +4567,8 @@ monthly plan (without its trial) are proven with real Google Play purchases.
 2. **The monthly plan's 7-day trial on Android.** The sideloaded build always buys with `and2222row`, whatever account the Play
    Store shows, and that account has used its trial. Either install a build from Play internal testing with an account
    that never subscribed (it uses the installing account), or use Google's „Play Billing Lab“.
-3. **Owner decision open:** stop the free sticker when the money is refunded before packing (recommended before
-   launch). Today `cancelUnpersonalized` leaves a confirmed order alone. Not built; ask first.
-4. **iOS:** nothing exists in App Store Connect yet (step 2 of the list above), nothing tested.
+3. ✅ A store refund stops the free sticker that is not packed yet (§96c).
+4. **iOS:** products prepared, not submitted (§96d). Next: a TestFlight build, a sandbox purchase, the review screenshot.
 5. Lawyer wording (`LEGAL_REVIEW.md` §26), then production: server release tag, switches, app release (§49). Only on the
    owner's word.
 
@@ -4619,3 +4618,35 @@ code. On Android it now says that Google Play declined the purchase and nothing 
 `preview`, checked on the phone). This is an old fault, so production still has it until the next app release or update.
 
 Both test contracts have ended. Notifications are now allowed for the test app on the phone.
+
+### 96c. A store refund cancels the free sticker (owner decision, 2027-01-01)
+
+When Google Play or Apple refunds the contract, `OrdersService.cancelFreeAfterRefund` cancels the free sticker order that is
+still `paid`; ops can no longer pack it. The customer gets the free order back, so a later payment opens it again.
+
+| Order at the time of the refund | What happens |
+| --- | --- |
+| free, `paid` (not packed) | `canceled`, free order given back (welcome print or ops replacement) |
+| `in_production`, `packed`, `shipped` | unchanged |
+| sticker the customer paid for (3 €) | unchanged |
+| another contract of the account is live | unchanged |
+
+Not changed: a **withdrawal** on our side (`/widerrufen`, Stripe) still sends a confirmed sticker, because its value (3 €) is kept
+from the refund. A welcome letter that already exists for a cancelled order stays in ops → Willkommensbriefe; do not post it.
+Tests: `billing/trial.test.ts`, „a store refund and the free sticker“. Not yet tried with a real refund in the Play Console.
+
+### 96d. iPhone: monthly plan prepared, nothing submitted (owner's go-ahead, 2027-01-01)
+
+| Where | State |
+| --- | --- |
+| App Store Connect, group „ParkShield“ | `parkshield_monthly` (Apple ID 6855233334), 1 month, **1,99 €**, Germany only, not in future countries; „Prepare for Submission“ |
+| Introductory offer | free for the first week, Germany, from 2027-01-01, no end date, **monthly only** |
+| German texts | „ParkShield Monatsabo“ / „QR-Schutz fürs Auto, 1 Fahrzeug, monatlich kündbar“ (no sticker: none is sent in the trial) |
+| RevenueCat | imported, attached to `parkshield_pro`, iOS product of `$rc_monthly` in offering `default`; shows „Missing Metadata“ until Apple has the review screenshot |
+
+- **No trial on `parkshield_yearly`, on purpose:** Apple applies an introductory offer in every released app version at once, and
+  those versions and the production server do not know the trial. Add it only after the new version is out (spec, „Apple“).
+- Still missing for the submission: the review screenshot (the paywall with the monthly plan on an iPhone). Submit it together
+  with the new app version, never alone.
+- The monthly plan is level 2 in the group, the yearly one level 1: a switch from month to year takes effect at once and Apple
+  refunds the rest of the month. Same level = the switch waits for the next renewal. Decide before the submission.
