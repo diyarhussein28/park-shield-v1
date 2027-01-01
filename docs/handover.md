@@ -4544,11 +4544,9 @@ Owner decision 2027-01-01; the owner reports that the lawyer accepted the propos
 1. ✅ Play Console (2027-01-01, above).
 2. App Store Connect: `parkshield_monthly` in the group "ParkShield", with a 7-day free introductory offer. The yearly
    product gets its offer only once most customers have the new version: Apple applies it in every version.
-3. RevenueCat: `parkshield_monthly:monthly` (Play) and the iOS product in entitlement `parkshield_pro`, monthly as
-   `$rc_monthly` in offering `default`. **Blocks the monthly plan everywhere:** until then the app shows yearly and
-   Lifetime only. Needs a login that sees the ParkShield project.
-4. ✅ Test server with both switches on (audited) and the yearly trial on Android. Open: the monthly plan, a failed card
-   („Test card, always declines“) and everything on iOS.
+3. ✅ RevenueCat for Android (§96b). The iOS product follows with step 2.
+4. ✅ Test server with both switches on (audited) and the yearly trial, the monthly plan and the declined card on
+   Android (§96b). Open: the monthly plan's trial and everything on iOS.
 5. The lawyer reads the final wording (`LEGAL_REVIEW.md` §26). The new AGB paragraph goes live with the next server
    release even while the switches are off.
 
@@ -4560,26 +4558,22 @@ does not show the trial or the monthly plan; do not switch both on together.
 
 **Where it stands.** Code complete and pushed to `main`, CI green. Test server runs `f05dbe1` with
 `plans.monthly_enabled` and `trial.enabled` on; the app part is on the EAS channel `preview` (runtime 1.7.0). Production
-(server, app channel, switches) has nothing of this. The yearly trial is proven with a real Google Play purchase; the
-monthly plan has never been bought.
+(server, app channel, switches) has nothing of this. The yearly trial and the
+monthly plan (without its trial) are proven with real Google Play purchases.
 
 **Next steps, in this order:**
 
-1. **Monthly plan in RevenueCat (blocked, needs the owner).** Chrome on this PC is signed in to a RevenueCat account that
-   shows only „FPL Copilot“: do not touch that project. The owner has to sign in with the account that sees ParkShield.
-   Then: import `parkshield_monthly:monthly` (Play), attach it to `parkshield_pro`, add it as `$rc_monthly` to offering
-   `default`. No app or server change is needed; the paywall then shows „Monatlich · 1,99 €“.
-2. **Buy the monthly trial on the Galaxy S25** and check trial → first payment (1,99 €, one `payment_notifications` row) →
-   cancel. The trial is only for a Google account that never had a ParkShield subscription: on the phone,
-   `and222row` and `and2222row` have had one, so use `fplcopilot.review` or Google's „Play Billing Lab“. Then the declined
-   test card.
+1. ✅ Monthly plan in RevenueCat and its purchase (§96b).
+2. **The monthly plan's 7-day trial on Android.** The sideloaded build always buys with `and2222row`, whatever account the Play
+   Store shows, and that account has used its trial. Either install a build from Play internal testing with an account
+   that never subscribed (it uses the installing account), or use Google's „Play Billing Lab“.
 3. **Owner decision open:** stop the free sticker when the money is refunded before packing (recommended before
    launch). Today `cancelUnpersonalized` leaves a confirmed order alone. Not built; ask first.
 4. **iOS:** nothing exists in App Store Connect yet (step 2 of the list above), nothing tested.
 5. Lawyer wording (`LEGAL_REVIEW.md` §26), then production: server release tag, switches, app release (§49). Only on the
    owner's word.
 
-**Not tested:** push for „sticker available“ and „trial ends soon“ on a device, the 2-day reminder with a real store
+**Not tested:** the „trial ends soon“ push on a device, the 2-day reminder with a real store
 trial (store sandbox trials are minutes long, so it never fires there by design), packing and shipping after a trial on the
 test server (covered by API tests).
 
@@ -4604,3 +4598,24 @@ code no. 5) and a cancelled test contract; no sticker was ordered. Local dev DB:
   `vitest --shard`. Do not run the app's Jest tests at the same time (timeouts).
 - The disk was full once (about 5 to 12 GB free): run Playwright with `--trace off` and watch the space.
 - npm is set to the `http` registry here: `npm audit` and updates need `--registry=https://registry.npmjs.org/`.
+
+### 96b. Monthly plan bought for real, declined card, push (2027-01-01, evening)
+
+RevenueCat (project ParkShield): `parkshield_monthly:monthly` imported from Play, attached to `parkshield_pro`, package
+`$rc_monthly` in offering `default`. Released app versions ask for the annual and lifetime packages by name and do not show it.
+All on the Galaxy S25 against the test server, Google test cards:
+
+| Check | Result |
+| --- | --- |
+| Paywall | „Monatlich · €1.99“ from the store; no second trial for an account that had one; only the chosen plan marked |
+| „Test card, always declines“ | no contract, no payment |
+| Purchase | `active`, `month`, one payment 1,99 €, one contract confirmation |
+| Renewal (a month is 5 minutes in the sandbox) | one `renewal` of 1,99 € |
+| Cancelled in Google Play | active to the end of the month, then `expired` |
+| Push „Ihr ParkShield-Aufkleber ist jetzt verfügbar!“ | arrived on the phone (outbox event `trial.paid` queued by hand on the test server) |
+
+**Fixed:** after a declined card the app said purchases are blocked by parental controls: Google Play reports both with the same
+code. On Android it now says that Google Play declined the purchase and nothing was charged (`storeErrDeclined`, EAS Update
+`preview`, checked on the phone). This is an old fault, so production still has it until the next app release or update.
+
+Both test contracts have ended. Notifications are now allowed for the test app on the phone.
