@@ -4694,10 +4694,15 @@ Tests: `billing/trial.test.ts`, „a store refund and the free sticker“. Not y
 - Before customers see it: lawyer (`LEGAL_REVIEW.md` §26 item 6), server release, yearly offer in App Store Connect.
 
 **iPhone test of this version (owner, 2027-01-02, 02:56): `yearly: no_offer, monthly: no_offer`, prices in dollars.** So Apple did not refuse
-the account: it sent no trial at all. The monthly trial exists for **Germany only** (§96d), and the prices came from a store that is not
-German. Most likely the reason; the account's country is not confirmed yet. Real customers can only buy in Germany, so they should see
-the trial, but nobody has seen it on an iPhone yet. Test builds now add the country („store: USA“) to the note.
-Retest with an Apple Account whose App Store country is Germany: euro prices must show first.
+the account: it sent no trial at all. The monthly trial exists for **Germany only** (§96d), and TestFlight answered with US product data.
+The tester's App Store country **is** Germany, and the App Store version shows euro on the same phone. So it is TestFlight: many
+developers report US prices there while Apple's purchase sheet is right (Apple forum threads 850665, 845478, 855306; RevenueCat's sandbox
+docs say the same). It also fits the earlier test: no trial on the paywall, but the purchase started one. That the missing trial comes from
+the same US data is our conclusion, not proven. Another Apple Account does not help.
+
+- Customers buy in the App Store with German data, so they should see the trial. Nobody has seen that on an iPhone yet.
+- To see it in TestFlight, the trial would also need the USA as a country (the plan itself stays Germany only). Owner decision, open.
+- Test builds add the store's country to the note. TestFlight can say „store: DEU“ and still send dollars: trust the prices.
 
 **Bright line under the welcome photo** (same test): a photo height such as 345.33 pt is rounded to pixels separately for the photo and
 for the fade, and one row of the photo stayed bare. Reproduced on the Galaxy with a forced height and gone there with the fix

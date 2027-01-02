@@ -298,8 +298,8 @@ with the purchase), and a new ParkShield account with a fresh e-mail address.
 
 - [ ] Start the app twice first, so that it loads the newest update. The last welcome slide, Start, Warnungen and Fahrzeuge name
       „7 Tage kostenlos“; „Kostenlos testen“ opens the paywall with **monthly** selected.
-- [ ] The prices on the paywall are in **euro**. Dollars mean that the Apple Account belongs to another country: there is no trial then,
-      because it exists for Germany only.
+- [ ] Look at the currency on the paywall. TestFlight often shows **dollars** also for a German account (a known TestFlight fault), and then
+      no trial, because it exists for Germany only (`docs/handover.md` §96g). Apple's purchase sheet is right: read it.
 - [ ] Note the grey line „Hinweis für Tests: …“ on the paywall. Expected: only `yearly: no_offer`. If it also says
       `monthly: ineligible`, `unknown` or `error`, send a screenshot (`docs/handover.md` §96g).
 - [ ] Lifetime selected: „Ohne Testphase: Zahlung sofort“.
