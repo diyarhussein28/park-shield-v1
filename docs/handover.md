@@ -4640,7 +4640,7 @@ Tests: `billing/trial.test.ts`, „a store refund and the free sticker“. Not y
 | Where | State |
 | --- | --- |
 | App Store Connect, group „ParkShield“ | `parkshield_monthly` (Apple ID 6855233334), 1 month, **1,99 €**, Germany only, not in future countries; „Prepare for Submission“ |
-| Introductory offer | free for the first week, Germany, from 2027-01-01, no end date, **monthly only** |
+| Introductory offer | free for the first week, Germany, from 2027-01-01, no end date, **monthly only**; USA since 2027-01-02 for TestFlight only (§96g) |
 | German texts | „ParkShield Monatsabo“ / „QR-Schutz fürs Auto, 1 Fahrzeug, monatlich kündbar“ (no sticker: none is sent in the trial) |
 | RevenueCat | imported, attached to `parkshield_pro`, iOS product of `$rc_monthly` in offering `default`; shows „Missing Metadata“ until Apple has the review screenshot |
 
@@ -4701,7 +4701,10 @@ docs say the same). It also fits the earlier test: no trial on the paywall, but 
 the same US data is our conclusion, not proven. Another Apple Account does not help.
 
 - Customers buy in the App Store with German data, so they should see the trial. Nobody has seen that on an iPhone yet.
-- To see it in TestFlight, the trial would also need the USA as a country (the plan itself stays Germany only). Owner decision, open.
+- **USA added to the monthly trial for TestFlight (owner's yes, 2027-01-02):** a second introductory offer on `parkshield_monthly`, United
+  States, free for the first week, from 2027-01-02, no end date. The plan is still sold in Germany only (1 of 175 countries) and „Prepare for
+  Submission“. It starts on 2 January US time, so test from about 10:00 German time. Not seen in TestFlight yet. If the plan is ever
+  sold in the USA, this trial applies there.
 - Test builds add the store's country to the note. TestFlight can say „store: DEU“ and still send dollars: trust the prices.
 
 **Bright line under the welcome photo** (same test): a photo height such as 345.33 pt is rounded to pixels separately for the photo and
