@@ -4728,10 +4728,8 @@ Owner: „اعمل إصدار 1.8.0 للزبائن“; the owner reports that th
   year at once, year to month at the end of the year). It must go to review **together with** the version.
 
 - **iOS 1.8.0 (25) and `parkshield_monthly` submitted together 2027-01-02, 04:00:** both „Waiting for Review“.
-- **Google Play, not sent yet:** draft production release „23 (1.8.0)“ with the release notes, and the store description with the new
-  prices saved as a draft. Missing: the AAB (EAS `39653d01`; too big for the browser tool, and EAS has no Google service account
-  key). The owner uploads it into the draft; then finish the store listing (Next, Save) and send both under Publishing overview.
-  Managed publishing is off: it goes live when Google approves.
+- **Google Play, sent 2027-01-02:** the owner uploaded the AAB; release 23 (1.8.0) (full rollout, Germany) and the store description with
+  the new prices are in review together. Managed publishing is off: both go live when Google approves.
 - **Not verified:** the monthly trial on Android with the real store, and a trial purchase on an iPhone.
 
 **Release day (iOS), in this order:**
