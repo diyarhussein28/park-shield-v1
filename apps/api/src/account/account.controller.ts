@@ -44,13 +44,16 @@ export class AccountController {
 
   /**
    * Whether the store build offers the purchase before the e-mail (kill switch `signup.pay_first`), and whether
-   * the paywall shows the coupon field (`promo.store_enabled`; `GET /v1/app/config` needs a session).
+   * the paywall shows the coupon field (`promo.store_enabled`; `GET /v1/app/config` needs a session). The
+   * welcome slides and the screens without a plan also name the free trial and the monthly price.
    */
   @Get('app/signup-mode')
   async signupMode() {
     return {
       payFirst: await this.provisional.enabled(),
       couponsEnabled: Boolean(await this.settings.get('promo.store_enabled', false)),
+      monthlyEnabled: Boolean(await this.settings.get('plans.monthly_enabled', false)),
+      trialEnabled: Boolean(await this.settings.get('trial.enabled', false)),
     };
   }
 

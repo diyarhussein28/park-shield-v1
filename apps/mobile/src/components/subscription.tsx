@@ -23,6 +23,7 @@ import {
 } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { IS_TEST_SERVER } from '@/lib/config';
 import { ApiError, api } from '@/lib/api';
 import { useOptionalAuth } from '@/lib/auth';
 import {
@@ -77,6 +78,7 @@ import { useReducedMotion } from './celebration';
 import { CouponField, couponPriceLines } from './coupon-field';
 import { Badge, Check, Choice, Field } from './form';
 import { Icon } from './icons';
+import { LifetimeNoTrial, TrialTimeline } from '@/components/trial';
 import { Banner, Button, Card, Chip, P, Title, YELLOW_CHIP, useTheme } from './ui';
 
 /** The one plan's price (19,99 € incl. VAT), formatted for the app's language. */
@@ -188,9 +190,6 @@ export const planTerm = (sub: SubscriptionSummary) =>
       : sub.interval === 'month'
         ? t('planTermMonth')
         : t('planTermYear');
-
-/** The day a trial that starts now is charged for the first time (the store's day count). */
-const firstPayment = (days: number) => longDate(new Date(Date.now() + days * 86_400_000));
 
 /**
  * The head of the plan card (web: SubscriptionInfo; canvas 6.2): „ParkShield · Jährlich“ with the status
@@ -338,6 +337,7 @@ export function CheckoutForm({
   onSecure,
   onNeedAccount,
   showFeatures = true,
+  preferTrial = false,
   onConfirming,
 }: {
   onPaid: () => void;
@@ -347,6 +347,11 @@ export function CheckoutForm({
   onNeedAccount?: () => void;
   /** The plan's feature list above the plans; the paywall shows its own four benefits instead. */
   showFeatures?: boolean;
+  /**
+   * Opened from „Kostenlos testen“: until the customer chooses, a plan that has the trial is selected, so
+   * nobody pays the yearly price who came to try it for free.
+   */
+  preferTrial?: boolean;
   /**
    * True from „Zahlung erhalten“ (the payment is being confirmed, or is confirmed) until the form leaves
    * that state: the paywall then hides what belongs to choosing (demo, „Später“).
@@ -388,8 +393,8 @@ export function CheckoutForm({
   const [lifePkg, setLifePkg] = useState<PurchasesPackage | null>(null);
   const [busyTerm, setBusyTerm] = useState<StorePlanTerm>('year');
   const [sticker, setSticker] = useState<'keep' | 'replace' | null>(null);
-  // The paywall's plan choice (owner and lawyer 2026-12-20): yearly when it opens.
-  const [plan, setPlan] = useState<StorePlanTerm>('year');
+  // The paywall's plan choice (owner and lawyer 2026-12-20): yearly when it opens (null = no tap yet).
+  const [chosen, setPlan] = useState<StorePlanTerm | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   // „Mehr lesen“ under the immediate-start declaration.
   const [consentOpen, setConsentOpen] = useState(false);
@@ -684,6 +689,8 @@ export function CheckoutForm({
   );
   const monthPkg = texts && texts !== 'error' && texts.renewalRuleMonthly ? offers.monthly : null;
   const monthPrice = monthPkg?.product.priceString ?? euro(STORE_MONTH_PRICE_CENTS, lang());
+  const plan: StorePlanTerm =
+    chosen ?? (preferTrial && !offers.yearTrial && offers.monthTrial ? 'month' : 'year');
   /** The plan the button buys: Lifetime and monthly only while they are offered. */
   const selectedTerm: StorePlanTerm =
     (plan === 'lifetime' && lifetimeOffered) || (plan === 'month' && monthPkg) ? plan : 'year';
@@ -1247,7 +1254,7 @@ export function CheckoutForm({
         accessibilityRole="radiogroup"
         accessibilityLabel={t('groupPlan')}
         testID="plan-choice"
-        style={s.plans}
+        style={[s.plans, (yearTrial || monthTrial) && s.plansBadged]}
       >
         <PlanOption
           testID="plan-year"
@@ -1264,6 +1271,7 @@ export function CheckoutForm({
           discountBadge={
             yearOffer ? t('couponDiscountBadge', { pct: coupon?.pct ?? 0 }) : undefined
           }
+          trialBadge={yearTrial ? t('trialBadge', { days: yearTrial.days }) : undefined}
           onPress={() => setPlan('year')}
           disabled={busy}
         />
@@ -1280,6 +1288,7 @@ export function CheckoutForm({
                   })
                 : t('planCardMonthlySub')
             }
+            trialBadge={monthTrial ? t('trialBadge', { days: monthTrial.days }) : undefined}
             onPress={() => setPlan('month')}
             disabled={busy}
           />
@@ -1299,21 +1308,28 @@ export function CheckoutForm({
           />
         )}
       </View>
+      {/* The trial: when it ends, what is charged then, and how to avoid it (§ 312j BGB). */}
+      {trial && (
+        <TrialTimeline
+          days={trial.days}
+          reminderDays={offers.reminderDays}
+          price={monthly ? monthPrice : price}
+        />
+      )}
+      {lifetime && (yearTrial || monthTrial) && (
+        <LifetimeNoTrial year={Boolean(yearTrial)} month={Boolean(monthTrial)} />
+      )}
+      {/* Never on the live server: testers see why a plan offers no trial (iPhone finding 2027-01-02). */}
+      {IS_TEST_SERVER && offers.missing !== '' && (
+        <Text testID="trial-test-note" style={[typeScale.caption, { color: c.muted }]}>
+          {t('footerDevNote', { text: offers.missing })}
+        </Text>
+      )}
       {/* § 312j BGB: price, term and renewal stay visible directly under the plans, before the button. */}
       <View testID="pay-facts" style={s.facts}>
         {selectedTerm === 'year' && yearCouponLine && (
           <Text testID="pay-facts-coupon" style={[typeScale.caption, { color: c.muted }]}>
             {yearCouponLine}
-          </Text>
-        )}
-        {/* The trial: when it ends, what is charged then, and how to avoid it (§ 312j BGB). */}
-        {trial && (
-          <Text testID="pay-facts-trial" style={[typeScale.label, { color: c.fg }]}>
-            {t('trialFacts', {
-              days: trial.days,
-              date: firstPayment(trial.days),
-              price: planPeriodPrice,
-            })}
           </Text>
         )}
         {/* PAngV § 6: the price includes VAT. Yearly: the plan header's wording before 2026-12-20, with
@@ -1332,11 +1348,6 @@ export function CheckoutForm({
               ? t('monthlyTerm')
               : `${pt('checkout.summaryTerm')} · ${t('paywallYearly')}`}
         </Text>
-        {trial && (
-          <Text testID="pay-facts-sticker" style={[typeScale.caption, { color: c.muted }]}>
-            {t('trialStickerLater')}
-          </Text>
-        )}
       </View>
       {/* Every contract text word for word, one tap away in a sheet (owner and lawyer 2026-12-20). */}
       <Pressable
@@ -1557,6 +1568,7 @@ function PlanOption({
   sub,
   chip,
   discountBadge,
+  trialBadge,
   checked,
   onPress,
   disabled,
@@ -1567,6 +1579,8 @@ function PlanOption({
   chip?: string;
   /** A coupon applied to this term (e.g. the Christmas campaign): a small "−25 %" corner badge. */
   discountBadge?: string;
+  /** The store's free trial for this plan: a solid yellow corner badge. */
+  trialBadge?: string;
   checked: boolean;
   onPress: () => void;
   disabled?: boolean;
@@ -1575,10 +1589,18 @@ function PlanOption({
   const c = useTheme();
   return (
     <View style={[s.ring, { borderColor: checked ? c.tileBlue : 'transparent' }]}>
-      {discountBadge && (
-        <View style={[s.optBadge, { backgroundColor: YELLOW_CHIP.bg }]} pointerEvents="none">
-          <Text style={[typeScale.caption, { color: YELLOW_CHIP.fg, fontWeight: '700' }]}>
-            {discountBadge}
+      {(discountBadge || trialBadge) && (
+        <View
+          style={[s.optBadge, { backgroundColor: discountBadge ? YELLOW_CHIP.bg : c.accent }]}
+          pointerEvents="none"
+        >
+          <Text
+            style={[
+              typeScale.caption,
+              { color: discountBadge ? YELLOW_CHIP.fg : c.accentFg, fontWeight: '700' },
+            ]}
+          >
+            {discountBadge ?? trialBadge}
           </Text>
         </View>
       )}
@@ -1976,6 +1998,8 @@ const s = StyleSheet.create({
   facts: { gap: 4 },
   // The plan cards (canvas `.opt`): the ring hangs outside the card, so the cards line up with the page.
   plans: { gap: 2, marginHorizontal: -4, marginVertical: -4 },
+  // Room for the corner badges above each card.
+  plansBadged: { gap: 8, marginTop: 4 },
   ring: { borderWidth: 4, borderRadius: 24 },
   opt: {
     minHeight: touch.min,

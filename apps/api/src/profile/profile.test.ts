@@ -216,6 +216,7 @@ describe('app config', () => {
       couponsEnabled: false,
       monthlyEnabled: false,
       trialEnabled: false,
+      trialReminderDays: 2,
     });
     await setSetting(h, 'app.lock_after_seconds', 30);
     expect((await get(s, '/v1/app/config')).json()).toEqual({
@@ -223,6 +224,7 @@ describe('app config', () => {
       couponsEnabled: false,
       monthlyEnabled: false,
       trialEnabled: false,
+      trialReminderDays: 2,
     });
     expect((await h.app.inject({ method: 'GET', url: '/v1/app/config' })).statusCode).toBe(401);
   });

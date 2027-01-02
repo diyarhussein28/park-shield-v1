@@ -94,10 +94,14 @@ describe.each(['android', 'ios'] as const)('%s', (platform) => {
   it('yearly stays chosen and says what is charged when', async () => {
     await render(<CheckoutForm onPaid={jest.fn()} />);
     const facts = await screen.findByTestId('pay-facts-trial');
-    expect(facts).toHaveTextContent(/7 Tage kostenlos testen\. Erste Zahlung am .+ 19,99/);
+    expect(facts).toHaveTextContent(/So läuft Ihre Testphase.*Heute: 0 €/);
+    expect(facts).toHaveTextContent(/Wir erinnern Sie.*2 Tage vor dem Ende/);
+    expect(facts).toHaveTextContent(/\d+\. \p{L}+: Erste Zahlung 19,99/u);
+    expect(facts).toHaveTextContent(/automatische Verlängerung.*kostenlosen Aufkleber bestellen/);
+    expect(facts).toHaveTextContent(/24 Stunden vor dem Ende, zahlen Sie nichts/);
+    expect(screen.getAllByText('7 Tage kostenlos')).toHaveLength(2);
     expect(screen.getByTestId('plan-year').props.accessibilityState.checked).toBe(true);
     expect(screen.getByTestId('pay-facts-vat')).toHaveTextContent(/19,99.*inkl\. 19 % MwSt\./);
-    expect(screen.getByTestId('pay-facts-sticker')).toHaveTextContent(/nach der ersten Zahlung/);
     const label = (screen.getByTestId('pay').props.accessibilityLabel as string).replace(
       /\s/g,
       ' ',
@@ -186,4 +190,81 @@ it('a server that does not answer leaves the normal paywall', async () => {
   await screen.findByTestId('plan-lifetime');
   expect(screen.queryByTestId('plan-month')).toBeNull();
   expect(screen.queryByTestId('pay-facts-trial')).toBeNull();
+});
+
+const answers = (...list: (number | Error)[]) => {
+  let n = 0;
+  sdk.checkTrialOrIntroductoryPriceEligibility!.mockImplementation(async ([id]: string[]) => {
+    const a = list[Math.min(n++, list.length - 1)]!;
+    if (a instanceof Error) throw a;
+    return { [id!]: { status: a } };
+  });
+};
+
+describe('iOS: what Apple answers about the trial', () => {
+  beforeEach(() => {
+    setOs('ios');
+    store.yearlyPackage!.mockResolvedValue(
+      pkg('parkshield_yearly', 19.99, '19,99 €', { introPrice: null }),
+    );
+  });
+
+  it.each([
+    ['no answer yet', 0],
+    ['an error', new Error('store busy')],
+  ])('%s is asked again and the trial then shows', async (_, first) => {
+    answers(first, 2);
+    await render(<CheckoutForm onPaid={jest.fn()} />);
+    await fireEvent.press(await screen.findByTestId('plan-month', {}, { timeout: 4000 }));
+    expect(screen.getByTestId('pay-facts-trial')).toBeTruthy();
+  });
+
+  it('„not eligible“ stays without a trial, and a test build says why', async () => {
+    answers(1);
+    await render(<CheckoutForm onPaid={jest.fn()} />);
+    await fireEvent.press(await screen.findByTestId('plan-month'));
+    expect(screen.queryByTestId('pay-facts-trial')).toBeNull();
+    expect(screen.getByTestId('trial-test-note')).toHaveTextContent(
+      /yearly: no_offer, monthly: ineligible/,
+    );
+    expect(sdk.checkTrialOrIntroductoryPriceEligibility).toHaveBeenCalledTimes(1);
+  });
+
+  it('from „Kostenlos testen“ the plan that has the trial is chosen; a tap still decides', async () => {
+    await render(<CheckoutForm onPaid={jest.fn()} preferTrial />);
+    await screen.findByTestId('plan-month');
+    const checked = (id: string) => screen.getByTestId(id).props.accessibilityState.checked;
+    expect(checked('plan-month')).toBe(true);
+    await fireEvent.press(screen.getByTestId('plan-year'));
+    expect(checked('plan-year')).toBe(true);
+    expect(screen.queryByTestId('pay-facts-trial')).toBeNull();
+  });
+
+  it('Lifetime names only the plan that has a trial', async () => {
+    await render(<CheckoutForm onPaid={jest.fn()} />);
+    await screen.findByTestId('plan-month');
+    await fireEvent.press(screen.getByTestId('plan-lifetime'));
+    const note = screen.getByTestId('lifetime-no-trial');
+    expect(note).toHaveTextContent(/Ohne Testphase: Zahlung sofort/);
+    expect(note).toHaveTextContent(/Wählen Sie „Monatlich“\./);
+  });
+});
+
+it('Lifetime: pays at once, says so and names both plans with a trial', async () => {
+  await render(<CheckoutForm onPaid={jest.fn()} preferTrial />);
+  await screen.findByTestId('plan-month');
+  expect(screen.getByTestId('plan-year').props.accessibilityState.checked).toBe(true);
+  expect(screen.queryByTestId('lifetime-no-trial')).toBeNull();
+  await fireEvent.press(screen.getByTestId('plan-lifetime'));
+  expect(screen.getByTestId('lifetime-no-trial')).toHaveTextContent(
+    /„Jährlich“ oder „Monatlich“.*kündigen Sie das Abo bitte selbst/,
+  );
+  expect(screen.queryByTestId('pay-facts-trial')).toBeNull();
+});
+
+it('Lifetime without any trial on offer: no notice', async () => {
+  mode = { couponsEnabled: false };
+  await render(<CheckoutForm onPaid={jest.fn()} />);
+  await fireEvent.press(await screen.findByTestId('plan-lifetime'));
+  expect(screen.queryByTestId('lifetime-no-trial')).toBeNull();
 });

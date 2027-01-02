@@ -7,6 +7,9 @@ export const API_URL: string = String(
     'https://park-shield.de',
 ).replace(/\/$/, '');
 
+/** Any server but the live one (test server, local): only there may a screen show a note for testers. */
+export const IS_TEST_SERVER = API_URL !== 'https://park-shield.de';
+
 /**
  * Whether this build includes Firebase (push). Without it the app works, but gets no push. Expo Go
  * (`storeClient`) never has the native Firebase modules, even when the config files are present

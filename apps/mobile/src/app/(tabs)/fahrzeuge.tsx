@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { HowItWorks } from '@/components/how-it-works';
 import { Icon } from '@/components/icons';
 import { NoCodeCard } from '@/components/no-code';
+import { PlansButton, useTrialOffer } from '@/components/trial';
 import { WelcomePrintCta } from '@/components/welcome-print-cta';
 import {
   Banner,
@@ -26,6 +27,7 @@ import { decalPreviewUrl, onDecalChange, stickerStatus } from '@/lib/decal';
 import { t } from '@/lib/i18n';
 import { errorText, type PortalVehicle, type SubscriptionSummary } from '@/lib/portal';
 import { pt } from '@/lib/portal-i18n';
+import { useOptionalProfile } from '@/lib/profile';
 import { vehiclePhoto } from '@/lib/vehicle-photo';
 import { HEADING_FONT, space, type as typeScale } from '@/theme/tokens';
 
@@ -67,6 +69,7 @@ export default function Vehicles() {
   const [error, setError] = useState<string | null>(null);
   // The plan's vehicle limit (the set-up says when the API's `limits.vehicles` is reached).
   const limit = PLAN_LIMIT_DEFAULTS.vehicles;
+  const trial = useTrialOffer(useOptionalProfile()?.newAccount ?? false);
 
   const load = useCallback(async () => {
     try {
@@ -137,7 +140,7 @@ export default function Vehicles() {
         {subscribed === false ? (
           <Section title={pt('vehicles.add')}>
             <Banner tone="info">{pt('vehicles.noSubscription')}</Banner>
-            <Button label={t('homeNoPlanCta')} onPress={() => router.push('/tarif')} />
+            <PlansButton offer={trial} label={t('homeNoPlanCta')} note />
           </Section>
         ) : (
           subscribed && (

@@ -4674,3 +4674,21 @@ Tests: `billing/trial.test.ts`, „a store refund and the free sticker“. Not y
   Git history alone is 238 MB, and from this PC the big upload broke off. Build without it, from a clean and pushed tree:
   `cd apps/mobile && EAS_NO_VCS=1 EAS_PROJECT_ROOT=C:/Users/dodo/parkshield-v1 npx eas-cli build --platform ios --profile testflight
   --auto-submit-with-profile=testflight --message "… (<commit>)"`. Expo then shows no commit, so put it into the message.
+
+### 96g. „7 Tage kostenlos“ on every screen before the plan (2027-01-02, owner-approved mockups, test version only)
+
+- **Screens** (`apps/mobile/src/components/trial.tsx`): last welcome slide, Start without a plan, Warnungen and Fahrzeuge without a plan
+  (new accounts only), paywall (yellow badge per plan, timeline „So läuft Ihre Testphase“, notice for Lifetime). Looked at on the
+  Galaxy phone in Expo Go with a faked store.
+- **Two sources.** Before the paywall the server's switches decide (`monthlyEnabled`, `trialEnabled`, now also in the public
+  `GET /v1/app/signup-mode`), so the texts say „für Neukunden“. On the paywall only the store's own answer counts.
+- „Kostenlos testen“ opens the paywall with `trial=1`: the plan that has a trial is selected (on iPhone now monthly, because yearly has no
+  Apple offer before the 1.8.0 release, §96d). Everywhere else yearly stays selected.
+- **iPhone finding (2027-01-02): Apple granted the trial, but the paywall had not shown it. The cause is not proven.** What is known:
+  RevenueCat iOS 5.103.1 keeps Apple's „not eligible“ until its customer info changes, and others report that StoreKit says „not eligible“
+  in the sandbox although the purchase sheet gives the trial. The tester's Apple Account had an old yearly plan and a Lifetime. Our own
+  code also hid every error. Fixed: an error or „unknown“ is asked again (after 0.5 and 1.5 s). „Not eligible“ stays without a trial.
+- **Next:** on test builds the paywall says why a plan has no trial („Hinweis für Tests: yearly: no_offer, monthly: ineligible“; never
+  on the live server). Open it on the iPhone, once with the old and once with a fresh Apple Account. `ineligible` with a fresh account
+  would mean that real customers are affected: solve that before the release.
+- Before customers see it: lawyer (`LEGAL_REVIEW.md` §26 item 6), server release, yearly offer in App Store Connect.

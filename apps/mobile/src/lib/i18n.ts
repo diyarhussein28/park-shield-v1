@@ -570,10 +570,33 @@ const de = {
   monthlyPriceInclVat: '{price} / Monat inkl. 19 % MwSt.',
   monthlyTerm: 'Laufzeit: 1 Monat · verlängert sich automatisch um jeweils 1 Monat',
   trialThen: '{days} Tage kostenlos, dann {price}',
-  trialFacts:
-    '{days} Tage kostenlos testen. Erste Zahlung am {date}: {price}, danach automatische Verlängerung. Kündigen Sie bis spätestens 24 Stunden vor Ende der Testphase, zahlen Sie nichts.',
-  trialStickerLater:
-    'In der Testphase nutzen Sie Ihren QR-Code zum Selbstausdrucken. Den kostenlosen Aufkleber bestellen Sie nach der ersten Zahlung.',
+  // „7 Tage kostenlos“ on every screen before the plan (owner-approved mockups 2027-01-02). TODO [LEGAL REVIEW]
+  trialBadge: '{days} Tage kostenlos',
+  trialTeaser: '7 Tage kostenlos testen',
+  trialTeaserWelcome: 'danach {price} · für Neukunden',
+  trialTeaserHome: 'für Neukunden · jederzeit kündbar',
+  trialFromPrice: 'ab {price}',
+  trialCta: 'Kostenlos testen',
+  trialNote: '7 Tage kostenlos, danach {price}. Für Neukunden.',
+  trialHomePrice: 'Danach {year} pro Jahr, inkl. 19 % MwSt.',
+  trialHomePriceMonthly: 'Danach {year} pro Jahr oder {month} pro Monat, inkl. 19 % MwSt.',
+  trialHomeSticker: 'inkl. Aufkleber mit Versand nach der ersten Zahlung',
+  trialPlanTitle: 'So läuft Ihre Testphase',
+  trialToday: 'Heute: 0 €',
+  trialTodayText: 'Ihr Schutz startet sofort. QR-Code selbst ausdrucken.',
+  trialRemind: '{date}: Wir erinnern Sie',
+  trialRemindText:
+    'Per Mitteilung und E-Mail, {days, plural, one {# Tag} other {# Tage}} vor dem Ende.',
+  trialFirstPayment: '{date}: Erste Zahlung {price}',
+  trialFirstPaymentText:
+    'Danach automatische Verlängerung. Ab jetzt können Sie Ihren kostenlosen Aufkleber bestellen.',
+  trialCancel: 'Kündigen Sie bis spätestens 24 Stunden vor dem Ende, zahlen Sie nichts.',
+  lifetimeNoTrialTitle: 'Ohne Testphase: Zahlung sofort',
+  lifetimeNoTrialText:
+    'Erst testen? Wählen Sie {plans}. Wechseln Sie später zu Lifetime, kündigen Sie das Abo bitte selbst, sonst läuft es weiter.',
+  lifetimeTryYear: '„Jährlich“',
+  lifetimeTryMonth: '„Monatlich“',
+  lifetimeTryBoth: '„Jährlich“ oder „Monatlich“',
   trialUntil: 'Kostenlos testen bis {date}',
   trialStickerTitle: 'Aufkleber nach der Testphase',
   trialStickerText:
@@ -1513,10 +1536,32 @@ const en: Record<Key, string> = {
   monthlyPriceInclVat: '{price} / month incl. 19% VAT',
   monthlyTerm: 'Term: 1 month · renews automatically by 1 month at a time',
   trialThen: '{days} days free, then {price}',
-  trialFacts:
-    'Try it free for {days} days. First payment on {date}: {price}, then it renews automatically. Cancel at least 24 hours before the trial ends and you pay nothing.',
-  trialStickerLater:
-    'During the trial you use your QR code to print yourself. You order the free sticker after the first payment.',
+  trialBadge: '{days} days free',
+  trialTeaser: 'Try it free for 7 days',
+  trialTeaserWelcome: 'then {price} · for new customers',
+  trialTeaserHome: 'for new customers · cancel any time',
+  trialFromPrice: 'from {price}',
+  trialCta: 'Try it free',
+  trialNote: '7 days free, then {price}. For new customers.',
+  trialHomePrice: 'Then {year} per year, incl. 19% VAT',
+  trialHomePriceMonthly: 'Then {year} per year or {month} per month, incl. 19% VAT',
+  trialHomeSticker: 'decal with shipping included after the first payment',
+  trialPlanTitle: 'How your trial works',
+  trialToday: 'Today: €0',
+  trialTodayText: 'Your protection starts at once. Print your QR code yourself.',
+  trialRemind: '{date}: We remind you',
+  trialRemindText:
+    'By notification and e-mail, {days, plural, one {# day} other {# days}} before the end.',
+  trialFirstPayment: '{date}: First payment {price}',
+  trialFirstPaymentText:
+    'Then it renews automatically. From now on you can order your free sticker.',
+  trialCancel: 'Cancel at least 24 hours before the end and you pay nothing.',
+  lifetimeNoTrialTitle: 'No trial: you pay at once',
+  lifetimeNoTrialText:
+    'Want to try it first? Choose {plans}. If you switch to Lifetime later, please cancel the subscription yourself, otherwise it keeps running.',
+  lifetimeTryYear: '“Yearly”',
+  lifetimeTryMonth: '“Monthly”',
+  lifetimeTryBoth: '“Yearly” or “Monthly”',
   trialUntil: 'Free trial until {date}',
   trialStickerTitle: 'Sticker after the trial',
   trialStickerText:

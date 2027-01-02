@@ -12,9 +12,18 @@ export interface SignupMode {
   payFirst: boolean;
   /** Store coupons (`promo.store_enabled`): the paywall has no session yet to read `/v1/app/config`. */
   couponsEnabled: boolean;
+  /** The monthly plan is sold (`plans.monthly_enabled`); false from an older server. */
+  monthlyEnabled: boolean;
+  /** The stores' free trial may be named (`trial.enabled`); false from an older server. */
+  trialEnabled: boolean;
 }
 
-const OFF: SignupMode = { payFirst: false, couponsEnabled: false };
+const OFF: SignupMode = {
+  payFirst: false,
+  couponsEnabled: false,
+  monthlyEnabled: false,
+  trialEnabled: false,
+};
 
 /** How long the signup mode may take; a slower answer counts as a failure (e-mail first). */
 export const SIGNUP_MODE_TIMEOUT_MS = 4_000;
@@ -29,7 +38,12 @@ async function request(signal: AbortSignal): Promise<SignupMode | null> {
     if (!res.ok) return null;
     const body = (await res.json().catch(() => null)) as Partial<SignupMode> | null;
     if (!body) return null;
-    return { payFirst: body.payFirst === true, couponsEnabled: body.couponsEnabled === true };
+    return {
+      payFirst: body.payFirst === true,
+      couponsEnabled: body.couponsEnabled === true,
+      monthlyEnabled: body.monthlyEnabled === true,
+      trialEnabled: body.trialEnabled === true,
+    };
   } catch {
     return null;
   }
@@ -87,7 +101,7 @@ export function loadSignupMode(): Promise<SignupMode> {
  * the mode was read. Screens mounted from now on follow the e-mail-first order.
  */
 export function notePayFirstOff(): void {
-  known = { payFirst: false, couponsEnabled: known?.couponsEnabled ?? false };
+  known = { ...(known ?? OFF), payFirst: false };
 }
 
 /**
@@ -113,8 +127,10 @@ export function useSignupMode({ enabled = true }: { enabled?: boolean } = {}):
 }
 
 /** Pay first runs only with the switch on and store billing in this build (`isStoreBillingAvailable()`). */
-export const payFirstActive = (mode: SignupMode | undefined, store: boolean): boolean =>
-  mode?.payFirst === true && store;
+export const payFirstActive = (
+  mode: Pick<SignupMode, 'payFirst'> | undefined,
+  store: boolean,
+): boolean => mode?.payFirst === true && store;
 
 /** Tests: forget the answer of this run. */
 export function resetSignupModeForTests(): void {

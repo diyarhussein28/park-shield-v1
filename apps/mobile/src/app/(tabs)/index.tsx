@@ -15,6 +15,7 @@ import { Icon, LogoMark, Wordmark } from '@/components/icons';
 import { MovePurchaseBanner } from '@/components/move-purchase-banner';
 import { NoCodeCard } from '@/components/no-code';
 import { NoPlanStart } from '@/components/no-plan';
+import { useTrialOffer } from '@/components/trial';
 import { PhotoHero } from '@/components/photo-hero';
 import { PushOffBanner } from '@/components/push-warning';
 import { PastDue } from '@/components/subscription';
@@ -76,7 +77,7 @@ export default function Home() {
   const c = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { hero, photoSpace } = startHero(useWindowDimensions().height);
+  const { hero, photoSpace: fullPhotoSpace } = startHero(useWindowDimensions().height);
   const { data, error, reload, open } = useAlerts();
   const profile = useOptionalProfile();
   const firstName = profile?.data?.profile?.firstName?.trim();
@@ -85,6 +86,9 @@ export default function Home() {
   const paywallAsked = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const [sub, setSub] = useState<SubscriptionSummary | null | undefined>(undefined);
+  // The trial card needs the room: „Kostenlos testen“ stays above the tab bar on a 360 dp phone.
+  const trial = useTrialOffer(newAccount && sub === null);
+  const photoSpace = trial ? MIN_PHOTO_SPACE : fullPhotoSpace;
   const [protection, setProtection] = useState<Protection | null>(null);
   const [vehicles, setVehicles] = useState<PortalVehicle[] | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);

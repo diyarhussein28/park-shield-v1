@@ -28,30 +28,50 @@ function playTrial(pkg: PurchasesPackage): StoreTrial | null {
   return option && days > 0 ? { days, option } : null;
 }
 
-async function appleTrial(pkg: PurchasesPackage): Promise<StoreTrial | null> {
+/** Why a package shows no trial: only for the note on test builds. */
+export type NoTrial = 'no_package' | 'off' | 'no_offer' | 'ineligible' | 'unknown' | 'error';
+type TrialAnswer = { trial: StoreTrial } | { trial: null; why: NoTrial };
+const none = (why: NoTrial): TrialAnswer => ({ trial: null, why });
+
+/** Waits before the store is asked again when it gave no answer (an error, or „unknown“). */
+const RETRY_MS = [500, 1_500];
+
+async function appleTrial(pkg: PurchasesPackage): Promise<TrialAnswer> {
   const intro = pkg.product.introPrice;
-  if (!intro || intro.price !== 0) return null;
-  const id = pkg.product.identifier;
-  const { status } = (await Purchases.checkTrialOrIntroductoryPriceEligibility([id]))[id] ?? {};
-  if (status !== INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE) return null;
+  if (!intro || intro.price !== 0) return none('no_offer');
   const days = intro.periodNumberOfUnits * (UNIT_DAYS[intro.periodUnit] ?? 0) * (intro.cycles || 1);
-  return days > 0 ? { days } : null;
+  if (days <= 0) return none('no_offer');
+  const id = pkg.product.identifier;
+  let why: NoTrial = 'unknown';
+  for (let n = 0; n <= RETRY_MS.length; n++) {
+    if (n) await new Promise((r) => setTimeout(r, RETRY_MS[n - 1]));
+    const answer = await Purchases.checkTrialOrIntroductoryPriceEligibility([id]).catch(() => null);
+    const status = answer?.[id]?.status;
+    if (status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE)
+      return { trial: { days } };
+    // A „no“ is final: the SDK keeps it for the whole app run, so asking again changes nothing.
+    if (status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE)
+      return none('ineligible');
+    if (status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_NO_INTRO_OFFER_EXISTS)
+      return none('no_offer');
+    why = answer ? 'unknown' : 'error';
+  }
+  return none(why);
 }
 
 /**
  * `enabled` is the server's switch. Apple applies an eligible trial to every purchase whatever our switch
  * says, so on iOS an eligible trial is always shown.
  */
-export async function trialOf(
-  pkg: PurchasesPackage | null,
-  enabled: boolean,
-): Promise<StoreTrial | null> {
-  if (!pkg) return null;
+async function trialOf(pkg: PurchasesPackage | null, enabled: boolean): Promise<TrialAnswer> {
+  if (!pkg) return none('no_package');
   try {
     if (Platform.OS === 'ios') return await appleTrial(pkg);
-    return enabled ? playTrial(pkg) : null;
+    if (!enabled) return none('off');
+    const trial = playTrial(pkg);
+    return trial ? { trial } : none('no_offer');
   } catch {
-    return null;
+    return none('error');
   }
 }
 
@@ -59,9 +79,19 @@ export interface StoreOffers {
   monthly: PurchasesPackage | null;
   yearTrial: StoreTrial | null;
   monthTrial: StoreTrial | null;
+  /** Days before the end when our reminder goes out (`trial.reminder_days`). */
+  reminderDays: number;
+  /** For testers: why a plan shows no trial, e.g. „yearly: no_offer, monthly: ineligible“. */
+  missing: string;
 }
 
-const NONE: StoreOffers = { monthly: null, yearTrial: null, monthTrial: null };
+const NONE: StoreOffers = {
+  monthly: null,
+  yearTrial: null,
+  monthTrial: null,
+  reminderDays: 2,
+  missing: '',
+};
 
 /** The monthly plan and the trials next to the loaded yearly package; nothing until the store answered. */
 export function useStoreOffers(year: PurchasesPackage | null): StoreOffers {
@@ -70,15 +100,28 @@ export function useStoreOffers(year: PurchasesPackage | null): StoreOffers {
     if (!year) return;
     let on = true;
     void (async () => {
-      const mode = await api<{ monthlyEnabled?: boolean; trialEnabled?: boolean }>(
-        '/v1/app/config',
-      ).catch(() => null);
+      const mode = await api<{
+        monthlyEnabled?: boolean;
+        trialEnabled?: boolean;
+        trialReminderDays?: number;
+      }>('/v1/app/config').catch(() => null);
       const monthly = mode?.monthlyEnabled ? await monthlyPackage().catch(() => null) : null;
-      const [yearTrial, monthTrial] = await Promise.all([
+      const [y, m] = await Promise.all([
         trialOf(year, mode?.trialEnabled === true),
         trialOf(monthly, mode?.trialEnabled === true),
       ]);
-      if (on) setOffers({ for: year, value: { monthly, yearTrial, monthTrial } });
+      if (!on) return;
+      const missing = [y.trial ? '' : `yearly: ${y.why}`, m.trial ? '' : `monthly: ${m.why}`];
+      setOffers({
+        for: year,
+        value: {
+          monthly,
+          yearTrial: y.trial,
+          monthTrial: m.trial,
+          reminderDays: mode?.trialReminderDays ?? NONE.reminderDays,
+          missing: missing.filter(Boolean).join(', '),
+        },
+      });
     })();
     return () => {
       on = false;

@@ -62,14 +62,24 @@ describe('pay first: sign-up mode and provisional accounts', () => {
   it('reports the switch, off by default', async () => {
     const off = await h.app.inject({ method: 'GET', url: '/v1/app/signup-mode' });
     expect(off.statusCode).toBe(200);
-    expect(off.json()).toEqual({ payFirst: false, couponsEnabled: false });
+    expect(off.json()).toEqual({
+      payFirst: false,
+      couponsEnabled: false,
+      monthlyEnabled: false,
+      trialEnabled: false,
+    });
     await setSetting(h, 'signup.pay_first', true);
     const on = await h.app.inject({ method: 'GET', url: '/v1/app/signup-mode' });
-    expect(on.json()).toEqual({ payFirst: true, couponsEnabled: false });
+    expect(on.json()).toMatchObject({ payFirst: true, couponsEnabled: false });
     // Plan decision 5: the coupon field has no session to read /v1/app/config with.
     await setSetting(h, 'promo.store_enabled', true);
     const coupons = await h.app.inject({ method: 'GET', url: '/v1/app/signup-mode' });
-    expect(coupons.json()).toEqual({ payFirst: true, couponsEnabled: true });
+    expect(coupons.json()).toMatchObject({ payFirst: true, couponsEnabled: true });
+    // The welcome slides name the free trial before anyone has a session (2027-01-02).
+    await setSetting(h, 'plans.monthly_enabled', true);
+    await setSetting(h, 'trial.enabled', true);
+    const trial = await h.app.inject({ method: 'GET', url: '/v1/app/signup-mode' });
+    expect(trial.json()).toMatchObject({ monthlyEnabled: true, trialEnabled: true });
   });
 
   it('creates nothing while the switch is off', async () => {

@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/icons';
 import { appPlanPrice } from '@/components/subscription';
-import { Button, Card, Chip, Title } from '@/components/ui';
+import { PlansButton, TrialTeaser, useTrialOffer } from '@/components/trial';
+import { Card, Chip, Title } from '@/components/ui';
 import { startDemo, useDemoEnabled } from '@/lib/demo-mode';
 import { t } from '@/lib/i18n';
 import { radius, space, type as typeScale, useTheme } from '@/theme/tokens';
@@ -16,12 +17,14 @@ const STICKER = require('../../assets/images/sticker-80x80.png');
  * Start without a plan (redesign 2027, frame 4.7): „Nicht geschützt“, the headline, the real sticker
  * with a „MUSTER“ over it (a bundled picture of code BEISPIEL, which belongs to no vehicle: nothing
  * here can be printed and used), the price line and the ONE button „Jetzt schützen“ to the plans.
- * New accounts (never had a plan) also get the explainer below (`HowItWorks`).
+ * New accounts (never had a plan) also get the explainer below (`HowItWorks`), and while the stores' free
+ * trial is offered its card, both prices after it and „Kostenlos testen“ (2027-01-02).
  */
 export function NoPlanStart({ newAccount }: { newAccount: boolean }) {
   const c = useTheme();
   const router = useRouter();
   const demoOn = useDemoEnabled();
+  const trial = useTrialOffer(newAccount);
   return (
     <>
       <View testID="home-no-plan" style={s.hero}>
@@ -34,6 +37,7 @@ export function NoPlanStart({ newAccount }: { newAccount: boolean }) {
         <Text style={[typeScale.body, { color: c.muted }]}>{t('homeNoPlanText')}</Text>
       </View>
 
+      {trial && <TrialTeaser sub={t('trialTeaserHome')} />}
       <Card style={s.priceCard}>
         <View
           testID="sample-decal"
@@ -66,13 +70,19 @@ export function NoPlanStart({ newAccount }: { newAccount: boolean }) {
         <View style={s.flex}>
           {/* The paywall's price (shared plan constant), the same line with „inkl. 19 % MwSt.“. */}
           <Text testID="home-price" style={[typeScale.label, { color: c.fg, fontWeight: '700' }]}>
-            {t('planPriceLine', { price: appPlanPrice() })}
+            {!trial
+              ? t('planPriceLine', { price: appPlanPrice() })
+              : trial.month
+                ? t('trialHomePriceMonthly', { year: trial.year, month: trial.month })
+                : t('trialHomePrice', { year: trial.year })}
           </Text>
-          <Text style={[typeScale.caption, { color: c.muted }]}>{t('homeNoPlanPriceSub')}</Text>
+          <Text style={[typeScale.caption, { color: c.muted }]}>
+            {t(trial ? 'trialHomeSticker' : 'homeNoPlanPriceSub')}
+          </Text>
         </View>
       </Card>
 
-      <Button label={t('lockedCta')} onPress={() => router.push('/tarif')} testID="home-plans" />
+      <PlansButton offer={trial} label={t('lockedCta')} testID="home-plans" />
       {demoOn && (
         <Pressable
           testID="home-demo"
@@ -137,7 +147,7 @@ export function HowItWorks() {
 /** Warnungen (and the like) for accounts that never had a plan: what the tab will hold, and the way there. */
 export function LockedTab({ text, testID }: { text: string; testID?: string }) {
   const c = useTheme();
-  const router = useRouter();
+  const trial = useTrialOffer();
   return (
     <View
       testID={testID}
@@ -147,7 +157,7 @@ export function LockedTab({ text, testID }: { text: string; testID?: string }) {
         <Icon name="lock" size={32} color={c.primary} />
       </View>
       <Text style={[typeScale.body, s.centerText, { color: c.fg }]}>{text}</Text>
-      <Button label={t('lockedCta')} onPress={() => router.push('/tarif')} testID="locked-cta" />
+      <PlansButton offer={trial} label={t('lockedCta')} note testID="locked-cta" />
     </View>
   );
 }

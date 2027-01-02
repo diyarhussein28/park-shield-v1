@@ -57,3 +57,11 @@ The server handles trial and monthly contracts whatever the switches say: the st
 - **Apple:** an introductory offer applies to every version. Add it to the **yearly** product only once the
   version with this paywall is the one customers use; the new monthly product can have it from the start.
 - New product id `parkshield_monthly` in both stores, in the same subscription group as the yearly one.
+
+## Naming the trial before the paywall (owner-approved mockups, 2027-01-02)
+
+- Welcome (last slide), Start without a plan and the locked tabs name it from the server's switches, always with „für Neukunden“ and the
+  price after it. The store is not asked before the sign-in. Former customers see none of it.
+- The paywall shows a trial only after the store confirmed it, per plan: badge, timeline (today, our reminder, first payment), how to
+  pay nothing. Lifetime has no trial (stores give trials to subscriptions only) and says so.
+- „Kostenlos testen“ selects a plan that has the trial; everywhere else yearly stays selected.

@@ -17,6 +17,7 @@ import { useReducedMotion } from '@/components/celebration';
 import { LogoMark, Wordmark } from '@/components/icons';
 import { PhotoHero } from '@/components/photo-hero';
 import { HAS_ANALYTICS } from '@/lib/ad-measurement';
+import { TrialTeaser, useTrialOffer } from '@/components/trial';
 import { Button, Chip } from '@/components/ui';
 import { track } from '@/lib/funnel';
 import { t } from '@/lib/i18n';
@@ -101,6 +102,7 @@ export default function Welcome() {
   const store = isStoreBillingAvailable();
   // Asked only where it can matter: a build without store billing always starts with the e-mail.
   const signupMode = useSignupMode({ enabled: store });
+  const trial = useTrialOffer();
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const pager = useRef<ScrollViewInstance>(null);
@@ -286,6 +288,7 @@ export default function Welcome() {
         showsVerticalScrollIndicator={false}
         testID="ob-footer"
       >
+        {last && trial && <TrialTeaser sub={t('trialTeaserWelcome', { price: trial.after })} />}
         <View
           style={s.dots}
           accessible

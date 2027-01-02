@@ -134,6 +134,8 @@ export class ProfileController {
       couponsEnabled: Boolean(await this.settings.get('promo.store_enabled', false)),
       monthlyEnabled: Boolean(await this.settings.get('plans.monthly_enabled', false)),
       trialEnabled: Boolean(await this.settings.get('trial.enabled', false)),
+      // The paywall names the day of our reminder (billing/trials.service.ts).
+      trialReminderDays: Number(await this.settings.get('trial.reminder_days', 2)),
     };
   }
 }

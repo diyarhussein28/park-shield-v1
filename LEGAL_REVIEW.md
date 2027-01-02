@@ -829,3 +829,6 @@ go on:
 4. Trial reminder e-mail two days before the first payment.
 5. Withdrawal: the app and the mails keep the one withdrawal right counted from the contract (trial start). Is a
    second period after the first payment or after the sticker needed (CJEU C-565/22)?
+6. New app texts (2027-01-02, `trial*` and `lifetimeNoTrial*` in `apps/mobile/src/lib/i18n.ts`): "7 Tage kostenlos testen ... für
+   Neukunden" before the sign-in, where the store has not confirmed it yet; the timeline "So läuft Ihre Testphase" in place
+   of the sentence in item 3; the Lifetime notice "Ohne Testphase: Zahlung sofort".

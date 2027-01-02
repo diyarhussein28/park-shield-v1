@@ -64,7 +64,8 @@ export default function Plans() {
     full === false && (auth?.provisional === true || payFirstActive(signupMode, store));
   // The step bar belongs to the sign-up only (`/app-sperre` passes flow=signup), not to a paywall opened
   // later from Start or „Jetzt schützen“ (device test 2026-12-15).
-  const signup = useLocalSearchParams<{ flow?: string }>().flow === 'signup';
+  const params = useLocalSearchParams<{ flow?: string; trial?: string }>();
+  const signup = params.flow === 'signup';
   // Without a back arrow (sign-up, cold start) a ✕ in the header does what „Später“ does: the long
   // paywall needs no scrolling to leave it (device test 2026-12-15). Asked of this screen's own
   // navigator after mount and on every focus, not during render: the first render of a pushed paywall
@@ -267,6 +268,7 @@ export default function Plans() {
           possible, the tap leads to the e-mail sign-up. A full session buys as before. */}
       <CheckoutForm
         showFeatures={false}
+        preferTrial={params.trial === '1'}
         onPaid={() => router.replace('/benachrichtigung-einrichten')}
         onSecure={() => router.replace('/konto-sichern')}
         onNeedAccount={() => router.push('/registrieren')}

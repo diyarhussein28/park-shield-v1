@@ -16,11 +16,14 @@ beforeEach(async () => {
   await clearSession();
 });
 
+/** An answer without the trial flags (an older server): off. */
+const NO_TRIAL = { monthlyEnabled: false, trialEnabled: false };
+
 describe('signup mode (pay first, plan decision 5)', () => {
   it('reads the switch and the coupon flag from the API, without a session', async () => {
     await setSession('session-token-0000000000000000000001');
     global.fetch = jest.fn(() => answer({ payFirst: true, couponsEnabled: true }));
-    expect(await fetchSignupMode()).toEqual({ payFirst: true, couponsEnabled: true });
+    expect(await fetchSignupMode()).toEqual({ payFirst: true, couponsEnabled: true, ...NO_TRIAL });
     const [url, init] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.test/v1/app/signup-mode');
     expect(init.method ?? 'GET').toBe('GET');
@@ -29,19 +32,35 @@ describe('signup mode (pay first, plan decision 5)', () => {
 
   it('every failure means e-mail first: 404, a network error, an odd answer', async () => {
     global.fetch = jest.fn(() => answer({ error: 'not_found' }, 404));
-    expect(await fetchSignupMode()).toEqual({ payFirst: false, couponsEnabled: false });
+    expect(await fetchSignupMode()).toEqual({
+      payFirst: false,
+      couponsEnabled: false,
+      ...NO_TRIAL,
+    });
     global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
-    expect(await fetchSignupMode()).toEqual({ payFirst: false, couponsEnabled: false });
+    expect(await fetchSignupMode()).toEqual({
+      payFirst: false,
+      couponsEnabled: false,
+      ...NO_TRIAL,
+    });
     global.fetch = jest.fn(() => answer({ payFirst: 'yes', couponsEnabled: 1 }));
-    expect(await fetchSignupMode()).toEqual({ payFirst: false, couponsEnabled: false });
+    expect(await fetchSignupMode()).toEqual({
+      payFirst: false,
+      couponsEnabled: false,
+      ...NO_TRIAL,
+    });
     global.fetch = jest.fn(() => answer(null));
-    expect(await fetchSignupMode()).toEqual({ payFirst: false, couponsEnabled: false });
+    expect(await fetchSignupMode()).toEqual({
+      payFirst: false,
+      couponsEnabled: false,
+      ...NO_TRIAL,
+    });
   });
 
   it('pay first needs the switch and store billing', () => {
-    expect(payFirstActive({ payFirst: true, couponsEnabled: false }, false)).toBe(false);
-    expect(payFirstActive({ payFirst: true, couponsEnabled: true }, true)).toBe(true);
-    expect(payFirstActive({ payFirst: false, couponsEnabled: true }, true)).toBe(false);
+    expect(payFirstActive({ payFirst: true }, false)).toBe(false);
+    expect(payFirstActive({ payFirst: true }, true)).toBe(true);
+    expect(payFirstActive({ payFirst: false }, true)).toBe(false);
     expect(payFirstActive(undefined, true)).toBe(false);
   });
 
@@ -56,11 +75,11 @@ describe('signup mode (pay first, plan decision 5)', () => {
     expect(first.result.current).toBeUndefined();
     await act(async () => release());
     await waitFor(() =>
-      expect(first.result.current).toEqual({ payFirst: true, couponsEnabled: false }),
+      expect(first.result.current).toEqual({ payFirst: true, couponsEnabled: false, ...NO_TRIAL }),
     );
     await act(async () => first.unmount());
     const second = await renderHook(() => useSignupMode());
-    expect(second.result.current).toEqual({ payFirst: true, couponsEnabled: false });
+    expect(second.result.current).toEqual({ payFirst: true, couponsEnabled: false, ...NO_TRIAL });
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -76,12 +95,12 @@ describe('signup mode (pay first, plan decision 5)', () => {
     // Another screen reads the mode meanwhile.
     const other = await renderHook(() => useSignupMode());
     await waitFor(() =>
-      expect(other.result.current).toEqual({ payFirst: true, couponsEnabled: true }),
+      expect(other.result.current).toEqual({ payFirst: true, couponsEnabled: true, ...NO_TRIAL }),
     );
     // Now needed (signed out): the answer of this run, at once and without a second request.
     await idle.rerender({ on: true });
     await waitFor(() =>
-      expect(idle.result.current).toEqual({ payFirst: true, couponsEnabled: true }),
+      expect(idle.result.current).toEqual({ payFirst: true, couponsEnabled: true, ...NO_TRIAL }),
     );
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
@@ -99,7 +118,7 @@ describe('signup mode (pay first, plan decision 5)', () => {
       await act(async () => {
         await jest.advanceTimersByTimeAsync(SIGNUP_MODE_TIMEOUT_MS + 10);
       });
-      expect(result.current).toEqual({ payFirst: false, couponsEnabled: false });
+      expect(result.current).toEqual({ payFirst: false, couponsEnabled: false, ...NO_TRIAL });
       const init = fetchMock.mock.calls[0]![1]!;
       expect(init.signal?.aborted).toBe(true);
     } finally {
@@ -111,13 +130,13 @@ describe('signup mode (pay first, plan decision 5)', () => {
     global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
     const first = await renderHook(() => useSignupMode());
     await waitFor(() =>
-      expect(first.result.current).toEqual({ payFirst: false, couponsEnabled: false }),
+      expect(first.result.current).toEqual({ payFirst: false, couponsEnabled: false, ...NO_TRIAL }),
     );
     await act(async () => first.unmount());
     global.fetch = jest.fn(() => answer({ payFirst: true, couponsEnabled: true }));
     const second = await renderHook(() => useSignupMode());
     await waitFor(() =>
-      expect(second.result.current).toEqual({ payFirst: true, couponsEnabled: true }),
+      expect(second.result.current).toEqual({ payFirst: true, couponsEnabled: true, ...NO_TRIAL }),
     );
   });
 });

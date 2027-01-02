@@ -296,6 +296,11 @@ TestFlight build 1.8.0 (24) talks to the test server. TestFlight purchases use A
 **Before:** use an Apple Account that never bought ParkShield (a Lifetime or an earlier trial on it hides the trial or comes back
 with the purchase), and a new ParkShield account with a fresh e-mail address.
 
+- [ ] Start the app twice first, so that it loads the newest update. The last welcome slide, Start, Warnungen and Fahrzeuge name
+      „7 Tage kostenlos“; „Kostenlos testen“ opens the paywall with **monthly** selected.
+- [ ] Note the grey line „Hinweis für Tests: …“ on the paywall. Expected: only `yearly: no_offer`. If it also says
+      `monthly: ineligible`, `unknown` or `error`, send a screenshot (`docs/handover.md` §96g).
+- [ ] Lifetime selected: „Ohne Testphase: Zahlung sofort“.
 - [ ] Paywall: monthly, yearly and Lifetime are shown; monthly 1,99 €. Only the **monthly** plan names 7 free days: the yearly
       one has no trial on iPhone yet (`docs/handover.md` §96d).
 - [ ] **Take a screenshot of this screen with the monthly plan chosen.** App Review needs it for the product.
