@@ -4712,3 +4712,26 @@ the same US data is our conclusion, not proven. Another Apple Account does not h
 **Bright line under the welcome photo** (same test): a photo height such as 345.33 pt is rounded to pixels separately for the photo and
 for the fade, and one row of the photo stayed bare. Reproduced on the Galaxy with a forced height and gone there with the fix
 (`photo-hero.tsx`: the photo ends 1 pt above the fade). Not yet seen on an iPhone.
+
+## 97. Release 1.8.0 to customers: monthly plan and 7-day trial (2027-01-02)
+
+Owner: „اعمل إصدار 1.8.0 للزبائن“; the owner reports that the lawyer approved everything (`LEGAL_REVIEW.md` §26).
+
+- **Server:** extra production backup by hand (restore check ok), then **`park-shield.de` runs `v1.0.23` (= `1471764`)**: migration
+  `20270101000000` applied, all pages answer 200, no errors in the logs, existing contracts unchanged, new AGB paragraph live.
+- **Switches in production:** `plans.monthly_enabled` and `trial.enabled` **on** (SQL with audit rows), so that the reviewers see the
+  plan. Only app 1.8.0 reads them; older apps do not change.
+- **Store builds** (profile `production`, server `park-shield.de`, from `450f878`, app code = `1471764`): iOS **1.8.0 (25)** EAS
+  `0cd5c6cc`, Android **1.8.0 (23)** EAS `39653d01` (AAB). iOS build 24 is the TestFlight build against the test server: never pick it.
+- **App Store Connect:** version 1.8.0 with description, „What's New“ and review notes (`docs/store-listing.md`), **manual release**.
+  `parkshield_monthly` has its review screenshot (the owner's TestFlight paywall) and a note; levels stay yearly 1, monthly 2 (month to
+  year at once, year to month at the end of the year). It must go to review **together with** the version.
+
+**Release day (iOS), in this order:**
+
+1. Apple approved both → App Store Connect → `parkshield_yearly` → introductory offer: Germany, free, first week, no end date.
+2. Press **Release**. Check in the App Store version: trial on yearly and monthly, Lifetime notice.
+3. When iOS and Android are both live: tag `app-v1.8.0` = `450f878`, raise `version` to `1.9.0` on `main` (§49).
+
+Until then publish no EAS Update to `production`. **Seen in the Play Console (not fixed):** crash
+`PrintDocumentAdapter.printFailed` in 1.7.0 (2 users, 5 times, from `expo-print` when printing the sticker).
