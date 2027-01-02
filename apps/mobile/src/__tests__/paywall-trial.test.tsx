@@ -230,6 +230,14 @@ describe('iOS: what Apple answers about the trial', () => {
     expect(sdk.checkTrialOrIntroductoryPriceEligibility).toHaveBeenCalledTimes(1);
   });
 
+  it('the note names the store’s country: the trial exists in Germany only', async () => {
+    answers(1);
+    sdk.getStorefront!.mockResolvedValueOnce({ countryCode: 'USA' });
+    await render(<CheckoutForm onPaid={jest.fn()} />);
+    await screen.findByTestId('plan-month');
+    expect(await screen.findByTestId('trial-test-note')).toHaveTextContent(/store: USA/);
+  });
+
   it('from „Kostenlos testen“ the plan that has the trial is chosen; a tap still decides', async () => {
     await render(<CheckoutForm onPaid={jest.fn()} preferTrial />);
     await screen.findByTestId('plan-month');

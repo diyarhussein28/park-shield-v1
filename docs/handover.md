@@ -4692,3 +4692,13 @@ Tests: `billing/trial.test.ts`, „a store refund and the free sticker“. Not y
   on the live server). Open it on the iPhone, once with the old and once with a fresh Apple Account. `ineligible` with a fresh account
   would mean that real customers are affected: solve that before the release.
 - Before customers see it: lawyer (`LEGAL_REVIEW.md` §26 item 6), server release, yearly offer in App Store Connect.
+
+**iPhone test of this version (owner, 2027-01-02, 02:56): `yearly: no_offer, monthly: no_offer`, prices in dollars.** So Apple did not refuse
+the account: it sent no trial at all. The monthly trial exists for **Germany only** (§96d), and the prices came from a store that is not
+German. Most likely the reason; the account's country is not confirmed yet. Real customers can only buy in Germany, so they should see
+the trial, but nobody has seen it on an iPhone yet. Test builds now add the country („store: USA“) to the note.
+Retest with an Apple Account whose App Store country is Germany: euro prices must show first.
+
+**Bright line under the welcome photo** (same test): a photo height such as 345.33 pt is rounded to pixels separately for the photo and
+for the fade, and one row of the photo stayed bare. Reproduced on the Galaxy with a forced height and gone there with the fix
+(`photo-hero.tsx`: the photo ends 1 pt above the fade). Not yet seen on an iPhone.

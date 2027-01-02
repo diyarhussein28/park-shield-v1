@@ -62,7 +62,7 @@ export function PhotoHero({
             source={source}
             contentFit="cover"
             blurRadius={30}
-            style={StyleSheet.absoluteFill}
+            style={s.photo}
             accessible={false}
           />
           {/* A navy veil over the blur: a light photo never turns the header area white (owner
@@ -85,9 +85,7 @@ export function PhotoHero({
         // The whole photo sits below the header (the top scrim's height), so the header and the
         // greeting stand on the dark veil, never on the photo.
         style={
-          fit === 'contain'
-            ? [StyleSheet.absoluteFill, { top: Math.min(topScrim ?? 0, height / 2) }]
-            : StyleSheet.absoluteFill
+          fit === 'contain' ? [s.photo, { top: Math.min(topScrim ?? 0, height / 2) }] : s.photo
         }
         accessible={false}
       />
@@ -126,6 +124,9 @@ export function PhotoHero({
 }
 
 const s = StyleSheet.create({
+  // The photo ends 1 pt above the fade: a height such as 345.33 pt is rounded to pixels separately for the
+  // photo and the drawing, and the photo's last row stayed bare, a bright line (owner test 2027-01-02).
+  photo: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 1 },
   scrim: { position: 'absolute', left: 0, right: 0, top: 0 },
   box: { position: 'absolute', left: 0, right: 0, top: 0, overflow: 'hidden' },
 });

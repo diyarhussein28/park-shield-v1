@@ -104,6 +104,7 @@ jest.mock('react-native-purchases', () => ({
     PURCHASES_ERROR_CODE: { PURCHASE_CANCELLED_ERROR: '1' },
     getProducts: jest.fn(async () => []),
     checkTrialOrIntroductoryPriceEligibility: jest.fn(async () => ({})),
+    getStorefront: jest.fn(async () => null),
     purchaseSubscriptionOption: jest.fn(async () => ({ customerInfo: {} })),
     purchaseStoreProduct: jest.fn(async () => ({ customerInfo: {} })),
     presentCodeRedemptionSheet: jest.fn(async () => undefined),

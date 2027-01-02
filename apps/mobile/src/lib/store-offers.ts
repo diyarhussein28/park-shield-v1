@@ -6,6 +6,7 @@ import Purchases, {
   type SubscriptionOption,
 } from 'react-native-purchases';
 import { api } from './api';
+import { IS_TEST_SERVER } from './config';
 import { monthlyPackage } from './purchases';
 
 /**
@@ -81,7 +82,7 @@ export interface StoreOffers {
   monthTrial: StoreTrial | null;
   /** Days before the end when our reminder goes out (`trial.reminder_days`). */
   reminderDays: number;
-  /** For testers: why a plan shows no trial, e.g. „yearly: no_offer, monthly: ineligible“. */
+  /** For testers: why a plan shows no trial, e.g. „yearly: no_offer, monthly: ineligible, store: USA“. */
   missing: string;
 }
 
@@ -110,8 +111,16 @@ export function useStoreOffers(year: PurchasesPackage | null): StoreOffers {
         trialOf(year, mode?.trialEnabled === true),
         trialOf(monthly, mode?.trialEnabled === true),
       ]);
+      const missing = [
+        y.trial ? '' : `yearly: ${y.why}`,
+        m.trial ? '' : `monthly: ${m.why}`,
+      ].filter(Boolean);
+      // Apple's trial exists in Germany only: an Apple Account of another country sees none (2027-01-02).
+      if (IS_TEST_SERVER && missing.length) {
+        const store = await Purchases.getStorefront().catch(() => null);
+        missing.push(`store: ${store?.countryCode ?? '?'}`);
+      }
       if (!on) return;
-      const missing = [y.trial ? '' : `yearly: ${y.why}`, m.trial ? '' : `monthly: ${m.why}`];
       setOffers({
         for: year,
         value: {
@@ -119,7 +128,7 @@ export function useStoreOffers(year: PurchasesPackage | null): StoreOffers {
           yearTrial: y.trial,
           monthTrial: m.trial,
           reminderDays: mode?.trialReminderDays ?? NONE.reminderDays,
-          missing: missing.filter(Boolean).join(', '),
+          missing: missing.join(', '),
         },
       });
     })();

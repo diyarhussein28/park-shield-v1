@@ -39,6 +39,21 @@ describe('PhotoHero fade (simulator screen test 2026-12-20, D1)', () => {
   });
 });
 
+describe('the bottom edge (owner test 2027-01-02: a bright line under the welcome photo)', () => {
+  it.each(['cover', 'contain'] as const)(
+    '%s: the photo ends 1 pt above the fade, so rounding to pixels never leaves a bare row of it',
+    async (fit) => {
+      await render(<PhotoHero source={photo} height={345.33} fit={fit} imageTestID="photo" />);
+      const ids = fit === 'contain' ? ['photo', 'photo-hero-fill'] : ['photo'];
+      for (const id of ids) {
+        const image = screen.getByTestId(id, { includeHiddenElements: true });
+        expect(StyleSheet.flatten(image.props.style).bottom).toBe(1);
+      }
+      expect(withFill('url(#photoFade)')[0].height).toBe(345.33);
+    },
+  );
+});
+
 describe('the owner’s own photo (owner test 2026-12-20: it came out cropped)', () => {
   it('contain shows the whole photo over a blurred copy that fills the box', async () => {
     await render(
