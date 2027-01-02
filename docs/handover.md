@@ -2216,6 +2216,19 @@ shots and one OmniHuman 1.5 lip-sync shot (about 37k credits for episodes 2–5)
   the stadium shot uses yellow/black fan colours without any emblem. Emma (episode 5) does not speak (no child
   voice in the library).
 
+## 70. Folge 1 version 2: animated, talking characters (planned, 2026-12-04)
+
+The owner sent `Folge1_Version2` (stylised 3D stills of Lena, Jonas and an old man, app screens in between) and
+wants the characters to move and speak with emotions, **dialogue in German**. Not possible on 2026-12-04: 618
+ElevenLabs credits left, Higgsfield 0. Plan with shots, German lines, tools and a 25–30k credit estimate:
+`marketing/ad-lena-max/folge1-v2/animation-plan.md` (source video next to it). Start after the reset on
+2026-12-18 21:40 UTC, when the owner says go. Meanwhile (owner: „do it now, your own way, even with 0 credits“) a
+local version exists: `folge1-v2/out/folge1-v2-animiert.mp4`, made by `folge1-v2/tools/anim.py` (MediaPipe face
+landmarks, optical-flow tracking, Wav2Lip lip-sync on the original voices after the owner found the first
+hand-made mouth warp poor; no credits). The running shot (21.28–23.48 s): the legs now move as a 2D puppet cycle (`tools/legs2.py`, owner asked for moving legs);
+a camera bounce alone had looked wrong to the owner. Fully natural running (knees, depth) still needs a video model
+(cheapest ~1,457 credits, only 618 left until 2026-12-18).
+
 ## 69. Ad series episode 6 „Alarmanlage“ – new characters, realistic AI video (2026-12-04)
 
 Owner request: ten more realistic episodes with new people and scenarios. ElevenLabs had about 13.6k credits left
