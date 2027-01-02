@@ -3345,8 +3345,9 @@ campaign level (12 negatives in total; the first nine sit on the ad group).
 2027-01-05. App campaigns have no ad schedule, so two daily automated rules, for this campaign only, switch it:
 „Android Start taeglich 9 Uhr“ (enable, 9:00 to 10:00 CET) and „Android Pause taeglich 23 Uhr“ (pause, 23:00 to
 24:00, so that nothing is spent right after midnight). Paused by hand on 2027-01-02 at about 6:20 (10.04 € already
-spent that day); the 9:00 rule starts it again. **Open: the budget is still 10 €/day.** Google asks for „Confirm it's
-you“ before a budget change, which is the owner's step; then set 15 €. Before extending the campaign after
+spent that day); the 9:00 rule starts it again. **Budget 15 €/day saved** the same
+morning, after the owner passed Google's „Confirm it's you“; checked after a reload. Neither rule had run yet.
+Before extending the campaign after
 2027-01-05, remove both rules or keep them on purpose.
 
 ## 81. New store screenshots (2026-12-16)
