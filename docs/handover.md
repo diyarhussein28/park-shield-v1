@@ -3341,6 +3341,14 @@ that view). Irrelevant search terms so far, impressions only and no cost: easy p
 **Negative keywords added 2026-12-29 (owner decision):** easy park, handyparken and mobilet parken, broad match, on
 campaign level (12 negatives in total; the first nine sit on the ad group).
 
+**Android campaign, 4 days from 9:00 (2027-01-02, owner's request: 15 €/day):** campaign 24647496391 now ends on
+2027-01-05. App campaigns have no ad schedule, so two daily automated rules, for this campaign only, switch it:
+„Android Start taeglich 9 Uhr“ (enable, 9:00 to 10:00 CET) and „Android Pause taeglich 23 Uhr“ (pause, 23:00 to
+24:00, so that nothing is spent right after midnight). Paused by hand on 2027-01-02 at about 6:20 (10.04 € already
+spent that day); the 9:00 rule starts it again. **Open: the budget is still 10 €/day.** Google asks for „Confirm it's
+you“ before a budget change, which is the owner's step; then set 15 €. Before extending the campaign after
+2027-01-05, remove both rules or keep them on purpose.
+
 ## 81. New store screenshots (2026-12-16)
 
 Eight connected screenshots (premium redesign, „Sie“, real app screens, the real stock sticker) were approved by
