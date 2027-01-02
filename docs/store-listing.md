@@ -12,7 +12,7 @@ change a text here first, then in the store.
 | Subtitle DE [30] | Erreichbar ohne Handynummer |
 | Subtitle EN [30] | Reachable without your number |
 | Category | Primary: Utilities · Secondary: Lifestyle (Play: Auto & Vehicles) |
-| Price | Free download, in-app purchases (yearly 19,99 €, lifetime 29,99 €) |
+| Price | Free download, in-app purchases (monthly 1,99 €, yearly 19,99 €, lifetime 29,99 €; 7-day trial for new customers on both subscriptions) |
 | Availability | Germany only |
 | Support URL | https://park-shield.de/hilfe |
 | Marketing URL | https://park-shield.de |
@@ -55,7 +55,8 @@ the app – without anyone seeing your number.
 >
 > SO FUNKTIONIERT ES
 > • Konto anlegen und Ihr Auto hinzufügen – der QR-Code ist sofort fertig
-> • Den ersten Aufkleber schicken wir Ihnen kostenlos per Post, oder Sie drucken ihn selbst aus
+> • Den ersten Aufkleber schicken wir Ihnen nach der ersten Zahlung kostenlos per Post, oder Sie drucken ihn
+> selbst aus
 > • Aufkleber innen an die Windschutzscheibe kleben und mit „Aufkleber testen“ prüfen
 >
 > PRIVATSPHÄRE ZUERST
@@ -64,9 +65,10 @@ the app – without anyone seeing your number.
 > • Code jederzeit sperren, wenn der Aufkleber verloren geht
 >
 > PREIS
-> ParkShield kostet 19,99 € pro Jahr inkl. 19 % MwSt. für ein Fahrzeug, alles inklusive. Oder einmalig 29,99 €,
-> ohne Abo. Das Jahresabo verlängert sich automatisch um ein Jahr, wenn Sie es nicht vorher kündigen; Sie verwalten
-> es in den Abo-Einstellungen Ihres Apple-Accounts.
+> ParkShield kostet 19,99 € pro Jahr oder 1,99 € pro Monat, inkl. 19 % MwSt., für ein Fahrzeug, alles inklusive.
+> Neukunden testen das Abo 7 Tage kostenlos. Oder Sie zahlen einmalig 29,99 €, ohne Abo und ohne Testphase. Das Abo
+> verlängert sich automatisch um ein Jahr oder einen Monat, wenn Sie es nicht spätestens 24 Stunden vor Ablauf
+> kündigen; Sie verwalten es in den Abo-Einstellungen Ihres Apple-Accounts.
 >
 > AGB: https://park-shield.de/agb · Datenschutz: https://park-shield.de/datenschutz
 
@@ -88,7 +90,7 @@ the app – without anyone seeing your number.
 >
 > HOW IT WORKS
 > • Create an account and add your car – the QR code is ready at once
-> • We post your first sticker for free, or you print it yourself
+> • We post your first sticker for free after the first payment, or you print it yourself
 > • Stick it inside the windscreen and check it with „Test sticker“
 >
 > PRIVACY FIRST
@@ -97,9 +99,10 @@ the app – without anyone seeing your number.
 > • Lock the code at any time if the sticker gets lost
 >
 > PRICE
-> ParkShield costs €19.99 per year incl. 19% VAT for one vehicle, everything included. Or €29.99 once, no
-> subscription. The yearly plan renews automatically for another year unless you cancel before; you manage it in
-> your Apple account's subscription settings.
+> ParkShield costs €19.99 per year or €1.99 per month, incl. 19% VAT, for one vehicle, everything included. New
+> customers try the subscription free for 7 days. Or you pay €29.99 once, with no subscription and no trial. The
+> subscription renews automatically for another year or month unless you cancel at least 24 hours before it ends; you
+> manage it in your Apple account's subscription settings.
 >
 > Terms: https://park-shield.de/agb · Privacy: https://park-shield.de/datenschutz
 
@@ -200,6 +203,25 @@ Internal note (not part of the text for Apple): the review address shares one bu
 between the sign-in and „Konto sichern“. Nobody should run many test sign-ins with `review@park-shield.de` in the
 hour before a review. Before submitting, check that the review account has no live contract that would route the
 reviewer into the „already a customer“ path instead of the purchase.
+
+### 1.8.0 (2027-01-02): monthly plan and 7-day trial
+
+„What's New“ (German; Google Play the same):
+
+> • 7 Tage kostenlos testen: Neukunden probieren ParkShield in Ruhe aus. Die App zeigt, wann die erste Zahlung
+> kommt, und erinnert Sie vorher.
+> • Neu: ParkShield auch monatlich für 1,99 €, jederzeit kündbar.
+> • Lehnt Google Play oder Ihre Bank eine Karte ab, sagt die App das jetzt klar. (Google Play only)
+> • Kleine Verbesserungen und Fehlerbehebungen.
+
+Review notes, in place of item 4 „new in 1.7.0“ (English):
+
+> 4. New in 1.8.0: a monthly auto-renewable subscription (parkshield_monthly, €1.99) next to the yearly one and the
+> one-time Lifetime purchase, in the same subscription group. New subscribers get Apple's introductory offer, free for
+> the first week. The plan screen shows the trial only when StoreKit says the customer is eligible, with the date and
+> amount of the first payment and how to cancel; Lifetime has no trial and says so. During the trial the QR code works,
+> and the printed sticker can be ordered after the first payment. To see it: sign in, then Konto → plan, or „Kostenlos
+> testen“ on the start screen. In the sandbox the store may return prices in US dollars.
 
 ## App Privacy (App Store) — to be confirmed by the lawyer (`LEGAL_REVIEW.md` §7, §8)
 

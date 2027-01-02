@@ -817,9 +817,8 @@ lawyer: may it say „Diesen Tarif“ for a Lifetime purchase? Same question for
 
 ## 26. Monthly plan and free trial (2027-01-01, behind `plans.monthly_enabled` and `trial.enabled`, off)
 
-The owner reports that the lawyer accepted the proposal (monthly plan, 7-day trial, sticker after the first
-payment). The proposal did not contain the final wording, so these texts still need one look before the switches
-go on:
+**Approved: on 2027-01-02 the owner reported that the lawyer agrees with everything and ordered the 1.8.0 release for customers.** Item 5
+stays as built (one withdrawal right, counted from the contract). The texts this covers:
 
 1. AGB § 4, new paragraph (monthly term, trial, sticker after the first payment), `LEGAL_DOC_VERSION` 2027-01-01.
    It goes live on the website with the next server release, also while the switches are off.
