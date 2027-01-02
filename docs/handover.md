@@ -4700,10 +4700,12 @@ developers report US prices there while Apple's purchase sheet is right (Apple f
 docs say the same). It also fits the earlier test: no trial on the paywall, but the purchase started one. That the missing trial comes from
 the same US data is our conclusion, not proven. Another Apple Account does not help.
 
-- Customers buy in the App Store with German data, so they should see the trial. Nobody has seen that on an iPhone yet.
+- **Seen on an iPhone (2027-01-02, reported by the owner):** a second tester's TestFlight shows the trial on the monthly plan and none on the
+  yearly one, as set up. That was before the US offer below started. Not known: the currency there, and no purchase was reported. So the
+  paywall works when Apple sends the trial; still to be seen once in the App Store version after the release.
 - **USA added to the monthly trial for TestFlight (owner's yes, 2027-01-02):** a second introductory offer on `parkshield_monthly`, United
   States, free for the first week, from 2027-01-02, no end date. The plan is still sold in Germany only (1 of 175 countries) and „Prepare for
-  Submission“. It starts on 2 January US time, so test from about 10:00 German time. Not seen in TestFlight yet. If the plan is ever
+  Submission“. It starts on 2 January US time, so it can show from about 10:00 German time. If the plan is ever
   sold in the USA, this trial applies there.
 - Test builds add the store's country to the note. TestFlight can say „store: DEU“ and still send dollars: trust the prices.
 
